@@ -1,0 +1,294 @@
+:root {
+  color-scheme: light;
+  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+  color: #1f2933;
+  background: #f5f7f8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  width: 420px;
+  min-height: 560px;
+  margin: 0;
+  background: #f5f7f8;
+}
+
+.app-shell {
+  display: flex;
+  min-height: 560px;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+}
+
+.app-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  color: #6b7c85;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+h1 {
+  margin: 0;
+  color: #102a33;
+  font-size: 24px;
+  letter-spacing: -0.04em;
+}
+
+.page-context {
+  max-width: 330px;
+  margin: 6px 0 0;
+  overflow: hidden;
+  color: #60737c;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-dot {
+  width: 10px;
+  height: 10px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: #e0a458;
+  box-shadow: 0 0 0 4px #f8ead7;
+}
+
+.action-panel,
+.filter-panel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #e2e8ea;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.action-panel {
+  flex-wrap: wrap;
+}
+
+.button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+
+.button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.button-primary {
+  color: #ffffff;
+  background: #167d8d;
+}
+
+.button-accent {
+  color: #ffffff;
+  background: #d2763f;
+}
+
+.button-small {
+  min-height: 28px;
+  padding: 0 9px;
+  color: #39525b;
+  background: #edf2f3;
+  font-size: 11px;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+
+.stat {
+  display: grid;
+  gap: 2px;
+  padding: 9px 8px;
+  border: 1px solid #e5ebed;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.stat span {
+  color: #71838a;
+  font-size: 10px;
+}
+
+.stat strong {
+  color: #1d4e5a;
+  font-size: 18px;
+}
+
+.filter-panel {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #51666e;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.result-grid {
+  display: grid;
+  min-height: 270px;
+  max-height: 360px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.candidate-card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px;
+  border: 1px solid #e1e8ea;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.candidate-card.is-suspicious {
+  border-color: #e8c49b;
+  background: #fffaf3;
+}
+
+.candidate-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.candidate-check {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.candidate-badge {
+  min-width: 0;
+  overflow: hidden;
+  color: #a45b27;
+  font-size: 10px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thumb-wrap {
+  display: grid;
+  height: 118px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #eef3f4;
+}
+
+.thumb-wrap img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.thumb-fallback {
+  padding: 8px;
+  color: #7b8c92;
+  font-size: 10px;
+  text-align: center;
+}
+
+.candidate-meta,
+.candidate-reason {
+  margin: 0;
+  color: #60737c;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.candidate-reason {
+  color: #a45b27;
+}
+
+.empty-state {
+  grid-column: 1 / -1;
+  display: grid;
+  min-height: 220px;
+  place-items: center;
+  padding: 24px;
+  border: 1px dashed #c8d5d8;
+  border-radius: 12px;
+  color: #7b8c92;
+  font-size: 12px;
+  text-align: center;
+}
+
+.app-footer {
+  margin-top: auto;
+}
+
+.status-message {
+  min-height: 18px;
+  margin: 0;
+  color: #62767e;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.status-message.is-error {
+  color: #b04738;
+}
+
+.status-message.is-success {
+  color: #257056;
+}
+
+@media (max-width: 360px) {
+  body,
+  .app-shell {
+    width: 100%;
+    min-width: 300px;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

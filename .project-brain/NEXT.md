@@ -1,10 +1,16 @@
 ---
 type: project-brain-next
 project: "012"
-status: "needs-product-decisions"
+status: "needs-manual-chrome-validation"
 ---
 
 # 下一步
+
+## 首要下一步
+
+- 由用户控制的 Chrome 人工测试：加载 extension/，打开本地 test-fixtures/generic-image-fixture.html，点击工具栏图标并执行“扫描当前页面”。
+- 记录真实页面中的发现数量、详情图覆盖、登录页面兼容性、真实下载结果和风控表现。
+- 当前状态：NOT_RUN：等待用户在真实网页中进行人工验证。
 
 以下内容仍需用户决定，并在确认后才能冻结：
 
@@ -24,4 +30,4 @@ status: "needs-product-decisions"
 - 是否以及如何复用 008 的非浏览器自动化代码：UNKNOWN
 - 第一版/MVP 范围：UNKNOWN
 
-在这些内容冻结前，不进入插件、后端或测试开发。
+人工 Chrome 测试完成前，不进入后端、云端上传或商品监控开发。

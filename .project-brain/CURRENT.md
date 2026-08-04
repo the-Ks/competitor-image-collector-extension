@@ -58,10 +58,26 @@ status: "direction-confirmed"
 
 ## KNOWN：当前仓库状态
 
-- 本次任务开始核验时，Git 根目录为 D:/work/012。
-- 本次任务开始核验时，当前分支为 main，HEAD 为 e6663ee7be47ea36be69692e336565c2088e9710。
-- 本次任务开始核验时，工作区 clean，未配置 remote。
-- 尚无业务代码、测试或部署。
-- 第二大脑已初始化，本次方向已写入项目知识库。
+- 本 M1 任务开始核验时，Git 根目录为 D:/work/012。
+- 本 M1 任务开始核验时，当前分支为 main，HEAD 为 8d4298c9df59da11be0c785e9defa20058b049ad。
+- 本 M1 任务开始核验时，工作区 clean，未配置 remote。
+- 当前分支为 codex/m1-generic-image-discovery。
+- 本 M1 实现没有后端、云端上传、商品价格/库存分析或定时监控。
+- 第二大脑已初始化，M1 实现状态和下一步已写入项目知识库。
+
+## KNOWN：M1 实现状态
+
+- 已完成不依赖构建工具的 Chrome Manifest V3 popup 扩展。
+- 实际权限为 activeTab、scripting、downloads。
+- 用户点击扫描后，插件按需只读扫描当前活动页面。
+- 已实现通用图片发现、候选去重、来源保留、疑似无意义分类、用户选择和 Chrome 默认下载目录保存。
+- 已创建本地 test-fixtures/generic-image-fixture.html 和 docs/extension-manual-test-guide.md。
+- 已完成 Manifest JSON、JavaScript 语法、fixture 标记、权限范围、网络上传逻辑和敏感值形态的离线检查。
+- 真实网页和真实下载人工验证尚未执行，状态为 NOT_RUN：等待用户在真实网页中进行人工验证。
+
+## INFERRED：M1 后续理解
+
+- 当前候选模型可作为后续后端快照设计输入，但不等于已经冻结的后端接口。
+- 用户人工验证结果可能导致图片来源识别、可下载判断或疑似分类规则调整。
 
 本文件不读取或引入其他项目的技术细节、路径或历史事实。
