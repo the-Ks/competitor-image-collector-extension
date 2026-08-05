@@ -13,3 +13,4 @@ status: "active"
 - [[2026-08-04-m1.1-download-validation|M1.1 下载链路人工验证]]：记录本地 Fixture 和一个真实淘宝商品页面的下载结果。
 - [[2026-08-05-m1.2-interaction-validation|M1.2 图标与 Popup 交互人工验证]]：记录本地 Fixture 的图标、交互和 3 项下载结果，不代表 M1 完整验收。
 - [[2026-08-05-real-product-page-validation|M1 真实商品页人工验证与关闭记录]]：记录真实商品页的发现、筛选、选择和 3 个 WebP 文件逐项验证，支持 M1 按冻结标准关闭。
+- [[2026-08-05-m2-image-quality-hardening-verification|M2 图片候选质量加固实现与本地自动化验证]]：记录极小装饰图标记规则的生产实现、Node 内置自动化测试和仍待人工复验的项目。

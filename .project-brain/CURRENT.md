@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m2-defined-not-started-frontend-only"
+status: "m2-implemented-awaiting-manual-validation-frontend-only"
 ---
 
 # 当前事实
@@ -72,14 +72,17 @@ status: "m2-defined-not-started-frontend-only"
 - 已知限制已记录：结果中仍有 15×14、16×16 的装饰性小图，Popup 显示疑似无意义图片为 0，说明极小装饰图可能漏判。
 - 四项标准均已满足，M1 于 2026-08-05 正式关闭；该结论不扩展为所有网页、所有图片来源或所有下载场景均已验证。
 
-## KNOWN：M2 已定义但尚未实现（2026-08-05）
+## KNOWN：M2 已实现，等待人工复验（2026-08-05）
 
 - M1 已通过 PR #1 合并到 `main`；本次新建分支 `codex/m2-image-quality-hardening`，基于 `origin/main` 合并提交 `bc5d0efd8232a91a9ca65cfe10277bb40cbf2ceb`。
 - M2 目标是通用图片候选质量加固，针对真实商品页发现的 15×14、16×16 装饰性小图进入候选且疑似图片计数为 0 的限制。
 - M2 冻结确定性尺寸标记规则：有效原生宽高均为正数且均不大于 24 时，增加“疑似极小装饰图”标记；原生尺寸缺失时回退渲染尺寸，尺寸未知或不完整时不适用该规则。
 - M2 只标记、不永久删除；保留显示/隐藏疑似图片、手动选择、M1 去重和本地下载能力；不使用 AI，不读取或上传敏感登录信息。
-- M2 关闭标准已写入 `FROZEN.md` 和 DEC-004，但本次没有修改插件代码、测试或 Fixture；M2 尚未开始实现。
-- 当前仓库没有发现独立自动化测试文件；M2 自动化测试、M1 回归测试和真实商品页复验均尚未运行。
+- M2 已按 DEC-004 实现：生产代码位于 `extension/popup.js` 的 `getEffectiveDimension`、`classifyCandidate` 和 `classifyReport`；有效原生尺寸优先，缺失或无效时逐轴回退到渲染尺寸，宽高均为正数且均不大于 24 时追加“疑似极小装饰图”原因。
+- 新规则只增加疑似标记，不从候选集合删除图片；现有 URL 规范化、去重、选择和本地下载字段语义未改变。
+- 已新增 `tests/m2-image-quality.test.js`，使用 Node 内置 `node:test` 和 `assert/strict`，直接导入生产分类函数。
+- M2 代码和测试提交为 `57a8dfc`（`feat(extension): mark tiny decorative image candidates`），已推送到 `origin/codex/m2-image-quality-hardening`。
+- 本地自动化和离线检查已通过；M2 尚未关闭，Popup 完整人工交互、真实商品页复验和真实下载复验仍待用户控制完成。
 
 ## KNOWN：当前仓库状态
 
@@ -124,10 +127,10 @@ status: "m2-defined-not-started-frontend-only"
 - 登录页和验证码页兼容性、风控表现、大量图片页面性能和其他网站兼容性。
 - HTTP 上传、链接监控等后续插件功能。
 
-## NOT_RUN：M2 尚未实现
+## NOT_RUN：M2 等待人工复验
 
-- M2 尺寸规则代码和自动化测试。
-- M1 自动化回归测试。
-- 真实商品页的小尺寸装饰图标记、正常图片筛选选择和 3 张图片下载复验。
+- Chrome 中 Popup 的显示/隐藏疑似图片、全选、仅选非疑似图片和数量同步完整人工回归。
+- M1 原有自动化回归测试；当前仓库没有独立的既有 M1 自动化测试入口。
+- 用户控制的真实商品页小尺寸装饰图标记、正常图片筛选选择和 3 张图片下载复验。
 
 本文件不读取或引入其他项目的技术细节、路径或历史事实。

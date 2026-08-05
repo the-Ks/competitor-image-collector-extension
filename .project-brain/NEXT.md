@@ -1,7 +1,7 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m2-defined-not-started-frontend-only"
+status: "m2-implemented-awaiting-manual-validation-frontend-only"
 ---
 
 # 下一步
@@ -10,13 +10,13 @@ status: "m2-defined-not-started-frontend-only"
 
 M1.1 本地下载链路已在本地 Fixture 的 3 个下载项和一个真实淘宝商品页面的 5 个下载项上通过首次部分人工验证；M1.2 本地 Fixture 的图标、Popup 交互和 3 项下载已通过首次部分人工验证。2026-08-05 用户补充的真实商品页证据满足 `FROZEN.md` 中四项正式关闭标准，M1 已正式关闭。
 
-M1 已通过 PR #1 合并到 `main`；当前 M2 分支 `codex/m2-image-quality-hardening` 从 `origin/main` 的 `bc5d0efd8232a91a9ca65cfe10277bb40cbf2ceb` 创建。M2 只完成范围冻结，尚未开始代码实现。
+M1 已通过 PR #1 合并到 `main`；当前 M2 分支 `codex/m2-image-quality-hardening` 从 `origin/main` 的 `bc5d0efd8232a91a9ca65cfe10277bb40cbf2ceb` 创建。M2 代码和本地自动化验证已完成，等待用户人工复验，尚未关闭。
 
 ## 下一步优先级
 
-1. 等待用户明确授权开始 M2 代码实现；不自动修改插件、测试或 Fixture。
-2. 获得授权后，先新增确定性尺寸分类自动化测试，再实现代码并运行 M1 回归验证。
-3. 代码和离线验证完成后，由用户在真实商品页人工复验小尺寸装饰图、正常图片筛选选择和 3 张图片下载；完成前不关闭 M2。
+1. 由用户在 Chrome 本地 Fixture 中人工复验 Popup 显示/隐藏疑似图片、全选、仅选非疑似图片和数量同步。
+2. 由用户在真实商品页人工复验小尺寸装饰图标记、正常图片筛选选择和至少 3 张图片下载；完成前不关闭 M2。
+3. 用户反馈后，再记录人工证据和误判边界；不得把自动化逻辑验证替代真实 Popup 或真实网页验证。
 4. 继续保留 M1 中动态懒加载完整率、其他网站兼容性、自然下载失败测试、多文件下载提示、保存位置设置及浏览器具体版本等非阻塞 `NOT_RUN` 状态。
 5. 不进入云端/HTTP 上传、后端、商品链接监控、平台专属解析或其他未授权方向。
 
@@ -36,11 +36,11 @@ M1 已通过 PR #1 合并到 `main`；当前 M2 分支 `codex/m2-image-quality-h
 - 登录页、验证码页、风控表现和大量图片页面性能。
 - HTTP 上传、链接监控等后续插件功能。
 
-## 当前仍为 NOT_RUN：M2
+## 当前仍为 NOT_RUN：M2 人工复验
 
-- M2 尺寸标记规则实现和自动化测试。
-- M1 自动化回归测试。
-- 真实商品页 M2 人工复验。
+- Chrome Popup 完整交互人工回归。
+- M1 原有自动化回归测试；当前仓库没有独立的既有 M1 自动化测试入口。
+- 真实商品页 M2 人工复验和 3 张正常图片下载逐项确认。
 - 多文件下载提示、“下载前询问保存位置”设置、Chrome 具体版本和 Windows 具体版本。
 
 ## 后续范围约束
