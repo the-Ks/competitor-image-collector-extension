@@ -1,10 +1,24 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m2-implemented-awaiting-manual-validation-frontend-only"
+status: "ecommerce-platform-direction-m2-open-frontend-only"
 ---
 
 # 当前事实
+
+## KNOWN：产品方向迁移（2026-08-05）
+
+- 项目 012 的正式产品方向已迁移为面向国内及跨境主流电商平台的运营侧边栏插件。
+- 长期架构方向是“通用核心 + 平台适配器 + 通用兜底”。
+- 长期界面形态是网页内注入的侧边浮窗，不等同于 Chrome 原生 Side Panel API。
+- 第一个核心模块是图片采集；平台按优先级逐步接入，不要求第一版同时支持全部平台。
+- 旧的“普通网页通用图片抓取工具”定位被新的产品方向取代，但现有 M1/M2 通用能力作为技术基础和通用兜底保留。
+- 本次仅完成文档方向迁移，没有实现平台适配器、商品页识别或侧边浮窗。
+
+## KNOWN：当前 M2 状态
+
+- M2 生产代码已实现，Node 内置自动化测试 `18/18` 通过。
+- M2 的 Popup 完整人工交互、真实商品页复验、下载逐项确认和真实误判边界仍为 `NOT_RUN`，M2 尚未正式关闭。
 
 ## KNOWN：当前正式项目范围
 

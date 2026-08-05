@@ -14,3 +14,4 @@ status: "active"
 - [[2026-08-05-m1.2-interaction-validation|M1.2 图标与 Popup 交互人工验证]]：记录本地 Fixture 的图标、交互和 3 项下载结果，不代表 M1 完整验收。
 - [[2026-08-05-real-product-page-validation|M1 真实商品页人工验证与关闭记录]]：记录真实商品页的发现、筛选、选择和 3 个 WebP 文件逐项验证，支持 M1 按冻结标准关闭。
 - [[2026-08-05-m2-image-quality-hardening-verification|M2 图片候选质量加固实现与本地自动化验证]]：记录极小装饰图标记规则的生产实现、Node 内置自动化测试和仍待人工复验的项目。
+- [[2026-08-05-ecommerce-platform-product-direction-migration|电商平台运营侧边栏产品方向迁移]]：记录只读核验、产品定位迁移、架构方向和仍未确定的产品事项；不代表平台适配或侧边浮窗已实现。

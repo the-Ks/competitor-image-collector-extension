@@ -1,22 +1,24 @@
 ---
 type: project-brain-home
 project: "012"
-status: "frontend-only-m1-closed"
+status: "ecommerce-platform-direction-m2-open-frontend-only"
 ---
 
 # 项目 012 第二大脑
 
 这是项目 012 的独立知识库和 Obsidian 入口。这里只记录项目 012 的事实、边界、正式决策和可验证资料，不得引入其他项目的技术细节。
 
-## 当前项目范围
+## 当前主方向
 
-- KNOWN：项目 012 当前只开发 Google Chrome 浏览器插件前端。
-- KNOWN：当前 M1 是通用网页图片发现、Popup 展示和本地保存。
-- KNOWN：后端服务、数据库、服务端存储与分析、AI 服务、服务器部署和运维不属于项目 012。
-- KNOWN：未来如实现 HTTP 上传，只实现插件端可配置 HTTP 客户端；外部接收服务器不属于项目 012。
-- UNKNOWN：正式项目名称和 M1 之后的前端功能优先级。
+- KNOWN：项目 012 的正式产品方向是面向国内及跨境主流电商平台的运营侧边栏插件。
+- KNOWN：长期架构方向是“通用核心 + 平台适配器 + 通用兜底”。
+- KNOWN：长期界面形态是网页内注入的侧边浮窗，不等同于 Chrome 原生 Side Panel API。
+- KNOWN：第一个核心模块是图片采集。
+- KNOWN：平台按优先级逐步接入，不要求第一版同时支持全部平台。
+- KNOWN：项目仍只开发 Google Chrome 浏览器插件前端；不开发后端、数据库、服务端存储或分析、AI 服务、服务器部署或运维。
+- KNOWN：现有通用图片发现能力作为通用兜底保留，M1/M2 历史成果和验证记录不被本次方向迁移改写。
 
-DEC-001 保留为历史产品概念架构记录；当前项目范围以 DEC-003 为准，M1 实现边界以 DEC-002 为准。
+详细架构边界见 [[ARCHITECTURE|架构方向]]，产品方向决策见 [[DECISIONS/005-ecommerce-platform-product-direction|DEC-005]]。
 
 ## 入口
 
@@ -24,12 +26,14 @@ DEC-001 保留为历史产品概念架构记录；当前项目范围以 DEC-003 
 - [[SCOPE|当前范围]]
 - [[FROZEN|冻结边界]]
 - [[NEXT|下一步]]
+- [[ARCHITECTURE|架构方向]]
 - [[WRITE_POLICY|写入规则]]
 - [[DECISIONS/README|正式决策]]
 - [[DECISIONS/001-browser-extension-architecture|DEC-001：历史产品概念架构]]
 - [[DECISIONS/002-generic-image-discovery-mvp|DEC-002：通用网页图片发现与本地保存 M1]]
 - [[DECISIONS/003-frontend-only-project-boundary|DEC-003：纯 Chrome 插件前端范围]]
 - [[DECISIONS/004-image-quality-hardening|DEC-004：M2 通用图片候选质量加固]]
+- [[DECISIONS/005-ecommerce-platform-product-direction|DEC-005：电商平台运营侧边栏产品方向]]
 - [[REPORTS/README|报告]]
 - [[SOURCES/README|来源]]
 - [[ARCHIVE/README|归档]]

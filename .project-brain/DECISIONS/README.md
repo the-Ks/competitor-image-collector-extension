@@ -12,5 +12,6 @@ status: "active"
 - [[002-generic-image-discovery-mvp|DEC-002：通用网页图片发现与本地保存 M1]]：M1 Chrome 插件实现决策。
 - [[003-frontend-only-project-boundary|DEC-003：项目 012 纯 Chrome 插件前端范围]]：当前正式项目范围，覆盖 DEC-001 中有关项目 012 实现后端的旧范围理解。
 - [[004-image-quality-hardening|DEC-004：M2 通用图片候选质量加固]]：M2 图片候选质量加固范围、尺寸标记规则和关闭标准。
+- [[005-ecommerce-platform-product-direction|DEC-005：电商平台运营侧边栏产品方向]]：将项目主方向迁移为面向各大电商平台的运营侧边栏插件，保留 M1/M2 历史成果。
 
 决策记录不得引入其他项目的知识或扩大用户授权范围。
