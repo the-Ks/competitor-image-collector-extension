@@ -1,7 +1,7 @@
 ---
 type: project-brain-home
 project: "012"
-status: "frontend-only-m1-partial-validation"
+status: "frontend-only-m1-closed"
 ---
 
 # 项目 012 第二大脑

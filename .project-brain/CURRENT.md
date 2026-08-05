@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m1-closure-criteria-defined-open-frontend-only"
+status: "m1-closed-frontend-only"
 ---
 
 # 当前事实
@@ -63,23 +63,23 @@ status: "m1-closure-criteria-defined-open-frontend-only"
 - 证据来源为用户提供的对话截图和用户明确反馈；截图未归档到仓库。
 - 以上证据只覆盖本地 Fixture 的一次 M1.2 交互和 3 项下载，不推导所有网页、所有图片来源或 M1 完整验收通过。
 
-## KNOWN：M1 正式关闭标准已定义（用户确认，2026-08-05）
+## KNOWN：M1 已按正式关闭标准完成（2026-08-05）
 
-- M1 正式关闭必须同时满足：本地 Fixture 验证通过；至少一个真实电商商品页完成图片发现、筛选和选择；至少下载 3 张图片并逐项确认文件可正常打开且内容与用户选择的图片一致；已知限制已明确记录。
-- 上述标准已写入 `FROZEN.md`，是当前 M1 关闭的权威口径。
-- 本地 Fixture 验证和已知限制记录已存在。
-- 现有真实淘宝商品页记录包含图片发现和 5 项下载结果，但尚未形成真实商品页筛选/选择的独立逐项证据，也未逐项确认下载文件可打开且内容与所选图片一致。
-- 因此 M1 当前仍为开放状态，不能宣称正式关闭；本次不把非阻塞 `NOT_RUN` 项改写为通过。
+- `FROZEN.md` 中的四项 M1 正式关闭标准已由用户确认并作为权威口径保留。
+- 本地 Fixture 验证已通过。
+- 用户在一个真实电商商品页完成图片发现、筛选和选择：Popup 显示发现 86 次、去重后 42 张。
+- 用户选择并下载 3 张图片；下载目录生成 3 个 WebP 文件，3 个文件均可正常打开，且下载内容均与插件中所选图片一致；本次未报告失败。
+- 已知限制已记录：结果中仍有 15×14、16×16 的装饰性小图，Popup 显示疑似无意义图片为 0，说明极小装饰图可能漏判。
+- 四项标准均已满足，M1 于 2026-08-05 正式关闭；该结论不扩展为所有网页、所有图片来源或所有下载场景均已验证。
 
 ## KNOWN：当前仓库状态
 
-- 当前 Git 根目录为 D:/work/012。
-- 当前分支为 codex/m1-generic-image-discovery。
-- 当前 HEAD 为 4c0bceadbf13fb862b7da18a925df790bb0ecfd8。
-- 当前工作区 clean，当前开发分支已跟踪 `origin/codex/m1-generic-image-discovery`。
+- 本次 M1 关闭任务开始时 Git 根目录为 D:/work/012。
+- 本次 M1 关闭任务开始时分支为 codex/m1-generic-image-discovery，HEAD 为 298c94dedea4fbebfd55302d508d5c963d95e7fe，工作区 clean。
+- 当前开发分支已跟踪 `origin/codex/m1-generic-image-discovery`。
 - 已配置 GitHub `origin`：`https://github.com/the-Ks/competitor-image-collector-extension.git`。
-- GitHub 仓库为 private；远程默认分支为 `main`。
-- 远程 `main` 当前为 `8d4298c9df59da11be0c785e9defa20058b049ad`；远程开发分支当前为 `4c0bceadbf13fb862b7da18a925df790bb0ecfd8`；两个分支尚未合并。
+- GitHub 仓库为 private；本次任务开始时远程默认分支为 `main`。
+- 本次任务开始时远程 `main` 为 `8d4298c9df59da11be0c785e9defa20058b049ad`，远程开发分支为 `298c94dedea4fbebfd55302d508d5c963d95e7fe`；M1 关闭提交尚未创建，两个分支尚未合并。
 - M1 实现没有后端、云端上传、商品价格/库存分析或定时监控。
 - 第二大脑已初始化，并已记录 M1 实现、首次 Popup 验证、M1.1 下载验证和 M1.2 离线图标修复状态。
 
@@ -105,14 +105,12 @@ status: "m1-closure-criteria-defined-open-frontend-only"
 
 ## NOT_RUN：等待用户控制的 Chrome 人工验证
 
-- 真实电商商品页筛选和选择的逐项证据。
-- 至少 3 个真实商品页下载文件的逐项打开检查及内容一致性确认。
 - 自然发生的下载失败、部分失败和状态未确认反馈；本次没有故意制造失败。
 - Chrome 具体版本和 Windows 具体版本。
 - “允许多个文件下载”提示是否出现及用户选择。
 - Chrome “下载前询问保存位置”设置。
 - 其他网站和其他图片来源的下载成功率。
-- 下载文件内容与原始图片内容的逐项一致性。
+- 其他页面或其他图片来源的下载文件内容逐项一致性。
 - 图片发现完整率、滚动后动态创建的懒加载图片，以及每一种来源在真实页面中的准确率。
 - 登录页和验证码页兼容性、风控表现、大量图片页面性能和其他网站兼容性。
 - HTTP 上传、链接监控等后续插件功能。

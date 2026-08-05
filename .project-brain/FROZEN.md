@@ -1,7 +1,7 @@
 ---
 type: project-brain-frozen
 project: "012"
-status: "m1-closure-criteria-defined-open"
+status: "m1-closed-frontend-only"
 ---
 
 # 冻结边界
@@ -31,7 +31,7 @@ status: "m1-closure-criteria-defined-open"
    - 下载内容与用户选择的图片一致。
 4. 已知限制已被明确记录。
 
-当前 M1 仍为开放状态，写入本标准不等于 M1 已关闭。现有证据已记录本地 Fixture 验证和已知限制；真实商品页的筛选/选择证据，以及至少 3 个下载文件逐项打开并确认内容一致的证据，仍待用户完成。
+截至 2026-08-05，用户提供的真实商品页人工验证证据已满足上述四项标准，M1 已正式关闭。本结论只覆盖已记录的 M1 范围和证据，不扩展为所有网页、所有图片来源或所有下载场景均已验证。
 
 以下事项可以继续保持 `NOT_RUN` 或未完整验证，且不阻塞 M1 关闭：
 
