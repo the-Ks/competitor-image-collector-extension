@@ -10,3 +10,4 @@ status: "active"
 
 - [[initial-baseline|初始化基线]]：只记录本次初始化事实。
 - [[2026-08-04-m1-initial-user-verification|M1 初次用户人工验证]]：记录扫描与 Popup 展示链路的部分人工验证，不代表 M1 完整验收。
+- [[2026-08-04-m1.1-download-validation|M1.1 下载链路人工验证]]：记录本地 Fixture 和一个真实淘宝商品页面的下载结果。
