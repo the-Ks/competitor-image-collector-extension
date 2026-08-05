@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m1.2-partial-manual-validation-frontend-only"
+status: "m1-closure-criteria-defined-open-frontend-only"
 ---
 
 # 当前事实
@@ -63,6 +63,14 @@ status: "m1.2-partial-manual-validation-frontend-only"
 - 证据来源为用户提供的对话截图和用户明确反馈；截图未归档到仓库。
 - 以上证据只覆盖本地 Fixture 的一次 M1.2 交互和 3 项下载，不推导所有网页、所有图片来源或 M1 完整验收通过。
 
+## KNOWN：M1 正式关闭标准已定义（用户确认，2026-08-05）
+
+- M1 正式关闭必须同时满足：本地 Fixture 验证通过；至少一个真实电商商品页完成图片发现、筛选和选择；至少下载 3 张图片并逐项确认文件可正常打开且内容与用户选择的图片一致；已知限制已明确记录。
+- 上述标准已写入 `FROZEN.md`，是当前 M1 关闭的权威口径。
+- 本地 Fixture 验证和已知限制记录已存在。
+- 现有真实淘宝商品页记录包含图片发现和 5 项下载结果，但尚未形成真实商品页筛选/选择的独立逐项证据，也未逐项确认下载文件可打开且内容与所选图片一致。
+- 因此 M1 当前仍为开放状态，不能宣称正式关闭；本次不把非阻塞 `NOT_RUN` 项改写为通过。
+
 ## KNOWN：当前仓库状态
 
 - 当前 Git 根目录为 D:/work/012。
@@ -97,6 +105,8 @@ status: "m1.2-partial-manual-validation-frontend-only"
 
 ## NOT_RUN：等待用户控制的 Chrome 人工验证
 
+- 真实电商商品页筛选和选择的逐项证据。
+- 至少 3 个真实商品页下载文件的逐项打开检查及内容一致性确认。
 - 自然发生的下载失败、部分失败和状态未确认反馈；本次没有故意制造失败。
 - Chrome 具体版本和 Windows 具体版本。
 - “允许多个文件下载”提示是否出现及用户选择。
