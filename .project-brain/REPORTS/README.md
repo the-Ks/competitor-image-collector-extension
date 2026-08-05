@@ -6,7 +6,10 @@ status: "active"
 
 # 报告
 
-本目录只保存项目 `012` 的事实性报告。
+本目录只保存项目 012 的事实性报告。
 
 - [[initial-baseline|初始化基线]]：只记录本次初始化事实。
-- 当前没有其他历史报告。
+- [[2026-08-04-m1-initial-user-verification|M1 初次用户人工验证]]：记录扫描与 Popup 展示链路的部分人工验证，不代表 M1 完整验收。
+- [[2026-08-04-m1.1-download-validation|M1.1 下载链路人工验证]]：记录本地 Fixture 和一个真实淘宝商品页面的下载结果。
+- [[2026-08-05-m1.2-interaction-validation|M1.2 图标与 Popup 交互人工验证]]：记录本地 Fixture 的图标、交互和 3 项下载结果，不代表 M1 完整验收。
+- [[2026-08-05-real-product-page-validation|M1 真实商品页人工验证与关闭记录]]：记录真实商品页的发现、筛选、选择和 3 个 WebP 文件逐项验证，支持 M1 按冻结标准关闭。

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>Project 012 Generic Image Fixture</title>
+    <meta property="og:image" content="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='240' height='140'%3E%3Crect width='240' height='140' fill='%23d2763f'/%3E%3C/svg%3E">
+    <meta name="twitter:image" content="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='240' height='140'%3E%3Crect width='240' height='140' fill='%23167d8d'/%3E%3C/svg%3E">
+    <style>
+      .fixture-card {
+        width: 220px;
+        height: 120px;
+        margin: 12px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='220' height='120'%3E%3Crect width='220' height='120' fill='%2395c7c9'/%3E%3C/svg%3E");
+      }
+
+      .multi-background {
+        width: 220px;
+        height: 120px;
+        margin: 12px;
+        background-image:
+          url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='220' height='120'%3E%3Crect width='220' height='120' fill='%23f3d18b'/%3E%3C/svg%3E"),
+          url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='80' height='80'%3E%3Ccircle cx='40' cy='40' r='36' fill='%23b04738'/%3E%3C/svg%3E");
+      }
+
+      .pseudo-background {
+        width: 220px;
+        height: 80px;
+        margin: 12px;
+      }
+
+      .pseudo-background::before {
+        display: block;
+        width: 100%;
+        height: 100%;
+        content: "";
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='220' height='80'%3E%3Crect width='220' height='80' fill='%23b9a4d2'/%3E%3C/svg%3E");
+      }
+
+      .pseudo-background::after {
+        display: block;
+        width: 100%;
+        height: 30px;
+        content: "";
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='220' height='30'%3E%3Crect width='220' height='30' fill='%23d2763f'/%3E%3C/svg%3E");
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Generic image discovery fixture</h1>
+
+    <img
+      id="ordinary-image"
+      width="320"
+      height="180"
+      src="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='320' height='180'%3E%3Crect width='320' height='180' fill='%23167d8d'/%3E%3C/svg%3E"
+      srcset="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='320' height='180'%3E%3Crect width='320' height='180' fill='%23d2763f'/%3E%3C/svg%3E 1x, data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='640' height='360'%3E%3Crect width='640' height='360' fill='%2395c7c9'/%3E%3C/svg%3E 2x"
+      alt="ordinary fixture image"
+      title="ordinary image">
+
+    <picture>
+      <source srcset="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='420' height='220'%3E%3Crect width='420' height='220' fill='%23b9a4d2'/%3E%3C/svg%3E 1x">
+      <img
+        width="420"
+        height="220"
+        src="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='420' height='220'%3E%3Crect width='420' height='220' fill='%23f3d18b'/%3E%3C/svg%3E"
+        alt="picture fixture image">
+    </picture>
+
+    <img
+      data-src="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='180' height='120'%3E%3Crect width='180' height='120' fill='%23d2763f'/%3E%3C/svg%3E"
+      data-original="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='180' height='120'%3E%3Crect width='180' height='120' fill='%23d2763f'/%3E%3C/svg%3E"
+      data-lazy-src="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='180' height='120'%3E%3Crect width='180' height='120' fill='%23d2763f'/%3E%3C/svg%3E"
+      data-lazy="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='180' height='120'%3E%3Crect width='180' height='120' fill='%23d2763f'/%3E%3C/svg%3E"
+      data-lazyload="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='180' height='120'%3E%3Crect width='180' height='120' fill='%23d2763f'/%3E%3C/svg%3E"
+      data-srcset="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='180' height='120'%3E%3Crect width='180' height='120' fill='%23d2763f'/%3E%3C/svg%3E 1x"
+      data-ks-lazyload="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='180' height='120'%3E%3Crect width='180' height='120' fill='%23d2763f'/%3E%3C/svg%3E"
+      alt="lazy fixture image">
+
+    <div
+      data-image="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='160' height='100'%3E%3Crect width='160' height='100' fill='%2395c7c9'/%3E%3C/svg%3E"
+      data-zoom="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='640' height='400'%3E%3Crect width='640' height='400' fill='%2395c7c9'/%3E%3C/svg%3E">
+      data-* lazy and zoom candidates
+    </div>
+
+    <div class="fixture-card" aria-label="CSS background fixture"></div>
+    <div class="multi-background" aria-label="multiple CSS background fixture"></div>
+    <div class="pseudo-background" aria-label="pseudo element fixture"></div>
+
+    <svg width="240" height="120" aria-label="SVG image fixture">
+      <image href="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='120' height='80'%3E%3Crect width='120' height='80' fill='%23b9a4d2'/%3E%3C/svg%3E" width="120" height="80"/>
+      <image xlink:href="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='120' height='80'%3E%3Crect width='120' height='80' fill='%23f3d18b'/%3E%3C/svg%3E" width="120" height="80"/>
+    </svg>
+
+    <video
+      width="240"
+      height="120"
+      poster="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='240' height='120'%3E%3Crect width='240' height='120' fill='%23b04738'/%3E%3C/svg%3E">
+    </video>
+
+    <img
+      width="1"
+      height="1"
+      src="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='1' height='1'%3E%3Crect width='1' height='1' fill='%23000000'/%3E%3C/svg%3E"
+      alt="">
+
+    <img
+      src="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='320' height='180'%3E%3Crect width='320' height='180' fill='%23167d8d'/%3E%3C/svg%3E"
+      alt="duplicate URL fixture">
+
+    <div data-src="not a plain image value">This value must not become an image candidate.</div>
+    <img src="javascript:alert(1)" alt="unsafe protocol fixture">
+
+    <div id="shadow-host"></div>
+    <script>
+      const shadowHost = document.getElementById("shadow-host");
+      const shadowRoot = shadowHost.attachShadow({ mode: "open" });
+      shadowRoot.innerHTML = '<img width="200" height="100" src="data:image/svg+xml,%3Csvg xmlns=%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27 width=%27200%27 height=%27100%27%3E%3Crect width=%27200%27 height=%27100%27 fill=%27%23d2763f%27%2F%3E%3C%2Fsvg%3E" alt="open shadow image">';
+    </script>
+  </body>
+</html>

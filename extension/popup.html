@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>网页图片发现</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="app-header">
+        <div>
+          <p class="eyebrow">PROJECT 012 · M1</p>
+          <h1>网页图片发现</h1>
+          <p id="pageContext" class="page-context">点击扫描当前活动页面</p>
+        </div>
+        <span class="status-dot" aria-hidden="true"></span>
+      </header>
+
+      <section class="action-panel" aria-label="扫描和保存操作">
+        <button id="scanButton" class="button button-primary" type="button">扫描当前页面</button>
+        <button id="saveButton" class="button button-accent" type="button" disabled>保存选中图片</button>
+      </section>
+
+      <section class="stats" aria-live="polite">
+        <div class="stat"><span>发现</span><strong id="discoveredCount">0</strong></div>
+        <div class="stat"><span>去重后</span><strong id="uniqueCount">0</strong></div>
+        <div class="stat"><span>疑似无意义</span><strong id="suspiciousCount">0</strong></div>
+        <div class="stat"><span>已选择</span><strong id="selectedCount">0</strong></div>
+      </section>
+
+      <section class="filter-panel" aria-label="候选图片筛选">
+        <div class="filter-row">
+          <button id="selectAllButton" class="button button-small" type="button" disabled>全选</button>
+          <button id="clearAllButton" class="button button-small" type="button" disabled>取消全选</button>
+          <button id="selectUsefulButton" class="button button-small" type="button" disabled>仅选非疑似</button>
+        </div>
+        <label class="toggle-label">
+          <input id="showSuspiciousCheckbox" type="checkbox" checked>
+          <span>显示疑似无意义图片</span>
+        </label>
+      </section>
+
+      <section id="resultGrid" class="result-grid" aria-live="polite" aria-label="图片候选列表">
+        <div class="empty-state">尚未扫描。候选图片会在这里展示。</div>
+      </section>
+
+      <footer class="app-footer">
+        <p id="statusMessage" class="status-message" role="status">仅在你点击扫描后读取当前页面。</p>
+      </footer>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>
