@@ -8,7 +8,8 @@ const state = {
 
 const ui = {};
 
-document.addEventListener("DOMContentLoaded", () => {
+if (typeof document !== "undefined" && document.addEventListener) {
+  document.addEventListener("DOMContentLoaded", () => {
   ui.scanButton = document.getElementById("scanButton");
   ui.saveButton = document.getElementById("saveButton");
   ui.selectAllButton = document.getElementById("selectAllButton");
@@ -33,8 +34,78 @@ document.addEventListener("DOMContentLoaded", () => {
     renderCandidates();
   });
 
-  updateControls();
-});
+    updateControls();
+  });
+}
+
+function getEffectiveDimension(primaryValue, fallbackValue) {
+  const primary = Number(primaryValue);
+  if (Number.isFinite(primary) && primary > 0) {
+    return primary;
+  }
+  const fallback = Number(fallbackValue);
+  return Number.isFinite(fallback) && fallback > 0 ? fallback : null;
+}
+
+function classifyCandidate(candidate) {
+  const sources = Array.isArray(candidate.sources) ? candidate.sources : [];
+  const effectiveWidth = getEffectiveDimension(candidate.naturalWidth, candidate.renderedWidth);
+  const effectiveHeight = getEffectiveDimension(candidate.naturalHeight, candidate.renderedHeight);
+  const searchable = [
+    candidate.absoluteUrl,
+    candidate.alt,
+    candidate.title,
+    candidate.ariaLabel,
+    candidate.sourceType,
+    sources.map((source) => source.attributeName || "").join(" ")
+  ].filter(Boolean).join(" ");
+  const smallWidth = effectiveWidth !== null && effectiveWidth <= 48;
+  const smallHeight = effectiveHeight !== null && effectiveHeight <= 48;
+  const tinyWidth = effectiveWidth !== null && effectiveWidth <= 4;
+  const tinyHeight = effectiveHeight !== null && effectiveHeight <= 4;
+  const reasons = [];
+
+  if (tinyWidth && tinyHeight) {
+    reasons.push("疑似追踪像素");
+  }
+  if (/(?:tracking|pixel|beacon|spacer|transparent|1x1|analytics)/i.test(searchable)) {
+    reasons.push("URL或属性疑似追踪资源");
+  }
+  if (/(?:icon|logo|button|badge|avatar|close|menu)/i.test(searchable) && smallWidth && smallHeight) {
+    reasons.push("疑似图标或小型控件");
+  }
+  if (/(?:css-background|pseudo-)/.test(candidate.sourceType || "") && smallWidth && smallHeight) {
+    reasons.push("疑似装饰图");
+  }
+  if (
+    effectiveWidth !== null &&
+    effectiveHeight !== null &&
+    effectiveWidth <= 24 &&
+    effectiveHeight <= 24
+  ) {
+    reasons.push("疑似极小装饰图");
+  }
+  return Array.from(new Set(reasons));
+}
+
+function classifyReport(report) {
+  if (!report || !Array.isArray(report.candidates)) {
+    return report;
+  }
+  const candidates = report.candidates.map((candidate) => {
+    const classified = {
+      ...candidate,
+      suspiciousReasons: classifyCandidate(candidate)
+    };
+    classified.suspicious = classified.suspiciousReasons.length > 0;
+    return classified;
+  });
+  return {
+    ...report,
+    candidates,
+    suspiciousCount: candidates.filter((candidate) => candidate.suspicious).length
+  };
+}
 
 async function scanCurrentPage() {
   setStatus("正在读取当前活动页面……");
@@ -53,7 +124,8 @@ async function scanCurrentPage() {
       target: { tabId: tab.id },
       func: discoverPageImages
     });
-    const result = results && results[0] ? results[0].result : null;
+    const rawResult = results && results[0] ? results[0].result : null;
+    const result = classifyReport(rawResult);
     if (!result) {
       throw new Error("页面没有返回扫描结果。");
     }
@@ -659,44 +731,8 @@ function discoverPageImages() {
     });
   }
 
-  function classifyCandidate(candidate) {
-    const reasons = [];
-    const searchable = [
-      candidate.absoluteUrl,
-      candidate.alt,
-      candidate.title,
-      candidate.ariaLabel,
-      candidate.sourceType,
-      candidate.sources.map((source) => source.attributeName || "").join(" ")
-    ].filter(Boolean).join(" ");
-    const smallWidth = (candidate.naturalWidth || candidate.renderedWidth || 0) <= 48;
-    const smallHeight = (candidate.naturalHeight || candidate.renderedHeight || 0) <= 48;
-    const tinyWidth = (candidate.naturalWidth || candidate.renderedWidth || 0) > 0 &&
-      (candidate.naturalWidth || candidate.renderedWidth || 0) <= 4;
-    const tinyHeight = (candidate.naturalHeight || candidate.renderedHeight || 0) > 0 &&
-      (candidate.naturalHeight || candidate.renderedHeight || 0) <= 4;
-
-    if (tinyWidth && tinyHeight) {
-      reasons.push("疑似追踪像素");
-    }
-    if (/(?:tracking|pixel|beacon|spacer|transparent|1x1|analytics)/i.test(searchable)) {
-      reasons.push("URL或属性疑似追踪资源");
-    }
-    if (/(?:icon|logo|button|badge|avatar|close|menu)/i.test(searchable) && smallWidth && smallHeight) {
-      reasons.push("疑似图标或小型控件");
-    }
-    if (/(?:css-background|pseudo-)/.test(candidate.sourceType) && smallWidth && smallHeight) {
-      reasons.push("疑似装饰图");
-    }
-    return Array.from(new Set(reasons));
-  }
-
   scanRoot(document, "document");
-  const resultCandidates = Array.from(candidates.values()).map((candidate) => {
-    candidate.suspiciousReasons = classifyCandidate(candidate);
-    candidate.suspicious = candidate.suspiciousReasons.length > 0;
-    return candidate;
-  });
+  const resultCandidates = Array.from(candidates.values());
 
   return {
     pageTitle: document.title || "",
@@ -706,5 +742,14 @@ function discoverPageImages() {
     uniqueCount: resultCandidates.length,
     suspiciousCount: resultCandidates.filter((candidate) => candidate.suspicious).length,
     candidates: resultCandidates
+  };
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    classifyCandidate,
+    classifyReport,
+    discoverPageImages,
+    getEffectiveDimension
   };
 }
