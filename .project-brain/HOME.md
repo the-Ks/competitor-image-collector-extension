@@ -29,6 +29,7 @@ DEC-001 保留为历史产品概念架构记录；当前项目范围以 DEC-003 
 - [[DECISIONS/001-browser-extension-architecture|DEC-001：历史产品概念架构]]
 - [[DECISIONS/002-generic-image-discovery-mvp|DEC-002：通用网页图片发现与本地保存 M1]]
 - [[DECISIONS/003-frontend-only-project-boundary|DEC-003：纯 Chrome 插件前端范围]]
+- [[DECISIONS/004-image-quality-hardening|DEC-004：M2 通用图片候选质量加固]]
 - [[REPORTS/README|报告]]
 - [[SOURCES/README|来源]]
 - [[ARCHIVE/README|归档]]
