@@ -15,5 +15,6 @@ status: "active"
 - [[005-ecommerce-platform-product-direction|DEC-005：电商平台运营侧边栏产品方向]]：将项目主方向迁移为面向各大电商平台的运营侧边栏插件，保留 M1/M2 历史成果。
 - [[006-m3-a-ecommerce-foundation|DEC-006：M3-A 电商化基础层范围]]：冻结页面侧边浮窗基础、平台识别、适配器接口和通用兜底接入范围，尚未实现。
 - [[007-m3-a-injection-and-ui-isolation|DEC-007：M3-A 注入、界面隔离与消息边界实现]]：记录首轮普通 DOM 宿主、open Shadow DOM、适配器回退和 Service Worker 下载消息边界实现；M3-A 尚未关闭。
+- [[008-m3-b-image-workbench-taobao|DEC-008：M3-B 图片采集工作台与淘宝适配]]：记录 Popup 工作台入口、大型双栏工作台、淘宝保守分类、通用回退、筛选和两项 M3-A 缺陷修复；M3-B 尚未关闭。
 
 决策记录不得引入其他项目的知识或扩大用户授权范围。

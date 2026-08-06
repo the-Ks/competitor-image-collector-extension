@@ -1,7 +1,7 @@
 ---
 type: project-brain-home
 project: "012"
-status: "ecommerce-platform-direction-m2-open-frontend-only"
+status: "m3-b-implemented-awaiting-manual-frontend-only"
 ---
 
 # 项目 012 第二大脑

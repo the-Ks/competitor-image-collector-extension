@@ -1,7 +1,7 @@
 ---
 type: project-brain-scope
 project: "012"
-status: "ecommerce-platform-frontend"
+status: "m3-b-implemented-awaiting-manual-frontend"
 ---
 
 # 当前范围
@@ -30,7 +30,7 @@ status: "ecommerce-platform-frontend"
 - 浮窗在商品页面中可收起、展开，首个模块入口显示“图片采集”。
 - 建立平台识别模块、适配器最小接口和注册机制；未命中适配器时调用现有通用图片发现能力。
 - 保留现有去重、M2 疑似杂图标记、候选选择和本地下载基础；旧 Popup 在迁移期间继续保留。
-- M3-A 尚未实现；第一平台和平台专属选择器仍为 `UNKNOWN`。
+- M3-A 基础代码已实现，但人工验收仍为 `NOT_RUN`；M3-B 已实现图片工作台和淘宝保守适配器，真实淘宝分类准确性仍为 `UNKNOWN`/`NOT_RUN`。
 
 ## INFERRED：尚未冻结的设计理解
 

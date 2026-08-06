@@ -12,12 +12,20 @@ const {
   sanitizeFilename
 } = projectCore;
 
+const WORKBENCH_SCRIPT_FILES = Object.freeze([
+  "core.js",
+  "platform.js",
+  "adapters.js",
+  "taobao-adapter.js",
+  "sidebar.js"
+]);
+
 const state = {
   activeTab: null,
   report: null,
   candidates: [],
   selected: new Set(),
-  showSuspicious: true
+  showSuspicious: false
 };
 
 const ui = {};
@@ -55,7 +63,7 @@ if (typeof document !== "undefined" && document.addEventListener) {
 }
 
 async function scanCurrentPage() {
-  setStatus("正在读取当前活动页面……");
+  setStatus("正在打开图片工作台……");
   setBusy(true);
 
   try {
@@ -64,27 +72,13 @@ async function scanCurrentPage() {
       throw new Error("没有可扫描的当前活动页面。");
     }
     if (isRestrictedPage(tab.url)) {
-      throw new Error("当前页面不允许按需注入脚本，请改用普通 HTTP/HTTPS 网页。");
+      throw new Error("当前页面不支持打开图片工作台，请打开普通网页后重试。");
     }
 
-    const results = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: discoverPageImages
-    });
-    const rawResult = results && results[0] ? results[0].result : null;
-    const result = classifyReport(rawResult);
-    if (!result) {
-      throw new Error("页面没有返回扫描结果。");
-    }
-
+    await injectWorkbench(tab, true);
     state.activeTab = tab;
-    state.report = result;
-    state.candidates = Array.isArray(result.candidates) ? result.candidates : [];
-    state.selected.clear();
-    ui.pageContext.textContent = getTabContext(tab, result);
-    renderCounts();
-    renderCandidates();
-    setStatus("扫描完成：发现 " + result.totalOccurrences + " 次资源，去重后 " + result.uniqueCount + " 个候选。", "success");
+    ui.pageContext.textContent = getTabContext(tab, null);
+    setStatus("图片工作台已打开，正在扫描当前页面……", "success");
   } catch (error) {
     state.report = null;
     state.candidates = [];
@@ -98,7 +92,7 @@ async function scanCurrentPage() {
 }
 
 async function openSidebar() {
-  setStatus("正在打开页面侧边浮窗……");
+  setStatus("正在打开图片工作台……");
   setBusy(true);
 
   try {
@@ -107,18 +101,37 @@ async function openSidebar() {
       throw new Error("没有可注入的当前活动页面。");
     }
     if (isRestrictedPage(tab.url)) {
-      throw new Error("当前页面不支持注入侧边浮窗，请打开普通网页或继续使用 Popup。");
+      throw new Error("当前页面不支持打开图片工作台，请打开普通网页后重试。");
     }
 
-    await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      files: ["core.js", "platform.js", "adapters.js", "sidebar.js"]
-    });
-    setStatus("页面侧边浮窗已打开。", "success");
+    await injectWorkbench(tab, false);
+    state.activeTab = tab;
+    ui.pageContext.textContent = getTabContext(tab, null);
+    setStatus("图片工作台已打开。", "success");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "侧边浮窗打开失败。", "error");
+    setStatus(error instanceof Error ? error.message : "图片工作台打开失败。", "error");
   } finally {
     setBusy(false);
+  }
+}
+
+async function injectWorkbench(tab, scanAfterOpen) {
+  await chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    files: Array.from(WORKBENCH_SCRIPT_FILES)
+  });
+  if (scanAfterOpen) {
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => {
+        const instance = globalThis.Project012Sidebar &&
+          globalThis.Project012Sidebar.ensureHost(document);
+        if (!instance || typeof instance.scan !== "function") {
+          throw new Error("图片工作台未能初始化。");
+        }
+        return instance.scan();
+      }
+    });
   }
 }
 
@@ -217,25 +230,26 @@ function isRestrictedPage(url) {
 }
 
 function setBusy(isBusy) {
-  ui.scanButton.disabled = isBusy;
+  if (ui.scanButton) ui.scanButton.disabled = isBusy;
   if (ui.openSidebarButton) {
     ui.openSidebarButton.disabled = isBusy;
   }
-  ui.saveButton.disabled = isBusy || state.selected.size === 0;
-  ui.selectAllButton.disabled = isBusy || state.candidates.length === 0;
-  ui.clearAllButton.disabled = isBusy || state.candidates.length === 0;
-  ui.selectUsefulButton.disabled = isBusy || state.candidates.length === 0;
+  if (ui.saveButton) ui.saveButton.disabled = isBusy || state.selected.size === 0;
+  if (ui.selectAllButton) ui.selectAllButton.disabled = isBusy || state.candidates.length === 0;
+  if (ui.clearAllButton) ui.clearAllButton.disabled = isBusy || state.candidates.length === 0;
+  if (ui.selectUsefulButton) ui.selectUsefulButton.disabled = isBusy || state.candidates.length === 0;
 }
 
 function updateControls() {
   const hasCandidates = state.candidates.length > 0;
-  ui.saveButton.disabled = state.selected.size === 0;
-  ui.selectAllButton.disabled = !hasCandidates;
-  ui.clearAllButton.disabled = !hasCandidates;
-  ui.selectUsefulButton.disabled = !hasCandidates;
+  if (ui.saveButton) ui.saveButton.disabled = state.selected.size === 0;
+  if (ui.selectAllButton) ui.selectAllButton.disabled = !hasCandidates;
+  if (ui.clearAllButton) ui.clearAllButton.disabled = !hasCandidates;
+  if (ui.selectUsefulButton) ui.selectUsefulButton.disabled = !hasCandidates;
 }
 
 function setStatus(message, type) {
+  if (!ui.statusMessage) return;
   ui.statusMessage.textContent = message;
   ui.statusMessage.classList.toggle("is-error", type === "error");
   ui.statusMessage.classList.toggle("is-success", type === "success");
@@ -243,10 +257,10 @@ function setStatus(message, type) {
 
 function renderCounts() {
   const report = state.report;
-  ui.discoveredCount.textContent = report ? String(report.totalOccurrences) : "0";
-  ui.uniqueCount.textContent = report ? String(report.uniqueCount) : "0";
-  ui.suspiciousCount.textContent = report ? String(report.suspiciousCount) : "0";
-  ui.selectedCount.textContent = String(state.selected.size);
+  if (ui.discoveredCount) ui.discoveredCount.textContent = report ? String(report.totalOccurrences) : "0";
+  if (ui.uniqueCount) ui.uniqueCount.textContent = report ? String(report.uniqueCount) : "0";
+  if (ui.suspiciousCount) ui.suspiciousCount.textContent = report ? String(report.suspiciousCount) : "0";
+  if (ui.selectedCount) ui.selectedCount.textContent = String(state.selected.size);
 }
 
 function getVisibleCandidates() {
@@ -303,7 +317,7 @@ function createCandidateCard(candidate) {
 
   const badge = document.createElement("span");
   badge.className = "candidate-badge";
-  badge.textContent = candidate.suspicious ? "疑似无意义" : candidate.sourceType;
+  badge.textContent = candidate.suspicious ? "低质量图片" : (candidate.category || "图片");
   header.append(checkbox, badge);
 
   const thumbWrap = document.createElement("div");
@@ -345,10 +359,9 @@ function createCandidateCard(candidate) {
 
 function formatCandidateMeta(candidate) {
   const dimensions = formatDimensions(candidate);
-  const occurrence = "出现 " + candidate.occurrenceCount + " 次";
-  const sourceCount = "来源 " + candidate.sources.length + " 个";
-  const download = candidate.downloadPossible ? "可尝试下载" : "不保证可下载";
-  return [dimensions, occurrence, sourceCount, download].filter(Boolean).join(" · ");
+  const format = candidate.format || projectCore.getCandidateFormat(candidate);
+  const hostname = candidate.hostname || projectCore.getCandidateHostname(candidate);
+  return [dimensions, format, hostname].filter(Boolean).join(" · ");
 }
 
 function formatDimensions(candidate) {
@@ -406,6 +419,11 @@ if (typeof module !== "undefined" && module.exports) {
     discoverPageImages,
     getEffectiveDimension,
     getReliableExtension,
-    sanitizeFilename
+    sanitizeFilename,
+    WORKBENCH_SCRIPT_FILES,
+    getWorkbenchScriptFiles: () => Array.from(WORKBENCH_SCRIPT_FILES),
+    injectWorkbench,
+    isRestrictedPage,
+    state
   };
 }

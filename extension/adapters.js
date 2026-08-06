@@ -10,14 +10,28 @@
     ? require("./core.js")
     : globalThis.Project012Core;
   const GENERIC_FALLBACK = core.GENERIC_FALLBACK;
+  const { IMAGE_CATEGORIES } = core;
 
   function isAdapter(value) {
-    return value &&
-      typeof value.id === "string" &&
-      value.id.trim() !== "" &&
-      Array.isArray(value.platforms) &&
+    const canDiscover = typeof value?.discover === "function" || typeof value?.collect === "function";
+    const adapterId = value?.adapterId || value?.id;
+    const supportedPlatform = value?.supportedPlatform || (Array.isArray(value?.platforms) ? value.platforms[0] : null);
+    return Boolean(value) &&
+      typeof adapterId === "string" && adapterId.trim() !== "" &&
+      (Array.isArray(value.platforms) || typeof supportedPlatform === "string") &&
       typeof value.canHandle === "function" &&
-      typeof value.collect === "function";
+      canDiscover;
+  }
+
+  function adapterIdOf(adapter) {
+    return adapter.adapterId || adapter.id;
+  }
+
+  function adapterPlatformsOf(adapter) {
+    if (Array.isArray(adapter.platforms)) {
+      return adapter.platforms;
+    }
+    return adapter.supportedPlatform ? [adapter.supportedPlatform] : [];
   }
 
   function createAdapterRegistry(initialAdapters = []) {
@@ -27,16 +41,18 @@
       if (!isAdapter(adapter)) {
         throw new TypeError("Invalid platform adapter");
       }
-      if (adapters.has(adapter.id)) {
-        throw new Error("Adapter already registered: " + adapter.id);
+      const id = adapterIdOf(adapter);
+      if (adapters.has(id)) {
+        throw new Error("Adapter already registered: " + id);
       }
-      adapters.set(adapter.id, adapter);
+      adapters.set(id, adapter);
       return adapter;
     }
 
     function find(context) {
       for (const adapter of adapters.values()) {
-        if (adapter.platforms.length > 0 && !adapter.platforms.includes(context.platform?.platform)) {
+        const platforms = adapterPlatformsOf(adapter);
+        if (platforms.length > 0 && !platforms.includes(context.platform?.platform)) {
           continue;
         }
         if (adapter.canHandle(context)) {
@@ -55,17 +71,46 @@
     };
   }
 
-  function normalizeCollectionResult(value) {
-    if (value && Array.isArray(value.candidates)) {
-      return value;
-    }
-    if (value && value.report && Array.isArray(value.report.candidates)) {
-      return value.report;
-    }
-    throw new Error("Adapter returned no image candidates");
+  function normalizeCandidate(candidate, options = {}) {
+    return core.enrichCandidate(candidate, {
+      category: options.generic
+        ? IMAGE_CATEGORIES.OTHER
+        : candidate.category || IMAGE_CATEGORIES.OTHER,
+      classificationSource: options.generic
+        ? "generic-fallback"
+        : candidate.classificationSource || options.adapterId || "adapter",
+      adapterId: options.generic ? null : (candidate.adapterId || options.adapterId || null)
+    });
   }
 
-  async function collectWithFallback(context, registry, genericCollect) {
+  function normalizeCollectionResult(value, options = {}) {
+    const report = value && Array.isArray(value.candidates)
+      ? value
+      : value && value.report && Array.isArray(value.report.candidates)
+        ? value.report
+        : null;
+    if (!report) {
+      throw new Error("Adapter returned no image candidates");
+    }
+    if (!options.enrich) {
+      return report;
+    }
+    const candidates = report.candidates.map((candidate) => normalizeCandidate(candidate, options));
+    return {
+      ...report,
+      candidates,
+      warnings: Array.isArray(report.warnings) ? report.warnings : []
+    };
+  }
+
+  function invokeAdapter(adapter, context) {
+    if (typeof adapter.discover === "function") {
+      return adapter.discover(context);
+    }
+    return adapter.collect(context);
+  }
+
+  async function collectWithFallback(context, registry, genericCollect, options = {}) {
     const warnings = [];
     let adapter = null;
     try {
@@ -76,29 +121,33 @@
     }
 
     if (!adapter) {
+      const report = normalizeCollectionResult(await genericCollect(context), { generic: true, enrich: options.enrich === true });
       return {
         mode: GENERIC_FALLBACK,
         adapterId: null,
-        warnings,
-        report: normalizeCollectionResult(await genericCollect(context))
+        warnings: warnings.concat(report.warnings || []),
+        report
       };
     }
 
+    const adapterId = adapterIdOf(adapter);
     try {
+      const result = normalizeCollectionResult(await invokeAdapter(adapter, context), { adapterId, enrich: options.enrich === true });
       return {
-        mode: adapter.id,
-        adapterId: adapter.id,
-        warnings,
-        report: normalizeCollectionResult(await adapter.collect(context))
+        mode: adapterId,
+        adapterId,
+        warnings: warnings.concat(result.warnings || []),
+        report: result
       };
     } catch (error) {
-      warnings.push("适配器 " + adapter.id + " 未完成处理，已回退到通用发现模式。" +
+      warnings.push("适配器 " + adapterId + " 未完成处理，已回退到通用发现模式。" +
         (error instanceof Error && error.message ? " " + error.message : ""));
+      const report = normalizeCollectionResult(await genericCollect(context), { generic: true, enrich: options.enrich === true });
       return {
         mode: GENERIC_FALLBACK,
-        adapterId: adapter.id,
-        warnings,
-        report: normalizeCollectionResult(await genericCollect(context))
+        adapterId,
+        warnings: warnings.concat(report.warnings || []),
+        report
       };
     }
   }
@@ -107,6 +156,7 @@
     collectWithFallback,
     createAdapterRegistry,
     isAdapter,
-    normalizeCollectionResult
+    normalizeCollectionResult,
+    adapterIdOf
   };
 });

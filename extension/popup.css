@@ -80,6 +80,10 @@ h1 {
   flex-wrap: wrap;
 }
 
+.action-panel .status-message {
+  flex-basis: 100%;
+}
+
 .button {
   min-height: 34px;
   padding: 0 12px;

@@ -8,6 +8,11 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, () => {
   const GENERIC_FALLBACK = "GENERIC_FALLBACK";
   const DOWNLOAD_MESSAGE_TYPE = "PROJECT_012_DOWNLOAD_SELECTED";
+  const IMAGE_CATEGORIES = Object.freeze({
+    MAIN: "MAIN",
+    DETAIL: "DETAIL",
+    OTHER: "OTHER"
+  });
   const allowedProtocols = new Set(["http:", "https:", "data:", "blob:", "file:"]);
 
   function getEffectiveDimension(primaryValue, fallbackValue) {
@@ -65,9 +70,14 @@
       return report;
     }
     const candidates = report.candidates.map((candidate) => {
+      const reasons = Array.from(new Set([
+        ...(Array.isArray(candidate.suspiciousReasons) ? candidate.suspiciousReasons : []),
+        ...classifyCandidate(candidate)
+      ]));
       const classified = {
         ...candidate,
-        suspiciousReasons: classifyCandidate(candidate)
+        suspiciousReasons: reasons,
+        qualityStatus: reasons.length > 0 ? "LOW_QUALITY" : "STANDARD"
       };
       classified.suspicious = classified.suspiciousReasons.length > 0;
       return classified;
@@ -76,6 +86,45 @@
       ...report,
       candidates,
       suspiciousCount: candidates.filter((candidate) => candidate.suspicious).length
+    };
+  }
+
+  function getCandidateFormat(candidate) {
+    if (candidate && typeof candidate.format === "string" && candidate.format.trim()) {
+      return candidate.format.trim().toUpperCase();
+    }
+    try {
+      const url = new URL(candidate && candidate.absoluteUrl);
+      const pathname = url.pathname.toLowerCase();
+      const match = pathname.match(/\.([a-z0-9]{1,5})$/);
+      if (match && /^(avif|bmp|gif|ico|jpe?g|png|svg|tiff?|webp)$/.test(match[1])) {
+        return match[1].toUpperCase();
+      }
+      const dataMatch = url.href.match(/^data:image\/([a-z0-9.+-]+)/i);
+      return dataMatch ? dataMatch[1].toUpperCase() : "UNKNOWN";
+    } catch (error) {
+      return "UNKNOWN";
+    }
+  }
+
+  function getCandidateHostname(candidate) {
+    try {
+      return new URL(candidate && candidate.absoluteUrl).hostname.toLowerCase();
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function enrichCandidate(candidate, extras = {}) {
+    return {
+      ...candidate,
+      width: getEffectiveDimension(candidate.naturalWidth, candidate.renderedWidth),
+      height: getEffectiveDimension(candidate.naturalHeight, candidate.renderedHeight),
+      format: getCandidateFormat(candidate),
+      hostname: getCandidateHostname(candidate),
+      category: extras.category || candidate.category || IMAGE_CATEGORIES.OTHER,
+      classificationSource: extras.classificationSource || candidate.classificationSource || "generic-discovery",
+      adapterId: extras.adapterId === undefined ? (candidate.adapterId || null) : extras.adapterId
     };
   }
 
@@ -282,6 +331,8 @@
         existing.naturalHeight = Math.max(existing.naturalHeight || 0, metadata.naturalHeight || 0) || null;
         existing.renderedWidth = Math.max(existing.renderedWidth || 0, metadata.renderedWidth || 0) || null;
         existing.renderedHeight = Math.max(existing.renderedHeight || 0, metadata.renderedHeight || 0) || null;
+        existing.width = getEffectiveDimension(existing.naturalWidth, existing.renderedWidth);
+        existing.height = getEffectiveDimension(existing.naturalHeight, existing.renderedHeight);
         const sourceKey = JSON.stringify(source);
         if (!existing.sources.some((item) => JSON.stringify(item) === sourceKey)) {
           existing.sources.push(source);
@@ -302,9 +353,17 @@
         naturalHeight: metadata.naturalHeight,
         renderedWidth: metadata.renderedWidth,
         renderedHeight: metadata.renderedHeight,
+        width: getEffectiveDimension(metadata.naturalWidth, metadata.renderedWidth),
+        height: getEffectiveDimension(metadata.naturalHeight, metadata.renderedHeight),
+        format: getCandidateFormat({ absoluteUrl: url.href }),
+        hostname: url.hostname.toLowerCase(),
         occurrenceCount: 1,
         suspicious: false,
         suspiciousReasons: [],
+        qualityStatus: "STANDARD",
+        category: IMAGE_CATEGORIES.OTHER,
+        classificationSource: "generic-discovery",
+        adapterId: null,
         previewSupported: isPreviewSupported(url),
         downloadPossible: isDownloadPossible(url),
         scope,
@@ -418,6 +477,7 @@
   }
 
   return {
+    IMAGE_CATEGORIES,
     DOWNLOAD_MESSAGE_TYPE,
     GENERIC_FALLBACK,
     buildDownloadFilename,
@@ -425,6 +485,9 @@
     classifyReport,
     discoverPageImages,
     getEffectiveDimension,
+    getCandidateFormat,
+    getCandidateHostname,
+    enrichCandidate,
     getLocalDatePath,
     getReliableExtension,
     isAllowedDownloadUrl,

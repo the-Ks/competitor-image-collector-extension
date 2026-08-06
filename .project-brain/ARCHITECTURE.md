@@ -1,7 +1,7 @@
 ---
 type: project-brain-architecture
 project: "012"
-status: "m3-a-implemented-awaiting-manual"
+status: "m3-b-implemented-awaiting-manual"
 ---
 
 # 项目 012 架构方向
@@ -114,6 +114,26 @@ M3-A 首轮已采用普通 DOM 宿主节点 + `open` Shadow DOM；这降低页�
 - 长期是否继续采用 open Shadow DOM、改用其他 Shadow DOM 模式还是 iframe。
 - 现有 Popup 与侧边浮窗的完整状态共享方式；M3-A 首轮由侧边浮窗经 runtime 消息请求 Service Worker 下载。
 - M3-A 是否需要在同一里程碑内完成侧边浮窗中的完整选择/下载 UI，或先完成通用兜底展示基础。
+
+## KNOWN：M3-B 当前实现架构（2026-08-06）
+
+- Popup 的“扫描当前页面”先按用户手势注入 `core.js`、`platform.js`、`adapters.js`、`taobao-adapter.js` 和 `sidebar.js`，再调用已存在的工作台实例 `scan()`；重复注入复用唯一宿主，不创建第二个工作台。
+- `extension/core.js` 继续负责图片发现、绝对 URL 解析、去重、来源保留、尺寸回退、格式/域名派生、M2 低质量原因和下载命名；候选扩展字段包括 `width`、`height`、`format`、`hostname`、`qualityStatus`、`category`、`classificationSource` 和 `adapterId`。
+- `extension/taobao-adapter.js` 只在 `item.taobao.com` 命中，先调用通用发现，再读取明确主图/详情区域 DOM 作为分类证据；不依据尺寸、长宽比或页面位置猜测。分类冲突固定采用 `MAIN > DETAIL > OTHER`，通用来源数组仍保留。
+- `extension/adapters.js` 支持 `adapterId`/`supportedPlatform`/`discover(context)` 契约，同时兼容 M3-A 的 `id`/`platforms`/`collect(context)`；适配器未命中、拒绝或异常时回退通用发现并保留 warning。
+- `extension/sidebar.js` 将工作台结果按 `MAIN`、`DETAIL`、`OTHER` 分组，使用右侧类型、最低宽高、格式、域名和选择状态筛选；筛选采用 AND 逻辑，只影响显示，选择集合独立保留。低质量候选默认隐藏，用户可打开“包含低质量图片”。
+- 工作台保存仍发送固定 `PROJECT_012_DOWNLOAD_SELECTED` 消息给 Service Worker；页面 UI 不直接获得 Cookie、Token、Storage 或 Profile，也不发起上传请求。
+
+## INFERRED：M3-B 迁移边界
+
+- 旧 Popup 的底层选择和下载函数保留为兼容路径，但主操作已转为工作台入口；Popup 与工作台仍是两套页面内存状态，尚未形成跨入口状态同步。
+- 本地淘宝 Fixture 的明确结构可以验证适配器规则和回退语义，但不能代表真实淘宝不同页面版本的 DOM 稳定性；真实分类准确性仍需用户人工对照。
+
+## UNKNOWN / NOT_RUN：M3-B
+
+- 真实淘宝 DOM 与 `#J_ImgBooth`、`#J_UlThumb`、`#description`、`#detail` 选择器的覆盖关系和跨版本稳定性。
+- 新工作台在 Chrome、本地 Fixture、真实淘宝商品页和受限页面中的实际布局、可见性、筛选、下载和焦点表现。
+- 跨域 iframe、closed Shadow DOM、CSP、防盗链、宿主节点删除和大量图片性能。
 
 ## KNOWN：M3-A 首轮实现架构（2026-08-06）
 

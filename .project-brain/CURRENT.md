@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m3-a-implemented-awaiting-manual-m2-open-frontend-only"
+status: "m3-b-implemented-awaiting-manual-m2-m3-a-m3-b-open-frontend-only"
 ---
 
 # 当前事实
@@ -34,6 +34,16 @@ status: "m3-a-implemented-awaiting-manual-m2-open-frontend-only"
 - Manifest 仍为 Manifest V3，权限仍只有 `activeTab`、`scripting`、`downloads`；新增的后台入口仅为本地 `service-worker.js`。
 - Node 自动化测试共 `29/29` 通过，其中原 M2 测试 `18/18`，新增 M3-A 测试 `11/11`；JavaScript 语法检查、Manifest 解析、权限和敏感边界离线检查均通过。
 - M3-A 尚未关闭；Chrome、Fixture 页面、普通商品页、受限页面和真实下载的人工验证仍为 `NOT_RUN`。M2 仍开放，原有 M2 人工复验不得借本次实现自动关闭。
+
+## KNOWN：M3-B 实现状态（2026-08-06）
+
+- M3-B 代码已实现：Popup 的“扫描当前页面”会按用户手势注入或复用图片工作台并请求扫描；工作台为 Shadow DOM 隔离的大型双栏工作区，左侧按 `MAIN`、`DETAIL`、`OTHER` 分组，右侧提供确定性 AND 筛选。
+- 淘宝是本阶段唯一实现的平台适配器，至少处理 `item.taobao.com`；适配器只依据明确主图/详情 DOM 区域证据分类，无法证明的候选归入 `OTHER`。未命中、拒绝或异常时回退通用发现并保留 warning；其他平台没有新增专属适配器。
+- M2 低质量标记继续由共享核心处理；工作台默认隐藏低质量候选，用户可以打开“包含低质量图片”并继续手动选择。M1 的去重、下载命名和 Service Worker 下载消息边界未改为上传或服务端链路。
+- 已在代码层修复两项 M3-A 缺陷：首次打开工作台立即根据 URL 显示平台；受限页面错误位于 Popup 主要操作区并使用 `role="status"`/`aria-live`。
+- Manifest 仍为 Manifest V3，权限仍只有 `activeTab`、`scripting`、`downloads`；本次未读取或上传 Cookie、Token、LocalStorage、SessionStorage 或浏览器 Profile。
+- 本地 Node 自动化测试当前共 `40/40` 通过：M2 `18/18`、M3-A `11/11`、M3-B 新增 `11/11`；JavaScript 语法、Manifest JSON、权限和 `git diff --check` 检查通过。
+- M3-B 尚未关闭；新版本 Chrome、Fixture、受限页面和真实淘宝商品页人工验证全部为 `NOT_RUN`。M2 和 M3-A 仍保持开放，不能用本轮自动化结果替代人工验收。
 
 ## KNOWN：当前正式项目范围
 

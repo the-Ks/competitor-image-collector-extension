@@ -17,3 +17,4 @@ status: "active"
 - [[2026-08-05-ecommerce-platform-product-direction-migration|电商平台运营侧边栏产品方向迁移]]：记录只读核验、产品定位迁移、架构方向和仍未确定的产品事项；不代表平台适配或侧边浮窗已实现。
 - [[2026-08-06-m3-a-code-architecture-survey|M3-A 现有代码架构勘察]]：记录 M1/M2 代码入口、数据流、可复用边界、迁移风险和推荐测试范围；不代表 M3-A 已实现。
 - [[2026-08-06-m3-a-implementation-verification|M3-A 电商侧边浮窗基础架构实现与本地自动化验证]]：记录首轮代码实现、29/29 本地自动化测试和等待用户执行的 Chrome/Fixture/普通商品页人工验收；不代表 M3-A 已关闭。
+- [[2026-08-06-m3-b-image-workbench-taobao-implementation-verification|M3-B 图片采集工作台与淘宝适配实现验证]]：记录工作台、淘宝保守适配器、两项 M3-A 缺陷修复和 40/40 本地自动化验证；新版本 Chrome、Fixture 和真实淘宝商品页人工验证仍为 `NOT_RUN`。
