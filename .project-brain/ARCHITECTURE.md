@@ -1,7 +1,7 @@
 ---
 type: project-brain-architecture
 project: "012"
-status: "direction-frozen-implementation-not-started"
+status: "m3-a-frozen-not-implemented"
 ---
 
 # 项目 012 架构方向
@@ -44,3 +44,73 @@ status: "direction-frozen-implementation-not-started"
 - M1 已关闭：通用图片发现、去重、选择和本地下载已由历史代码和报告记录。
 - M2 代码已实现，本地 Node 自动化测试 `18/18` 通过；M2 Popup 人工复验、真实商品页复验和真实误判边界仍为 `NOT_RUN`。
 - 本次只记录方向，不修改插件代码、测试、Fixture、Manifest 或插件结构。
+
+## KNOWN：当前代码架构勘察（2026-08-06）
+
+### Manifest 与入口
+
+- `extension/manifest.json:2` 使用 Manifest V3。
+- `extension/manifest.json:6-10` 只有 `activeTab`、`scripting`、`downloads` 权限。
+- `extension/manifest.json:13` 的用户入口是 `extension/popup.html`；当前没有 `content_scripts`、`background` 或 service worker 配置。
+- 当前 `extension/` 中没有独立内容脚本或后台脚本；页面扫描、Popup UI 和下载逻辑都在 `extension/popup.js`。
+
+### 当前数据流
+
+1. `popup.html:12-32` 在 DOMContentLoaded 时绑定扫描、保存、全选、取消全选、仅选非疑似和显示开关。
+2. `popup.js:110-149` 通过 `chrome.tabs.query` 获取当前活动页，检查受限页面，再以 `chrome.scripting.executeScript` 注入 `discoverPageImages`。
+3. `popup.js:476-745` 在被注入函数中读取普通 DOM、图片属性、懒加载属性、CSS 背景、伪元素、SVG image、video poster、meta 图片和开放 Shadow DOM，按绝对 URL 去重并返回候选报告。
+4. `popup.js:41-108` 在 Popup 扩展上下文执行原生/渲染尺寸回退和 M2 分类，更新疑似计数。
+5. `popup.js:207-365` 使用内存中的 `state.selected` 和候选 URL 处理选择、筛选、缩略图及状态显示。
+6. `popup.js:153-205` 通过 `chrome.downloads.download` 发起逐项下载，并用 `chrome.downloads.search` 轮询最终状态；文件名由 `popup.js:393-433` 生成。
+
+当前没有跨上下文消息通信、持久化状态或服务 worker；Popup 关闭后，内存选择状态和下载轮询生命周期也随之结束。
+
+### 可复用、需解耦与旧 Popup 专属部分
+
+- 可直接复用的事实能力：URL 解析与协议检查、来源发现、绝对 URL 去重、来源数组、尺寸采集、M2 分类、候选字段和下载命名/结果语义。
+- 首先需要解耦的部分：`discoverPageImages` 内嵌在 Popup 文件中；分类函数虽已可测试，但候选状态、选择规则、渲染和下载 API 仍与 Popup 生命周期耦合。
+- 只适合旧 Popup 的部分：`popup.html` 的工具栏弹窗布局、DOM 引用、Popup 内存 state、直接调用 `chrome.downloads` 的下载轮询和 Popup 状态文案。
+- 旧 Popup 不应被一次性重写；迁移期间应保留它作为回退入口和 M1/M2 回归基线。
+
+## INFERRED：接入网页侧边浮窗的最小路径
+
+1. 将图片发现、候选分类、选择状态变换和下载请求数据抽为不依赖 Popup DOM 的核心模块；保持候选字段、URL 去重和下载语义不变。
+2. 通过用户明确点击扩展入口后按需注入一个唯一宿主节点；在宿主节点内挂载侧边浮窗和“图片采集”入口。
+3. 在页面上下文建立平台识别器，返回规范化平台标识或 `UNKNOWN`；注册表按识别结果寻找适配器，未命中时调用通用图片发现核心。
+4. 对需要扩展权限的下载和后续能力建立明确的扩展上下文消息边界；不要让页面 UI 直接获得 Cookie、Token、Storage 或浏览器 Profile。
+5. 让旧 Popup 继续调用同一套核心能力，先形成双入口，再逐步迁移界面，不一次性重写现有链路。
+
+M3-A 只冻结上述职责和接入边界，不冻结具体目录、方法名、首个平台或平台选择器。
+
+## INFERRED：界面隔离方案比较
+
+| 方案 | 适配性 | 主要风险 | M3-A 建议 |
+| --- | --- | --- | --- |
+| 普通 DOM 注入 | 实现最简单，事件和页面 DOM 直接可用 | 页面 CSS 污染、命名冲突、页面脚本删除/改写节点 | 仅作为宿主节点或降级方案 |
+| 普通 DOM 宿主 + `open` Shadow DOM | 保留页面注入能力，组件样式隔离较好，便于调试和测试 | 宿主节点仍可被页面删除；Shadow DOM 不是安全边界 | 推荐的 `INFERRED` 首选 |
+| iframe | 隔离最强 | `web_accessible_resources`、CSP、跨上下文消息、尺寸/焦点/无障碍同步复杂 | 不作为 M3-A 首步 |
+
+推荐方案不是当前已实现事实；最终隔离方式仍为 `UNKNOWN`，实现前需通过小型验证确认。
+
+## INFERRED：职责边界
+
+- 平台识别器只负责从页面可安全读取的 URL、域名和页面结构信号得出平台标识或未识别结果，不负责主图/详情图选择器。
+- 适配器只负责平台特定的商品页和图片语义识别；M3-A 不实现任何平台专属适配器。
+- 注册表负责适配器注册、优先级和未命中结果；通用兜底负责复用现有图片发现与 M2 分类，不因无适配器而删除候选。
+- 页面 UI 负责展示、筛选和用户操作；下载等扩展特权动作必须经过受控消息边界。
+
+## INFERRED：风险与验证重点
+
+- `activeTab` 是用户手势后的临时访问能力，浮窗何时注入、页面导航后是否保留和重新激活需要验证。
+- Popup 关闭后不能继续依赖 Popup 内存 state 或 `window.setTimeout` 完成页面侧 UI 的长期任务；消息桥和下载承载位置需要单独设计。
+- 页面 CSS、DOM 重写和宿主节点删除可能影响浮窗；Shadow DOM 只能降低样式冲突，不能防止页面删除宿主。
+- 跨域 iframe、closed Shadow DOM、CSP/防盗链和页面私有变量仍可能阻止通用兜底发现；不得宣称全量采集。
+- 新消息桥必须校验消息类型、来源和候选字段，不能扩大敏感权限或接受页面任意请求执行下载。
+
+## UNKNOWN：M3-A 实现前仍需确认
+
+- 第一个接入平台、平台识别信号和所有平台专属选择器。
+- 适配器接口的具体方法名、数据契约、注册优先级和生命周期。
+- 最终采用 open Shadow DOM、其他 Shadow DOM 模式还是 iframe。
+- 侧边浮窗与 Popup 的状态共享、消息协议和下载请求由哪个扩展上下文承载。
+- M3-A 是否需要在同一里程碑内完成侧边浮窗中的完整选择/下载 UI，或先完成通用兜底展示基础。

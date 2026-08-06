@@ -13,5 +13,6 @@ status: "active"
 - [[003-frontend-only-project-boundary|DEC-003：项目 012 纯 Chrome 插件前端范围]]：当前正式项目范围，覆盖 DEC-001 中有关项目 012 实现后端的旧范围理解。
 - [[004-image-quality-hardening|DEC-004：M2 通用图片候选质量加固]]：M2 图片候选质量加固范围、尺寸标记规则和关闭标准。
 - [[005-ecommerce-platform-product-direction|DEC-005：电商平台运营侧边栏产品方向]]：将项目主方向迁移为面向各大电商平台的运营侧边栏插件，保留 M1/M2 历史成果。
+- [[006-m3-a-ecommerce-foundation|DEC-006：M3-A 电商化基础层范围]]：冻结页面侧边浮窗基础、平台识别、适配器接口和通用兜底接入范围，尚未实现。
 
 决策记录不得引入其他项目的知识或扩大用户授权范围。
