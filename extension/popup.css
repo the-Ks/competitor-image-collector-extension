@@ -111,6 +111,11 @@ h1 {
   background: #d2763f;
 }
 
+.button-secondary {
+  color: #245a68;
+  background: #dceff1;
+}
+
 .button-small {
   min-height: 28px;
   padding: 0 9px;

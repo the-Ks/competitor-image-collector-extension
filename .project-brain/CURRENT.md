@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "ecommerce-platform-direction-m2-open-frontend-only"
+status: "m3-a-implemented-awaiting-manual-m2-open-frontend-only"
 ---
 
 # 当前事实
@@ -23,9 +23,17 @@ status: "ecommerce-platform-direction-m2-open-frontend-only"
 ## KNOWN：M3-A 冻结状态（2026-08-06）
 
 - 首个电商化开发里程碑已冻结为：`M3-A：页面侧边浮窗基础框架 + 平台识别 + 平台适配器接口 + 通用兜底接入`。
-- M3-A 只冻结范围、验收条件、非目标和风险，尚未实现；本次没有修改业务代码、Manifest 或测试。
+- 在冻结记录创建时，M3-A 只冻结范围、验收条件、非目标和风险；实现工作随后获得授权并已单独记录。
 - M3-A 要保留旧 Popup 可用性，并复用 M1 的发现、去重、选择、本地下载和 M2 疑似杂图标记能力。
-- 第一平台、平台选择器、适配器具体方法名和最终界面隔离方式仍为 `UNKNOWN`；页面内 Shadow DOM 方案目前只是 `INFERRED` 推荐。
+- 第一平台、平台选择器和适配器具体方法名仍为 `UNKNOWN`；M3-A 首轮已采用 `open` Shadow DOM，但长期最终界面隔离方式仍需后续验证。
+
+## KNOWN：M3-A 首轮实现状态（2026-08-06）
+
+- M3-A 首轮代码已实现：共享核心、页面平台识别、适配器注册/回退、普通 DOM 宿主 + `open` Shadow DOM 侧边浮窗，以及 Service Worker 下载消息边界。
+- 旧 Popup 仍保留，且通过 `extension/core.js` 复用图片发现、M2 分类和下载命名核心；本次没有实现任何真实平台专属图片适配器。
+- Manifest 仍为 Manifest V3，权限仍只有 `activeTab`、`scripting`、`downloads`；新增的后台入口仅为本地 `service-worker.js`。
+- Node 自动化测试共 `29/29` 通过，其中原 M2 测试 `18/18`，新增 M3-A 测试 `11/11`；JavaScript 语法检查、Manifest 解析、权限和敏感边界离线检查均通过。
+- M3-A 尚未关闭；Chrome、Fixture 页面、普通商品页、受限页面和真实下载的人工验证仍为 `NOT_RUN`。M2 仍开放，原有 M2 人工复验不得借本次实现自动关闭。
 
 ## KNOWN：当前正式项目范围
 

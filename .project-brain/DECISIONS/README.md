@@ -14,5 +14,6 @@ status: "active"
 - [[004-image-quality-hardening|DEC-004：M2 通用图片候选质量加固]]：M2 图片候选质量加固范围、尺寸标记规则和关闭标准。
 - [[005-ecommerce-platform-product-direction|DEC-005：电商平台运营侧边栏产品方向]]：将项目主方向迁移为面向各大电商平台的运营侧边栏插件，保留 M1/M2 历史成果。
 - [[006-m3-a-ecommerce-foundation|DEC-006：M3-A 电商化基础层范围]]：冻结页面侧边浮窗基础、平台识别、适配器接口和通用兜底接入范围，尚未实现。
+- [[007-m3-a-injection-and-ui-isolation|DEC-007：M3-A 注入、界面隔离与消息边界实现]]：记录首轮普通 DOM 宿主、open Shadow DOM、适配器回退和 Service Worker 下载消息边界实现；M3-A 尚未关闭。
 
 决策记录不得引入其他项目的知识或扩大用户授权范围。

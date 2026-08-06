@@ -1,7 +1,7 @@
 ---
 type: project-brain-architecture
 project: "012"
-status: "m3-a-frozen-not-implemented"
+status: "m3-a-implemented-awaiting-manual"
 ---
 
 # 项目 012 架构方向
@@ -25,7 +25,7 @@ status: "m3-a-frozen-not-implemented"
 - 平台适配器可以为平台识别、商品详情页识别、主图和详情图识别提供可替换的前端模块。
 - 当平台识别或适配器未命中时，可以回退到通用图片发现核心，并保留“疑似”分类而不永久删除候选。
 - 现有 Popup 是 M1/M2 的历史入口，未来可能迁移为网页内侧边浮窗，但迁移顺序、共享状态方式和代码拆分尚未冻结。
-- 首个电商化里程碑可以包含“页面侧边浮窗基础框架 + 平台识别 + 平台适配器接口”，但当前只能标记为 `PROPOSED`。
+- 首个电商化里程碑已冻结为 M3-A；首轮基础代码已实现，但不代表 M3-A 已通过人工验收或关闭。
 
 ## UNKNOWN：不得擅自决定的事项
 
@@ -51,10 +51,10 @@ status: "m3-a-frozen-not-implemented"
 
 - `extension/manifest.json:2` 使用 Manifest V3。
 - `extension/manifest.json:6-10` 只有 `activeTab`、`scripting`、`downloads` 权限。
-- `extension/manifest.json:13` 的用户入口是 `extension/popup.html`；当前没有 `content_scripts`、`background` 或 service worker 配置。
-- 当前 `extension/` 中没有独立内容脚本或后台脚本；页面扫描、Popup UI 和下载逻辑都在 `extension/popup.js`。
+- `extension/manifest.json:13` 的旧入口是 `extension/popup.html`；M1/M2 基线没有 `content_scripts`、`background` 或 service worker 配置。
+- M1/M2 基线中页面扫描、Popup UI 和下载逻辑都在 `extension/popup.js`；M3-A 首轮新增 `sidebar.js`、`platform.js`、`adapters.js`、`service-worker.js`，并将共享逻辑移入 `core.js`。
 
-### 当前数据流
+### M1/M2 基线数据流（勘察时）
 
 1. `popup.html:12-32` 在 DOMContentLoaded 时绑定扫描、保存、全选、取消全选、仅选非疑似和显示开关。
 2. `popup.js:110-149` 通过 `chrome.tabs.query` 获取当前活动页，检查受限页面，再以 `chrome.scripting.executeScript` 注入 `discoverPageImages`。
@@ -63,13 +63,13 @@ status: "m3-a-frozen-not-implemented"
 5. `popup.js:207-365` 使用内存中的 `state.selected` 和候选 URL 处理选择、筛选、缩略图及状态显示。
 6. `popup.js:153-205` 通过 `chrome.downloads.download` 发起逐项下载，并用 `chrome.downloads.search` 轮询最终状态；文件名由 `popup.js:393-433` 生成。
 
-当前没有跨上下文消息通信、持久化状态或服务 worker；Popup 关闭后，内存选择状态和下载轮询生命周期也随之结束。
+M1/M2 基线没有跨上下文消息通信、持久化状态或 service worker；M3-A 浮窗下载改由 Service Worker 承载，页面浮窗状态仍为当前页面内存状态，不读取持久化登录或页面存储。
 
 ### 可复用、需解耦与旧 Popup 专属部分
 
 - 可直接复用的事实能力：URL 解析与协议检查、来源发现、绝对 URL 去重、来源数组、尺寸采集、M2 分类、候选字段和下载命名/结果语义。
-- 首先需要解耦的部分：`discoverPageImages` 内嵌在 Popup 文件中；分类函数虽已可测试，但候选状态、选择规则、渲染和下载 API 仍与 Popup 生命周期耦合。
-- 只适合旧 Popup 的部分：`popup.html` 的工具栏弹窗布局、DOM 引用、Popup 内存 state、直接调用 `chrome.downloads` 的下载轮询和 Popup 状态文案。
+- M3-A 实现已解耦：`discoverPageImages`、分类和下载命名位于 `extension/core.js`；候选状态和渲染仍分别由 Popup 与侧边浮窗维护。
+- 只适合旧 Popup 的部分：`popup.html` 的工具栏弹窗布局、Popup DOM 引用、Popup 内存 state、旧 Popup 直接调用 `chrome.downloads` 的下载轮询和 Popup 状态文案。
 - 旧 Popup 不应被一次性重写；迁移期间应保留它作为回退入口和 M1/M2 回归基线。
 
 ## INFERRED：接入网页侧边浮窗的最小路径
@@ -80,9 +80,9 @@ status: "m3-a-frozen-not-implemented"
 4. 对需要扩展权限的下载和后续能力建立明确的扩展上下文消息边界；不要让页面 UI 直接获得 Cookie、Token、Storage 或浏览器 Profile。
 5. 让旧 Popup 继续调用同一套核心能力，先形成双入口，再逐步迁移界面，不一次性重写现有链路。
 
-M3-A 只冻结上述职责和接入边界，不冻结具体目录、方法名、首个平台或平台选择器。
+M3-A 冻结上述职责和接入边界；首轮实现使用具体文件和方法完成基础层，但不冻结首个平台或平台选择器。
 
-## INFERRED：界面隔离方案比较
+## INFERRED：界面隔离方案比较（勘察时）
 
 | 方案 | 适配性 | 主要风险 | M3-A 建议 |
 | --- | --- | --- | --- |
@@ -90,7 +90,7 @@ M3-A 只冻结上述职责和接入边界，不冻结具体目录、方法名、
 | 普通 DOM 宿主 + `open` Shadow DOM | 保留页面注入能力，组件样式隔离较好，便于调试和测试 | 宿主节点仍可被页面删除；Shadow DOM 不是安全边界 | 推荐的 `INFERRED` 首选 |
 | iframe | 隔离最强 | `web_accessible_resources`、CSP、跨上下文消息、尺寸/焦点/无障碍同步复杂 | 不作为 M3-A 首步 |
 
-推荐方案不是当前已实现事实；最终隔离方式仍为 `UNKNOWN`，实现前需通过小型验证确认。
+M3-A 首轮已采用普通 DOM 宿主节点 + `open` Shadow DOM；这降低页面样式污染风险并保留调试/测试能力，但不是长期不可变的安全边界，宿主被页面删除、CSP 和页面生命周期仍需人工验证。
 
 ## INFERRED：职责边界
 
@@ -111,6 +111,30 @@ M3-A 只冻结上述职责和接入边界，不冻结具体目录、方法名、
 
 - 第一个接入平台、平台识别信号和所有平台专属选择器。
 - 适配器接口的具体方法名、数据契约、注册优先级和生命周期。
-- 最终采用 open Shadow DOM、其他 Shadow DOM 模式还是 iframe。
-- 侧边浮窗与 Popup 的状态共享、消息协议和下载请求由哪个扩展上下文承载。
+- 长期是否继续采用 open Shadow DOM、改用其他 Shadow DOM 模式还是 iframe。
+- 现有 Popup 与侧边浮窗的完整状态共享方式；M3-A 首轮由侧边浮窗经 runtime 消息请求 Service Worker 下载。
 - M3-A 是否需要在同一里程碑内完成侧边浮窗中的完整选择/下载 UI，或先完成通用兜底展示基础。
+
+## KNOWN：M3-A 首轮实现架构（2026-08-06）
+
+### 入口与数据流
+
+- `extension/popup.html` 继续加载 `core.js` 和 `popup.js`；Popup 新增“打开页面侧边浮窗”按钮，用户手势触发 `chrome.scripting.executeScript` 注入本地 `core.js`、`platform.js`、`adapters.js` 和 `sidebar.js`。
+- `extension/sidebar.js` 在页面中创建稳定 ID 为 `project-012-ecommerce-sidebar-host` 的唯一宿主，宿主内使用 `open` Shadow Root；重复注入时复用已有实例并展开，不创建第二个宿主。
+- 浮窗扫描直接调用共享 `core.discoverPageImages`，再经共享 `classifyReport` 保留 M1 去重和 M2 疑似标记；未命中真实适配器时返回 `GENERIC_FALLBACK` 并显示“当前使用通用发现模式”。
+- 浮窗保存通过固定消息类型 `PROJECT_012_DOWNLOAD_SELECTED` 调用 `chrome.runtime.sendMessage`；`extension/service-worker.js` 校验页面来源、候选 URL 和相对文件名，再逐项调用 `chrome.downloads` 并返回 success/failed/unconfirmed 结果。
+
+### 模块职责
+
+- `extension/core.js`：共享图片发现、URL/候选去重、M2 分类、文件命名及下载输入校验。
+- `extension/platform.js`：对 DEC-005 记录的主流平台域名做安全 hostname 边界识别，未知或非 HTTP/HTTPS 页面返回 `UNKNOWN`；不读取登录态。
+- `extension/adapters.js`：最小适配器契约、注册表、命中和通用回退；本次没有注册真实平台专属适配器。
+- `extension/sidebar.js`：页面侧边浮窗、扫描、显示/隐藏疑似图片、选择和下载消息请求；不直接调用 `chrome.downloads`。
+- `extension/service-worker.js`：受控下载消息边界；不上传、不读取 Cookie/Token/Storage/Profile、不执行定时任务。
+- `extension/popup.js`：旧 Popup 兼容包装和回退入口，继续保留原扫描、选择、M2 标记和本地下载能力。
+
+### 当前验证状态
+
+- Node 自动化测试 `node --test tests/m2-image-quality.test.js tests/m3-a-foundation.test.js` 为 `29/29 PASS`；M2 原有 `18/18` 未减少。
+- 所有新增/修改 JavaScript 均通过 `node --check`，Manifest JSON、权限范围、敏感边界和 `git diff --check` 通过。
+- Chrome、Fixture 页面、真实普通商品页、受限页面和真实下载人工验证均为 `NOT_RUN`；M3-A 尚未关闭，M2 仍开放。
