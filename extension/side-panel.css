@@ -1,0 +1,20 @@
+:root,
+html,
+body,
+#sidePanelRoot {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #090A0C;
+}
+
+body {
+  color-scheme: dark;
+}
+
+#sidePanelRoot {
+  display: block;
+}

@@ -4,9 +4,6 @@
     module.exports = api;
   } else {
     root.Project012Sidebar = api;
-    if (root.document && root.document.documentElement) {
-      api.ensureHost(root.document);
-    }
   }
 })(typeof globalThis !== "undefined" ? globalThis : this, (root) => {
   const core = typeof module !== "undefined" && module.exports
@@ -22,8 +19,6 @@
     ? require("./taobao-adapter.js")
     : root.Project012TaobaoAdapter;
 
-  const HOST_ID = "project-012-ecommerce-sidebar-host";
-  const INSTANCE_KEY = "__project012SidebarInstance";
   const CATEGORY = core.IMAGE_CATEGORIES;
   const CATEGORY_LABELS = Object.freeze({
     [CATEGORY.MAIN]: "主图",
@@ -85,16 +80,21 @@
       },
       mode: core.GENERIC_FALLBACK,
       open: true,
+      nativeSidePanel: false,
+      activeTabId: null,
+      pageContext: "",
       platform: { platform: platformApi.UNKNOWN_PLATFORM, hostname: "" },
       report: null,
       selected: new Set(),
       showSuspicious: true,
       draggingUrl: null,
+      draggingCategory: null,
+      dragOverCategory: null,
       pointerGesture: null,
       suppressNextCardClick: false,
       previewCandidate: null,
       previewReturnFocus: null,
-      status: "点击扫描当前页面开始。",
+      status: "",
       statusType: "",
       warnings: [],
       noticeTimer: null
@@ -232,8 +232,8 @@
   }
 
   function setStatus(state, message, type = "") {
-    state.status = message;
-    state.statusType = type;
+    state.status = typeof message === "string" ? message.trim() : "";
+    state.statusType = state.status ? type : "";
   }
 
   function getPageUrl() {
@@ -258,6 +258,7 @@
 
   function createSidebar(documentRef, chromeApi = root.chrome, options = {}) {
     const state = createSidebarState();
+    state.nativeSidePanel = options.nativeSidePanel === true;
     state.showSuspicious = false;
     state.platform = getInitialPlatform();
     state.width = getDefaultWorkbenchWidth(documentRef.defaultView?.innerWidth || root.innerWidth || 1280);
@@ -275,8 +276,11 @@
       :host { all: initial; color-scheme: dark; }
       * { box-sizing: border-box; }
       .shell { position: fixed; top: 0; right: 0; display: flex; width: clamp(320px, 48vw, 900px); max-width: 100vw; height: 100vh; min-height: 320px; color: #F1F3F5; font: 13px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; pointer-events: none; }
+      .shell.native-side-panel { position: static; width: 100% !important; max-width: none; height: 100%; min-height: 100%; pointer-events: auto; }
+      .shell.native-side-panel .resize-handle, .shell.native-side-panel .handle { display: none; }
       .shell.is-collapsed { width: 54px !important; height: auto; min-height: 0; top: 45%; }
       .panel { position: relative; display: flex; min-width: 0; flex: 1; flex-direction: column; overflow: hidden; border: 1px solid #30363D; border-right: 0; border-radius: 16px 0 0 16px; background: rgba(17, 20, 25, .96); box-shadow: -18px 0 54px rgba(0, 0, 0, .52); backdrop-filter: blur(16px); pointer-events: auto; }
+      .shell.native-side-panel .panel { border: 0; border-radius: 0; box-shadow: none; }
       .shell.is-collapsed .panel, .shell.is-collapsed .resize-handle { display: none; }
       .handle { align-self: center; min-width: 54px; min-height: 48px; padding: 0 10px; border: 1px solid #30363D; border-right: 0; border-radius: 14px 0 0 14px; color: #F1F3F5; background: #111419; cursor: pointer; font: inherit; font-weight: 700; pointer-events: auto; }
       .shell:not(.is-collapsed) .handle { display: none; }
@@ -298,12 +302,15 @@
       .results { min-width: 0; overflow: auto; padding: 18px 20px 24px; background: #090A0C; }
       .results-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
       .results-heading h3, .filter-panel h3 { margin: 0; color: #eaf7f8; font-size: 15px; }
-      .group { margin-bottom: 20px; }
+      .group { position: relative; margin-bottom: 20px; }
+      .group.is-drop-target { outline: 2px dashed #D7DBE0; outline-offset: 4px; border-radius: 12px; }
       .group-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; padding: 8px 10px; border: 1px solid #30363D; border-radius: 10px; background: #111419; }
       .group-heading.is-drop-target { border-color: #D7DBE0; background: #30363D; }
       .group-heading label { display: inline-flex; align-items: center; gap: 7px; color: #F1F3F5; font-weight: 800; }
       .group-count { color: #9CA3AD; font-size: 11px; }
-      .drop-hint { margin: 0 0 8px; color: #9CA3AD; font-size: 10px; }
+      .drop-hint { display: none; margin: 0 0 8px; color: #9CA3AD; font-size: 10px; }
+      .workbench-groups.is-dragging .drop-hint { display: block; }
+      .workbench-groups.is-dragging .group-heading { border-color: rgba(215, 219, 224, .7); }
       .grid { column-width: 150px; column-count: auto; column-gap: 10px; }
       .card { position: relative; min-width: 0; margin: 0 0 10px; break-inside: avoid; overflow: hidden; border: 1px solid #30363D; border-radius: 12px; background: #191D22; cursor: pointer; transition: border-color 140ms ease, box-shadow 140ms ease, filter 140ms ease; }
       .card:hover, .card:focus-visible, .card:focus-within { border-color: #D7DBE0; filter: brightness(1.06); }
@@ -327,8 +334,6 @@
       .card-category { color: #F1F3F5; font-size: 11px; font-weight: 800; }
       .card-meta, .card-reason { margin: 0; color: #9CA3AD; font-size: 10px; line-height: 1.45; }
       .card-reason { color: #f2a65a; }
-      .card-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-      .card-actions button { min-height: 26px; padding: 0 7px; border-color: #30363D; color: #F1F3F5; background: rgba(17, 20, 25, .86); font-size: 10px; }
       .empty { padding: 38px 16px; border: 1px dashed #30363D; border-radius: 12px; color: #9CA3AD; text-align: center; }
       .filter-panel { min-width: 0; overflow: auto; padding: 18px; border-left: 1px solid #30363D; background: #111419; }
       .filter-panel h3 { margin-bottom: 14px; }
@@ -356,7 +361,7 @@
     `;
 
     const shell = documentRef.createElement("div");
-    shell.className = "shell";
+    shell.className = "shell" + (state.nativeSidePanel ? " native-side-panel" : "");
     shell.style.width = state.width + "px";
     const panel = documentRef.createElement("section");
     panel.className = "panel";
@@ -389,11 +394,16 @@
     ui.platform.className = "subtle";
     ui.mode = element("p");
     ui.mode.className = "subtle";
-    heading.append(ui.title, ui.platform, ui.mode);
+    ui.pageContext = element("p");
+    ui.pageContext.className = "subtle";
+    heading.append(ui.title, ui.platform, ui.mode, ui.pageContext);
     const headerActions = element("div");
     headerActions.className = "header-actions";
     ui.rescan = element("button", "重新扫描");
     ui.collapse = element("button", "收起");
+    if (state.nativeSidePanel) {
+      ui.collapse.hidden = true;
+    }
     headerActions.append(ui.rescan, ui.collapse);
     header.append(heading, headerActions);
 
@@ -457,6 +467,7 @@
     ui.warning = element("p");
     ui.warning.className = "warning";
     ui.groups = element("div");
+    ui.groups.className = "workbench-groups";
     results.append(resultsHeading, ui.warning, ui.groups);
 
     const filters = element("aside");
@@ -660,6 +671,17 @@
       documentRef.addEventListener?.("pointerup", end, { once: true });
     }
 
+    function clearDragState() {
+      state.draggingUrl = null;
+      state.draggingCategory = null;
+      state.dragOverCategory = null;
+      ui.groups.classList.remove("is-dragging");
+      Array.from(ui.groups.children || []).forEach((group) => {
+        group.classList.remove("is-drop-target");
+        group.children?.[0]?.classList.remove("is-drop-target");
+      });
+    }
+
     function renderCandidate(candidate) {
       const card = element("article");
       const selected = state.selected.has(candidate.absoluteUrl);
@@ -669,8 +691,7 @@
       card.setAttribute("aria-pressed", String(selected));
       card.setAttribute("aria-label", "图片候选：" + (CATEGORY_LABELS[candidate.category] || CATEGORY_LABELS.OTHER) + "，" + getPreviewMetadata(candidate));
       card.setAttribute("aria-keyshortcuts", "Enter Space");
-      const canManuallyClassify = candidate.category === CATEGORY.OTHER;
-      card.draggable = canManuallyClassify;
+      card.draggable = true;
       card.addEventListener("pointerdown", (event) => {
         if (event.button !== undefined && event.button !== 0) {
           return;
@@ -698,31 +719,31 @@
       };
       card.addEventListener("pointerup", endPointerGesture);
       card.addEventListener("pointercancel", endPointerGesture);
-      if (canManuallyClassify) {
-        card.setAttribute("aria-description", "可拖动到主图或详情图，也可使用键盘分类按钮");
-        card.addEventListener("dragstart", (event) => {
-          if (state.pointerGesture && !state.pointerGesture.dragged) {
-            event.preventDefault();
-            return;
-          }
-          if (state.pointerGesture) {
-            state.pointerGesture.dragged = true;
-          }
-          state.suppressNextCardClick = true;
-          state.draggingUrl = candidate.absoluteUrl;
-          card.classList.add("is-dragging");
-          if (event.dataTransfer) {
-            event.dataTransfer.effectAllowed = "move";
-            event.dataTransfer.setData("text/plain", candidate.absoluteUrl);
-          }
-        });
-        card.addEventListener("dragend", () => {
-          state.draggingUrl = null;
-          card.classList.remove("is-dragging");
-          state.suppressNextCardClick = true;
-          root.setTimeout?.(() => { state.suppressNextCardClick = false; }, 0);
-        });
-      }
+      card.setAttribute("aria-description", "可拖动到主图、详情图或其他未分类分组");
+      card.addEventListener("dragstart", (event) => {
+        if (state.pointerGesture && !state.pointerGesture.dragged) {
+          event.preventDefault();
+          return;
+        }
+        if (state.pointerGesture) {
+          state.pointerGesture.dragged = true;
+        }
+        state.suppressNextCardClick = true;
+        state.draggingUrl = candidate.absoluteUrl;
+        state.draggingCategory = candidate.category || CATEGORY.OTHER;
+        ui.groups.classList.add("is-dragging");
+        card.classList.add("is-dragging");
+        if (event.dataTransfer) {
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", candidate.absoluteUrl);
+        }
+      });
+      card.addEventListener("dragend", () => {
+        clearDragState();
+        card.classList.remove("is-dragging");
+        state.suppressNextCardClick = true;
+        root.setTimeout?.(() => { state.suppressNextCardClick = false; }, 0);
+      });
       const top = element("div");
       top.className = "card-head";
       const checkbox = documentRef.createElement("input");
@@ -779,24 +800,6 @@
         reason.className = "card-reason";
         info.appendChild(reason);
       }
-      if (canManuallyClassify) {
-        const actions = element("div");
-        actions.className = "card-actions";
-        actions.addEventListener("pointerdown", (event) => event.stopPropagation());
-        [CATEGORY.MAIN, CATEGORY.DETAIL].forEach((category) => {
-          const action = element("button", "移入" + CATEGORY_LABELS[category]);
-          action.type = "button";
-          action.addEventListener("click", (event) => {
-            event.stopPropagation();
-            if (moveCandidate(state, candidate.absoluteUrl, category)) {
-              updateStatus("已手动移入" + CATEGORY_LABELS[category] + "。", "success");
-              render();
-            }
-          });
-          actions.appendChild(action);
-        });
-        info.appendChild(actions);
-      }
       card.append(top, selectionIndicator, thumb, info);
       card.addEventListener("click", (event) => {
         if (state.suppressNextCardClick || state.draggingUrl || state.pointerGesture?.dragged) {
@@ -828,25 +831,42 @@
       group.className = "group";
       const headingRow = element("div");
       headingRow.className = "group-heading";
-      if (category === CATEGORY.MAIN || category === CATEGORY.DETAIL) {
-        headingRow.addEventListener("dragover", (event) => {
-          if (state.draggingUrl) {
-            event.preventDefault();
-            headingRow.classList.add("is-drop-target");
-          }
+      const markDropTarget = (event) => {
+        if (!state.draggingUrl) {
+          return;
+        }
+        event.preventDefault();
+        if (event.dataTransfer) {
+          event.dataTransfer.dropEffect = "move";
+        }
+        state.dragOverCategory = category;
+        Array.from(ui.groups.children || []).forEach((item) => {
+          item.classList.remove("is-drop-target");
+          item.children?.[0]?.classList.remove("is-drop-target");
         });
-        headingRow.addEventListener("dragleave", () => headingRow.classList.remove("is-drop-target"));
-        headingRow.addEventListener("drop", (event) => {
-          event.preventDefault();
-          const absoluteUrl = event.dataTransfer?.getData("text/plain") || state.draggingUrl;
+        group.classList.add("is-drop-target");
+        headingRow.classList.add("is-drop-target");
+      };
+      group.addEventListener("dragover", markDropTarget);
+      group.addEventListener("dragleave", (event) => {
+        if (event.target === group || event.target === headingRow) {
+          group.classList.remove("is-drop-target");
           headingRow.classList.remove("is-drop-target");
-          state.draggingUrl = null;
-          if (moveCandidate(state, absoluteUrl, category)) {
-            updateStatus("已手动移入" + CATEGORY_LABELS[category] + "。", "success");
-            render();
-          }
-        });
-      }
+        }
+      });
+      group.addEventListener("drop", (event) => {
+        event.preventDefault();
+        if (!state.draggingUrl) {
+          return;
+        }
+        const absoluteUrl = event.dataTransfer?.getData("text/plain") || state.draggingUrl;
+        const moved = moveCandidate(state, absoluteUrl, category);
+        clearDragState();
+        if (moved) {
+          updateStatus("已手动分类为" + CATEGORY_LABELS[category] + "。", "success");
+        }
+        render();
+      });
       const label = element("label");
       const checkbox = documentRef.createElement("input");
       checkbox.type = "checkbox";
@@ -859,10 +879,10 @@
       count.className = "group-count";
       headingRow.append(label, count);
       group.appendChild(headingRow);
-      if (category === CATEGORY.MAIN || category === CATEGORY.DETAIL) {
-        group.appendChild(element("p", "释放后移入" + CATEGORY_LABELS[category]));
-        group.lastChild.className = "drop-hint";
-      }
+      const dropHint = element("p", "释放后移入" + CATEGORY_LABELS[category]);
+      dropHint.className = "drop-hint";
+      dropHint.setAttribute("aria-hidden", "true");
+      group.appendChild(dropHint);
       if (candidates.length === 0) {
         const empty = element("p", "当前筛选没有结果。");
         empty.className = "empty";
@@ -896,8 +916,9 @@
           ? "当前模式：通用发现"
           : "当前模式：" + (state.platform.platform === "TMALL" ? "天猫页面适配" : "淘宝页面适配"))
         : "当前模式：等待扫描";
+      ui.pageContext.textContent = state.pageContext ? "当前页面：" + state.pageContext : "尚未连接当前页面";
       ui.warning.textContent = state.warnings.join(" ");
-      ui.notice.hidden = !state.status;
+      ui.notice.hidden = !state.status || !state.status.trim();
       ui.notice.className = "notice" + (state.statusType ? " " + state.statusType : "");
       ui.noticeText.textContent = state.status;
       ui.noticeClose.hidden = state.statusType !== "error";
@@ -924,38 +945,54 @@
       stopNoticeTimer();
       state.busy = true;
       state.warnings = [];
+      state.report = null;
+      state.candidates = [];
+      state.selected.clear();
+      state.activeTabId = null;
+      state.pageContext = "";
       updateStatus("正在扫描当前页面……");
       render();
       try {
-        const platform = getInitialPlatform();
         const context = {
           pageTitle: documentRef.title || "",
           pageUrl: getPageUrl(),
-          platform,
-          hostname: platform.hostname,
+          platform: getInitialPlatform(),
+          hostname: "",
           document: documentRef
         };
-        const collection = await adaptersApi.collectWithFallback(
-          context,
-          registry,
-          () => Promise.resolve(core.discoverPageImages()),
-          { enrich: true }
-        );
+        const collection = typeof options.scanProvider === "function"
+          ? await options.scanProvider(context)
+          : await adaptersApi.collectWithFallback(
+            context,
+            registry,
+            () => Promise.resolve(core.discoverPageImages()),
+            { enrich: true }
+          );
+        if (!collection || !collection.report || !Array.isArray(collection.report.candidates)) {
+          throw new Error("扫描结果格式无效。");
+        }
         const report = core.classifyReport(collection.report);
         const normalized = normalizeWorkbenchReport(report, collection);
+        const platform = collection.platform && collection.platform.platform
+          ? collection.platform
+          : context.platform;
         state.platform = platform;
-        state.mode = collection.mode;
-        state.warnings = collection.warnings;
+        state.mode = collection.mode || core.GENERIC_FALLBACK;
+        state.warnings = Array.isArray(collection.warnings) ? collection.warnings : [];
+        state.activeTabId = Number.isInteger(collection.tabId) ? collection.tabId : null;
+        state.pageContext = collection.pageTitle || collection.hostname || context.pageTitle || "当前活动页面";
         state.report = normalized;
         state.candidates = normalized.candidates;
         state.selected.clear();
         refreshFilterOptions();
-         updateStatus("扫描完成，已整理图片结果。", collection.warnings.length > 0 ? "warning" : "success");
+        updateStatus("扫描完成，已整理图片结果。", state.warnings.length > 0 ? "warning" : "success");
       } catch (error) {
         state.report = null;
         state.candidates = [];
         state.selected.clear();
-         updateStatus(error instanceof Error ? error.message : "扫描失败。", "error");
+        state.activeTabId = null;
+        state.pageContext = "";
+        updateStatus(error instanceof Error ? error.message : "扫描失败。", "error");
       } finally {
         state.busy = false;
         render();
@@ -1007,6 +1044,29 @@
       render();
     }
 
+    function clearResults() {
+      stopNoticeTimer();
+      state.report = null;
+      state.candidates = [];
+      state.selected.clear();
+      state.activeTabId = null;
+      state.pageContext = "";
+      state.warnings = [];
+      state.platform = getInitialPlatform();
+      state.mode = core.GENERIC_FALLBACK;
+      state.filters = {
+        category: "ALL",
+        minWidth: "",
+        minHeight: "",
+        format: "ALL",
+        hostname: "ALL",
+        selection: "ALL"
+      };
+      setStatus(state, "");
+      refreshFilterOptions();
+      render();
+    }
+
     handle.addEventListener("click", () => setOpen(!state.open));
     ui.collapse.addEventListener("click", () => setOpen(false));
     resizeHandle.addEventListener("pointerdown", startResize);
@@ -1046,6 +1106,7 @@
 
     return {
       close: () => setOpen(false),
+      clearResults,
       getState: () => state,
       mount: (hostRoot) => hostRoot.append(style, shell),
       open: () => setOpen(true),
@@ -1063,35 +1124,6 @@
     };
   }
 
-  function ensureHost(documentRef = root.document, options = {}) {
-    if (!documentRef || !documentRef.documentElement) {
-      return null;
-    }
-    const existing = documentRef.getElementById(HOST_ID);
-    if (existing && existing[INSTANCE_KEY]) {
-      existing[INSTANCE_KEY].open();
-      return existing[INSTANCE_KEY];
-    }
-
-    const host = existing || documentRef.createElement("div");
-    host.id = HOST_ID;
-    host.style.position = "fixed";
-    host.style.inset = "0";
-    host.style.zIndex = "2147483647";
-    host.style.pointerEvents = "none";
-    if (!existing) {
-      documentRef.documentElement.appendChild(host);
-    }
-    const shadowRoot = host.shadowRoot || host.attachShadow({ mode: "open" });
-    const createInstance = typeof options.createInstance === "function"
-      ? options.createInstance
-      : (documentValue) => createSidebar(documentValue, root.chrome);
-    const instance = createInstance(documentRef);
-    instance.mount(shadowRoot);
-    host[INSTANCE_KEY] = instance;
-    return instance;
-  }
-
   return {
     CATEGORY_LABELS,
     CATEGORY_ORDER,
@@ -1099,11 +1131,9 @@
     WORKBENCH_MIN_WIDTH,
     clampWorkbenchWidth,
     DRAG_MOVE_THRESHOLD,
-    HOST_ID,
     clearSelection,
     createSidebar,
     createSidebarState,
-    ensureHost,
     filterCandidates: getVisibleCandidates,
     getVisibleCandidates,
     getInitialPlatform,

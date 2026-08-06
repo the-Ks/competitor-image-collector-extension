@@ -10,6 +10,7 @@ const adapters = require("../extension/adapters.js");
 const platform = require("../extension/platform.js");
 const popup = require("../extension/popup.js");
 const sidebar = require("../extension/sidebar.js");
+const sidePanel = require("../extension/side-panel.js");
 const taobao = require("../extension/taobao-adapter.js");
 const serviceWorker = require("../extension/service-worker.js");
 
@@ -191,8 +192,8 @@ test("workbench group selection only affects current visible group", () => {
   assert.deepEqual(Array.from(state.selected), ["https://example.test/main.png"]);
 });
 
-test("Popup scan uses the workbench injection bundle and puts restricted-page errors in the action area", () => {
-  assert.deepEqual(popup.getWorkbenchScriptFiles(), ["core.js", "platform.js", "structured-adapter.js", "adapters.js", "taobao-adapter.js", "tmall-adapter.js", "sidebar.js"]);
+test("Popup 打开原生 Side Panel，Side Panel 再按需注入内容桥", () => {
+  assert.deepEqual(sidePanel.CONTENT_BRIDGE_FILES, ["core.js", "platform.js", "structured-adapter.js", "adapters.js", "taobao-adapter.js", "tmall-adapter.js", "content-bridge.js"]);
   assert.equal(popup.isRestrictedPage("chrome://extensions/"), true);
   assert.equal(popup.isRestrictedPage("https://item.taobao.com/item?id=1"), false);
   const html = fs.readFileSync(path.join(__dirname, "..", "extension", "popup.html"), "utf8");
@@ -204,23 +205,25 @@ test("Popup scan uses the workbench injection bundle and puts restricted-page er
   assert.doesNotMatch(html, /去重后|疑似无意义/);
 });
 
-test("Popup scan injection opens the existing workbench before requesting a scan", async () => {
+test("Popup 打开 Side Panel 时不执行网页覆盖层注入", async () => {
   const calls = [];
   const previousChrome = global.chrome;
   global.chrome = {
-      scripting: {
-        executeScript(options) {
-          calls.push(options);
-          return options.func
-            ? Promise.resolve([{ result: { accepted: true } }])
-            : Promise.resolve([]);
-        }
+    sidePanel: {
+      open(options) {
+        calls.push(options);
+        return Promise.resolve();
       }
+    },
+    scripting: {
+      executeScript() {
+        throw new Error("Popup 不应直接注入网页工作台");
+      }
+    }
   };
   try {
     await popup.injectWorkbench({ id: 17 }, true);
-    assert.deepEqual(calls[0].files, popup.getWorkbenchScriptFiles());
-    assert.equal(typeof calls[1].func, "function");
+    assert.deepEqual(calls, [{ tabId: 17 }]);
   } finally {
     if (previousChrome === undefined) delete global.chrome; else global.chrome = previousChrome;
   }

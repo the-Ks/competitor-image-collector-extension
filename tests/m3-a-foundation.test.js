@@ -7,6 +7,7 @@ const popup = require("../extension/popup.js");
 const platform = require("../extension/platform.js");
 const adapters = require("../extension/adapters.js");
 const sidebar = require("../extension/sidebar.js");
+const sidePanel = require("../extension/side-panel.js");
 const serviceWorker = require("../extension/service-worker.js");
 
 test("platform identification uses hostname boundaries and keeps diagnostics non-sensitive", () => {
@@ -87,49 +88,36 @@ test("sidebar state keeps selection semantics when suspicious candidates are hid
   assert.equal(state.selected.size, 0);
 });
 
-test("sidebar exposes one stable host identifier and uses open Shadow DOM in its source", () => {
-  assert.equal(sidebar.HOST_ID, "project-012-ecommerce-sidebar-host");
+test("网页覆盖层宿主已移除，原生 Side Panel 负责承载工作台", () => {
   const source = fs.readFileSync(require.resolve("../extension/sidebar.js"), "utf8");
-  assert.match(source, /attachShadow\(\{ mode: "open" \}\)/);
+  assert.doesNotMatch(source, /HOST_ID|ensureHost|project-012-ecommerce-sidebar-host/);
   assert.doesNotMatch(source, /chrome\.downloads/);
+  const html = fs.readFileSync(require.resolve("../extension/side-panel.html"), "utf8");
+  assert.match(html, /id="sidePanelRoot"/);
+  assert.match(html, /side-panel\.js/);
+  assert.deepEqual(sidePanel.CONTENT_BRIDGE_FILES, [
+    "core.js",
+    "platform.js",
+    "structured-adapter.js",
+    "adapters.js",
+    "taobao-adapter.js",
+    "tmall-adapter.js",
+    "content-bridge.js"
+  ]);
 });
 
-test("sidebar injection creates one host and reuses an existing instance", () => {
-  const hosts = new Map();
-  let createCount = 0;
-  let openCount = 0;
-  const documentRef = {
-    documentElement: {
-      appendChild(host) {
-        hosts.set(host.id, host);
+test("Service Worker 配置点击扩展图标打开原生 Side Panel", () => {
+  let behavior;
+  const chromeApi = {
+    sidePanel: {
+      setPanelBehavior(value) {
+        behavior = value;
+        return Promise.resolve();
       }
-    },
-    createElement() {
-      return {
-        attachShadow() {
-          return { append() {} };
-        },
-        style: {}
-      };
-    },
-    getElementById(id) {
-      return hosts.get(id) || null;
     }
   };
-  const createInstance = () => {
-    createCount += 1;
-    return {
-      mount() {},
-      open() { openCount += 1; }
-    };
-  };
-
-  const first = sidebar.ensureHost(documentRef, { createInstance });
-  const second = sidebar.ensureHost(documentRef, { createInstance });
-  assert.equal(first, second);
-  assert.equal(createCount, 1);
-  assert.equal(openCount, 1);
-  assert.equal(hosts.size, 1);
+  assert.equal(serviceWorker.registerSidePanelBehavior(chromeApi), true);
+  assert.deepEqual(behavior, { openPanelOnActionClick: true });
 });
 
 test("service worker validates candidates and reports final download states", async () => {

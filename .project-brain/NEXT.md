@@ -1,7 +1,7 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m3-b-1-implemented-manual-acceptance-failed-m2-m3-a-m3-b-open"
+status: "m3-b-1-native-side-panel-implemented-manual-acceptance-failed-m2-m3-a-m3-b-open"
 ---
 
 # 下一步
@@ -14,15 +14,16 @@ M3-A 基础代码已实现并通过本地自动化回归，但其本地 Fixture�
 
 M3-B 图片采集工作台和淘宝保守适配器代码已实现，本地自动化总计 `40/40` 通过，但新版本 Chrome、Fixture 和真实淘宝商品页人工验证尚未执行，M3-B 尚未关闭。
 
-M3-B.1 已实现并完成本地自动化验证 `14/14`；与原有回归合计 `54/54 PASS`。新增图片卡片整图选择、悬浮操作层、持久选中标记和 Shadow DOM 预览交互已完成自动化验证。M3-B.1 状态为 `IMPLEMENTED / MANUAL ACCEPTANCE FAILED`，尚未关闭。
+M3-B.1 已迁移到 Chrome 原生 Side Panel，并完成本地自动化验证 `17/17`；与 M2/M3-A/M3-B 原有回归合计 `57/57 PASS`。图片卡片整图选择、悬浮操作层、持久选中标记、预览、内容桥通信、通知清理和六方向拖拽已完成离线验证。M3-B.1 状态为 `IMPLEMENTED / MANUAL ACCEPTANCE FAILED`，尚未关闭。
 
 ## 下一阶段优先级
 
-1. 由用户在本地 Chrome 重新加载扩展，在本地 Fixture 验证右侧工作台自动打开、扫描状态、`MAIN`/`DETAIL`/`OTHER` 分组、低质量开关、筛选、选择、收起/展开、调宽、拖拽/键盘分类、通知和重复注入。
-2. 在用户控制的真实淘宝商品页验证首次打开即显示 `TAOBAO`，并人工对照主图、详情图、推荐图/Logo/广告等分类；不得把 Fixture 结果当作真实页面准确性证明。
-3. 在用户控制的 `detail.tmall.com` 商品页验证 `TMALL` 适配器、主图/详情图/OTHER 分类和 warning/通用回退表现；不得扩展到其他天猫子域名或其他平台。
-4. 验证 Popup 在收到工作台启动确认后自动关闭；在 `chrome://extensions/` 等受限页面确认错误仍在主要操作区无需滚动即可看到。
-5. 验证工作台筛选的 AND 逻辑、筛选后选择保留、分组全选/取消，以及单张和批量本地下载的成功/失败/未确认反馈；按 Chrome 提示处理多文件下载并记录保存位置设置。
+1. 由用户在本地 Chrome 重新加载扩展，点击工具栏图标验证 Chrome 原生 Side Panel 打开、网页真实缩小、Chrome 宽度控制和关闭恢复；在本地 Fixture 中点击“重新扫描”。
+2. 在本地 Fixture 验证 Side Panel 的扫描状态、`MAIN`/`DETAIL`/`OTHER` 分组、低质量开关、筛选、选择、预览、六方向拖拽、通知隐藏/错误关闭和重复打开。
+3. 在用户控制的真实淘宝商品页验证首次扫描显示 `TAOBAO`，并人工对照主图、详情图、推荐图/Logo/广告等分类；不得把 Fixture 结果当作真实页面准确性证明。
+4. 在用户控制的 `detail.tmall.com` 商品页验证 `TMALL` 适配器、主图/详情图/OTHER 分类和 warning/通用回退表现；不得扩展到其他天猫子域名或其他平台。
+5. 验证标签页切换或 URL 变化后旧候选清空；验证受限页面错误在 Side Panel 顶部可见且扫描 busy 状态结束。
+6. 验证筛选的 AND 逻辑、筛选后选择保留、分组全选/取消，以及单张和批量本地下载的成功/失败/未确认反馈；按 Chrome 提示处理多文件下载并记录保存位置设置。
 6. 用户完成人工验收并单独授权前，不关闭 M2、M3-A、M3-B 或 M3-B.1，不进入下一平台适配。
 
 ## 当前仍为 UNKNOWN
@@ -31,15 +32,15 @@ M3-B.1 已实现并完成本地自动化验证 `14/14`；与原有回归合计 `
 - 不同版本真实淘宝 DOM 与现有保守选择器的长期稳定性。
 - 淘宝主图/详情图在真实页面中的完整准确率、动态懒加载完整率、跨域 iframe、CSP、防盗链和大量图片性能。
 - 其他平台的首期接入顺序和专属分类规则。
-- 长期 Popup 与工作台的状态共享方式，以及最终界面隔离方案是否继续采用 open Shadow DOM。
+- 旧 Popup 资产与原生 Side Panel 的长期状态共享方式；当前 Side Panel 页面已成为工作台入口，旧 Popup 不再是工具栏默认入口。
 - 插件端 HTTP 客户端是否实现、接口契约、鉴权方式和交互方式。
 
 ## M3-B.1 人工验收状态：FAILED / NOT_RUN
 
-- 新版右侧停靠、拖动调宽、暗色半透明界面、原比例长图瀑布流、失败占位、卡片悬浮层、整图选择和预览的 Chrome 实际表现仍为 `NOT_RUN`。
+- Chrome 原生 Side Panel 的打开、网页缩小、Chrome 宽度调整、关闭恢复、暗色界面、原比例长图瀑布流、失败占位、卡片悬浮层、整图选择和预览的实际表现仍为 `NOT_RUN`。
 - 真实淘宝/天猫主图、详情图、Logo、推荐和广告分类准确性记录为 `FAILED/NOT_RUN`；不得以本地 Fixture 或 Node 测试替代真实页面证据。
-- OTHER 拖入 MAIN/DETAIL、键盘等价分类、分类/筛选/选择/下载状态保留。
-- Popup 启动确认后自动关闭、顶部通知和受限页面错误可见性。
+- MAIN/DETAIL/OTHER 六方向拖拽、卡片聚焦后的选择/预览、分类/筛选/选择/下载状态保留。
+- Side Panel 顶部通知、空闲通知隐藏、错误关闭、扫描通信失败后的 busy 结束和受限页面错误可见性。
 - 单张、批量、部分失败、全部失败和状态未确认的真实下载反馈。
 
 ## 当前仍为 NOT_RUN
@@ -56,4 +57,4 @@ M3-B.1 已实现并完成本地自动化验证 `14/14`；与原有回归合计 `
 - 不进入后端、数据库、服务端存储/分析、AI 服务、服务器部署或运维。
 - 不实现云端上传、评论下载、AI 评论分析、页面整改建议或商品监控。
 - 不实现淘宝之外的平台专属适配器，不访问真实电商页面，不操作用户浏览器，不读取敏感登录信息。
-- 不扩大 Manifest 权限，不读取或上传 Cookie、Token、LocalStorage、SessionStorage 或浏览器 Profile。
+- 不再扩大 Manifest 权限；当前权限仅为 `activeTab`、`scripting`、`downloads`、`sidePanel`，不读取或上传 Cookie、Token、LocalStorage、SessionStorage 或浏览器 Profile。

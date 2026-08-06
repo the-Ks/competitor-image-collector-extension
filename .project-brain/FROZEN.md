@@ -196,6 +196,30 @@ M3-B.1 冻结真实商品分类和工作台交互修正边界。代码与离线�
 - 不读取或上传 Cookie、Token、LocalStorage、SessionStorage、密码、浏览器 Profile 或登录信息。
 - 不新增 `storage`、`host_permissions`、`cookies`、`webRequest`、全局 `tabs` 或其他无关权限。
 
+## M3-B.1 第 3 轮实现口径：Chrome 原生 Side Panel
+
+本节记录 2026-08-06 对 M3-B.1 工作台承载方式的实现澄清。它不扩大图片分类、选择、预览、下载和安全范围；与 DEC-009 的分类原则、图片卡片交互目标和安全边界一起阅读，界面承载方式以本节为当前实现口径。
+
+### KNOWN：当前承载与通信
+
+- 当前唯一工具栏入口是 Chrome 原生 Side Panel：`manifest.json` 使用 `sidePanel` 权限和 `side_panel.default_path = "side-panel.html"`；action 不再配置 `default_popup`。
+- Service Worker 通过 `chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })` 配置工具栏点击行为；Side Panel 页面由 `side-panel.html` 承载工作台。
+- 网页覆盖式工作台、网页固定宿主、网页 Shadow DOM 注入和网页 resize/collapse 控件不再是当前入口；旧 `popup.html`/`popup.js` 文件保留为迁移期间代码资产，但不作为工具栏默认入口。
+- Side Panel 只在用户点击“重新扫描”后，使用 `scripting` 按需向当前活动页注入幂等 `content-bridge.js`，通过页面消息返回现有适配器或通用回退结果。
+- Side Panel 内保留 `MAIN`、`DETAIL`、`OTHER` 图片分组、悬浮卡片选择/预览、持久选中标记、六方向双向拖拽、M2 低质量标记和 Service Worker 本地下载消息边界。
+- 原生 Side Panel 的宽度由 Chrome 控制；扩展不再在网页中提供 resize 手柄、收起/展开按钮或整块自由拖动。
+- 标签页切换或当前标签页 URL 变化后，Side Panel 清空旧候选，避免把旧页面结果误显示为当前页面结果。
+
+### PASS：本轮离线验证口径
+
+- Node 内置测试覆盖原有 M2/M3-A/M3-B 逻辑、Side Panel 打开和内容桥注入清单、内容桥注册幂等、扫描通信成功/失败边界、网页覆盖层移除断言、六方向拖拽、选择保留、预览和通知状态。
+- 真实 Chrome Side Panel、真实 Fixture 交互和真实淘宝/天猫分类仍必须由用户控制执行，不能由 Node mock 结果替代。
+
+### UNKNOWN / NOT_RUN
+
+- 新版 Chrome 的 Side Panel 实际打开、网页缩小、面板宽度控制、关闭恢复、扫描和真实下载表现：`NOT_RUN`。
+- 真实淘宝/天猫分类、噪声过滤、动态页面兼容性、跨域 iframe、CSP、防盗链和大图片性能：`FAILED/NOT_RUN` 或 `UNKNOWN/NOT_RUN`，沿用 CURRENT/NEXT 的证据边界。
+
 ## 项目操作
 
 - 未经用户授权，不编写插件新功能、后端或测试代码。

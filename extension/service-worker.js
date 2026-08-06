@@ -6,6 +6,7 @@
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;
   } else {
+    api.registerSidePanelBehavior(root.chrome);
     api.registerMessageListener(root.chrome);
   }
 })(typeof globalThis !== "undefined" ? globalThis : this, () => {
@@ -142,6 +143,21 @@
     };
   }
 
+  function registerSidePanelBehavior(chromeApi) {
+    if (!chromeApi?.sidePanel || typeof chromeApi.sidePanel.setPanelBehavior !== "function") {
+      return false;
+    }
+    try {
+      const result = chromeApi.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+      if (result && typeof result.catch === "function") {
+        result.catch(() => {});
+      }
+      return true;
+    } catch (_error) {
+      return false;
+    }
+  }
+
   function registerMessageListener(chromeApi) {
     if (!chromeApi || !chromeApi.runtime || !chromeApi.runtime.onMessage) {
       return false;
@@ -166,6 +182,7 @@
     downloadSelected,
     invokeChromeMethod,
     isValidDownloadCandidate,
+    registerSidePanelBehavior,
     registerMessageListener,
     waitForDownload
   };

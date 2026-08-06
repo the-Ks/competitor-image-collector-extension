@@ -10,6 +10,8 @@ const adapters = require("../extension/adapters.js");
 const platform = require("../extension/platform.js");
 const popup = require("../extension/popup.js");
 const sidebar = require("../extension/sidebar.js");
+const sidePanel = require("../extension/side-panel.js");
+const contentBridge = require("../extension/content-bridge.js");
 const taobao = require("../extension/taobao-adapter.js");
 const tmall = require("../extension/tmall-adapter.js");
 
@@ -448,12 +450,133 @@ test("预览按钮不改变选择，失败可见，Esc 和关闭后恢复焦点"
   if (previousLocation === undefined) delete global.location; else global.location = previousLocation;
 });
 
-test("工作台保留 Shadow DOM、右侧停靠、原比例图片和单一顶部通知实现", () => {
+test("三组图片支持六方向双向拖拽，同组和无效投放不重复或改动候选", () => {
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  instance.mount(rootElement);
+  const items = [
+    candidate({ absoluteUrl: "https://cdn.example.test/main.webp", category: "MAIN", naturalWidth: 800, naturalHeight: 800, renderedWidth: 800, renderedHeight: 800, format: "webp", hostname: "cdn.example.test" }),
+    candidate({ absoluteUrl: "https://cdn.example.test/detail.webp", category: "DETAIL", naturalWidth: 801, naturalHeight: 801, renderedWidth: 801, renderedHeight: 801, format: "webp", hostname: "cdn.example.test" }),
+    candidate({ absoluteUrl: "https://cdn.example.test/other.webp", category: "OTHER", naturalWidth: 802, naturalHeight: 802, renderedWidth: 802, renderedHeight: 802, format: "webp", hostname: "cdn.example.test" })
+  ];
+  instance.state.candidates = items;
+  instance.state.report = { candidates: items };
+  instance.state.selected.add(items[0].absoluteUrl);
+  instance.render();
+  const original = { ...items[0] };
+  const paths = [
+    ["MAIN", "DETAIL"],
+    ["DETAIL", "MAIN"],
+    ["MAIN", "OTHER"],
+    ["OTHER", "MAIN"],
+    ["DETAIL", "OTHER"],
+    ["OTHER", "DETAIL"]
+  ];
+  const drag = (absoluteUrl, targetCategory) => {
+    const card = findAllByClass(rootElement, "card").find((item) => item.getAttribute("aria-label")?.includes(absoluteUrl === items[0].absoluteUrl ? "800×800" : absoluteUrl === items[1].absoluteUrl ? "801×801" : "802×802"));
+    assert.ok(card, "应找到要拖拽的图片卡片");
+    const dataTransfer = {
+      effectAllowed: "",
+      dropEffect: "",
+      data: absoluteUrl,
+      setData(_type, value) { this.data = value; },
+      getData() { return this.data; }
+    };
+    card.dispatch("dragstart", { dataTransfer });
+    const groups = findAllByClass(rootElement, "group");
+    const target = groups[sidebar.CATEGORY_ORDER.indexOf(targetCategory)];
+    assert.ok(target, "应找到拖拽目标分组");
+    target.dispatch("dragover", { dataTransfer });
+    target.dispatch("drop", { dataTransfer });
+  };
+
+  for (const [source, target] of paths) {
+    const item = items.find((candidateItem) => candidateItem.category === source);
+    assert.ok(item, "应找到每条拖拽方向的来源候选");
+    drag(item.absoluteUrl, target);
+    assert.equal(item.category, target);
+    assert.equal(item.classificationSource, "MANUAL");
+  }
+
+  const countAfterDirections = items.length;
+  drag(items[2].absoluteUrl, "DETAIL");
+  assert.equal(items.length, countAfterDirections);
+  assert.equal(items[2].category, "DETAIL");
+  instance.state.draggingUrl = items[2].absoluteUrl;
+  const beforeInvalid = items[2].category;
+  const invalidTarget = findAllByClass(rootElement, "group")[sidebar.CATEGORY_ORDER.indexOf("MAIN")];
+  invalidTarget.dispatch("drop", { dataTransfer: { getData: () => "https://cdn.example.test/missing.webp" } });
+  assert.equal(items[2].category, beforeInvalid);
+  assert.equal(instance.state.selected.has(items[0].absoluteUrl), true);
+  assert.equal(items[0].absoluteUrl, original.absoluteUrl);
+  assert.equal(items[0].format, original.format);
+  assert.equal(items[0].hostname, original.hostname);
+  assert.equal(items[0].naturalWidth, original.naturalWidth);
+  assert.equal(items.every((item) => item.classificationSource === "MANUAL"), true);
+});
+
+test("Side Panel 扫描通信失败后 busy 状态结束，空通知完全隐藏，URL 变化清空旧结果", async () => {
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => { throw new Error("页面通信失败"); }
+  });
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  instance.mount(rootElement);
+  await instance.scan();
+  assert.equal(instance.state.busy, false);
+  assert.equal(instance.state.status, "页面通信失败");
+  assert.equal(findByClass(rootElement, "notice").hidden, false);
+  sidebar.setStatus(instance.state, "");
+  instance.render();
+  assert.equal(findByClass(rootElement, "notice").hidden, true);
+
+  const successDocument = new UiDocument();
+  const successInstance = sidebar.createSidebar(successDocument, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => ({
+      mode: "generic-fallback",
+      warnings: [],
+      report: { candidates: [candidate()] },
+      pageTitle: "成功测试页"
+    })
+  });
+  const successRoot = new UiElement("side-panel-root", successDocument);
+  successInstance.mount(successRoot);
+  await successInstance.scan();
+  assert.equal(findByClass(successRoot, "notice").hidden, false);
+  await new Promise((resolve) => setTimeout(resolve, 1900));
+  assert.equal(successInstance.state.status, "");
+  assert.equal(findByClass(successRoot, "notice").hidden, true);
+
+  instance.state.activeTabId = 12;
+  instance.state.candidates = [candidate()];
+  instance.clearResults();
+  assert.equal(instance.state.candidates.length, 0);
+  instance.state.activeTabId = 12;
+  instance.state.candidates = [candidate()];
+  let clearCount = 0;
+  const previousInstance = sidePanel.state.instance;
+  sidePanel.state.instance = { state: instance.state, clearResults: () => { clearCount += 1; } };
+  const listeners = {};
+  sidePanel.registerTabListeners({
+    tabs: {
+      onActivated: { addListener(listener) { listeners.activated = listener; } },
+      onUpdated: { addListener(listener) { listeners.updated = listener; } }
+    }
+  });
+  listeners.updated(12, { url: "https://example.test/new-page" });
+  assert.equal(clearCount, 1);
+  sidePanel.state.instance = previousInstance;
+});
+
+test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实现", () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
-  assert.match(source, /right: 0/);
-  assert.match(source, /resize-handle/);
+  assert.match(source, /native-side-panel/);
+  assert.match(source, /position: static/);
+  assert.match(source, /\.shell\.native-side-panel \.resize-handle, \.shell\.native-side-panel \.handle \{ display: none; \}/);
   assert.match(source, /dragover/);
-  assert.match(source, /ArrowLeft/);
   assert.match(source, /notice/);
   assert.match(source, /aria-atomic/);
   assert.match(source, /prefers-reduced-motion/);
@@ -471,6 +594,7 @@ test("工作台保留 Shadow DOM、右侧停靠、原比例图片和单一顶部
   assert.match(source, /#090A0C/);
   assert.match(source, /category: candidate\.category/);
   assert.match(source, /height: auto; max-height: none; object-fit: contain/);
+  assert.doesNotMatch(source, /移入主图|移入详情图|card-actions/);
   assert.doesNotMatch(source, /\.footer\s*\{/);
   assert.doesNotMatch(source, /object-fit:\s*cover/);
 });
@@ -481,12 +605,9 @@ test("Popup收到工作台启动确认后关闭，启动失败不关闭", async 
   let closeCount = 0;
   global.window = { close: () => { closeCount += 1; } };
   global.chrome = {
-    scripting: {
-      executeScript(options) {
-        if (options.func) {
-          return Promise.resolve([{ result: { accepted: true } }]);
-        }
-        return Promise.resolve([]);
+    sidePanel: {
+      open() {
+        return Promise.resolve();
       }
     }
   };
@@ -494,16 +615,13 @@ test("Popup收到工作台启动确认后关闭，启动失败不关闭", async 
   assert.equal(closeCount, 1);
 
   global.chrome = {
-    scripting: {
-      executeScript(options) {
-        if (options.func) {
-          return Promise.reject(new Error("页面不允许注入"));
-        }
-        return Promise.resolve([]);
+    sidePanel: {
+      open() {
+        return Promise.reject(new Error("Side Panel 打开失败"));
       }
     }
   };
-  await assert.rejects(() => popup.injectWorkbench({ id: 12 }, true), /页面不允许注入/);
+  await assert.rejects(() => popup.injectWorkbench({ id: 12 }, true), /Side Panel 打开失败/);
   assert.equal(closeCount, 1);
   if (previousChrome === undefined) delete global.chrome; else global.chrome = previousChrome;
   if (previousWindow === undefined) delete global.window; else global.window = previousWindow;
@@ -511,7 +629,62 @@ test("Popup收到工作台启动确认后关闭，启动失败不关闭", async 
 
 test("新适配器和工作台脚本不扩展 Manifest 权限、不加载远程代码", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "extension", "manifest.json"), "utf8"));
-  assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "downloads"]);
-  const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
+  assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "downloads", "sidePanel"]);
+  assert.equal(manifest.side_panel.default_path, "side-panel.html");
+  assert.equal(Object.prototype.hasOwnProperty.call(manifest, "host_permissions"), false);
+  const source = [
+    "extension/sidebar.js",
+    "extension/side-panel.js",
+    "extension/content-bridge.js",
+    "extension/side-panel.html"
+  ].map((file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8")).join("\n");
   assert.doesNotMatch(source, /https?:\/\/[^"']+\.js/);
+  assert.doesNotMatch(source, /cookies|localStorage|sessionStorage|user-data-dir/i);
+});
+
+test("内容桥注册幂等且 Side Panel 扫描通信返回完整集合", async () => {
+  const key = contentBridge.BRIDGE_KEY;
+  const previous = global[key];
+  delete global[key];
+  const listeners = [];
+  const bridgeChrome = { runtime: { onMessage: { addListener(listener) { listeners.push(listener); } } } };
+  try {
+    assert.equal(contentBridge.register(bridgeChrome), true);
+    assert.equal(contentBridge.register(bridgeChrome), true);
+    assert.equal(listeners.length, 1);
+  } finally {
+    if (previous === undefined) delete global[key]; else global[key] = previous;
+  }
+
+  const calls = [];
+  const chromeApi = {
+    runtime: { lastError: null },
+    tabs: {
+      async query() {
+        return [{ id: 7, title: "本地测试页", url: "file:///C:/fixture.html" }];
+      },
+      sendMessage(tabId, message, callback) {
+        calls.push({ tabId, message });
+        callback({
+          ok: true,
+          collection: {
+            mode: "generic-fallback",
+            warnings: [],
+            report: { candidates: [{ absoluteUrl: "data:image/svg+xml,%3Csvg/%3E" }] },
+            pageTitle: "本地测试页"
+          }
+        });
+      }
+    },
+    scripting: {
+      async executeScript(options) {
+        calls.push(options);
+      }
+    }
+  };
+  const result = await sidePanel.scanActiveTab(chromeApi);
+  assert.equal(result.tabId, 7);
+  assert.equal(result.report.candidates.length, 1);
+  assert.deepEqual(calls[0].files, sidePanel.CONTENT_BRIDGE_FILES);
+  assert.deepEqual(calls[1], { tabId: 7, message: { type: sidePanel.SCAN_MESSAGE_TYPE } });
 });

@@ -12,16 +12,6 @@ const {
   sanitizeFilename
 } = projectCore;
 
-const WORKBENCH_SCRIPT_FILES = Object.freeze([
-  "core.js",
-  "platform.js",
-  "structured-adapter.js",
-  "adapters.js",
-  "taobao-adapter.js",
-  "tmall-adapter.js",
-  "sidebar.js"
-]);
-
 const state = {
   activeTab: null,
   report: null,
@@ -65,7 +55,7 @@ if (typeof document !== "undefined" && document.addEventListener) {
 }
 
 async function scanCurrentPage() {
-  setStatus("正在打开图片工作台……");
+  setStatus("正在打开 Chrome Side Panel……");
   setBusy(true);
 
   try {
@@ -80,7 +70,7 @@ async function scanCurrentPage() {
     await injectWorkbench(tab, true);
     state.activeTab = tab;
     ui.pageContext.textContent = getTabContext(tab, null);
-    setStatus("图片工作台已打开，正在扫描当前页面……", "success");
+    setStatus("Chrome Side Panel 已打开，请在面板中点击重新扫描。", "success");
   } catch (error) {
     state.report = null;
     state.candidates = [];
@@ -94,7 +84,7 @@ async function scanCurrentPage() {
 }
 
 async function openSidebar() {
-  setStatus("正在打开图片工作台……");
+  setStatus("正在打开 Chrome Side Panel……");
   setBusy(true);
 
   try {
@@ -117,34 +107,27 @@ async function openSidebar() {
   }
 }
 
+async function openSidePanelForTab(tabId) {
+  if (!chrome.sidePanel || typeof chrome.sidePanel.open !== "function") {
+    throw new Error("当前 Chrome 不支持原生 Side Panel。");
+  }
+  const result = chrome.sidePanel.open({ tabId });
+  if (result && typeof result.then === "function") {
+    await result;
+  }
+}
+
 async function injectWorkbench(tab, scanAfterOpen) {
-  await chrome.scripting.executeScript({
-    target: { tabId: tab.id },
-    files: Array.from(WORKBENCH_SCRIPT_FILES)
-  });
+  await openSidePanelForTab(tab.id);
   if (scanAfterOpen) {
-    const result = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: () => {
-        const instance = globalThis.Project012Sidebar &&
-          globalThis.Project012Sidebar.ensureHost(document);
-        if (!instance || typeof instance.requestScan !== "function") {
-          throw new Error("图片工作台未能初始化。");
-        }
-        return instance.requestScan();
-      }
-    });
-    const acknowledgement = Array.isArray(result) ? result[0]?.result : result?.result || result;
-    if (!acknowledgement || acknowledgement.accepted !== true) {
-      throw new Error("图片工作台未确认已接收扫描任务。");
-    }
+    const acknowledgement = { accepted: true, nativeSidePanel: true };
     clearPopupState();
     if (globalThis.window && typeof globalThis.window.close === "function") {
       globalThis.window.close();
     }
     return acknowledgement;
   }
-  return { accepted: true };
+  return { accepted: true, nativeSidePanel: true };
 }
 
 function clearPopupState() {
@@ -443,10 +426,9 @@ if (typeof module !== "undefined" && module.exports) {
     getEffectiveDimension,
     getReliableExtension,
     sanitizeFilename,
-    WORKBENCH_SCRIPT_FILES,
-    getWorkbenchScriptFiles: () => Array.from(WORKBENCH_SCRIPT_FILES),
     injectWorkbench,
     isRestrictedPage,
+    openSidePanelForTab,
     state
   };
 }
