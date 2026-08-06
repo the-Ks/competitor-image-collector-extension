@@ -90,6 +90,173 @@ function candidate(overrides = {}) {
   };
 }
 
+class UiElement {
+  constructor(tagName, ownerDocument) {
+    this.tagName = tagName.toUpperCase();
+    this.ownerDocument = ownerDocument;
+    this.children = [];
+    this.parentNode = null;
+    this.className = "";
+    this.hidden = false;
+    this.textContent = "";
+    this.style = {};
+    this.attributes = new Map();
+    this.listeners = new Map();
+    this.value = "";
+    this.checked = false;
+    this.indeterminate = false;
+    this.tabIndex = -1;
+    this.draggable = false;
+    this.type = "";
+    this.src = "";
+    this.focused = false;
+  }
+
+  append(...items) {
+    items.forEach((item) => {
+      if (item) {
+        item.parentNode = this;
+        this.children.push(item);
+      }
+    });
+  }
+
+  appendChild(item) {
+    this.append(item);
+    return item;
+  }
+
+  replaceChildren(...items) {
+    this.children = [];
+    this.append(...items);
+  }
+
+  get lastChild() {
+    return this.children[this.children.length - 1] || null;
+  }
+
+  setAttribute(name, value) {
+    this.attributes.set(name, String(value));
+  }
+
+  getAttribute(name) {
+    return this.attributes.get(name) ?? null;
+  }
+
+  removeAttribute(name) {
+    this.attributes.delete(name);
+    if (name === "src") this.src = "";
+  }
+
+  addEventListener(type, listener) {
+    const handlers = this.listeners.get(type) || [];
+    handlers.push(listener);
+    this.listeners.set(type, handlers);
+  }
+
+  dispatch(type, init = {}) {
+    const event = { ...init, type, target: init.target || this, currentTarget: this, defaultPrevented: false, propagationStopped: false };
+    event.preventDefault = () => { event.defaultPrevented = true; };
+    event.stopPropagation = () => { event.propagationStopped = true; };
+    let node = this;
+    while (node) {
+      event.currentTarget = node;
+      for (const listener of node.listeners.get(type) || []) {
+        listener(event);
+      }
+      if (event.propagationStopped) break;
+      node = node.parentNode;
+    }
+    return event;
+  }
+
+  focus() {
+    if (this.ownerDocument) this.ownerDocument.activeElement = this;
+    this.focused = true;
+  }
+
+  closest(selector) {
+    let node = this;
+    while (node) {
+      if (selector === ".thumb" && node.className.split(" ").includes("thumb")) return node;
+      if (selector.includes("button") && node.tagName === "BUTTON") return node;
+      if (selector.includes("input") && node.tagName === "INPUT") return node;
+      if (selector.includes("select") && node.tagName === "SELECT") return node;
+      if (selector.includes("a") && node.tagName === "A") return node;
+      node = node.parentNode;
+    }
+    return null;
+  }
+
+  querySelectorAll(selector) {
+    if (selector === "option") return this.children.filter((item) => item.tagName === "OPTION");
+    const found = [];
+    const visit = (node) => {
+      node.children.forEach((child) => {
+        if (selector.startsWith("." ) && child.className.split(" ").includes(selector.slice(1))) found.push(child);
+        visit(child);
+      });
+    };
+    visit(this);
+    return found;
+  }
+
+  get classList() {
+    return {
+      add: (...names) => { this.className = Array.from(new Set((this.className + " " + names.join(" ")).trim().split(/\s+/))).join(" "); },
+      remove: (...names) => { this.className = this.className.split(/\s+/).filter((name) => name && !names.includes(name)).join(" "); },
+      toggle: (name, force) => {
+        const has = this.className.split(/\s+/).includes(name);
+        const next = force === undefined ? !has : Boolean(force);
+        if (next && !has) this.className = (this.className + " " + name).trim();
+        if (!next && has) this.className = this.className.split(/\s+/).filter((item) => item !== name).join(" ");
+        return next;
+      }
+    };
+  }
+}
+
+class UiDocument {
+  constructor() {
+    this.title = "Workbench fixture";
+    this.baseURI = "https://example.test/product";
+    this.defaultView = { innerWidth: 1280 };
+    this.body = new UiElement("body", this);
+    this.documentElement = new UiElement("html", this);
+    this.listeners = new Map();
+    this.activeElement = null;
+  }
+
+  createElement(tagName) {
+    return new UiElement(tagName, this);
+  }
+
+  addEventListener(type, listener) {
+    const handlers = this.listeners.get(type) || [];
+    handlers.push(listener);
+    this.listeners.set(type, handlers);
+  }
+
+  dispatch(type, init = {}) {
+    for (const listener of this.listeners.get(type) || []) listener({ ...init, type, preventDefault() {}, stopPropagation() {} });
+  }
+}
+
+function findByClass(node, className) {
+  if (node.className?.split(" ").includes(className)) return node;
+  for (const child of node.children || []) {
+    const found = findByClass(child, className);
+    if (found) return found;
+  }
+  return null;
+}
+
+function findAllByClass(node, className, result = []) {
+  if (node.className?.split(" ").includes(className)) result.push(node);
+  for (const child of node.children || []) findAllByClass(child, className, result);
+  return result;
+}
+
 test("天猫适配器只处理 detail.tmall.com，仿冒和其他子域名被拒绝", () => {
   const tmallContext = {
     hostname: "detail.tmall.com",
@@ -198,6 +365,89 @@ test("右侧停靠宽度有默认值、最小值、最大值和键盘调整基�
   assert.equal(sidebar.getDefaultWorkbenchWidth(500) >= 492, true);
 });
 
+test("卡片选择使用整图点击并保留拖拽移动阈值", () => {
+  assert.equal(sidebar.hasExceededDragThreshold({ x: 0, y: 0 }, { x: 5, y: 0 }), false);
+  assert.equal(sidebar.hasExceededDragThreshold({ x: 0, y: 0 }, { x: 6, y: 0 }), true);
+  assert.equal(sidebar.DRAG_MOVE_THRESHOLD, 6);
+
+  const previousLocation = global.location;
+  global.location = { href: "https://example.test/product" };
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {});
+  const shadowRoot = new UiElement("shadow-root", documentRef);
+  instance.mount(shadowRoot);
+  const item = candidate({ previewSupported: true });
+  instance.state.candidates = [item];
+  instance.state.report = { candidates: [item] };
+  instance.render();
+
+  let card = findByClass(shadowRoot, "card");
+  let thumb = findByClass(card, "thumb");
+  const image = thumb.children.find((child) => child.tagName === "IMG");
+  thumb.dispatch("click", { target: image });
+  assert.equal(instance.state.selected.has(item.absoluteUrl), true);
+  assert.match(findByClass(shadowRoot, "card").className, /is-selected/);
+
+  card = findByClass(shadowRoot, "card");
+  thumb = findByClass(card, "thumb");
+  thumb.dispatch("click", { target: thumb.children.find((child) => child.tagName === "IMG") });
+  assert.equal(instance.state.selected.has(item.absoluteUrl), false);
+
+  card = findByClass(shadowRoot, "card");
+  const checkbox = findByClass(card, "card-checkbox");
+  checkbox.checked = true;
+  checkbox.dispatch("click");
+  checkbox.dispatch("change");
+  assert.equal(instance.state.selected.has(item.absoluteUrl), true);
+
+  card = findByClass(shadowRoot, "card");
+  thumb = findByClass(card, "thumb");
+  card.dispatch("pointerdown", { clientX: 0, clientY: 0 });
+  card.dispatch("pointermove", { clientX: 7, clientY: 0 });
+  card.dispatch("pointerup", { clientX: 7, clientY: 0 });
+  thumb.dispatch("click", { target: thumb.children.find((child) => child.tagName === "IMG") });
+  assert.equal(instance.state.selected.has(item.absoluteUrl), true, "拖拽手势后的点击不能误切换选择");
+
+  if (previousLocation === undefined) delete global.location; else global.location = previousLocation;
+});
+
+test("预览按钮不改变选择，失败可见，Esc 和关闭后恢复焦点", () => {
+  const previousLocation = global.location;
+  global.location = { href: "https://example.test/product" };
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {});
+  const shadowRoot = new UiElement("shadow-root", documentRef);
+  instance.mount(shadowRoot);
+  const item = candidate({ previewSupported: true });
+  instance.state.candidates = [item];
+  instance.state.report = { candidates: [item] };
+  instance.state.selected.add(item.absoluteUrl);
+  instance.render();
+
+  const card = findByClass(shadowRoot, "card");
+  const previewButton = findByClass(card, "preview-button");
+  const overlay = findByClass(shadowRoot, "preview-overlay");
+  const previewImage = findByClass(shadowRoot, "preview-image");
+  const previewFallback = findByClass(shadowRoot, "preview-fallback");
+  const previewInfo = findByClass(shadowRoot, "preview-info");
+  previewButton.dispatch("click");
+  assert.equal(instance.state.selected.has(item.absoluteUrl), true);
+  assert.equal(overlay.hidden, false);
+  assert.match(previewInfo.textContent, /800×800/);
+  assert.equal(documentRef.activeElement.className, "preview-close");
+  previewImage.dispatch("error");
+  assert.equal(previewFallback.hidden, false);
+  documentRef.dispatch("keydown", { key: "Escape" });
+  assert.equal(overlay.hidden, true);
+  assert.equal(documentRef.activeElement, previewButton);
+
+  previewButton.dispatch("click");
+  overlay.dispatch("click", { target: overlay });
+  assert.equal(overlay.hidden, true);
+  assert.equal(documentRef.activeElement, previewButton);
+  if (previousLocation === undefined) delete global.location; else global.location = previousLocation;
+});
+
 test("工作台保留 Shadow DOM、右侧停靠、原比例图片和单一顶部通知实现", () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
   assert.match(source, /right: 0/);
@@ -207,6 +457,18 @@ test("工作台保留 Shadow DOM、右侧停靠、原比例图片和单一顶部
   assert.match(source, /notice/);
   assert.match(source, /aria-atomic/);
   assert.match(source, /prefers-reduced-motion/);
+  assert.match(source, /\.card-info/);
+  assert.match(source, /\.card-head \{ position: absolute/);
+  assert.match(source, /\.card-info \{ position: absolute/);
+  assert.match(source, /visibility: hidden/);
+  assert.match(source, /\.card\.is-selected \.selection-indicator/);
+  assert.doesNotMatch(source, /\.card-head label/);
+  assert.match(source, /\.preview-overlay/);
+  assert.match(source, /object-fit: contain/);
+  assert.match(source, /event\.stopPropagation\(\)/);
+  assert.match(source, /key === "Escape"/);
+  assert.match(source, /#35D07F/);
+  assert.match(source, /#090A0C/);
   assert.match(source, /category: candidate\.category/);
   assert.match(source, /height: auto; max-height: none; object-fit: contain/);
   assert.doesNotMatch(source, /\.footer\s*\{/);

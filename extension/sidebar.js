@@ -34,6 +34,7 @@
   const WORKBENCH_MIN_WIDTH = 320;
   const WORKBENCH_MAX_WIDTH = 900;
   const WORKBENCH_DEFAULT_RATIO = 0.48;
+  const DRAG_MOVE_THRESHOLD = 6;
 
   function clampWorkbenchWidth(value, viewportWidth = 1280) {
     const numeric = Number(value);
@@ -60,6 +61,16 @@
     return 1;
   }
 
+  function hasExceededDragThreshold(start, current, threshold = DRAG_MOVE_THRESHOLD) {
+    if (!start || !current) {
+      return false;
+    }
+    const dx = Number(current.x) - Number(start.x);
+    const dy = Number(current.y) - Number(start.y);
+    const distance = Math.sqrt((Number.isFinite(dx) ? dx : 0) ** 2 + (Number.isFinite(dy) ? dy : 0) ** 2);
+    return distance >= threshold;
+  }
+
   function createSidebarState() {
     return {
       busy: false,
@@ -79,6 +90,10 @@
       selected: new Set(),
       showSuspicious: true,
       draggingUrl: null,
+      pointerGesture: null,
+      suppressNextCardClick: false,
+      previewCandidate: null,
+      previewReturnFocus: null,
       status: "点击扫描当前页面开始。",
       statusType: "",
       warnings: [],
@@ -100,6 +115,13 @@
 
   function getCandidateHostname(candidate) {
     return candidate.hostname || core.getCandidateHostname(candidate) || "UNKNOWN";
+  }
+
+  function getPreviewMetadata(candidate) {
+    const width = getCandidateWidth(candidate);
+    const height = getCandidateHeight(candidate);
+    const dimensions = width && height ? width + "×" + height : "尺寸未知";
+    return dimensions + " · " + getCandidateFormat(candidate) + " · " + getCandidateHostname(candidate);
   }
 
   function matchesFilters(state, candidate) {
@@ -250,64 +272,84 @@
 
     const style = documentRef.createElement("style");
     style.textContent = `
-      :host { all: initial; }
+      :host { all: initial; color-scheme: dark; }
       * { box-sizing: border-box; }
-      .shell { position: fixed; top: 0; right: 0; display: flex; width: clamp(320px, 48vw, 900px); max-width: 100vw; height: 100vh; min-height: 320px; color: #e7f0f2; font: 13px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; pointer-events: none; }
+      .shell { position: fixed; top: 0; right: 0; display: flex; width: clamp(320px, 48vw, 900px); max-width: 100vw; height: 100vh; min-height: 320px; color: #F1F3F5; font: 13px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; pointer-events: none; }
       .shell.is-collapsed { width: 54px !important; height: auto; min-height: 0; top: 45%; }
-      .panel { position: relative; display: flex; min-width: 0; flex: 1; flex-direction: column; overflow: hidden; border: 1px solid rgba(158, 205, 211, .32); border-right: 0; border-radius: 16px 0 0 16px; background: rgba(10, 20, 28, .92); box-shadow: -18px 0 54px rgba(0, 0, 0, .34); backdrop-filter: blur(16px); pointer-events: auto; }
+      .panel { position: relative; display: flex; min-width: 0; flex: 1; flex-direction: column; overflow: hidden; border: 1px solid #30363D; border-right: 0; border-radius: 16px 0 0 16px; background: rgba(17, 20, 25, .96); box-shadow: -18px 0 54px rgba(0, 0, 0, .52); backdrop-filter: blur(16px); pointer-events: auto; }
       .shell.is-collapsed .panel, .shell.is-collapsed .resize-handle { display: none; }
-      .handle { align-self: center; min-width: 54px; min-height: 48px; padding: 0 10px; border: 1px solid rgba(158, 205, 211, .45); border-right: 0; border-radius: 14px 0 0 14px; color: #f6ffff; background: rgba(18, 91, 104, .96); cursor: pointer; font: inherit; font-weight: 700; pointer-events: auto; }
+      .handle { align-self: center; min-width: 54px; min-height: 48px; padding: 0 10px; border: 1px solid #30363D; border-right: 0; border-radius: 14px 0 0 14px; color: #F1F3F5; background: #111419; cursor: pointer; font: inherit; font-weight: 700; pointer-events: auto; }
       .shell:not(.is-collapsed) .handle { display: none; }
-      .resize-handle { z-index: 2; width: 12px; flex: 0 0 12px; border: 0; border-left: 2px solid rgba(120, 202, 211, .42); background: rgba(10, 20, 28, .32); cursor: col-resize; pointer-events: auto; }
-      .resize-handle:hover, .shell.is-resizing .resize-handle { border-left-color: #6dd8e2; background: rgba(70, 170, 183, .42); }
-      .header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 24px 16px; border-bottom: 1px solid rgba(158, 205, 211, .2); background: rgba(19, 35, 45, .88); }
+      .resize-handle { z-index: 2; width: 12px; flex: 0 0 12px; border: 0; border-left: 2px solid #30363D; background: rgba(9, 10, 12, .6); cursor: col-resize; pointer-events: auto; }
+      .resize-handle:hover, .shell.is-resizing .resize-handle { border-left-color: #D7DBE0; background: rgba(48, 54, 61, .7); }
+      .header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 24px 16px; border-bottom: 1px solid #30363D; background: rgba(17, 20, 25, .92); }
       .title { margin: 0; color: #f2fbfc; font-size: 22px; letter-spacing: -.03em; }
-      .subtle { margin: 4px 0 0; color: #a6c0c5; font-size: 12px; }
+      .subtle { margin: 4px 0 0; color: #9CA3AD; font-size: 12px; }
       .header-actions, .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
       button, select, input { font: inherit; }
-      button { min-height: 34px; padding: 0 12px; border: 1px solid rgba(158, 205, 211, .2); border-radius: 9px; color: #ccecef; background: rgba(34, 67, 79, .9); cursor: pointer; font-size: 12px; font-weight: 700; transition: background 120ms ease, transform 120ms ease, border-color 120ms ease; }
-      button:hover:not(:disabled) { border-color: rgba(109, 216, 226, .7); background: rgba(41, 104, 116, .95); transform: translateY(-1px); }
+      button { min-height: 34px; padding: 0 12px; border: 1px solid #30363D; border-radius: 9px; color: #F1F3F5; background: #191D22; cursor: pointer; font-size: 12px; font-weight: 700; transition: background 120ms ease, transform 120ms ease, border-color 120ms ease; }
+      button:hover:not(:disabled) { border-color: #D7DBE0; background: #30363D; transform: translateY(-1px); }
       button:active:not(:disabled) { transform: translateY(0) scale(.98); }
-      button.primary { color: #fff; background: #167d8d; }
-      button.accent { color: #fff; background: #b86636; }
+      button.primary { color: #fff; background: #30363D; }
+      button.accent { color: #fff; background: #35D07F; }
       button:disabled { cursor: not-allowed; opacity: .45; }
-      button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid rgba(109, 216, 226, .55); outline-offset: 2px; }
+      button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid rgba(215, 219, 224, .65); outline-offset: 2px; }
       .workspace { display: grid; min-height: 0; flex: 1; grid-template-columns: minmax(0, 1fr) 280px; }
-      .results { min-width: 0; overflow: auto; padding: 18px 20px 24px; }
+      .results { min-width: 0; overflow: auto; padding: 18px 20px 24px; background: #090A0C; }
       .results-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
       .results-heading h3, .filter-panel h3 { margin: 0; color: #eaf7f8; font-size: 15px; }
       .group { margin-bottom: 20px; }
-      .group-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; padding: 8px 10px; border: 1px solid rgba(158, 205, 211, .18); border-radius: 10px; }
-      .group-heading.is-drop-target { border-color: #6dd8e2; background: rgba(38, 117, 128, .38); }
-      .group-heading label { display: inline-flex; align-items: center; gap: 7px; color: #cdebed; font-weight: 800; }
-      .group-count { color: #8eabb1; font-size: 11px; }
-      .drop-hint { margin: 0 0 8px; color: #80dbe3; font-size: 10px; }
+      .group-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; padding: 8px 10px; border: 1px solid #30363D; border-radius: 10px; background: #111419; }
+      .group-heading.is-drop-target { border-color: #D7DBE0; background: #30363D; }
+      .group-heading label { display: inline-flex; align-items: center; gap: 7px; color: #F1F3F5; font-weight: 800; }
+      .group-count { color: #9CA3AD; font-size: 11px; }
+      .drop-hint { margin: 0 0 8px; color: #9CA3AD; font-size: 10px; }
       .grid { column-width: 150px; column-count: auto; column-gap: 10px; }
-      .card { min-width: 0; margin: 0 0 10px; break-inside: avoid; padding: 9px; border: 1px solid rgba(158, 205, 211, .2); border-radius: 12px; background: rgba(24, 43, 53, .78); }
-      .card.is-low-quality { border-color: rgba(232, 196, 155, .78); background: rgba(88, 61, 39, .55); }
+      .card { position: relative; min-width: 0; margin: 0 0 10px; break-inside: avoid; overflow: hidden; border: 1px solid #30363D; border-radius: 12px; background: #191D22; cursor: pointer; transition: border-color 140ms ease, box-shadow 140ms ease, filter 140ms ease; }
+      .card:hover, .card:focus-visible, .card:focus-within { border-color: #D7DBE0; filter: brightness(1.06); }
+      .card.is-selected, .card.is-selected:hover, .card.is-selected:focus-visible, .card.is-selected:focus-within { border-color: #35D07F; box-shadow: 0 0 0 1px #35D07F, 0 0 16px rgba(53, 208, 127, .24); filter: none; }
+      .card.is-low-quality:not(.is-selected) { border-color: #9a6b34; }
       .card.is-dragging { opacity: .55; transform: scale(.98); }
-      .card-head { display: flex; align-items: flex-start; gap: 7px; }
-      .card-head label { min-width: 0; flex: 1; color: #a6c0c5; font-size: 10px; }
-      .card-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
-      .card-actions button { min-height: 26px; padding: 0 7px; font-size: 10px; }
-      .thumb { display: grid; min-height: 80px; margin-top: 8px; place-items: center; overflow: hidden; border-radius: 8px; background: rgba(238, 243, 244, .12); }
-      .thumb img { display: block; width: 100%; height: auto; max-height: none; object-fit: contain; }
-      .thumb-fallback { padding: 12px 8px; color: #a6c0c5; font-size: 10px; text-align: center; }
-      .card-meta, .card-reason { margin: 7px 0 0; color: #a6c0c5; font-size: 10px; line-height: 1.45; }
-      .card-reason { color: #f0b77e; }
-      .empty { padding: 38px 16px; border: 1px dashed rgba(158, 205, 211, .34); border-radius: 12px; color: #8eabb1; text-align: center; }
-      .filter-panel { min-width: 0; overflow: auto; padding: 18px; border-left: 1px solid rgba(158, 205, 211, .2); background: rgba(16, 31, 40, .72); }
+      .card:focus-visible { outline: 2px solid #D7DBE0; outline-offset: 2px; }
+      .card-head { position: absolute; z-index: 2; top: 8px; right: 8px; left: 8px; display: flex; align-items: center; justify-content: space-between; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 140ms ease, visibility 140ms ease; }
+      .card:hover .card-head, .card:focus .card-head, .card:focus-within .card-head { opacity: 1; visibility: visible; }
+      .card-checkbox { width: 20px; height: 20px; margin: 0; accent-color: #35D07F; pointer-events: auto; cursor: pointer; }
+      .selection-indicator { position: absolute; top: 8px; left: 8px; display: grid; width: 22px; height: 22px; place-items: center; border: 1px solid #35D07F; border-radius: 50%; color: #090A0C; background: #35D07F; font-size: 15px; font-weight: 900; line-height: 1; opacity: 0; pointer-events: none; transition: opacity 140ms ease; }
+      .card.is-selected .selection-indicator { opacity: 1; }
+      .preview-button { display: grid; width: 30px; min-width: 30px; height: 30px; min-height: 30px; padding: 0; place-items: center; border-color: rgba(241, 243, 245, .55); border-radius: 50%; color: #F1F3F5; background: rgba(9, 10, 12, .72); font-size: 18px; line-height: 1; pointer-events: auto; }
+      .preview-button:hover:not(:disabled) { border-color: #D7DBE0; background: rgba(48, 54, 61, .92); }
+      .thumb { display: grid; min-height: 80px; place-items: center; overflow: hidden; background: #191D22; }
+      .thumb img { display: block; width: 100%; height: auto; max-height: none; object-fit: contain; transition: filter 140ms ease; }
+      .card:hover .thumb img, .card:focus-within .thumb img { filter: brightness(1.06); }
+      .thumb-fallback { padding: 12px 8px; color: #9CA3AD; font-size: 10px; text-align: center; }
+      .card-info { position: absolute; z-index: 1; right: 0; bottom: 0; left: 0; display: grid; gap: 3px; padding: 28px 9px 9px; color: #F1F3F5; background: linear-gradient(180deg, transparent, rgba(9, 10, 12, .92) 42%); pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 140ms ease, visibility 140ms ease; }
+      .card:hover .card-info, .card:focus .card-info, .card:focus-within .card-info { pointer-events: auto; opacity: 1; visibility: visible; }
+      .card-category { color: #F1F3F5; font-size: 11px; font-weight: 800; }
+      .card-meta, .card-reason { margin: 0; color: #9CA3AD; font-size: 10px; line-height: 1.45; }
+      .card-reason { color: #f2a65a; }
+      .card-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+      .card-actions button { min-height: 26px; padding: 0 7px; border-color: #30363D; color: #F1F3F5; background: rgba(17, 20, 25, .86); font-size: 10px; }
+      .empty { padding: 38px 16px; border: 1px dashed #30363D; border-radius: 12px; color: #9CA3AD; text-align: center; }
+      .filter-panel { min-width: 0; overflow: auto; padding: 18px; border-left: 1px solid #30363D; background: #111419; }
       .filter-panel h3 { margin-bottom: 14px; }
-      .filter-field { display: grid; gap: 5px; margin-bottom: 12px; color: #a6c0c5; font-size: 11px; font-weight: 700; }
-      .filter-field input[type=number], .filter-field select { width: 100%; min-height: 32px; padding: 0 8px; border: 1px solid rgba(158, 205, 211, .3); border-radius: 8px; color: #e7f0f2; background: rgba(30, 53, 63, .85); }
-      .check-field { display: flex; align-items: center; gap: 7px; margin: 14px 0; color: #a6c0c5; font-size: 11px; }
-      .warning { margin: 0 0 12px; color: #f0b77e; font-size: 11px; }
-      .notice { position: absolute; z-index: 3; top: 14px; left: 50%; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 28px); padding: 9px 12px; border: 1px solid rgba(109, 216, 226, .48); border-radius: 999px; color: #e8fbfc; background: rgba(19, 65, 75, .95); box-shadow: 0 10px 30px rgba(0, 0, 0, .32); transform: translateX(-50%); pointer-events: auto; animation: notice-in 180ms ease-out; }
-      .notice.warning { margin: 0; border-color: rgba(240, 183, 126, .65); color: #ffe7cd; background: rgba(91, 58, 30, .96); }
-      .notice.error { margin: 0; border-color: rgba(242, 121, 121, .68); color: #ffe0e0; background: rgba(102, 34, 39, .97); }
+      .filter-field { display: grid; gap: 5px; margin-bottom: 12px; color: #9CA3AD; font-size: 11px; font-weight: 700; }
+      .filter-field input[type=number], .filter-field select { width: 100%; min-height: 32px; padding: 0 8px; border: 1px solid #30363D; border-radius: 8px; color: #F1F3F5; background: #191D22; }
+      .check-field { display: flex; align-items: center; gap: 7px; margin: 14px 0; color: #9CA3AD; font-size: 11px; }
+      .warning { margin: 0 0 12px; color: #f2a65a; font-size: 11px; }
+      .notice { position: absolute; z-index: 3; top: 14px; left: 50%; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 28px); padding: 9px 12px; border: 1px solid #30363D; border-radius: 999px; color: #F1F3F5; background: rgba(25, 29, 34, .97); box-shadow: 0 10px 30px rgba(0, 0, 0, .52); transform: translateX(-50%); pointer-events: auto; animation: notice-in 180ms ease-out; }
+      .notice.success { border-color: #35D07F; color: #b9f3d3; background: rgba(19, 61, 40, .97); }
+      .notice.warning { margin: 0; border-color: #f2a65a; color: #ffd9ad; background: rgba(77, 48, 20, .97); }
+      .notice.error { margin: 0; border-color: #ef6464; color: #ffd0d0; background: rgba(86, 27, 31, .97); }
       .notice-message { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .notice-close { min-width: 24px; min-height: 24px; padding: 0; border-radius: 50%; }
-      .save-bar { justify-content: flex-end; padding: 10px 18px; border-top: 1px solid rgba(158, 205, 211, .2); background: rgba(16, 31, 40, .82); pointer-events: auto; }
+      .save-bar { justify-content: flex-end; padding: 10px 18px; border-top: 1px solid #30363D; background: #111419; pointer-events: auto; }
+      .preview-overlay { position: absolute; z-index: 10; inset: 0; display: grid; place-items: center; padding: 52px 24px 24px; background: rgba(0, 0, 0, .90); }
+      .preview-overlay[hidden] { display: none; }
+      .preview-dialog { position: relative; display: flex; max-width: 100%; max-height: 100%; flex-direction: column; align-items: center; gap: 10px; }
+      .preview-close { position: absolute; z-index: 1; top: -42px; right: 0; display: grid; width: 34px; min-width: 34px; height: 34px; min-height: 34px; padding: 0; place-items: center; border-radius: 50%; color: #F1F3F5; background: #191D22; font-size: 22px; line-height: 1; }
+      .preview-image { display: block; max-width: calc(100vw - 48px); max-height: calc(100vh - 120px); width: auto; height: auto; object-fit: contain; }
+      .preview-info { margin: 0; color: #F1F3F5; font-size: 11px; text-align: center; }
+      .preview-fallback { max-width: 320px; margin: 0; padding: 22px; border: 1px solid #ef6464; border-radius: 10px; color: #ffd0d0; background: #191D22; text-align: center; }
       @keyframes notice-in { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translate(-50%, 0); } }
       @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
       @media (max-width: 760px) { .shell { width: calc(100vw - 8px); } .workspace { grid-template-columns: 1fr; overflow: auto; } .results { overflow: visible; } .filter-panel { border-top: 1px solid rgba(158, 205, 211, .2); border-left: 0; } }
@@ -368,6 +410,36 @@
     ui.noticeClose.setAttribute("aria-label", "关闭通知");
     notice.append(ui.noticeText, ui.noticeClose);
     ui.notice = notice;
+
+    const previewOverlay = element("div");
+    previewOverlay.className = "preview-overlay";
+    previewOverlay.hidden = true;
+    previewOverlay.setAttribute("role", "dialog");
+    previewOverlay.setAttribute("aria-modal", "true");
+    previewOverlay.setAttribute("aria-label", "图片预览");
+    const previewDialog = element("div");
+    previewDialog.className = "preview-dialog";
+    const previewClose = element("button", "×");
+    previewClose.className = "preview-close";
+    previewClose.type = "button";
+    previewClose.setAttribute("aria-label", "关闭图片预览");
+    const previewImage = element("img");
+    previewImage.className = "preview-image";
+    previewImage.alt = "图片预览";
+    previewImage.hidden = true;
+    previewImage.referrerPolicy = "no-referrer";
+    const previewFallback = element("p", "图片预览加载失败。");
+    previewFallback.className = "preview-fallback";
+    previewFallback.hidden = true;
+    const previewInfo = element("p");
+    previewInfo.className = "preview-info";
+    previewDialog.append(previewClose, previewImage, previewFallback, previewInfo);
+    previewOverlay.appendChild(previewDialog);
+    ui.previewOverlay = previewOverlay;
+    ui.previewClose = previewClose;
+    ui.previewImage = previewImage;
+    ui.previewFallback = previewFallback;
+    ui.previewInfo = previewInfo;
 
     const workspace = element("div");
     workspace.className = "workspace";
@@ -432,7 +504,7 @@
     const saveBar = element("div");
     saveBar.className = "toolbar save-bar";
     saveBar.append(ui.save);
-    panel.append(ui.notice, header, workspace, saveBar);
+    panel.append(ui.notice, header, workspace, saveBar, previewOverlay);
 
     function option(selectElement, value, label) {
       const item = element("option", label);
@@ -476,6 +548,73 @@
       stopNoticeTimer();
       setStatus(state, message, type);
     }
+
+    function closePreview() {
+      const returnFocus = state.previewReturnFocus;
+      state.previewCandidate = null;
+      state.previewReturnFocus = null;
+      previewOverlay.hidden = true;
+      previewImage.hidden = true;
+      previewFallback.hidden = true;
+      previewImage.removeAttribute("src");
+      previewInfo.textContent = "";
+      if (returnFocus && typeof returnFocus.focus === "function") {
+        returnFocus.focus();
+      }
+    }
+
+    function openPreview(candidate, returnFocus) {
+      state.previewCandidate = candidate;
+      state.previewReturnFocus = returnFocus || null;
+      previewInfo.textContent = getPreviewMetadata(candidate);
+      previewFallback.hidden = true;
+      previewImage.hidden = true;
+      previewImage.removeAttribute("src");
+      if (candidate.previewSupported) {
+        previewImage.alt = candidate.alt || "图片预览";
+        previewImage.hidden = false;
+        previewImage.src = candidate.absoluteUrl;
+      } else {
+        previewFallback.textContent = "当前协议不保证可预览。";
+        previewFallback.hidden = false;
+      }
+      previewOverlay.hidden = false;
+      previewClose.focus?.();
+    }
+
+    function handlePreviewKeydown(event) {
+      if (state.previewCandidate && event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closePreview();
+      }
+    }
+
+    previewImage.addEventListener("error", () => {
+      if (!state.previewCandidate) {
+        return;
+      }
+      previewImage.hidden = true;
+      previewFallback.textContent = "图片预览加载失败。";
+      previewFallback.hidden = false;
+    });
+    previewImage.addEventListener("load", () => {
+      if (state.previewCandidate) {
+        previewImage.hidden = false;
+        previewFallback.hidden = true;
+      }
+    });
+    previewClose.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      closePreview();
+    });
+    previewOverlay.addEventListener("click", (event) => {
+      if (event.target === previewOverlay) {
+        closePreview();
+      }
+    });
+    documentRef.addEventListener?.("keydown", handlePreviewKeydown);
 
     function setOpen(isOpen) {
       state.open = Boolean(isOpen);
@@ -523,12 +662,53 @@
 
     function renderCandidate(candidate) {
       const card = element("article");
-      card.className = "card" + (candidate.suspicious ? " is-low-quality" : "");
+      const selected = state.selected.has(candidate.absoluteUrl);
+      card.className = "card" + (candidate.suspicious ? " is-low-quality" : "") + (selected ? " is-selected" : "");
+      card.tabIndex = 0;
+      card.setAttribute("role", "button");
+      card.setAttribute("aria-pressed", String(selected));
+      card.setAttribute("aria-label", "图片候选：" + (CATEGORY_LABELS[candidate.category] || CATEGORY_LABELS.OTHER) + "，" + getPreviewMetadata(candidate));
+      card.setAttribute("aria-keyshortcuts", "Enter Space");
       const canManuallyClassify = candidate.category === CATEGORY.OTHER;
       card.draggable = canManuallyClassify;
+      card.addEventListener("pointerdown", (event) => {
+        if (event.button !== undefined && event.button !== 0) {
+          return;
+        }
+        state.pointerGesture = { x: event.clientX, y: event.clientY, dragged: false };
+      });
+      card.addEventListener("pointermove", (event) => {
+        const gesture = state.pointerGesture;
+        if (gesture && hasExceededDragThreshold(gesture, { x: event.clientX, y: event.clientY })) {
+          gesture.dragged = true;
+          state.suppressNextCardClick = true;
+        }
+      });
+      const endPointerGesture = () => {
+        const gesture = state.pointerGesture;
+        if (gesture?.dragged) {
+          state.suppressNextCardClick = true;
+          root.setTimeout?.(() => {
+            if (!state.draggingUrl) {
+              state.suppressNextCardClick = false;
+            }
+          }, 0);
+        }
+        state.pointerGesture = null;
+      };
+      card.addEventListener("pointerup", endPointerGesture);
+      card.addEventListener("pointercancel", endPointerGesture);
       if (canManuallyClassify) {
         card.setAttribute("aria-description", "可拖动到主图或详情图，也可使用键盘分类按钮");
         card.addEventListener("dragstart", (event) => {
+          if (state.pointerGesture && !state.pointerGesture.dragged) {
+            event.preventDefault();
+            return;
+          }
+          if (state.pointerGesture) {
+            state.pointerGesture.dragged = true;
+          }
+          state.suppressNextCardClick = true;
           state.draggingUrl = candidate.absoluteUrl;
           card.classList.add("is-dragging");
           if (event.dataTransfer) {
@@ -539,20 +719,37 @@
         card.addEventListener("dragend", () => {
           state.draggingUrl = null;
           card.classList.remove("is-dragging");
+          state.suppressNextCardClick = true;
+          root.setTimeout?.(() => { state.suppressNextCardClick = false; }, 0);
         });
       }
       const top = element("div");
       top.className = "card-head";
       const checkbox = documentRef.createElement("input");
+      checkbox.className = "card-checkbox";
       checkbox.type = "checkbox";
-      checkbox.checked = state.selected.has(candidate.absoluteUrl);
+      checkbox.checked = selected;
       checkbox.setAttribute("aria-label", "选择此图片");
+      checkbox.addEventListener("click", (event) => event.stopPropagation());
       checkbox.addEventListener("change", () => {
         toggleCandidate(state, candidate.absoluteUrl, checkbox.checked);
         render();
       });
-      const label = element("label", CATEGORY_LABELS[candidate.category] || CATEGORY_LABELS.OTHER);
-      top.append(checkbox, label);
+      const selectionIndicator = element("span", "✓");
+      selectionIndicator.className = "selection-indicator";
+      selectionIndicator.setAttribute("aria-hidden", "true");
+      const previewButton = element("button", "⌕");
+      previewButton.className = "preview-button";
+      previewButton.type = "button";
+      previewButton.setAttribute("aria-label", "预览图片");
+      previewButton.title = "预览图片";
+      previewButton.addEventListener("pointerdown", (event) => event.stopPropagation());
+      previewButton.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        openPreview(candidate, previewButton);
+      });
+      top.append(checkbox, previewButton);
       const thumb = element("div");
       thumb.className = "thumb";
       const fallback = element("span", candidate.previewSupported ? "预览加载失败" : "此协议不保证可预览");
@@ -570,24 +767,27 @@
         fallback.hidden = false;
         thumb.appendChild(fallback);
       }
-      const dimensions = getCandidateWidth(candidate) && getCandidateHeight(candidate)
-        ? getCandidateWidth(candidate) + "×" + getCandidateHeight(candidate)
-        : "尺寸未知";
-      const meta = element("p", dimensions + " · " + getCandidateFormat(candidate) + " · " + getCandidateHostname(candidate));
+      const info = element("div");
+      info.className = "card-info";
+      const categoryLabel = element("span", CATEGORY_LABELS[candidate.category] || CATEGORY_LABELS.OTHER);
+      categoryLabel.className = "card-category";
+      const meta = element("p", getPreviewMetadata(candidate));
       meta.className = "card-meta";
-      card.append(top, thumb, meta);
+      info.append(categoryLabel, meta);
       if (candidate.suspicious && Array.isArray(candidate.suspiciousReasons) && candidate.suspiciousReasons.length > 0) {
         const reason = element("p", candidate.suspiciousReasons.join("、"));
         reason.className = "card-reason";
-        card.appendChild(reason);
+        info.appendChild(reason);
       }
       if (canManuallyClassify) {
         const actions = element("div");
         actions.className = "card-actions";
+        actions.addEventListener("pointerdown", (event) => event.stopPropagation());
         [CATEGORY.MAIN, CATEGORY.DETAIL].forEach((category) => {
           const action = element("button", "移入" + CATEGORY_LABELS[category]);
           action.type = "button";
-          action.addEventListener("click", () => {
+          action.addEventListener("click", (event) => {
+            event.stopPropagation();
             if (moveCandidate(state, candidate.absoluteUrl, category)) {
               updateStatus("已手动移入" + CATEGORY_LABELS[category] + "。", "success");
               render();
@@ -595,8 +795,31 @@
           });
           actions.appendChild(action);
         });
-        card.appendChild(actions);
+        info.appendChild(actions);
       }
+      card.append(top, selectionIndicator, thumb, info);
+      card.addEventListener("click", (event) => {
+        if (state.suppressNextCardClick || state.draggingUrl || state.pointerGesture?.dragged) {
+          state.suppressNextCardClick = false;
+          return;
+        }
+        if (event.target?.closest?.("button, input, select, a")) {
+          return;
+        }
+        if (event.target !== thumb && !event.target?.closest?.(".thumb")) {
+          return;
+        }
+        toggleCandidate(state, candidate.absoluteUrl, !state.selected.has(candidate.absoluteUrl));
+        render();
+      });
+      card.addEventListener("keydown", (event) => {
+        if (event.target !== card || (event.key !== "Enter" && event.key !== " ")) {
+          return;
+        }
+        event.preventDefault();
+        toggleCandidate(state, candidate.absoluteUrl, !state.selected.has(candidate.absoluteUrl));
+        render();
+      });
       return card;
     }
 
@@ -834,6 +1057,7 @@
         return { accepted: true };
       },
       setWidth: applyWidth,
+      render,
       scan,
       state
     };
@@ -874,6 +1098,7 @@
     WORKBENCH_MAX_WIDTH,
     WORKBENCH_MIN_WIDTH,
     clampWorkbenchWidth,
+    DRAG_MOVE_THRESHOLD,
     HOST_ID,
     clearSelection,
     createSidebar,
@@ -884,7 +1109,9 @@
     getInitialPlatform,
     getClassificationPriority,
     getDefaultWorkbenchWidth,
+    getPreviewMetadata,
     groupCandidates,
+    hasExceededDragThreshold,
     moveCandidate,
     normalizeWorkbenchReport,
     resetFilters,

@@ -54,8 +54,9 @@ status: "m3-b-1-implemented-awaiting-manual-m2-m3-a-m3-b-open-frontend-only"
 - 工作台改用暗色半透明 Shadow DOM 界面，`MAIN`、`DETAIL`、`OTHER` 使用原比例列式瀑布流，图片失败显示占位；`OTHER` 可拖入主图/详情图或使用键盘按钮，人工分类写入 `classificationSource: "MANUAL"`，选择和来源保持。
 - 底部白色状态栏已移除，扫描/下载状态由顶部中央单一通知层承载，错误可关闭；选择数量进入 `保存选中图片（N）` 按钮。
 - Popup 扫描注入改为等待工作台 `{ accepted: true }` 启动确认后清理旧状态并关闭 Popup，不等待完整扫描；注入失败和受限页面不关闭，错误仍在主要操作区。
-- 本轮 Node 自动化共 `52/52 PASS`：M2 `18/18`、M3-A `11/11`、M3-B `11/11`、M3-B.1 新增 `12/12`；所有新增/修改 JavaScript 语法检查通过，Manifest 权限仍为 `activeTab`、`scripting`、`downloads`。
-- M3-B.1 已实现但尚未关闭；M2、M3-A、M3-B、M3-B.1 均保持开放。新版 Chrome、Fixture 实际交互、真实淘宝/天猫分类和真实下载仍为 `NOT_RUN`。
+- 本轮 Node 自动化共 `54/54 PASS`：M2 `18/18`、M3-A `11/11`、M3-B `11/11`、M3-B.1 新增 `14/14`；所有新增/修改 JavaScript 语法检查通过，Manifest 权限仍为 `activeTab`、`scripting`、`downloads`。
+- M3-B.1 已实现；本轮补充了图片卡片整图选择、悬浮操作层、持久选中标记、预览失败提示、Esc/遮罩/关闭按钮和焦点恢复的离线交互验证。M3-B.1 状态为 `IMPLEMENTED / MANUAL ACCEPTANCE FAILED`，M2、M3-A、M3-B、M3-B.1 均保持开放。
+- 真实 Chrome 交互仍为 `NOT_RUN`；真实淘宝分类准确性记录为 `FAILED/NOT_RUN`，不得将离线自动化结果写成真实页面通过。
 
 ## INFERRED：M3-B.1 证据边界
 
@@ -64,7 +65,7 @@ status: "m3-b-1-implemented-awaiting-manual-m2-m3-a-m3-b-open-frontend-only"
 
 ## UNKNOWN / NOT_RUN：M3-B.1
 
-- 真实淘宝主图、详情图、Logo、推荐图和广告的分类准确性：`UNKNOWN` / `NOT_RUN`。
+- 真实淘宝主图、详情图、Logo、推荐图和广告的分类准确性：`FAILED` / `NOT_RUN`，没有新的真实页面证据支持通过。
 - 真实天猫主图、详情图和其他图片的分类准确性：`UNKNOWN` / `NOT_RUN`。
 - 新版右侧停靠、拖动调宽、暗色界面、长图瀑布流、拖拽纠错、键盘分类、顶部通知、Popup 自动关闭、受限页面错误和真实下载反馈：`NOT_RUN`。
 - 动态懒加载、跨域 iframe、closed Shadow DOM、CSP、防盗链、大量图片性能和其他网站兼容性：`NOT_RUN`。
