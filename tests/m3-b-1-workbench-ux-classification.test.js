@@ -665,6 +665,10 @@ test("内容桥注册幂等且 Side Panel 扫描通信返回完整集合", async
       },
       sendMessage(tabId, message, callback) {
         calls.push({ tabId, message });
+        if (message.type === sidePanel.PING_MESSAGE_TYPE) {
+          callback({ ok: true, bridge: "PROJECT_012_CONTENT_BRIDGE", version: "test" });
+          return;
+        }
         callback({
           ok: true,
           collection: {
@@ -685,6 +689,205 @@ test("内容桥注册幂等且 Side Panel 扫描通信返回完整集合", async
   const result = await sidePanel.scanActiveTab(chromeApi);
   assert.equal(result.tabId, 7);
   assert.equal(result.report.candidates.length, 1);
-  assert.deepEqual(calls[0].files, sidePanel.CONTENT_BRIDGE_FILES);
-  assert.deepEqual(calls[1], { tabId: 7, message: { type: sidePanel.SCAN_MESSAGE_TYPE } });
+  assert.deepEqual(calls, [
+    { tabId: 7, message: { type: sidePanel.PING_MESSAGE_TYPE } },
+    { tabId: 7, message: { type: sidePanel.SCAN_MESSAGE_TYPE } }
+  ]);
+});
+
+test("Side Panel 使用 lastFocusedWindow 的活动 tab.id，tab.url 缺失时仍进入桥接流程", async () => {
+  const calls = [];
+  const chromeApi = {
+    runtime: { lastError: null },
+    tabs: {
+      async query(query) {
+        calls.push({ query });
+        return [{ title: "无效占位" }, { id: 41, title: "无 URL 活动页" }];
+      },
+      sendMessage(tabId, message, callback) {
+        calls.push({ tabId, message });
+        if (message.type === sidePanel.PING_MESSAGE_TYPE) {
+          callback({ ok: true, bridge: "PROJECT_012_CONTENT_BRIDGE", version: "test" });
+          return;
+        }
+        callback({
+          ok: true,
+          collection: {
+            mode: "generic-fallback",
+            warnings: [],
+            report: { candidates: [candidate({ absoluteUrl: "https://cdn.example.test/ok.webp" })] },
+            pageTitle: "真实商品页",
+            pageUrl: "https://item.taobao.com/item.htm?id=1"
+          }
+        });
+      }
+    },
+    scripting: {
+      async executeScript(options) {
+        calls.push(options);
+      }
+    }
+  };
+
+  const result = await sidePanel.scanActiveTab(chromeApi);
+  assert.deepEqual(calls[0], { query: { active: true, lastFocusedWindow: true } });
+  assert.equal(result.tabId, 41);
+  assert.equal(result.pageUrl, "https://item.taobao.com/item.htm?id=1");
+  assert.equal(calls.some((call) => call.files), false, "已有桥接响应时不应重复注入");
+});
+
+test("Side Panel 首次无接收端时按依赖顺序注入，注入完成后才扫描", async () => {
+  const calls = [];
+  let bridgeReady = false;
+  const chromeApi = {
+    runtime: { lastError: null },
+    tabs: {
+      async query() {
+        calls.push("query");
+        return [{ id: 9, title: "淘宝商品页", url: "https://item.taobao.com/item.htm?id=1" }];
+      },
+      sendMessage(tabId, message, callback) {
+        calls.push(message.type);
+        if (message.type === sidePanel.PING_MESSAGE_TYPE && !bridgeReady) {
+          chromeApi.runtime.lastError = { message: "Could not establish connection. Receiving end does not exist." };
+          callback();
+          chromeApi.runtime.lastError = null;
+          return;
+        }
+        if (message.type === sidePanel.PING_MESSAGE_TYPE) {
+          callback({ ok: true, bridge: "PROJECT_012_CONTENT_BRIDGE", version: "test" });
+          return;
+        }
+        callback({
+          ok: true,
+          collection: {
+            mode: "generic-fallback",
+            warnings: [],
+            report: { candidates: [candidate()] },
+            pageTitle: "淘宝商品页"
+          }
+        });
+      }
+    },
+    scripting: {
+      async executeScript(options) {
+        calls.push({ files: options.files, target: options.target });
+        assert.deepEqual(calls, [
+          "query",
+          sidePanel.PING_MESSAGE_TYPE,
+          { files: sidePanel.CONTENT_BRIDGE_FILES, target: { tabId: 9 } }
+        ]);
+        bridgeReady = true;
+      }
+    }
+  };
+
+  const result = await sidePanel.scanActiveTab(chromeApi);
+  assert.equal(result.tabId, 9);
+  assert.deepEqual(calls, [
+    "query",
+    sidePanel.PING_MESSAGE_TYPE,
+    { files: sidePanel.CONTENT_BRIDGE_FILES, target: { tabId: 9 } },
+    sidePanel.PING_MESSAGE_TYPE,
+    sidePanel.SCAN_MESSAGE_TYPE
+  ]);
+});
+
+test("Side Panel 桥接错误码区分受限页、注入失败、二次握手失败、依赖缺失和扫描失败", async () => {
+  const scanWith = (overrides) => {
+    const runtime = { lastError: null };
+    return sidePanel.scanActiveTab({
+      runtime,
+      tabs: {
+        async query() {
+          return [overrides.tab || { id: 5, title: "商品页", url: "https://item.taobao.com/item.htm?id=1" }];
+        },
+        sendMessage(tabId, message, callback) {
+          if (overrides.sendMessage) {
+            overrides.sendMessage({ tabId, message, callback, runtime });
+            return;
+          }
+          callback({ ok: true, bridge: "PROJECT_012_CONTENT_BRIDGE", version: "test" });
+        }
+      },
+      scripting: {
+        async executeScript(options) {
+          if (overrides.executeScript) {
+            return overrides.executeScript(options);
+          }
+          return undefined;
+        }
+      }
+    });
+  };
+
+  await assert.rejects(
+    scanWith({ tab: { id: 5, url: "chrome://extensions/" } }),
+    (error) => error.code === "RESTRICTED_URL" && /RESTRICTED_URL/.test(error.message)
+  );
+
+  await assert.rejects(
+    scanWith({
+      sendMessage({ callback, runtime }) {
+        runtime.lastError = { message: "Could not establish connection. Receiving end does not exist." };
+        callback();
+        runtime.lastError = null;
+      },
+      executeScript: () => { throw new Error("Cannot access contents of url. Extension manifest must request permission."); }
+    }),
+    (error) => error.code === "ACTIVE_TAB_ACCESS_MISSING" && /Cannot access contents/.test(error.message)
+  );
+
+  await assert.rejects(
+    scanWith({
+      sendMessage({ callback, runtime }) {
+        runtime.lastError = { message: "Could not establish connection. Receiving end does not exist." };
+        callback();
+        runtime.lastError = null;
+      },
+      executeScript: () => { throw new Error("script parse failed"); }
+    }),
+    (error) => error.code === "INJECTION_FAILED" && /script parse failed/.test(error.message)
+  );
+
+  let pingCount = 0;
+  await assert.rejects(
+    scanWith({
+      sendMessage({ message, callback }) {
+        if (message.type === sidePanel.PING_MESSAGE_TYPE) {
+          pingCount += 1;
+        }
+        callback({ ok: false, code: "BRIDGE_DEPENDENCY_MISSING", error: "缺少 Project012Core.discoverPageImages" });
+      }
+    }),
+    (error) => error.code === "BRIDGE_DEPENDENCY_MISSING" && !/不支持扫描/.test(error.message)
+  );
+  assert.equal(pingCount, 1);
+
+  await assert.rejects(
+    scanWith({
+      sendMessage({ message, callback }) {
+        if (message.type === sidePanel.PING_MESSAGE_TYPE) {
+          callback({ ok: true, bridge: "PROJECT_012_CONTENT_BRIDGE", version: "test" });
+          return;
+        }
+        callback({ ok: false, code: "SCAN_FAILED", error: "adapter crashed" });
+      }
+    }),
+    (error) => error.code === "SCAN_FAILED" && /adapter crashed/.test(error.message)
+  );
+
+  let noReceiverCount = 0;
+  await assert.rejects(
+    scanWith({
+      sendMessage({ callback, runtime }) {
+        noReceiverCount += 1;
+        runtime.lastError = { message: "Could not establish connection. Receiving end does not exist." };
+        callback();
+        runtime.lastError = null;
+      }
+    }),
+    (error) => error.code === "BRIDGE_UNREACHABLE"
+  );
+  assert.equal(noReceiverCount, 2);
 });

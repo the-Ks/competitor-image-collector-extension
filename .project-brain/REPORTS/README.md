@@ -20,3 +20,4 @@ status: "active"
 - [[2026-08-06-m3-b-image-workbench-taobao-implementation-verification|M3-B 图片采集工作台与淘宝适配实现验证]]：记录工作台、淘宝保守适配器、两项 M3-A 缺陷修复和 40/40 本地自动化验证；新版本 Chrome、Fixture 和真实淘宝商品页人工验证仍为 `NOT_RUN`。
 - [[2026-08-06-m3-b-1-workbench-ux-classification-implementation-verification|M3-B.1 真实商品分类与图片工作台交互修正实现验证]]：记录淘宝/天猫分类、右侧工作台交互、图片卡片选择与 Shadow DOM 预览、Popup 启动确认和 `54/54` 本地自动化验证；真实 Chrome 交互为 `NOT_RUN`，真实淘宝分类为 `FAILED/NOT_RUN`。
 - [[2026-08-06-m3-b-1-native-side-panel-migration-verification|M3-B.1 第 3 轮原生 Side Panel 迁移与交互验证]]：记录网页覆盖层移除、原生 Side Panel、按需内容桥、六方向拖拽、图片卡片选择与预览的 `57/57` 离线回归；真实 Chrome 交互为 `NOT_RUN`，真实淘宝分类仍为 `FAILED/NOT_RUN`。
+- [[2026-08-06-m3-b-1-side-panel-scan-bridge-repair-verification|M3-B.1 第 4 轮 Side Panel 扫描桥接修复验证]]：记录真实 Chrome 中 Side Panel 打开和并排为 `PASS`、扫描为 `FAIL` 的人工事实，以及 `lastFocusedWindow`、PING/注入/PING/SCAN 桥接修复和 `60/60` 本地自动化回归；真实 Chrome 重新扫描仍为 `NOT_RUN`。

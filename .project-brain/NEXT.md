@@ -1,7 +1,7 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m3-b-1-native-side-panel-implemented-manual-acceptance-failed-m2-m3-a-m3-b-open"
+status: "m3-b-1-side-panel-scan-bridge-automated-pass-manual-acceptance-failed-m2-m3-a-m3-b-open"
 ---
 
 # 下一步
@@ -14,16 +14,15 @@ M3-A 基础代码已实现并通过本地自动化回归，但其本地 Fixture�
 
 M3-B 图片采集工作台和淘宝保守适配器代码已实现，本地自动化总计 `40/40` 通过，但新版本 Chrome、Fixture 和真实淘宝商品页人工验证尚未执行，M3-B 尚未关闭。
 
-M3-B.1 已迁移到 Chrome 原生 Side Panel，并完成本地自动化验证 `17/17`；与 M2/M3-A/M3-B 原有回归合计 `57/57 PASS`。图片卡片整图选择、悬浮操作层、持久选中标记、预览、内容桥通信、通知清理和六方向拖拽已完成离线验证。M3-B.1 状态为 `IMPLEMENTED / MANUAL ACCEPTANCE FAILED`，尚未关闭。
+M3-B.1 已迁移到 Chrome 原生 Side Panel。用户真实 Chrome 人工验收确认原生 Side Panel 打开和网页并排为 `PASS`，但 Side Panel 到当前淘宝页面扫描为 `FAIL`；本轮已修复扫描桥接并完成本地自动化回归 `60/60 PASS`。真实 Chrome 重新扫描仍为 `NOT_RUN`，M3-B.1 状态仍为 `IMPLEMENTED / MANUAL ACCEPTANCE FAILED`，尚未关闭。
 
 ## 下一阶段优先级
 
-1. 由用户在本地 Chrome 重新加载扩展，点击工具栏图标验证 Chrome 原生 Side Panel 打开、网页真实缩小、Chrome 宽度控制和关闭恢复；在本地 Fixture 中点击“重新扫描”。
-2. 在本地 Fixture 验证 Side Panel 的扫描状态、`MAIN`/`DETAIL`/`OTHER` 分组、低质量开关、筛选、选择、预览、六方向拖拽、通知隐藏/错误关闭和重复打开。
-3. 在用户控制的真实淘宝商品页验证首次扫描显示 `TAOBAO`，并人工对照主图、详情图、推荐图/Logo/广告等分类；不得把 Fixture 结果当作真实页面准确性证明。
-4. 在用户控制的 `detail.tmall.com` 商品页验证 `TMALL` 适配器、主图/详情图/OTHER 分类和 warning/通用回退表现；不得扩展到其他天猫子域名或其他平台。
-5. 验证标签页切换或 URL 变化后旧候选清空；验证受限页面错误在 Side Panel 顶部可见且扫描 busy 状态结束。
-6. 验证筛选的 AND 逻辑、筛选后选择保留、分组全选/取消，以及单张和批量本地下载的成功/失败/未确认反馈；按 Chrome 提示处理多文件下载并记录保存位置设置。
+1. 由用户在本地 Chrome 重新加载扩展，保持淘宝商品页为当前活动标签页，点击工具栏图标打开原生 Side Panel，并点击“重新扫描”复验本轮扫描桥接修复。
+2. 若扫描仍失败，记录顶部错误通知中的稳定错误码和中文原因；不得再把普通淘宝页失败简单记录为“不支持扫描”。
+3. 若扫描成功，再继续本地 Fixture 和真实淘宝商品页的 Side Panel 分组、低质量开关、筛选、选择、预览、六方向拖拽和通知行为人工复验。
+4. 真实淘宝分类准确性和噪声过滤仍按 `FAILED/NOT_RUN` 记录，只有用户提供新的真实页面证据后才能更新。
+5. 后续再验证 `detail.tmall.com`、标签页切换/URL 变化清空旧结果、受限页面错误、单张/批量下载反馈和 Chrome 多文件下载提示。
 6. 用户完成人工验收并单独授权前，不关闭 M2、M3-A、M3-B 或 M3-B.1，不进入下一平台适配。
 
 ## 当前仍为 UNKNOWN

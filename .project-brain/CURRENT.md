@@ -1,10 +1,21 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m3-b-1-native-side-panel-implemented-manual-acceptance-failed-m2-m3-a-m3-b-open-frontend-only"
+status: "m3-b-1-side-panel-scan-bridge-automated-pass-manual-acceptance-failed-m2-m3-a-m3-b-open-frontend-only"
 ---
 
 # 当前事实
+
+## KNOWN：M3-B.1 第 4 轮 Side Panel 扫描桥接修复（2026-08-06）
+
+- 用户真实 Chrome 人工验收已确认：原生 Side Panel 打开 `PASS`，网页与 Side Panel 真实并排 `PASS`，Side Panel 到当前淘宝页面扫描 `FAIL`。
+- 用户已排除普通操作问题：关闭 Side Panel、保持淘宝商品页为当前页面、重新点击插件图标打开 Side Panel、点击“重新扫描”后，仍显示“不支持扫描 / 当前平台：UNKNOWN / 尚未连接当前页面”。
+- 本轮只修复 Side Panel → 当前活动标签页 → content bridge → 图片扫描结果链路，没有修改原生 Side Panel 布局、淘宝分类规则、噪声过滤、下载协议、Manifest 权限或其他平台能力。
+- 已确认的生产根因：`extension/side-panel.js` 旧实现使用 `chrome.tabs.query({ active: true, currentWindow: true })`，在 Side Panel 环境可能取错当前窗口；同时 `tab.url` 缺失会被 `isRestrictedPage()` 直接判为受限页，导致普通 HTTP/HTTPS 页面被误报为“不支持扫描”。
+- 本轮实现改为优先使用 `chrome.tabs.query({ active: true, lastFocusedWindow: true })` 取得有效 `tab.id`；`tab.url` 缺失不再直接判为受限页；明确执行 `PING → 注入依赖脚本 → PING → SCAN` 握手流程。
+- 内容桥新增 `PROJECT_012_CONTENT_BRIDGE_PING`，并在 PING/SCAN 中区分 `TAB_NOT_FOUND`、`RESTRICTED_URL`、`ACTIVE_TAB_ACCESS_MISSING`、`INJECTION_FAILED`、`BRIDGE_UNREACHABLE`、`BRIDGE_DEPENDENCY_MISSING`、`SCAN_FAILED`。
+- 自动化验证结果：M2/M3-A/M3-B/M3-B.1 回归合计 `60/60 PASS`；Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无 `host_permissions`。
+- 真实 Chrome 重新扫描仍为 `NOT_RUN`；真实淘宝分类仍为 `FAILED/NOT_RUN`；真实淘宝噪声过滤仍为 `FAILED/NOT_RUN`；M3-B.1 状态仍为 `IMPLEMENTED / MANUAL ACCEPTANCE FAILED`，不得关闭。
 
 ## KNOWN：产品方向迁移（2026-08-05）
 

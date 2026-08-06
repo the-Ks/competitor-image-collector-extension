@@ -23,7 +23,42 @@
     : root.Project012TmallAdapter;
 
   const MESSAGE_TYPE = "PROJECT_012_SCAN_PAGE";
-  const BRIDGE_KEY = "__project012ContentBridgeRegistered";
+  const PING_MESSAGE_TYPE = "PROJECT_012_CONTENT_BRIDGE_PING";
+  const BRIDGE_NAME = "PROJECT_012_CONTENT_BRIDGE";
+  const BRIDGE_VERSION = "2026-08-06.4";
+  const LEGACY_BRIDGE_KEY = "__project012ContentBridgeRegistered";
+  const BRIDGE_KEY = "__project012ContentBridgeState";
+
+  function getMissingDependencies() {
+    return [
+      ["Project012Core.discoverPageImages", core?.discoverPageImages],
+      ["Project012Platform.identifyPlatform", platformApi?.identifyPlatform],
+      ["Project012Adapters.createAdapterRegistry", adaptersApi?.createAdapterRegistry],
+      ["Project012Adapters.collectWithFallback", adaptersApi?.collectWithFallback],
+      ["Project012TaobaoAdapter.adapter", taobaoApi?.adapter],
+      ["Project012TmallAdapter.adapter", tmallApi?.adapter]
+    ]
+      .filter((entry) => !entry[1])
+      .map((entry) => entry[0]);
+  }
+
+  function dependencyErrorResponse(missingDependencies = getMissingDependencies()) {
+    return {
+      ok: false,
+      bridge: BRIDGE_NAME,
+      version: BRIDGE_VERSION,
+      code: "BRIDGE_DEPENDENCY_MISSING",
+      error: "页面扫描桥依赖缺失。",
+      missingDependencies
+    };
+  }
+
+  function createDependencyError(missingDependencies) {
+    const error = new Error("页面扫描桥依赖缺失：" + missingDependencies.join(", "));
+    error.code = "BRIDGE_DEPENDENCY_MISSING";
+    error.missingDependencies = missingDependencies;
+    return error;
+  }
 
   function createRegistry() {
     const registered = [];
@@ -37,6 +72,10 @@
   }
 
   async function scanPage(documentRef = root.document, locationRef = root.location) {
+    const missingDependencies = getMissingDependencies();
+    if (missingDependencies.length > 0) {
+      throw createDependencyError(missingDependencies);
+    }
     if (!documentRef) {
       throw new Error("当前页面文档不可读取。");
     }
@@ -68,29 +107,56 @@
     if (!chromeApi?.runtime?.onMessage || typeof chromeApi.runtime.onMessage.addListener !== "function") {
       return false;
     }
-    if (root[BRIDGE_KEY]) {
+    if (root[BRIDGE_KEY]?.version === BRIDGE_VERSION && root[BRIDGE_KEY]?.listenerRegistered === true) {
       return true;
     }
     chromeApi.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-      if (!message || message.type !== MESSAGE_TYPE) {
+      if (!message || (message.type !== MESSAGE_TYPE && message.type !== PING_MESSAGE_TYPE)) {
+        return false;
+      }
+      if (message.type === PING_MESSAGE_TYPE) {
+        const missingDependencies = getMissingDependencies();
+        if (missingDependencies.length > 0) {
+          sendResponse(dependencyErrorResponse(missingDependencies));
+          return false;
+        }
+        sendResponse({
+          ok: true,
+          bridge: BRIDGE_NAME,
+          version: BRIDGE_VERSION
+        });
         return false;
       }
       scanPage()
         .then((collection) => sendResponse({ ok: true, collection }))
         .catch((error) => sendResponse({
           ok: false,
-          error: error instanceof Error ? error.message : "当前页面扫描失败。"
+          bridge: BRIDGE_NAME,
+          version: BRIDGE_VERSION,
+          code: error?.code || "SCAN_FAILED",
+          error: error instanceof Error ? error.message : "当前页面扫描失败。",
+          missingDependencies: Array.isArray(error?.missingDependencies) ? error.missingDependencies : undefined
         }));
       return true;
     });
-    root[BRIDGE_KEY] = true;
+    root[BRIDGE_KEY] = {
+      version: BRIDGE_VERSION,
+      listenerRegistered: true
+    };
+    root[LEGACY_BRIDGE_KEY] = true;
     return true;
   }
 
   return {
+    BRIDGE_NAME,
     BRIDGE_KEY,
+    BRIDGE_VERSION,
+    LEGACY_BRIDGE_KEY,
     MESSAGE_TYPE,
+    PING_MESSAGE_TYPE,
     createRegistry,
+    dependencyErrorResponse,
+    getMissingDependencies,
     register,
     scanPage
   };
