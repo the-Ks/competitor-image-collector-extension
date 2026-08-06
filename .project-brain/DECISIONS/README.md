@@ -16,5 +16,6 @@ status: "active"
 - [[006-m3-a-ecommerce-foundation|DEC-006：M3-A 电商化基础层范围]]：冻结页面侧边浮窗基础、平台识别、适配器接口和通用兜底接入范围，尚未实现。
 - [[007-m3-a-injection-and-ui-isolation|DEC-007：M3-A 注入、界面隔离与消息边界实现]]：记录首轮普通 DOM 宿主、open Shadow DOM、适配器回退和 Service Worker 下载消息边界实现；M3-A 尚未关闭。
 - [[008-m3-b-image-workbench-taobao|DEC-008：M3-B 图片采集工作台与淘宝适配]]：记录 Popup 工作台入口、大型双栏工作台、淘宝保守分类、通用回退、筛选和两项 M3-A 缺陷修复；M3-B 尚未关闭。
+- [[009-m3-b-1-workbench-ux-classification|DEC-009：M3-B.1 真实商品分类与图片工作台交互修正]]：冻结淘宝/天猫适配范围、DOM 证据分类、右侧工作台、人工分类、通知和 Popup 启动确认边界；M3-B.1 尚未关闭。
 
 决策记录不得引入其他项目的知识或扩大用户授权范围。

@@ -36,6 +36,14 @@
       candidate.sourceType,
       sources.map((source) => source.attributeName || "").join(" ")
     ].filter(Boolean).join(" ");
+    const sourceContext = sources.map((source) => [
+      source.elementId,
+      source.className,
+      source.role,
+      source.context
+    ].filter(Boolean).join(" ")).filter(Boolean).join(" ");
+    const sourceTypes = sources.map((source) => source.sourceType || "").join(" ");
+    const noiseContext = [sourceContext, candidate.alt, candidate.title, candidate.ariaLabel].filter(Boolean).join(" ");
     const smallWidth = effectiveWidth !== null && effectiveWidth <= 48;
     const smallHeight = effectiveHeight !== null && effectiveHeight <= 48;
     const tinyWidth = effectiveWidth !== null && effectiveWidth <= 4;
@@ -51,8 +59,14 @@
     if (/(?:icon|logo|button|badge|avatar|close|menu)/i.test(searchable) && smallWidth && smallHeight) {
       reasons.push("疑似图标或小型控件");
     }
-    if (/(?:css-background|pseudo-)/.test(candidate.sourceType || "") && smallWidth && smallHeight) {
+    if (/(?:css-background|pseudo-)/.test(sourceTypes || candidate.sourceType || "") && smallWidth && smallHeight) {
       reasons.push("疑似装饰图");
+    }
+    if (
+      /(?:^|[-_\s])(logo|avatar|icon|badge|button|menu|nav|navigation|arrow|close|recommend|recommendation|advert|ad|banner|decoration)(?:$|[-_\s])/i.test(noiseContext) ||
+      /(?:淘宝|天猫|推荐|广告|头像|图标|导航|装饰|箭头|按钮)/.test(noiseContext)
+    ) {
+      reasons.push("疑似页面Logo、图标、头像、推荐或广告");
     }
     if (
       effectiveWidth !== null &&
@@ -223,11 +237,27 @@
       const rect = element && typeof element.getBoundingClientRect === "function"
         ? element.getBoundingClientRect()
         : null;
+      const read = (name) => readAttribute(element, name);
+      const context = [];
+      let current = element;
+      for (let depth = 0; current && depth < 4; depth += 1) {
+        ["id", "class", "role", "aria-label"].forEach((name) => {
+          const value = readAttribute(current, name);
+          if (value) {
+            context.push(value);
+          }
+        });
+        current = current.parentElement;
+      }
       return {
         tagName,
-        alt: readAttribute(element, "alt"),
-        title: readAttribute(element, "title"),
-        ariaLabel: readAttribute(element, "aria-label"),
+        alt: read("alt"),
+        title: read("title"),
+        ariaLabel: read("aria-label"),
+        elementId: read("id"),
+        className: read("class"),
+        role: read("role"),
+        context: context.join(" "),
         naturalWidth: element && "naturalWidth" in element ? toFiniteNumber(element.naturalWidth) : null,
         naturalHeight: element && "naturalHeight" in element ? toFiniteNumber(element.naturalHeight) : null,
         renderedWidth: rect ? toFiniteNumber(rect.width) : null,
@@ -312,6 +342,10 @@
         tagName: metadata.tagName,
         attributeName: attributeName || null,
         rawValue: String(rawValue).trim(),
+        elementId: metadata.elementId,
+        className: metadata.className,
+        role: metadata.role,
+        context: metadata.context,
         scope
       };
       const existing = candidates.get(url.href);

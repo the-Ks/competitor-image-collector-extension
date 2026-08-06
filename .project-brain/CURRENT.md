@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m3-b-implemented-awaiting-manual-m2-m3-a-m3-b-open-frontend-only"
+status: "m3-b-1-implemented-awaiting-manual-m2-m3-a-m3-b-open-frontend-only"
 ---
 
 # 当前事实
@@ -44,6 +44,30 @@ status: "m3-b-implemented-awaiting-manual-m2-m3-a-m3-b-open-frontend-only"
 - Manifest 仍为 Manifest V3，权限仍只有 `activeTab`、`scripting`、`downloads`；本次未读取或上传 Cookie、Token、LocalStorage、SessionStorage 或浏览器 Profile。
 - 本地 Node 自动化测试当前共 `40/40` 通过：M2 `18/18`、M3-A `11/11`、M3-B 新增 `11/11`；JavaScript 语法、Manifest JSON、权限和 `git diff --check` 检查通过。
 - M3-B 尚未关闭；新版本 Chrome、Fixture、受限页面和真实淘宝商品页人工验证全部为 `NOT_RUN`。M2 和 M3-A 仍保持开放，不能用本轮自动化结果替代人工验收。
+
+## KNOWN：M3-B.1 当前实现状态（2026-08-06）
+
+- M3-B.1 代码已实现：淘宝继续处理 `item.taobao.com`，新增天猫适配器仅处理 `detail.tmall.com`；两者通过共享结构化 DOM 证据模块复用读取流程，其他平台继续通用兜底。
+- 主图和详情图仍只接受明确 gallery/主图和商品详情描述区域的 DOM 证据；无证据候选进入 `OTHER`，适配器拒绝或异常时保留 warning 并回退，不按尺寸、长宽比或页面位置猜测。
+- 共享核心现在保留候选来源元素的有限 DOM 上下文，用于标记 Logo、导航/图标、头像、推荐、广告和装饰等低质量候选；候选只被标记/默认隐藏，不被永久删除。
+- 工作台改为右侧停靠，默认约 48% 视口宽度，具备最小/最大宽度、左边缘鼠标和键盘调宽、收起/展开和实例内宽度保留；重复注入和重新扫描复用唯一宿主、同一 Shadow Root 和同一实例。
+- 工作台改用暗色半透明 Shadow DOM 界面，`MAIN`、`DETAIL`、`OTHER` 使用原比例列式瀑布流，图片失败显示占位；`OTHER` 可拖入主图/详情图或使用键盘按钮，人工分类写入 `classificationSource: "MANUAL"`，选择和来源保持。
+- 底部白色状态栏已移除，扫描/下载状态由顶部中央单一通知层承载，错误可关闭；选择数量进入 `保存选中图片（N）` 按钮。
+- Popup 扫描注入改为等待工作台 `{ accepted: true }` 启动确认后清理旧状态并关闭 Popup，不等待完整扫描；注入失败和受限页面不关闭，错误仍在主要操作区。
+- 本轮 Node 自动化共 `52/52 PASS`：M2 `18/18`、M3-A `11/11`、M3-B `11/11`、M3-B.1 新增 `12/12`；所有新增/修改 JavaScript 语法检查通过，Manifest 权限仍为 `activeTab`、`scripting`、`downloads`。
+- M3-B.1 已实现但尚未关闭；M2、M3-A、M3-B、M3-B.1 均保持开放。新版 Chrome、Fixture 实际交互、真实淘宝/天猫分类和真实下载仍为 `NOT_RUN`。
+
+## INFERRED：M3-B.1 证据边界
+
+- 本地淘宝/天猫 Fixture 和 mock 测试能证明当前证据选择器、分类优先级、回退、去重和交互状态逻辑；不能证明真实平台不同版本 DOM 的分类完整率。
+- 低质量标记使用来源上下文、语义属性、来源类型和 M2 尺寸信号，是可恢复的质量提示，不是图片价值的最终判断。
+
+## UNKNOWN / NOT_RUN：M3-B.1
+
+- 真实淘宝主图、详情图、Logo、推荐图和广告的分类准确性：`UNKNOWN` / `NOT_RUN`。
+- 真实天猫主图、详情图和其他图片的分类准确性：`UNKNOWN` / `NOT_RUN`。
+- 新版右侧停靠、拖动调宽、暗色界面、长图瀑布流、拖拽纠错、键盘分类、顶部通知、Popup 自动关闭、受限页面错误和真实下载反馈：`NOT_RUN`。
+- 动态懒加载、跨域 iframe、closed Shadow DOM、CSP、防盗链、大量图片性能和其他网站兼容性：`NOT_RUN`。
 
 ## KNOWN：当前正式项目范围
 

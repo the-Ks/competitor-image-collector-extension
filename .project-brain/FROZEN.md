@@ -1,7 +1,7 @@
 ---
 type: project-brain-frozen
 project: "012"
-status: "m3-a-implemented-awaiting-manual-m2-open-frontend-only"
+status: "m3-b-1-implemented-awaiting-manual-m2-m3-a-m3-b-open-frontend-only"
 ---
 
 # 冻结边界
@@ -163,6 +163,38 @@ M3-B 冻结产品交互和首个平台实现边界；本轮代码和本地自动
 - 淘宝之外的平台专属适配器、云端/HTTP 上传、后端、数据库、评论、AI、商品监控、定时任务、自动登录和风控绕过。
 - Cookie、Token、LocalStorage、SessionStorage、浏览器 Profile 或其他登录信息读取/上传。
 - 扩大 Manifest 权限、访问真实电商网站、自动控制用户浏览器、修改或合并 `main`。
+
+## M3-B.1：真实商品分类与工作台交互修正（用户确认，2026-08-06）
+
+M3-B.1 冻结真实商品分类和工作台交互修正边界。代码与离线自动化已实现，但新版 Chrome、Fixture 实际交互和真实淘宝/天猫页面人工验收仍为 `NOT_RUN`；M3-B.1 不得据此关闭。
+
+### M3-B.1 冻结范围
+
+- 淘宝适配器只处理 `item.taobao.com`；天猫适配器只处理 `detail.tmall.com`。其他平台继续使用通用兜底。
+- `MAIN` 和 `DETAIL` 只能依据商品主图/gallery、商品详情描述等明确 DOM 区域证据分类；不得依据尺寸、长宽比或页面位置猜测。
+- Logo、导航/功能图标、头像、推荐、广告和明显装饰候选归入 `OTHER` 并增加低质量标记，默认隐藏但可用“包含低质量图片”找回，不永久删除。
+- 工作台右侧停靠，默认约 45%—50% 视口宽度，提供最小/最大宽度和左边缘调整手柄；不支持整块自由拖动，小屏幕接近全屏，收起后显示“展开图片工作台”。
+- 工作台继续使用普通 DOM 唯一宿主和 `open` Shadow DOM；重复注入、重新扫描复用同一实例和 Shadow Root；宽度、人工分类和选择状态只在当前实例保留。
+- 工作台使用暗色半透明界面；图片保持原色和不透明；`MAIN`、`DETAIL`、`OTHER` 使用原比例瀑布流，失败图片显示占位，不使用 `object-fit: cover`。
+- `OTHER` 图片允许拖入 `MAIN`/`DETAIL`，并提供键盘等价操作；人工分类使用 `classificationSource: "MANUAL"`，优先级为 `MANUAL > ADAPTER > GENERIC`，不改变 URL、来源和选择状态。
+- 移除底部白色状态栏，使用顶部中央单一浮动通知层承载扫描/下载持续状态、成功、警告和失败；错误可关闭，通知必须有适当的 `role`、`aria-live`、`aria-atomic` 并尊重 reduced-motion。
+- Popup 只等待工作台返回已接收启动任务确认；确认后清理旧状态并 `window.close()`，启动失败或受限页面不关闭。
+
+### M3-B.1 验收条件
+
+1. 淘宝和天猫 hostname 范围安全，适配器接口、DOM 证据分类、`OTHER` 回退和 warning 可由离线测试判定。
+2. 明显 Logo、图标、头像、推荐、广告和装饰候选只被标记/隐藏，不从候选集合永久删除。
+3. 工作台右侧停靠、调宽、收起/展开、Shadow DOM 幂等、暗色界面、原比例瀑布流和失败占位可由自动化逻辑及用户 Chrome 验证。
+4. `OTHER` 拖入主图/详情图和键盘等价操作写入 `MANUAL`，且分类、筛选、选择和下载使用调整后的候选。
+5. 顶部单一通知层、错误关闭、选择数量按钮文案和 Popup 启动确认行为正确。
+6. M2、M3-A、M3-B 原有自动化测试继续通过，Manifest 权限不扩大。
+7. 新版 Chrome、本地 Fixture、真实淘宝和真实天猫页面人工验收由用户控制执行；在完成前保持 `NOT_RUN`，不得关闭 M3-B.1。
+
+### M3-B.1 非目标与安全边界
+
+- 不实现淘宝/天猫之外的平台适配器，不实现上传、后端、评论、AI、商品监控、定时任务或自动登录。
+- 不读取或上传 Cookie、Token、LocalStorage、SessionStorage、密码、浏览器 Profile 或登录信息。
+- 不新增 `storage`、`host_permissions`、`cookies`、`webRequest`、全局 `tabs` 或其他无关权限。
 
 ## 项目操作
 

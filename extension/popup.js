@@ -15,8 +15,10 @@ const {
 const WORKBENCH_SCRIPT_FILES = Object.freeze([
   "core.js",
   "platform.js",
+  "structured-adapter.js",
   "adapters.js",
   "taobao-adapter.js",
+  "tmall-adapter.js",
   "sidebar.js"
 ]);
 
@@ -121,18 +123,39 @@ async function injectWorkbench(tab, scanAfterOpen) {
     files: Array.from(WORKBENCH_SCRIPT_FILES)
   });
   if (scanAfterOpen) {
-    await chrome.scripting.executeScript({
+    const result = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       func: () => {
         const instance = globalThis.Project012Sidebar &&
           globalThis.Project012Sidebar.ensureHost(document);
-        if (!instance || typeof instance.scan !== "function") {
+        if (!instance || typeof instance.requestScan !== "function") {
           throw new Error("图片工作台未能初始化。");
         }
-        return instance.scan();
+        return instance.requestScan();
       }
     });
+    const acknowledgement = Array.isArray(result) ? result[0]?.result : result?.result || result;
+    if (!acknowledgement || acknowledgement.accepted !== true) {
+      throw new Error("图片工作台未确认已接收扫描任务。");
+    }
+    clearPopupState();
+    if (globalThis.window && typeof globalThis.window.close === "function") {
+      globalThis.window.close();
+    }
+    return acknowledgement;
   }
+  return { accepted: true };
+}
+
+function clearPopupState() {
+  state.report = null;
+  state.candidates = [];
+  state.selected.clear();
+  renderCounts();
+  if (ui.resultGrid) {
+    renderCandidates();
+  }
+  setStatus("", "");
 }
 
 async function saveSelectedImages() {

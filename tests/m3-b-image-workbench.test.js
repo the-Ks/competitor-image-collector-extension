@@ -192,7 +192,7 @@ test("workbench group selection only affects current visible group", () => {
 });
 
 test("Popup scan uses the workbench injection bundle and puts restricted-page errors in the action area", () => {
-  assert.deepEqual(popup.getWorkbenchScriptFiles(), ["core.js", "platform.js", "adapters.js", "taobao-adapter.js", "sidebar.js"]);
+  assert.deepEqual(popup.getWorkbenchScriptFiles(), ["core.js", "platform.js", "structured-adapter.js", "adapters.js", "taobao-adapter.js", "tmall-adapter.js", "sidebar.js"]);
   assert.equal(popup.isRestrictedPage("chrome://extensions/"), true);
   assert.equal(popup.isRestrictedPage("https://item.taobao.com/item?id=1"), false);
   const html = fs.readFileSync(path.join(__dirname, "..", "extension", "popup.html"), "utf8");
@@ -208,12 +208,14 @@ test("Popup scan injection opens the existing workbench before requesting a scan
   const calls = [];
   const previousChrome = global.chrome;
   global.chrome = {
-    scripting: {
-      executeScript(options) {
-        calls.push(options);
-        return Promise.resolve([]);
+      scripting: {
+        executeScript(options) {
+          calls.push(options);
+          return options.func
+            ? Promise.resolve([{ result: { accepted: true } }])
+            : Promise.resolve([]);
+        }
       }
-    }
   };
   try {
     await popup.injectWorkbench({ id: 17 }, true);

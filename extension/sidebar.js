@@ -31,6 +31,34 @@
     [CATEGORY.OTHER]: "其他 / 未分类"
   });
   const CATEGORY_ORDER = [CATEGORY.MAIN, CATEGORY.DETAIL, CATEGORY.OTHER];
+  const WORKBENCH_MIN_WIDTH = 320;
+  const WORKBENCH_MAX_WIDTH = 900;
+  const WORKBENCH_DEFAULT_RATIO = 0.48;
+
+  function clampWorkbenchWidth(value, viewportWidth = 1280) {
+    const numeric = Number(value);
+    const viewportMax = Math.max(WORKBENCH_MIN_WIDTH, viewportWidth <= 760 ? viewportWidth - 8 : viewportWidth - 12);
+    const max = Math.min(WORKBENCH_MAX_WIDTH, viewportMax);
+    return Math.round(Math.min(max, Math.max(WORKBENCH_MIN_WIDTH, Number.isFinite(numeric) ? numeric : WORKBENCH_MIN_WIDTH)));
+  }
+
+  function getDefaultWorkbenchWidth(viewportWidth = 1280) {
+    if (viewportWidth <= 760) {
+      return Math.max(WORKBENCH_MIN_WIDTH, viewportWidth - 8);
+    }
+    const max = Math.min(WORKBENCH_MAX_WIDTH, Math.max(WORKBENCH_MIN_WIDTH, viewportWidth - 12));
+    return clampWorkbenchWidth(Math.round(viewportWidth * WORKBENCH_DEFAULT_RATIO), viewportWidth) || max;
+  }
+
+  function getClassificationPriority(source) {
+    if (source === "MANUAL") {
+      return 3;
+    }
+    if (source && (source === "adapter-dom-evidence" || source.includes("adapter") || source.includes("taobao") || source.includes("tmall"))) {
+      return 2;
+    }
+    return 1;
+  }
 
   function createSidebarState() {
     return {
@@ -50,9 +78,11 @@
       report: null,
       selected: new Set(),
       showSuspicious: true,
+      draggingUrl: null,
       status: "点击扫描当前页面开始。",
       statusType: "",
-      warnings: []
+      warnings: [],
+      noticeTimer: null
     };
   }
 
@@ -151,6 +181,23 @@
     }
   }
 
+  function moveCandidate(state, absoluteUrl, category) {
+    if (!CATEGORY_ORDER.includes(category)) {
+      return false;
+    }
+    const candidate = state.candidates.find((item) => item.absoluteUrl === absoluteUrl);
+    if (!candidate) {
+      return false;
+    }
+    const currentPriority = getClassificationPriority(candidate.classificationSource);
+    if (currentPriority > getClassificationPriority("MANUAL")) {
+      return false;
+    }
+    candidate.category = category;
+    candidate.classificationSource = "MANUAL";
+    return true;
+  }
+
   function resetFilters(state) {
     state.filters = {
       category: "ALL",
@@ -187,75 +234,102 @@
     };
   }
 
-  function createSidebar(documentRef, chromeApi = root.chrome) {
+  function createSidebar(documentRef, chromeApi = root.chrome, options = {}) {
     const state = createSidebarState();
     state.showSuspicious = false;
     state.platform = getInitialPlatform();
+    state.width = getDefaultWorkbenchWidth(documentRef.defaultView?.innerWidth || root.innerWidth || 1280);
     const registry = adaptersApi.createAdapterRegistry(taobaoApi?.adapter ? [taobaoApi.adapter] : []);
+    const tmallAdapter = typeof root.Project012TmallAdapter !== "undefined"
+      ? root.Project012TmallAdapter.adapter
+      : (typeof module !== "undefined" && module.exports ? require("./tmall-adapter.js").adapter : null);
+    if (tmallAdapter) {
+      registry.register(tmallAdapter);
+    }
     const ui = {};
 
     const style = documentRef.createElement("style");
     style.textContent = `
       :host { all: initial; }
       * { box-sizing: border-box; }
-      .shell { position: fixed; top: 6vh; right: 24px; display: flex; width: min(1100px, calc(100vw - 48px)); height: min(86vh, 820px); min-height: 520px; color: #17323c; font: 13px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; pointer-events: none; }
-      .shell.is-collapsed { width: 54px; height: auto; min-height: 0; }
-      .panel { display: flex; min-width: 0; flex: 1; flex-direction: column; overflow: hidden; border: 1px solid #cbd9dc; border-radius: 18px; background: #f7fbfb; box-shadow: 0 18px 54px rgba(26, 58, 67, .24); pointer-events: auto; }
-      .shell.is-collapsed .panel { display: none; }
-      .handle { align-self: flex-start; min-width: 54px; min-height: 44px; padding: 0 10px; border: 1px solid #cbd9dc; border-radius: 14px 0 0 14px; color: #fff; background: #167d8d; cursor: pointer; font: inherit; font-weight: 700; pointer-events: auto; }
-      .header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 24px 16px; border-bottom: 1px solid #dce7e8; background: #fff; }
-      .title { margin: 0; color: #102a33; font-size: 22px; letter-spacing: -.03em; }
-      .subtle { margin: 4px 0 0; color: #60737c; font-size: 12px; }
+      .shell { position: fixed; top: 0; right: 0; display: flex; width: clamp(320px, 48vw, 900px); max-width: 100vw; height: 100vh; min-height: 320px; color: #e7f0f2; font: 13px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; pointer-events: none; }
+      .shell.is-collapsed { width: 54px !important; height: auto; min-height: 0; top: 45%; }
+      .panel { position: relative; display: flex; min-width: 0; flex: 1; flex-direction: column; overflow: hidden; border: 1px solid rgba(158, 205, 211, .32); border-right: 0; border-radius: 16px 0 0 16px; background: rgba(10, 20, 28, .92); box-shadow: -18px 0 54px rgba(0, 0, 0, .34); backdrop-filter: blur(16px); pointer-events: auto; }
+      .shell.is-collapsed .panel, .shell.is-collapsed .resize-handle { display: none; }
+      .handle { align-self: center; min-width: 54px; min-height: 48px; padding: 0 10px; border: 1px solid rgba(158, 205, 211, .45); border-right: 0; border-radius: 14px 0 0 14px; color: #f6ffff; background: rgba(18, 91, 104, .96); cursor: pointer; font: inherit; font-weight: 700; pointer-events: auto; }
+      .shell:not(.is-collapsed) .handle { display: none; }
+      .resize-handle { z-index: 2; width: 12px; flex: 0 0 12px; border: 0; border-left: 2px solid rgba(120, 202, 211, .42); background: rgba(10, 20, 28, .32); cursor: col-resize; pointer-events: auto; }
+      .resize-handle:hover, .shell.is-resizing .resize-handle { border-left-color: #6dd8e2; background: rgba(70, 170, 183, .42); }
+      .header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 24px 16px; border-bottom: 1px solid rgba(158, 205, 211, .2); background: rgba(19, 35, 45, .88); }
+      .title { margin: 0; color: #f2fbfc; font-size: 22px; letter-spacing: -.03em; }
+      .subtle { margin: 4px 0 0; color: #a6c0c5; font-size: 12px; }
       .header-actions, .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
       button, select, input { font: inherit; }
-      button { min-height: 34px; padding: 0 12px; border: 0; border-radius: 9px; color: #245a68; background: #dceff1; cursor: pointer; font-size: 12px; font-weight: 700; }
+      button { min-height: 34px; padding: 0 12px; border: 1px solid rgba(158, 205, 211, .2); border-radius: 9px; color: #ccecef; background: rgba(34, 67, 79, .9); cursor: pointer; font-size: 12px; font-weight: 700; transition: background 120ms ease, transform 120ms ease, border-color 120ms ease; }
+      button:hover:not(:disabled) { border-color: rgba(109, 216, 226, .7); background: rgba(41, 104, 116, .95); transform: translateY(-1px); }
+      button:active:not(:disabled) { transform: translateY(0) scale(.98); }
       button.primary { color: #fff; background: #167d8d; }
-      button.accent { color: #fff; background: #d2763f; }
+      button.accent { color: #fff; background: #b86636; }
       button:disabled { cursor: not-allowed; opacity: .45; }
-      button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid rgba(22, 125, 141, .3); outline-offset: 2px; }
+      button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid rgba(109, 216, 226, .55); outline-offset: 2px; }
       .workspace { display: grid; min-height: 0; flex: 1; grid-template-columns: minmax(0, 1fr) 280px; }
-      .results { min-width: 0; overflow: auto; padding: 18px 20px 88px; }
+      .results { min-width: 0; overflow: auto; padding: 18px 20px 24px; }
       .results-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-      .results-heading h3, .filter-panel h3 { margin: 0; color: #17323c; font-size: 15px; }
+      .results-heading h3, .filter-panel h3 { margin: 0; color: #eaf7f8; font-size: 15px; }
       .group { margin-bottom: 20px; }
-      .group-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
-      .group-heading label { display: inline-flex; align-items: center; gap: 7px; color: #385761; font-weight: 800; }
-      .group-count { color: #71838a; font-size: 11px; }
-      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-      .card { min-width: 0; padding: 9px; border: 1px solid #dce7e8; border-radius: 12px; background: #fff; }
-      .card.is-low-quality { border-color: #e8c49b; background: #fffaf3; }
+      .group-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; padding: 8px 10px; border: 1px solid rgba(158, 205, 211, .18); border-radius: 10px; }
+      .group-heading.is-drop-target { border-color: #6dd8e2; background: rgba(38, 117, 128, .38); }
+      .group-heading label { display: inline-flex; align-items: center; gap: 7px; color: #cdebed; font-weight: 800; }
+      .group-count { color: #8eabb1; font-size: 11px; }
+      .drop-hint { margin: 0 0 8px; color: #80dbe3; font-size: 10px; }
+      .grid { column-width: 150px; column-count: auto; column-gap: 10px; }
+      .card { min-width: 0; margin: 0 0 10px; break-inside: avoid; padding: 9px; border: 1px solid rgba(158, 205, 211, .2); border-radius: 12px; background: rgba(24, 43, 53, .78); }
+      .card.is-low-quality { border-color: rgba(232, 196, 155, .78); background: rgba(88, 61, 39, .55); }
+      .card.is-dragging { opacity: .55; transform: scale(.98); }
       .card-head { display: flex; align-items: flex-start; gap: 7px; }
-      .card-head label { min-width: 0; flex: 1; color: #60737c; font-size: 10px; }
-      .thumb { display: grid; height: 122px; margin-top: 8px; place-items: center; overflow: hidden; border-radius: 8px; background: #eef3f4; }
-      .thumb img { width: 100%; height: 100%; object-fit: contain; }
-      .thumb-fallback { padding: 8px; color: #7b8c92; font-size: 10px; text-align: center; }
-      .card-meta, .card-reason { margin: 7px 0 0; color: #60737c; font-size: 10px; line-height: 1.45; }
-      .card-reason { color: #a45b27; }
-      .empty { padding: 38px 16px; border: 1px dashed #c8d5d8; border-radius: 12px; color: #7b8c92; text-align: center; }
-      .filter-panel { min-width: 0; overflow: auto; padding: 18px; border-left: 1px solid #dce7e8; background: #fff; }
+      .card-head label { min-width: 0; flex: 1; color: #a6c0c5; font-size: 10px; }
+      .card-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+      .card-actions button { min-height: 26px; padding: 0 7px; font-size: 10px; }
+      .thumb { display: grid; min-height: 80px; margin-top: 8px; place-items: center; overflow: hidden; border-radius: 8px; background: rgba(238, 243, 244, .12); }
+      .thumb img { display: block; width: 100%; height: auto; max-height: none; object-fit: contain; }
+      .thumb-fallback { padding: 12px 8px; color: #a6c0c5; font-size: 10px; text-align: center; }
+      .card-meta, .card-reason { margin: 7px 0 0; color: #a6c0c5; font-size: 10px; line-height: 1.45; }
+      .card-reason { color: #f0b77e; }
+      .empty { padding: 38px 16px; border: 1px dashed rgba(158, 205, 211, .34); border-radius: 12px; color: #8eabb1; text-align: center; }
+      .filter-panel { min-width: 0; overflow: auto; padding: 18px; border-left: 1px solid rgba(158, 205, 211, .2); background: rgba(16, 31, 40, .72); }
       .filter-panel h3 { margin-bottom: 14px; }
-      .filter-field { display: grid; gap: 5px; margin-bottom: 12px; color: #51666e; font-size: 11px; font-weight: 700; }
-      .filter-field input[type=number], .filter-field select { width: 100%; min-height: 32px; padding: 0 8px; border: 1px solid #cbd9dc; border-radius: 8px; color: #17323c; background: #fff; }
-      .check-field { display: flex; align-items: center; gap: 7px; margin: 14px 0; color: #51666e; font-size: 11px; }
-      .filter-divider { margin: 16px 0; border: 0; border-top: 1px solid #dce7e8; }
-      .warning { margin: 0 0 12px; color: #a45b27; font-size: 11px; }
-      .footer { position: absolute; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 20px; border-top: 1px solid #dce7e8; background: rgba(255, 255, 255, .96); pointer-events: auto; }
-      .selection-status { color: #385761; font-size: 12px; font-weight: 800; }
-      .status { min-width: 0; min-height: 18px; flex: 1; margin: 0; color: #60737c; font-size: 11px; }
-      .status.error { color: #b04738; }
-      .status.success { color: #257056; }
-      @media (max-width: 760px) { .shell { top: 3vh; right: 10px; width: calc(100vw - 20px); height: 92vh; } .workspace { grid-template-columns: 1fr; overflow: auto; } .results { overflow: visible; padding-bottom: 20px; } .filter-panel { border-top: 1px solid #dce7e8; border-left: 0; } .footer { position: sticky; } }
+      .filter-field { display: grid; gap: 5px; margin-bottom: 12px; color: #a6c0c5; font-size: 11px; font-weight: 700; }
+      .filter-field input[type=number], .filter-field select { width: 100%; min-height: 32px; padding: 0 8px; border: 1px solid rgba(158, 205, 211, .3); border-radius: 8px; color: #e7f0f2; background: rgba(30, 53, 63, .85); }
+      .check-field { display: flex; align-items: center; gap: 7px; margin: 14px 0; color: #a6c0c5; font-size: 11px; }
+      .warning { margin: 0 0 12px; color: #f0b77e; font-size: 11px; }
+      .notice { position: absolute; z-index: 3; top: 14px; left: 50%; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 28px); padding: 9px 12px; border: 1px solid rgba(109, 216, 226, .48); border-radius: 999px; color: #e8fbfc; background: rgba(19, 65, 75, .95); box-shadow: 0 10px 30px rgba(0, 0, 0, .32); transform: translateX(-50%); pointer-events: auto; animation: notice-in 180ms ease-out; }
+      .notice.warning { margin: 0; border-color: rgba(240, 183, 126, .65); color: #ffe7cd; background: rgba(91, 58, 30, .96); }
+      .notice.error { margin: 0; border-color: rgba(242, 121, 121, .68); color: #ffe0e0; background: rgba(102, 34, 39, .97); }
+      .notice-message { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .notice-close { min-width: 24px; min-height: 24px; padding: 0; border-radius: 50%; }
+      .save-bar { justify-content: flex-end; padding: 10px 18px; border-top: 1px solid rgba(158, 205, 211, .2); background: rgba(16, 31, 40, .82); pointer-events: auto; }
+      @keyframes notice-in { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+      @media (max-width: 760px) { .shell { width: calc(100vw - 8px); } .workspace { grid-template-columns: 1fr; overflow: auto; } .results { overflow: visible; } .filter-panel { border-top: 1px solid rgba(158, 205, 211, .2); border-left: 0; } }
     `;
 
     const shell = documentRef.createElement("div");
     shell.className = "shell";
+    shell.style.width = state.width + "px";
     const panel = documentRef.createElement("section");
     panel.className = "panel";
     panel.setAttribute("aria-label", "图片工作台");
+    const resizeHandle = documentRef.createElement("button");
+    resizeHandle.className = "resize-handle";
+    resizeHandle.type = "button";
+    resizeHandle.setAttribute("aria-label", "调整图片工作台宽度");
+    resizeHandle.setAttribute("role", "separator");
+    resizeHandle.tabIndex = 0;
     const handle = documentRef.createElement("button");
     handle.className = "handle";
     handle.type = "button";
-    shell.append(handle, panel);
+    handle.textContent = "展开图片工作台";
+    shell.append(resizeHandle, panel, handle);
 
     function element(tag, text) {
       const value = documentRef.createElement(tag);
@@ -280,6 +354,20 @@
     ui.collapse = element("button", "收起");
     headerActions.append(ui.rescan, ui.collapse);
     header.append(heading, headerActions);
+
+    const notice = element("div");
+    notice.className = "notice";
+    notice.setAttribute("role", "status");
+    notice.setAttribute("aria-live", "polite");
+    notice.setAttribute("aria-atomic", "true");
+    ui.noticeText = element("span");
+    ui.noticeText.className = "notice-message";
+    ui.noticeClose = element("button", "×");
+    ui.noticeClose.className = "notice-close";
+    ui.noticeClose.type = "button";
+    ui.noticeClose.setAttribute("aria-label", "关闭通知");
+    notice.append(ui.noticeText, ui.noticeClose);
+    ui.notice = notice;
 
     const workspace = element("div");
     workspace.className = "workspace";
@@ -339,15 +427,12 @@
     filters.append(lowQualityLabel, ui.reset);
     workspace.append(results, filters);
 
-    const footer = element("footer");
-    footer.className = "footer";
-    ui.selectionStatus = element("span", "已选择 0 张");
-    ui.status = element("p", state.status);
-    ui.status.className = "status";
-    ui.save = element("button", "保存选中图片");
+    ui.save = element("button", "保存选中图片（0）");
     ui.save.className = "accent";
-    footer.append(ui.selectionStatus, ui.status, ui.save);
-    panel.append(header, workspace, footer);
+    const saveBar = element("div");
+    saveBar.className = "toolbar save-bar";
+    saveBar.append(ui.save);
+    panel.append(ui.notice, header, workspace, saveBar);
 
     function option(selectElement, value, label) {
       const item = element("option", label);
@@ -380,17 +465,82 @@
       ui.minHeight.value = state.filters.minHeight;
     }
 
+    function stopNoticeTimer() {
+      if (state.noticeTimer !== null) {
+        root.clearTimeout?.(state.noticeTimer);
+        state.noticeTimer = null;
+      }
+    }
+
+    function updateStatus(message, type = "") {
+      stopNoticeTimer();
+      setStatus(state, message, type);
+    }
+
     function setOpen(isOpen) {
       state.open = Boolean(isOpen);
       shell.classList.toggle("is-collapsed", !state.open);
-      handle.textContent = state.open ? "收起" : "展开";
+      handle.textContent = state.open ? "" : "展开图片工作台";
       handle.setAttribute("aria-label", state.open ? "收起图片工作台" : "展开图片工作台");
       panel.setAttribute("aria-hidden", String(!state.open));
+    }
+
+    function viewportWidth() {
+      return documentRef.defaultView?.innerWidth || root.innerWidth || 1280;
+    }
+
+    function applyWidth(value) {
+      state.width = clampWorkbenchWidth(value, viewportWidth());
+      shell.style.width = state.width + "px";
+      resizeHandle.setAttribute("aria-valuemin", String(WORKBENCH_MIN_WIDTH));
+      resizeHandle.setAttribute("aria-valuemax", String(Math.min(WORKBENCH_MAX_WIDTH, Math.max(WORKBENCH_MIN_WIDTH, viewportWidth() <= 760 ? viewportWidth() - 8 : viewportWidth() - 12))));
+      resizeHandle.setAttribute("aria-valuenow", String(state.width));
+    }
+
+    function startResize(event) {
+      if (state.busy) {
+        return;
+      }
+      event.preventDefault();
+      const startX = Number(event.clientX) || 0;
+      const startWidth = state.width;
+      shell.classList.add("is-resizing");
+      if (documentRef.body?.style) {
+        documentRef.body.style.userSelect = "none";
+      }
+      const move = (moveEvent) => applyWidth(startWidth + startX - (Number(moveEvent.clientX) || 0));
+      const end = () => {
+        shell.classList.remove("is-resizing");
+        if (documentRef.body?.style) {
+          documentRef.body.style.userSelect = "";
+        }
+        documentRef.removeEventListener?.("pointermove", move);
+        documentRef.removeEventListener?.("pointerup", end);
+      };
+      documentRef.addEventListener?.("pointermove", move);
+      documentRef.addEventListener?.("pointerup", end, { once: true });
     }
 
     function renderCandidate(candidate) {
       const card = element("article");
       card.className = "card" + (candidate.suspicious ? " is-low-quality" : "");
+      const canManuallyClassify = candidate.category === CATEGORY.OTHER;
+      card.draggable = canManuallyClassify;
+      if (canManuallyClassify) {
+        card.setAttribute("aria-description", "可拖动到主图或详情图，也可使用键盘分类按钮");
+        card.addEventListener("dragstart", (event) => {
+          state.draggingUrl = candidate.absoluteUrl;
+          card.classList.add("is-dragging");
+          if (event.dataTransfer) {
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setData("text/plain", candidate.absoluteUrl);
+          }
+        });
+        card.addEventListener("dragend", () => {
+          state.draggingUrl = null;
+          card.classList.remove("is-dragging");
+        });
+      }
       const top = element("div");
       top.className = "card-head";
       const checkbox = documentRef.createElement("input");
@@ -431,6 +581,22 @@
         reason.className = "card-reason";
         card.appendChild(reason);
       }
+      if (canManuallyClassify) {
+        const actions = element("div");
+        actions.className = "card-actions";
+        [CATEGORY.MAIN, CATEGORY.DETAIL].forEach((category) => {
+          const action = element("button", "移入" + CATEGORY_LABELS[category]);
+          action.type = "button";
+          action.addEventListener("click", () => {
+            if (moveCandidate(state, candidate.absoluteUrl, category)) {
+              updateStatus("已手动移入" + CATEGORY_LABELS[category] + "。", "success");
+              render();
+            }
+          });
+          actions.appendChild(action);
+        });
+        card.appendChild(actions);
+      }
       return card;
     }
 
@@ -439,6 +605,25 @@
       group.className = "group";
       const headingRow = element("div");
       headingRow.className = "group-heading";
+      if (category === CATEGORY.MAIN || category === CATEGORY.DETAIL) {
+        headingRow.addEventListener("dragover", (event) => {
+          if (state.draggingUrl) {
+            event.preventDefault();
+            headingRow.classList.add("is-drop-target");
+          }
+        });
+        headingRow.addEventListener("dragleave", () => headingRow.classList.remove("is-drop-target"));
+        headingRow.addEventListener("drop", (event) => {
+          event.preventDefault();
+          const absoluteUrl = event.dataTransfer?.getData("text/plain") || state.draggingUrl;
+          headingRow.classList.remove("is-drop-target");
+          state.draggingUrl = null;
+          if (moveCandidate(state, absoluteUrl, category)) {
+            updateStatus("已手动移入" + CATEGORY_LABELS[category] + "。", "success");
+            render();
+          }
+        });
+      }
       const label = element("label");
       const checkbox = documentRef.createElement("input");
       checkbox.type = "checkbox";
@@ -451,6 +636,10 @@
       count.className = "group-count";
       headingRow.append(label, count);
       group.appendChild(headingRow);
+      if (category === CATEGORY.MAIN || category === CATEGORY.DETAIL) {
+        group.appendChild(element("p", "释放后移入" + CATEGORY_LABELS[category]));
+        group.lastChild.className = "drop-hint";
+      }
       if (candidates.length === 0) {
         const empty = element("p", "当前筛选没有结果。");
         empty.className = "empty";
@@ -465,14 +654,32 @@
     }
 
     function render() {
+      if (!state.busy && state.status && !state.noticeTimer && (state.statusType === "success" || state.statusType === "warning")) {
+        const message = state.status;
+        const duration = state.statusType === "warning" ? 3200 : 1800;
+        if (typeof root.setTimeout === "function") {
+          state.noticeTimer = root.setTimeout(() => {
+            state.noticeTimer = null;
+            if (!state.busy && state.status === message) {
+              setStatus(state, "");
+              render();
+            }
+          }, duration);
+        }
+      }
       ui.platform.textContent = "当前平台：" + (state.platform.platform || platformApi.UNKNOWN_PLATFORM);
       ui.mode.textContent = state.report
-        ? (state.mode === core.GENERIC_FALLBACK ? "当前模式：通用发现" : "当前模式：淘宝页面适配")
+        ? (state.mode === core.GENERIC_FALLBACK
+          ? "当前模式：通用发现"
+          : "当前模式：" + (state.platform.platform === "TMALL" ? "天猫页面适配" : "淘宝页面适配"))
         : "当前模式：等待扫描";
       ui.warning.textContent = state.warnings.join(" ");
-      ui.status.textContent = state.status;
-      ui.status.className = "status" + (state.statusType ? " " + state.statusType : "");
-      ui.selectionStatus.textContent = "已选择 " + state.selected.size + " 张";
+      ui.notice.hidden = !state.status;
+      ui.notice.className = "notice" + (state.statusType ? " " + state.statusType : "");
+      ui.noticeText.textContent = state.status;
+      ui.noticeClose.hidden = state.statusType !== "error";
+      ui.notice.setAttribute("aria-live", state.statusType === "error" ? "assertive" : "polite");
+      ui.save.textContent = "保存选中图片（" + state.selected.size + "）";
       ui.rescan.disabled = state.busy;
       ui.selectAll.disabled = state.busy || getVisibleCandidates(state).length === 0;
       ui.clearAll.disabled = state.busy || state.selected.size === 0;
@@ -491,9 +698,10 @@
     }
 
     async function scan() {
+      stopNoticeTimer();
       state.busy = true;
       state.warnings = [];
-      setStatus(state, "正在扫描当前页面……");
+      updateStatus("正在扫描当前页面……");
       render();
       try {
         const platform = getInitialPlatform();
@@ -519,12 +727,12 @@
         state.candidates = normalized.candidates;
         state.selected.clear();
         refreshFilterOptions();
-        setStatus(state, "扫描完成，已整理图片结果。", "success");
+         updateStatus("扫描完成，已整理图片结果。", collection.warnings.length > 0 ? "warning" : "success");
       } catch (error) {
         state.report = null;
         state.candidates = [];
         state.selected.clear();
-        setStatus(state, error instanceof Error ? error.message : "扫描失败。", "error");
+         updateStatus(error instanceof Error ? error.message : "扫描失败。", "error");
       } finally {
         state.busy = false;
         render();
@@ -532,36 +740,39 @@
     }
 
     async function save() {
+      stopNoticeTimer();
       const selected = state.candidates.filter((candidate) => state.selected.has(candidate.absoluteUrl));
       if (selected.length === 0) {
-        setStatus(state, "请先勾选至少一张图片。", "error");
+        updateStatus("请先勾选至少一张图片。", "error");
         render();
         return;
       }
       if (!chromeApi?.runtime || typeof chromeApi.runtime.sendMessage !== "function") {
-        setStatus(state, "当前扩展上下文不支持下载消息。", "error");
+        updateStatus("当前扩展上下文不支持下载消息。", "error");
         render();
         return;
       }
       state.busy = true;
-      setStatus(state, "正在请求保存 " + selected.length + " 张图片……");
+      updateStatus("正在请求保存 " + selected.length + " 张图片……");
       render();
       try {
         const message = {
           type: core.DOWNLOAD_MESSAGE_TYPE,
           candidates: selected.map((candidate, index) => ({
             absoluteUrl: candidate.absoluteUrl,
-            filename: core.buildDownloadFilename(candidate, index)
+            filename: core.buildDownloadFilename(candidate, index),
+            category: candidate.category,
+            classificationSource: candidate.classificationSource
           }))
         };
         const response = await chromeApi.runtime.sendMessage(message);
         if (!response || response.ok !== true) {
           throw new Error(response?.error || "下载请求未被确认。");
         }
-        const type = response.failedCount > 0 ? "error" : "success";
-        setStatus(state, "保存完成：成功 " + response.successCount + "，失败 " + response.failedCount + "，状态未确认 " + response.unconfirmedCount + "。", type);
+        const type = response.failedCount > 0 ? "error" : response.unconfirmedCount > 0 ? "warning" : "success";
+        updateStatus("保存完成：成功 " + response.successCount + "，失败 " + response.failedCount + "，状态未确认 " + response.unconfirmedCount + "。", type);
       } catch (error) {
-        setStatus(state, error instanceof Error ? error.message : "保存失败。", "error");
+        updateStatus(error instanceof Error ? error.message : "保存失败。", "error");
       } finally {
         state.busy = false;
         render();
@@ -575,6 +786,24 @@
 
     handle.addEventListener("click", () => setOpen(!state.open));
     ui.collapse.addEventListener("click", () => setOpen(false));
+    resizeHandle.addEventListener("pointerdown", startResize);
+    resizeHandle.addEventListener("keydown", (event) => {
+      const step = event.shiftKey ? 80 : 24;
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        applyWidth(state.width + step);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        applyWidth(state.width - step);
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        applyWidth(WORKBENCH_MAX_WIDTH);
+      } else if (event.key === "End") {
+        event.preventDefault();
+        applyWidth(WORKBENCH_MIN_WIDTH);
+      }
+    });
+    ui.noticeClose.addEventListener("click", () => { stopNoticeTimer(); setStatus(state, ""); render(); });
     ui.rescan.addEventListener("click", scan);
     ui.selectAll.addEventListener("click", () => { selectAllVisible(state); render(); });
     ui.clearAll.addEventListener("click", () => { clearSelection(state); render(); });
@@ -587,6 +816,7 @@
     ui.minWidth.addEventListener("input", () => updateFilter("minWidth", ui.minWidth.value));
     ui.minHeight.addEventListener("input", () => updateFilter("minHeight", ui.minHeight.value));
     ui.save.addEventListener("click", save);
+    applyWidth(state.width);
     refreshFilterOptions();
     setOpen(true);
     render();
@@ -596,6 +826,14 @@
       getState: () => state,
       mount: (hostRoot) => hostRoot.append(style, shell),
       open: () => setOpen(true),
+      requestScan: () => {
+        Promise.resolve().then(scan).catch((error) => {
+          updateStatus(error instanceof Error ? error.message : "扫描失败。", "error");
+          render();
+        });
+        return { accepted: true };
+      },
+      setWidth: applyWidth,
       scan,
       state
     };
@@ -633,6 +871,9 @@
   return {
     CATEGORY_LABELS,
     CATEGORY_ORDER,
+    WORKBENCH_MAX_WIDTH,
+    WORKBENCH_MIN_WIDTH,
+    clampWorkbenchWidth,
     HOST_ID,
     clearSelection,
     createSidebar,
@@ -641,7 +882,10 @@
     filterCandidates: getVisibleCandidates,
     getVisibleCandidates,
     getInitialPlatform,
+    getClassificationPriority,
+    getDefaultWorkbenchWidth,
     groupCandidates,
+    moveCandidate,
     normalizeWorkbenchReport,
     resetFilters,
     selectAllVisible,

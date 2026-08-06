@@ -1,7 +1,7 @@
 ---
 type: project-brain-home
 project: "012"
-status: "m3-b-implemented-awaiting-manual-frontend-only"
+status: "m3-b-1-implemented-awaiting-manual-frontend-only"
 ---
 
 # 项目 012 第二大脑
@@ -34,6 +34,7 @@ status: "m3-b-implemented-awaiting-manual-frontend-only"
 - [[DECISIONS/003-frontend-only-project-boundary|DEC-003：纯 Chrome 插件前端范围]]
 - [[DECISIONS/004-image-quality-hardening|DEC-004：M2 通用图片候选质量加固]]
 - [[DECISIONS/005-ecommerce-platform-product-direction|DEC-005：电商平台运营侧边栏产品方向]]
+- [[DECISIONS/009-m3-b-1-workbench-ux-classification|DEC-009：M3-B.1 真实商品分类与图片工作台交互修正]]
 - [[REPORTS/README|报告]]
 - [[SOURCES/README|来源]]
 - [[ARCHIVE/README|归档]]

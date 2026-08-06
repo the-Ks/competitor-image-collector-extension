@@ -1,7 +1,7 @@
 ---
 type: project-brain-architecture
 project: "012"
-status: "m3-b-implemented-awaiting-manual"
+status: "m3-b-1-implemented-awaiting-manual"
 ---
 
 # 项目 012 架构方向
@@ -117,12 +117,33 @@ M3-A 首轮已采用普通 DOM 宿主节点 + `open` Shadow DOM；这降低页�
 
 ## KNOWN：M3-B 当前实现架构（2026-08-06）
 
-- Popup 的“扫描当前页面”先按用户手势注入 `core.js`、`platform.js`、`adapters.js`、`taobao-adapter.js` 和 `sidebar.js`，再调用已存在的工作台实例 `scan()`；重复注入复用唯一宿主，不创建第二个工作台。
+- Popup 的“扫描当前页面”先按用户手势注入 `core.js`、`platform.js`、`structured-adapter.js`、`adapters.js`、`taobao-adapter.js`、`tmall-adapter.js` 和 `sidebar.js`，再调用已存在的工作台实例 `requestScan()`；工作台只返回启动确认，扫描在页面侧异步执行；重复注入复用唯一宿主，不创建第二个工作台。
 - `extension/core.js` 继续负责图片发现、绝对 URL 解析、去重、来源保留、尺寸回退、格式/域名派生、M2 低质量原因和下载命名；候选扩展字段包括 `width`、`height`、`format`、`hostname`、`qualityStatus`、`category`、`classificationSource` 和 `adapterId`。
-- `extension/taobao-adapter.js` 只在 `item.taobao.com` 命中，先调用通用发现，再读取明确主图/详情区域 DOM 作为分类证据；不依据尺寸、长宽比或页面位置猜测。分类冲突固定采用 `MAIN > DETAIL > OTHER`，通用来源数组仍保留。
+- `extension/structured-adapter.js` 提供共享的结构化 DOM 证据读取、懒加载值解析和冲突优先级；`extension/taobao-adapter.js` 只在 `item.taobao.com` 命中，`extension/tmall-adapter.js` 只在 `detail.tmall.com` 命中。两者先调用通用发现，再读取明确主图/详情区域 DOM 作为分类证据；不依据尺寸、长宽比或页面位置猜测。分类冲突固定采用 `MAIN > DETAIL > OTHER`，通用来源数组仍保留。
 - `extension/adapters.js` 支持 `adapterId`/`supportedPlatform`/`discover(context)` 契约，同时兼容 M3-A 的 `id`/`platforms`/`collect(context)`；适配器未命中、拒绝或异常时回退通用发现并保留 warning。
-- `extension/sidebar.js` 将工作台结果按 `MAIN`、`DETAIL`、`OTHER` 分组，使用右侧类型、最低宽高、格式、域名和选择状态筛选；筛选采用 AND 逻辑，只影响显示，选择集合独立保留。低质量候选默认隐藏，用户可打开“包含低质量图片”。
+- `extension/sidebar.js` 将工作台结果按 `MAIN`、`DETAIL`、`OTHER` 分组，使用右侧类型、最低宽高、格式、域名和选择状态筛选；筛选采用 AND 逻辑，只影响显示，选择集合独立保留。低质量候选默认隐藏，用户可打开“包含低质量图片”；右侧停靠、调宽、原比例瀑布流、人工分类和顶部通知均在同一 Shadow DOM 实例内维护。
 - 工作台保存仍发送固定 `PROJECT_012_DOWNLOAD_SELECTED` 消息给 Service Worker；页面 UI 不直接获得 Cookie、Token、Storage 或 Profile，也不发起上传请求。
+
+## KNOWN：M3-B.1 实现架构（2026-08-06）
+
+- `extension/core.js` 在统一候选模型中保留来源元素的 id、class、role、aria-label 和有限祖先上下文；M2 尺寸规则、DOM/语义质量信号只增加低质量原因，不删除候选。
+- `extension/structured-adapter.js` 是淘宝和天猫适配器共享的证据辅助模块，不执行第二套发现/去重算法；两个适配器仍分别表达平台身份、hostname 范围和 warning。
+- `extension/sidebar.js` 使用唯一宿主和 `open` Shadow Root，工作台 shell 右侧固定，宽度通过左边缘 resize 手柄和箭头/Home/End 键调整；收起后只保留右侧展开入口。
+- `OTHER` 卡片可拖动到 `MAIN`/`DETAIL` 分组，且提供按钮形式的键盘等价操作；状态变更只修改统一候选的分类和来源标记，URL、sources、selected 不变。
+- 工作台不再渲染底部白色状态栏；`notice` 是唯一顶部通知节点，扫描/下载状态替换同一条通知，成功/警告自动消退，错误可关闭。
+- `extension/popup.js` 在 `requestScan()` 返回 `{ accepted: true }` 后关闭 Popup，不等待页面扫描 Promise；失败路径不关闭。
+- 新增 `tests/m3-b-1-workbench-ux-classification.test.js` 和 `test-fixtures/tmall-image-fixture.html`；现有 M2、M3-A、M3-B 测试未删除。
+
+## INFERRED：M3-B.1 迁移和运行边界
+
+- 现有结构化选择器可以作为真实淘宝/天猫页面的保守证据入口，但真实平台 DOM 的跨版本稳定性仍需用户人工验证。
+- 当前工作台的人工分类、筛选、选择和宽度只在页面实例内存中维护，不使用 `storage` 权限，也不构成后端快照接口。
+
+## UNKNOWN / NOT_RUN：M3-B.1
+
+- 真实淘宝/天猫页面的 DOM 是否持续匹配现有 evidence selectors、分类完整率和小图噪声漏判边界。
+- Chrome 中实际的拖动、通知动画、Popup 关闭时序、预览失败占位、长图滚动、受限页面和下载反馈。
+- 跨域 iframe、closed Shadow DOM、CSP、防盗链、大量图片性能以及其他平台适配。
 
 ## INFERRED：M3-B 迁移边界
 
