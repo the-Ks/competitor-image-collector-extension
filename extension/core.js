@@ -25,6 +25,29 @@
     return Number.isFinite(fallback) && fallback > 0 ? fallback : null;
   }
 
+  function getExactImageDedupeKey(value) {
+    const raw = String(value || "").trim();
+    if (!raw) {
+      return "";
+    }
+    if (/^data:/i.test(raw)) {
+      return raw;
+    }
+    try {
+      const url = new URL(raw);
+      if (["http:", "https:", "file:", "blob:"].includes(url.protocol)) {
+        url.username = "";
+        url.password = "";
+        url.search = "";
+        url.hash = "";
+        return url.href;
+      }
+      return raw;
+    } catch (_error) {
+      return raw;
+    }
+  }
+
   function classifyCandidate(candidate) {
     const sources = Array.isArray(candidate.sources) ? candidate.sources : [];
     const effectiveWidth = getEffectiveDimension(candidate.naturalWidth, candidate.renderedWidth);
@@ -68,6 +91,11 @@
       /(?:淘宝|天猫|推荐|广告|头像|图标|导航|装饰|箭头|按钮)/.test(noiseContext)
     ) {
       reasons.push("疑似页面Logo、图标、头像、推荐或广告");
+    }
+    if (
+      /(?:^|[\s_-])(?:searchHeader--|image-search-|shopIconImg--|creditLevelIconImg--|starIconImg--|avatar--|descV8-charity-icon(?:--|$)|ww-inline(?:--|$)|toolkit-(?:toolbar|item|panel|container)?|headerBackground--)/i.test(noiseContext)
+    ) {
+      reasons.push("疑似淘宝页面UI素材");
     }
     if (
       effectiveWidth !== null &&
@@ -349,7 +377,8 @@
         context: metadata.context,
         scope
       };
-      const existing = candidates.get(url.href);
+      const dedupeKey = getExactImageDedupeKey(url.href);
+      const existing = candidates.get(dedupeKey);
 
       if (existing) {
         existing.occurrenceCount += 1;
@@ -372,10 +401,16 @@
         if (!existing.sources.some((item) => JSON.stringify(item) === sourceKey)) {
           existing.sources.push(source);
         }
+        existing.suspiciousReasons = Array.from(new Set([
+          ...(Array.isArray(existing.suspiciousReasons) ? existing.suspiciousReasons : []),
+          ...classifyCandidate(existing)
+        ]));
+        existing.suspicious = existing.suspiciousReasons.length > 0;
+        existing.qualityStatus = existing.suspicious ? "LOW_QUALITY" : "STANDARD";
         return;
       }
 
-      candidates.set(url.href, {
+      candidates.set(dedupeKey, {
         absoluteUrl: url.href,
         rawValue: String(rawValue).trim(),
         sourceType,
@@ -520,6 +555,7 @@
     classifyCandidate,
     classifyReport,
     discoverPageImages,
+    getExactImageDedupeKey,
     getEffectiveDimension,
     getCandidateFormat,
     getCandidateHostname,

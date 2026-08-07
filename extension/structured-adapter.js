@@ -101,7 +101,7 @@
     return elements;
   }
 
-  function collectEvidence(documentRef, selectors) {
+  function collectEvidence(documentRef, selectors, evidenceResolver) {
     const evidence = new Map();
     const add = (category, element) => {
       readElementValues(element).forEach((rawValue) => {
@@ -109,12 +109,15 @@
         if (!absoluteUrl) {
           return;
         }
-        const previous = evidence.get(absoluteUrl);
+        const key = typeof core.getExactImageDedupeKey === "function"
+          ? core.getExactImageDedupeKey(absoluteUrl)
+          : absoluteUrl;
+        const previous = evidence.get(key);
         const priority = category === core.IMAGE_CATEGORIES.MAIN
           ? 3
           : category === core.IMAGE_CATEGORIES.DETAIL ? 2 : 1;
         if (!previous || priority > previous.priority) {
-          evidence.set(absoluteUrl, {
+          evidence.set(key, {
             category,
             priority,
             classificationSource: "adapter-dom-evidence"
@@ -122,8 +125,23 @@
         }
       });
     };
-    collectElements(documentRef, selectors.main).forEach((element) => add(core.IMAGE_CATEGORIES.MAIN, element));
-    collectElements(documentRef, selectors.detail).forEach((element) => add(core.IMAGE_CATEGORIES.DETAIL, element));
+    if (typeof evidenceResolver === "function") {
+      let elements = [];
+      try {
+        elements = Array.from(documentRef.querySelectorAll("*"));
+      } catch (_error) {
+        elements = [];
+      }
+      elements.forEach((element) => {
+        const category = evidenceResolver(element, documentRef);
+        if (category) {
+          add(category, element);
+        }
+      });
+    } else {
+      collectElements(documentRef, selectors.main).forEach((element) => add(core.IMAGE_CATEGORIES.MAIN, element));
+      collectElements(documentRef, selectors.detail).forEach((element) => add(core.IMAGE_CATEGORIES.DETAIL, element));
+    }
     return evidence;
   }
 
@@ -134,7 +152,8 @@
       hostname,
       mainSelectors,
       detailSelectors,
-      warningLabel
+      warningLabel,
+      evidenceResolver
     } = options;
     const main = Object.freeze(Array.from(mainSelectors));
     const detail = Object.freeze(Array.from(detailSelectors));
@@ -149,9 +168,12 @@
         throw new Error(warningLabel + "适配器缺少当前页面文档。");
       }
       const report = core.discoverPageImages();
-      const evidence = collectEvidence(documentRef, { main, detail });
+      const evidence = collectEvidence(documentRef, { main, detail }, evidenceResolver);
       const candidates = report.candidates.map((candidate) => {
-        const match = evidence.get(candidate.absoluteUrl);
+        const key = typeof core.getExactImageDedupeKey === "function"
+          ? core.getExactImageDedupeKey(candidate.absoluteUrl)
+          : candidate.absoluteUrl;
+        const match = evidence.get(key);
         return core.enrichCandidate({
           ...candidate,
           category: match ? match.category : core.IMAGE_CATEGORIES.OTHER,
@@ -182,7 +204,7 @@
     return {
       adapter,
       canHandle,
-      collectEvidence: (documentRef) => collectEvidence(documentRef, { main, detail }),
+      collectEvidence: (documentRef) => collectEvidence(documentRef, { main, detail }, evidenceResolver),
       detailSelectors: detail,
       discover,
       mainSelectors: main,
@@ -190,5 +212,5 @@
     };
   }
 
-  return { createStructuredAdapter, splitSrcset };
+  return { createStructuredAdapter, readElementValues, splitSrcset };
 });

@@ -1,10 +1,32 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m3-b-2a-annotation-mode-implemented-manual-labeling-not-run-taobao-classification-failed"
+status: "m3-b-2b-first-calibration-implemented-manual-not-run"
 ---
 
 # 当前事实
+
+## KNOWN：M3-B.2B 淘宝图片分类首次校准（2026-08-07）
+
+- 用户提供的人工标注报告已只读核验：文件大小 `92159` bytes，SHA-256 为 `148e1cc9fa3667ff5b48e051ae9ef18d21027304ff70cb81474782e462864529`；原报告未修改，也未纳入仓库。
+- 本轮人工验收状态更新为：activeTab 授权入口 `MANUAL PASS`；真实 Chrome 重新扫描 `MANUAL PASS`；M3-B.2A 标注模式 `MANUAL PASS`；真实 JSON 标注导出 `MANUAL PASS`；真实淘宝分类 `MANUAL FAILED`，进入首次校准；真实淘宝噪声过滤 `MANUAL FAILED`，进入首次校准。
+- 报告包含 61 条候选记录、5 张人工主图（`#009–#013`）、13 张人工详情图（`#022–#034`）、25 张人工噪声和 18 张暂不确定；当前自动分类为 61 张 `OTHER`。移除用户名、密码、query 和 fragment 后，安全 URL 为 60 个唯一值，唯一重复组为 `#016/#017`。
+- 已实现第一版高精度淘宝分类：主图必须同时命中 `thumbnailPic--*`、祖先 `thumbnailItem--*` 和祖先 `thumbnails--*`；详情图必须命中 `descV8-singleImage-image`、详情容器组合和商品详情根区域；命中 `!!<数字>-tps-<宽>-<高>` 平台素材路径时保持 `OTHER`。
+- `mainPicImageEl`、`mainPic--*`、缩放背景、`valueItemImg--*` 和缺少完整组合证据的候选不因尺寸或长宽比进入 `MAIN`/`DETAIL`；#035 的平台素材保护不按整个 CDN 域名排除。
+- 通用发现已按去除用户名、密码、query 和 fragment 后的精确安全 URL 去重；保留首个下载 URL，合并 `sources`、`occurrenceCount` 和可用尺寸，不激进合并不同路径变体。
+- 已增加淘宝页面 UI 语义的现有低质量标记覆盖；普通模式仍由现有疑似候选隐藏机制隐藏明确 UI 素材，全部候选/标注模式仍保留完整候选。`leftAvatar--` 对应的人工暂不确定样本不被本轮单独提升为明确噪声。
+- 自动化验证实际为 `76/76 PASS`；Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无新增主机权限、远程脚本或敏感数据读取。
+
+## INFERRED：M3-B.2B 当前实现边界
+
+- 当前规则是基于一份真实商品页人工标注和脱敏 DOM 证据的首次校准，不足以证明淘宝跨商品通用性。
+- 下一次真实复验需要确认原商品页的 #009–#013、#022–#034、#035、#014/#015 和 #036–#048 结果是否与本地规则一致；复验通过后再选择 2–3 个不同淘宝商品页验证通用性。
+
+## UNKNOWN / NOT_RUN：M3-B.2B
+
+- 淘宝首次校准在原真实商品页的 Chrome 复验：`NOT_RUN`。
+- 淘宝跨商品通用性：`NOT_VERIFIED`。
+- M2、M3-A、M3-B 和 M3-B.1 既有人工验收未因本轮自动化结果改变；M3-B.1 仍为 `IMPLEMENTED / MANUAL ACCEPTANCE FAILED`。
 
 ## KNOWN：M3-B.2A 淘宝全量候选图片人工标注模式（2026-08-07）
 
@@ -15,7 +37,7 @@ status: "m3-b-2a-annotation-mode-implemented-manual-labeling-not-run-taobao-clas
 - 标注报告导出使用现有 `downloads` 权限，经 Service Worker 下载 JSON；报告包含全部候选，并导出 `candidateId`、`displayIndex`、`manualLabel`、`automaticCategory`、自然尺寸、来源域名、脱敏图片 URL、发现来源摘要和结构性 DOM 证据。
 - 导出的 `safeImageUrl` 和页面 URL 移除用户名、密码、query 和 fragment；`domEvidence` 只保留标签名、属性名、必要 class/id/role/context 摘要、scope、尺寸和 occurrenceCount，不导出完整 HTML、完整页面文本、Cookie、Token、LocalStorage、SessionStorage 或浏览器 Profile。
 - 自动化验证结果：M2/M3-A/M3-B/M3-B.1/M3-B.2A 回归合计 `68/68 PASS`；Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无 `host_permissions` 或 `optional_host_permissions`。
-- 真实 Chrome 中的标注模式打开、44 张候选逐项人工标注和 JSON 报告导出仍为 `NOT_RUN`；淘宝分类与噪声过滤仍为 `MANUAL FAILED`，不得宣布通过。
+- 用户已在真实 Chrome 中完成标注模式打开、候选逐项人工标注和 JSON 报告导出，M3-B.2A 标注模式与真实 JSON 标注导出为 `MANUAL PASS`；淘宝分类与噪声过滤仍为 `MANUAL FAILED`，不得宣布通过。
 
 ## KNOWN：M3-B.1 第 5 轮 activeTab 授权入口修复（2026-08-07）
 

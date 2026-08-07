@@ -30,6 +30,8 @@ class FakeElement {
     this._rect = dimensions.rect || { width: dimensions.naturalWidth || 0, height: dimensions.naturalHeight || 0 };
     this.children = dimensions.children || [];
     this.shadowRoot = null;
+    this.parentElement = dimensions.parentElement || null;
+    this.parentNode = this.parentElement;
   }
 
   getAttribute(name) {
@@ -50,6 +52,34 @@ class FakeElement {
     }
     return [];
   }
+}
+
+function connect(parent, child) {
+  child.parentElement = parent;
+  child.parentNode = parent;
+  parent.children = parent.children || [];
+  parent.children.push(child);
+  return child;
+}
+
+function createTaobaoMainImage(url, classSuffix = "fixture") {
+  const carousel = new FakeElement("div", { class: "thumbnails--" + classSuffix });
+  const item = connect(carousel, new FakeElement("div", { class: "thumbnailItem--" + classSuffix }));
+  return connect(item, new FakeElement("img", {
+    class: "thumbnailPic--" + classSuffix,
+    src: url
+  }, { naturalWidth: 800, naturalHeight: 800, rect: { width: 68, height: 68 } }));
+}
+
+function createTaobaoDetailImage(url, className = "descV8-singleImage-image") {
+  const root = new FakeElement("div", { class: "desc-root" });
+  const content = connect(root, new FakeElement("div", { class: "imageTextInfo-content" }));
+  const container = connect(content, new FakeElement("div", { class: "descV8-container" }));
+  const item = connect(container, new FakeElement("div", { class: "descV8-singleImage" }));
+  return connect(item, new FakeElement("img", {
+    class: className,
+    src: url
+  }, { naturalWidth: 790, naturalHeight: 1208, rect: { width: 480, height: 734 } }));
 }
 
 class FakeDocument {
@@ -96,26 +126,25 @@ test("工作台首次渲染直接识别淘宝，仿冒域名保持 UNKNOWN", () 
 });
 
 test("淘宝 DOM evidence applies MAIN over DETAIL and leaves unrelated images OTHER", () => {
-  const main = new FakeElement("img", { src: svgUrl("167d8d", 800, 800) });
-  const detail = new FakeElement("img", { "data-original": svgUrl("95c7c9", 750, 1200) });
+  const main = createTaobaoMainImage(svgUrl("167d8d", 800, 800));
+  const detail = createTaobaoDetailImage(svgUrl("95c7c9", 750, 1200));
   const other = new FakeElement("img", { src: svgUrl("f3d18b", 300, 300) });
-  const documentRef = new FakeDocument([main, detail, other], new Map([
-    ["#J_ImgBooth", [main]],
-    ["#description img", [detail]],
-    ["#J_UlThumb img", []]
-  ]));
+  const documentRef = new FakeDocument([main, detail, other], new Map());
   const evidence = taobao.collectEvidence(documentRef);
   assert.equal(evidence.get(new URL(main.getAttribute("src"), documentRef.baseURI).href).category, "MAIN");
-  assert.equal(evidence.get(new URL(detail.getAttribute("data-original"), documentRef.baseURI).href).category, "DETAIL");
+  assert.equal(evidence.get(new URL(detail.getAttribute("src"), documentRef.baseURI).href).category, "DETAIL");
   assert.equal(evidence.has(new URL(other.getAttribute("src"), documentRef.baseURI).href), false);
 });
 
 test("分类冲突按 MAIN > DETAIL 的确定性优先级保留证据", () => {
-  const shared = new FakeElement("img", { src: svgUrl("167d8d", 800, 800) });
-  const documentRef = new FakeDocument([shared], new Map([
-    ["#J_ImgBooth", [shared]],
-    ["#description img", [shared]]
-  ]));
+  const root = new FakeElement("div", { class: "desc-root thumbnails--shared" });
+  const content = connect(root, new FakeElement("div", { class: "imageTextInfo-content descV8-container" }));
+  const item = connect(content, new FakeElement("div", { class: "descV8-singleImage thumbnailItem--shared" }));
+  const shared = connect(item, new FakeElement("img", {
+    class: "thumbnailPic--shared descV8-singleImage-image",
+    src: svgUrl("167d8d", 800, 800)
+  }));
+  const documentRef = new FakeDocument([shared], new Map());
   const url = new URL(shared.getAttribute("src"), documentRef.baseURI).href;
   assert.equal(taobao.collectEvidence(documentRef).get(url).category, "MAIN");
 });
@@ -123,15 +152,11 @@ test("分类冲突按 MAIN > DETAIL 的确定性优先级保留证据", () => {
 test("淘宝适配器 reuses generic discovery, deduplicates URLs, and classifies only proven regions", () => {
   const mainUrl = svgUrl("167d8d", 800, 800);
   const detailUrl = svgUrl("95c7c9", 750, 1200);
-  const main = new FakeElement("img", { src: mainUrl });
-  const mainDuplicate = new FakeElement("img", { src: mainUrl });
-  const detail = new FakeElement("img", { "data-original": detailUrl });
+  const main = createTaobaoMainImage(mainUrl, "one");
+  const mainDuplicate = createTaobaoMainImage(mainUrl, "two");
+  const detail = createTaobaoDetailImage(detailUrl);
   const other = new FakeElement("img", { src: svgUrl("f3d18b", 300, 300) });
-  const documentRef = new FakeDocument([main, mainDuplicate, detail, other], new Map([
-    ["#J_ImgBooth", [main]],
-    ["#J_UlThumb img", [mainDuplicate]],
-    ["#description img", [detail]]
-  ]));
+  const documentRef = new FakeDocument([main, mainDuplicate, detail, other], new Map());
   const previous = { document: global.document, location: global.location, window: global.window };
   try {
     global.document = documentRef;
