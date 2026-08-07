@@ -13,6 +13,7 @@ const sidebar = require("../extension/sidebar.js");
 const sidePanel = require("../extension/side-panel.js");
 const taobao = require("../extension/taobao-adapter.js");
 const serviceWorker = require("../extension/service-worker.js");
+const scanBridge = require("../extension/scan-bridge.js");
 
 function svgUrl(fill, width, height) {
   return "data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='" + width + "' height='" + height + "'%3E%3Crect width='" + width + "' height='" + height + "' fill='%23" + fill + "'/%3E%3C/svg%3E";
@@ -192,8 +193,8 @@ test("workbench group selection only affects current visible group", () => {
   assert.deepEqual(Array.from(state.selected), ["https://example.test/main.png"]);
 });
 
-test("Popup 打开原生 Side Panel，Side Panel 再按需注入内容桥", () => {
-  assert.deepEqual(sidePanel.CONTENT_BRIDGE_FILES, ["core.js", "platform.js", "structured-adapter.js", "adapters.js", "taobao-adapter.js", "tmall-adapter.js", "content-bridge.js"]);
+test("Popup 打开原生 Side Panel，Service Worker 再按需注入内容桥", () => {
+  assert.deepEqual(scanBridge.CONTENT_BRIDGE_FILES, ["core.js", "platform.js", "structured-adapter.js", "adapters.js", "taobao-adapter.js", "tmall-adapter.js", "content-bridge.js"]);
   assert.equal(popup.isRestrictedPage("chrome://extensions/"), true);
   assert.equal(popup.isRestrictedPage("https://item.taobao.com/item?id=1"), false);
   const html = fs.readFileSync(path.join(__dirname, "..", "extension", "popup.html"), "utf8");

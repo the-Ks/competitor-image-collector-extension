@@ -1,19 +1,32 @@
 (function attachProject012ServiceWorker(root, factory) {
-  if (typeof module === "undefined" && typeof importScripts === "function" && !root.Project012Core) {
-    importScripts("core.js");
+  if (typeof module === "undefined" && typeof importScripts === "function") {
+    if (!root.Project012Core) {
+      importScripts("core.js");
+    }
+    if (!root.Project012ScanBridge) {
+      importScripts("scan-bridge.js");
+    }
   }
   const api = factory();
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;
   } else {
     api.registerSidePanelBehavior(root.chrome);
+    api.registerActionClick(root.chrome);
+    api.registerTabLifecycleListeners(root.chrome);
     api.registerMessageListener(root.chrome);
   }
 })(typeof globalThis !== "undefined" ? globalThis : this, () => {
   const core = typeof module !== "undefined" && module.exports
     ? require("./core.js")
     : globalThis.Project012Core;
+  const scanBridge = typeof module !== "undefined" && module.exports
+    ? require("./scan-bridge.js")
+    : globalThis.Project012ScanBridge;
   const MESSAGE_TYPE = core.DOWNLOAD_MESSAGE_TYPE;
+  const SCAN_AUTHORIZED_TAB_MESSAGE_TYPE = "PROJECT_012_SCAN_AUTHORIZED_TAB";
+  const GRANT_TIMEOUT_MS = 5 * 60 * 1000;
+  let authorizedScanContext = null;
 
   function invokeChromeMethod(method, args, runtime) {
     return new Promise((resolve, reject) => {
@@ -48,6 +61,132 @@
       typeof candidate.absoluteUrl === "string" &&
       core.isAllowedDownloadUrl(candidate.absoluteUrl) &&
       core.isSafeRelativeFilename(candidate.filename);
+  }
+
+  function getSafeOrigin(url) {
+    if (!url || typeof url !== "string") {
+      return "";
+    }
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        return parsed.origin;
+      }
+      if (parsed.protocol === "file:") {
+        return "file://";
+      }
+      return parsed.protocol;
+    } catch (_error) {
+      return "";
+    }
+  }
+
+  function createActiveTabAccessMissingError(diagnostic) {
+    return scanBridge.createScanBridgeError(
+      "ACTIVE_TAB_ACCESS_MISSING",
+      "当前页面暂未获得按需扫描授权。请点击扩展工具栏图标授权当前页面后再扫描。",
+      diagnostic
+    );
+  }
+
+  function cloneAuthorizedScanContext() {
+    return authorizedScanContext ? { ...authorizedScanContext } : null;
+  }
+
+  function clearAuthorizedScanContext(tabId) {
+    if (tabId === undefined || authorizedScanContext?.tabId === tabId) {
+      authorizedScanContext = null;
+      return true;
+    }
+    return false;
+  }
+
+  function rememberActionGrant(tab, now = Date.now()) {
+    if (!tab || !Number.isInteger(tab.id)) {
+      authorizedScanContext = null;
+      return null;
+    }
+    authorizedScanContext = {
+      tabId: tab.id,
+      windowId: Number.isInteger(tab.windowId) ? tab.windowId : null,
+      origin: getSafeOrigin(tab.url),
+      restricted: scanBridge.isRestrictedPage(tab.url),
+      grantedAt: now
+    };
+    return cloneAuthorizedScanContext();
+  }
+
+  function isGrantFresh(context, now = Date.now()) {
+    return Boolean(context && Number.isInteger(context.grantedAt) && now - context.grantedAt <= GRANT_TIMEOUT_MS);
+  }
+
+  async function resolveAuthorizedTab(chromeApi, now = Date.now()) {
+    const context = cloneAuthorizedScanContext();
+    if (!isGrantFresh(context, now)) {
+      authorizedScanContext = null;
+      throw createActiveTabAccessMissingError("No fresh toolbar action grant is available in the service worker.");
+    }
+    if (context.restricted) {
+      throw scanBridge.createScanBridgeError("RESTRICTED_URL", "当前页面不支持扫描。");
+    }
+
+    const fallbackTab = {
+      id: context.tabId,
+      title: "",
+      url: context.origin || ""
+    };
+
+    if (!chromeApi?.tabs || typeof chromeApi.tabs.get !== "function") {
+      return fallbackTab;
+    }
+
+    let tab;
+    try {
+      tab = await invokeChromeMethod(
+        chromeApi.tabs.get.bind(chromeApi.tabs),
+        [context.tabId],
+        chromeApi.runtime
+      );
+    } catch (error) {
+      clearAuthorizedScanContext(context.tabId);
+      throw createActiveTabAccessMissingError(error);
+    }
+
+    if (!tab || tab.id !== context.tabId) {
+      clearAuthorizedScanContext(context.tabId);
+      throw createActiveTabAccessMissingError("Authorized tab no longer exists.");
+    }
+    if (context.windowId !== null && Number.isInteger(tab.windowId) && tab.windowId !== context.windowId) {
+      clearAuthorizedScanContext(context.tabId);
+      throw createActiveTabAccessMissingError("Authorized tab moved to a different window.");
+    }
+    if (scanBridge.isRestrictedPage(tab.url)) {
+      clearAuthorizedScanContext(context.tabId);
+      throw scanBridge.createScanBridgeError("RESTRICTED_URL", "当前页面不支持扫描。");
+    }
+    const liveOrigin = getSafeOrigin(tab.url);
+    if (context.origin && liveOrigin && liveOrigin !== context.origin) {
+      clearAuthorizedScanContext(context.tabId);
+      throw createActiveTabAccessMissingError("Authorized tab navigated to a different origin.");
+    }
+
+    return {
+      id: context.tabId,
+      title: typeof tab.title === "string" ? tab.title : "",
+      url: tab.url || context.origin || ""
+    };
+  }
+
+  async function scanAuthorizedTab(chromeApi, options = {}) {
+    const tab = await resolveAuthorizedTab(chromeApi, options.now);
+    try {
+      return await scanBridge.scanTab(chromeApi, tab);
+    } catch (error) {
+      if (error?.code === "ACTIVE_TAB_ACCESS_MISSING") {
+        clearAuthorizedScanContext(tab.id);
+      }
+      throw error;
+    }
   }
 
   async function waitForDownload(chromeApi, downloadId, options = {}) {
@@ -148,7 +287,7 @@
       return false;
     }
     try {
-      const result = chromeApi.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+      const result = chromeApi.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
       if (result && typeof result.catch === "function") {
         result.catch(() => {});
       }
@@ -158,13 +297,79 @@
     }
   }
 
+  function registerActionClick(chromeApi) {
+    if (!chromeApi?.action?.onClicked || typeof chromeApi.action.onClicked.addListener !== "function") {
+      return false;
+    }
+    if (!chromeApi?.sidePanel || typeof chromeApi.sidePanel.open !== "function") {
+      return false;
+    }
+    chromeApi.action.onClicked.addListener((tab) => {
+      const context = rememberActionGrant(tab);
+      if (!context) {
+        return;
+      }
+      try {
+        const result = chromeApi.sidePanel.open({ tabId: context.tabId });
+        if (result && typeof result.catch === "function") {
+          result.catch(() => {});
+        }
+      } catch (_error) {
+        // The next explicit user click can recreate the short-lived grant.
+      }
+    });
+    return true;
+  }
+
+  function registerTabLifecycleListeners(chromeApi) {
+    if (!chromeApi?.tabs) {
+      return false;
+    }
+    let registered = false;
+    if (typeof chromeApi.tabs.onActivated?.addListener === "function") {
+      chromeApi.tabs.onActivated.addListener((activeInfo) => {
+        const context = cloneAuthorizedScanContext();
+        if (
+          context &&
+          activeInfo &&
+          activeInfo.tabId !== context.tabId &&
+          (context.windowId === null || activeInfo.windowId === context.windowId)
+        ) {
+          clearAuthorizedScanContext(context.tabId);
+        }
+      });
+      registered = true;
+    }
+    if (typeof chromeApi.tabs.onUpdated?.addListener === "function") {
+      chromeApi.tabs.onUpdated.addListener((tabId, changeInfo) => {
+        if (changeInfo?.url) {
+          clearAuthorizedScanContext(tabId);
+        }
+      });
+      registered = true;
+    }
+    if (typeof chromeApi.tabs.onRemoved?.addListener === "function") {
+      chromeApi.tabs.onRemoved.addListener((tabId) => {
+        clearAuthorizedScanContext(tabId);
+      });
+      registered = true;
+    }
+    return registered;
+  }
+
   function registerMessageListener(chromeApi) {
     if (!chromeApi || !chromeApi.runtime || !chromeApi.runtime.onMessage) {
       return false;
     }
     chromeApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
-      if (!message || message.type !== MESSAGE_TYPE) {
+      if (!message || (message.type !== MESSAGE_TYPE && message.type !== SCAN_AUTHORIZED_TAB_MESSAGE_TYPE)) {
         return false;
+      }
+      if (message.type === SCAN_AUTHORIZED_TAB_MESSAGE_TYPE) {
+        scanAuthorizedTab(chromeApi)
+          .then((collection) => sendResponse({ ok: true, collection }))
+          .catch((error) => sendResponse(scanBridge.toErrorResponse(error)));
+        return true;
       }
       if (!sender || !sender.tab || typeof sender.tab.id !== "number") {
         sendResponse({ ok: false, error: "下载请求缺少页面来源。", results: [] });
@@ -179,11 +384,21 @@
   }
 
   return {
+    GRANT_TIMEOUT_MS,
+    SCAN_AUTHORIZED_TAB_MESSAGE_TYPE,
+    clearAuthorizedScanContext,
     downloadSelected,
+    getSafeOrigin,
+    cloneAuthorizedScanContext,
     invokeChromeMethod,
     isValidDownloadCandidate,
+    registerActionClick,
     registerSidePanelBehavior,
+    registerTabLifecycleListeners,
+    rememberActionGrant,
     registerMessageListener,
+    resolveAuthorizedTab,
+    scanAuthorizedTab,
     waitForDownload
   };
 });

@@ -14,6 +14,8 @@ const sidePanel = require("../extension/side-panel.js");
 const contentBridge = require("../extension/content-bridge.js");
 const taobao = require("../extension/taobao-adapter.js");
 const tmall = require("../extension/tmall-adapter.js");
+const scanBridge = require("../extension/scan-bridge.js");
+const serviceWorker = require("../extension/service-worker.js");
 
 class FakeElement {
   constructor(tagName, attributes = {}, dimensions = {}) {
@@ -642,7 +644,7 @@ test("新适配器和工作台脚本不扩展 Manifest 权限、不加载远程�
   assert.doesNotMatch(source, /cookies|localStorage|sessionStorage|user-data-dir/i);
 });
 
-test("内容桥注册幂等且 Side Panel 扫描通信返回完整集合", async () => {
+test("内容桥注册幂等且 scan-bridge 已有桥时直接扫描完整集合", async () => {
   const key = contentBridge.BRIDGE_KEY;
   const previous = global[key];
   delete global[key];
@@ -660,12 +662,9 @@ test("内容桥注册幂等且 Side Panel 扫描通信返回完整集合", async
   const chromeApi = {
     runtime: { lastError: null },
     tabs: {
-      async query() {
-        return [{ id: 7, title: "本地测试页", url: "file:///C:/fixture.html" }];
-      },
       sendMessage(tabId, message, callback) {
         calls.push({ tabId, message });
-        if (message.type === sidePanel.PING_MESSAGE_TYPE) {
+        if (message.type === scanBridge.PING_MESSAGE_TYPE) {
           callback({ ok: true, bridge: "PROJECT_012_CONTENT_BRIDGE", version: "test" });
           return;
         }
@@ -681,80 +680,94 @@ test("内容桥注册幂等且 Side Panel 扫描通信返回完整集合", async
       }
     },
     scripting: {
-      async executeScript(options) {
-        calls.push(options);
+      executeScript() {
+        throw new Error("已有内容桥响应时不应注入");
       }
     }
   };
-  const result = await sidePanel.scanActiveTab(chromeApi);
+  const result = await scanBridge.scanTab(chromeApi, { id: 7, title: "本地测试页", url: "file:///C:/fixture.html" });
   assert.equal(result.tabId, 7);
   assert.equal(result.report.candidates.length, 1);
   assert.deepEqual(calls, [
-    { tabId: 7, message: { type: sidePanel.PING_MESSAGE_TYPE } },
-    { tabId: 7, message: { type: sidePanel.SCAN_MESSAGE_TYPE } }
+    { tabId: 7, message: { type: scanBridge.PING_MESSAGE_TYPE } },
+    { tabId: 7, message: { type: scanBridge.SCAN_MESSAGE_TYPE } }
   ]);
 });
 
-test("Side Panel 使用 lastFocusedWindow 的活动 tab.id，tab.url 缺失时仍进入桥接流程", async () => {
+test("工具栏点击直接使用事件 tab.id 授权并立即打开该 tab 的 Side Panel", () => {
+  serviceWorker.clearAuthorizedScanContext();
   const calls = [];
+  let clickListener;
   const chromeApi = {
-    runtime: { lastError: null },
-    tabs: {
-      async query(query) {
-        calls.push({ query });
-        return [{ title: "无效占位" }, { id: 41, title: "无 URL 活动页" }];
-      },
-      sendMessage(tabId, message, callback) {
-        calls.push({ tabId, message });
-        if (message.type === sidePanel.PING_MESSAGE_TYPE) {
-          callback({ ok: true, bridge: "PROJECT_012_CONTENT_BRIDGE", version: "test" });
-          return;
+    action: {
+      onClicked: {
+        addListener(listener) {
+          clickListener = listener;
+          calls.push("register-action-click");
         }
-        callback({
-          ok: true,
-          collection: {
-            mode: "generic-fallback",
-            warnings: [],
-            report: { candidates: [candidate({ absoluteUrl: "https://cdn.example.test/ok.webp" })] },
-            pageTitle: "真实商品页",
-            pageUrl: "https://item.taobao.com/item.htm?id=1"
-          }
-        });
       }
     },
-    scripting: {
-      async executeScript(options) {
-        calls.push(options);
+    sidePanel: {
+      setPanelBehavior(value) {
+        calls.push({ behavior: value });
+      },
+      open(options) {
+        calls.push({ open: options, grant: serviceWorker.cloneAuthorizedScanContext() });
+        return Promise.resolve();
+      }
+    },
+    tabs: {
+      query() {
+        throw new Error("action.onClicked 入口不得重新查询活动标签页");
       }
     }
   };
 
-  const result = await sidePanel.scanActiveTab(chromeApi);
-  assert.deepEqual(calls[0], { query: { active: true, lastFocusedWindow: true } });
-  assert.equal(result.tabId, 41);
-  assert.equal(result.pageUrl, "https://item.taobao.com/item.htm?id=1");
-  assert.equal(calls.some((call) => call.files), false, "已有桥接响应时不应重复注入");
+  assert.equal(serviceWorker.registerSidePanelBehavior(chromeApi), true);
+  assert.equal(serviceWorker.registerActionClick(chromeApi), true);
+  clickListener({ id: 41, windowId: 3, url: "https://item.taobao.com/item.htm?id=1" });
+
+  assert.deepEqual(calls, [
+    { behavior: { openPanelOnActionClick: false } },
+    "register-action-click",
+    {
+      open: { tabId: 41 },
+      grant: {
+        tabId: 41,
+        windowId: 3,
+        origin: "https://item.taobao.com",
+        restricted: false,
+        grantedAt: calls[2].grant.grantedAt
+      }
+    }
+  ]);
+  assert.equal(Number.isInteger(calls[2].grant.grantedAt), true);
+  serviceWorker.clearAuthorizedScanContext();
 });
 
-test("Side Panel 首次无接收端时按依赖顺序注入，注入完成后才扫描", async () => {
+test("Service Worker 使用授权 tabId 调用 scan-bridge，首次无接收端时按顺序注入再扫描", async () => {
+  serviceWorker.clearAuthorizedScanContext();
   const calls = [];
   let bridgeReady = false;
   const chromeApi = {
     runtime: { lastError: null },
     tabs: {
-      async query() {
-        calls.push("query");
-        return [{ id: 9, title: "淘宝商品页", url: "https://item.taobao.com/item.htm?id=1" }];
+      get(tabId, callback) {
+        calls.push({ get: tabId });
+        callback({ id: tabId, windowId: 1, title: "淘宝商品页", url: "https://item.taobao.com/item.htm?id=1" });
+      },
+      query() {
+        throw new Error("授权扫描路径不得重新 query 其他窗口标签页");
       },
       sendMessage(tabId, message, callback) {
-        calls.push(message.type);
-        if (message.type === sidePanel.PING_MESSAGE_TYPE && !bridgeReady) {
+        calls.push({ tabId, type: message.type });
+        if (message.type === scanBridge.PING_MESSAGE_TYPE && !bridgeReady) {
           chromeApi.runtime.lastError = { message: "Could not establish connection. Receiving end does not exist." };
           callback();
           chromeApi.runtime.lastError = null;
           return;
         }
-        if (message.type === sidePanel.PING_MESSAGE_TYPE) {
+        if (message.type === scanBridge.PING_MESSAGE_TYPE) {
           callback({ ok: true, bridge: "PROJECT_012_CONTENT_BRIDGE", version: "test" });
           return;
         }
@@ -773,35 +786,132 @@ test("Side Panel 首次无接收端时按依赖顺序注入，注入完成后才
       async executeScript(options) {
         calls.push({ files: options.files, target: options.target });
         assert.deepEqual(calls, [
-          "query",
-          sidePanel.PING_MESSAGE_TYPE,
-          { files: sidePanel.CONTENT_BRIDGE_FILES, target: { tabId: 9 } }
+          { get: 9 },
+          { tabId: 9, type: scanBridge.PING_MESSAGE_TYPE },
+          { files: scanBridge.CONTENT_BRIDGE_FILES, target: { tabId: 9 } }
         ]);
         bridgeReady = true;
       }
     }
   };
 
-  const result = await sidePanel.scanActiveTab(chromeApi);
+  serviceWorker.rememberActionGrant({ id: 9, windowId: 1, url: "https://item.taobao.com/item.htm?id=1" }, 1000);
+  const result = await serviceWorker.scanAuthorizedTab(chromeApi, { now: 1001 });
   assert.equal(result.tabId, 9);
   assert.deepEqual(calls, [
-    "query",
-    sidePanel.PING_MESSAGE_TYPE,
-    { files: sidePanel.CONTENT_BRIDGE_FILES, target: { tabId: 9 } },
-    sidePanel.PING_MESSAGE_TYPE,
-    sidePanel.SCAN_MESSAGE_TYPE
+    { get: 9 },
+    { tabId: 9, type: scanBridge.PING_MESSAGE_TYPE },
+    { files: scanBridge.CONTENT_BRIDGE_FILES, target: { tabId: 9 } },
+    { tabId: 9, type: scanBridge.PING_MESSAGE_TYPE },
+    { tabId: 9, type: scanBridge.SCAN_MESSAGE_TYPE }
   ]);
+  serviceWorker.clearAuthorizedScanContext();
 });
 
-test("Side Panel 桥接错误码区分受限页、注入失败、二次握手失败、依赖缺失和扫描失败", async () => {
+test("Side Panel 扫描请求经 runtime 消息进入 Service Worker，不直接 tabs.sendMessage 或 executeScript", async () => {
+  const calls = [];
+  const chromeApi = {
+    runtime: {
+      lastError: null,
+      sendMessage(message, callback) {
+        calls.push(message);
+        callback({
+          ok: true,
+          collection: {
+            mode: "generic-fallback",
+            warnings: [],
+            report: { candidates: [candidate()] },
+            tabId: 12,
+            pageTitle: "授权商品页"
+          }
+        });
+      }
+    },
+    tabs: {
+      sendMessage() {
+        throw new Error("Side Panel 不应直接向页面内容桥发消息");
+      }
+    },
+    scripting: {
+      executeScript() {
+        throw new Error("Side Panel 不应直接执行页面脚本注入");
+      }
+    }
+  };
+  const result = await sidePanel.requestAuthorizedScan(chromeApi);
+  assert.equal(result.tabId, 12);
+  assert.deepEqual(calls, [{ type: serviceWorker.SCAN_AUTHORIZED_TAB_MESSAGE_TYPE }]);
+});
+
+test("Side Panel 直接打开且无授权时不注入，并提示点击扩展图标授权", async () => {
+  serviceWorker.clearAuthorizedScanContext();
+  let listener;
+  const chromeApi = {
+    runtime: {
+      lastError: null,
+      onMessage: {
+        addListener(value) {
+          listener = value;
+        }
+      }
+    },
+    tabs: {
+      get() {
+        throw new Error("无授权上下文时不应读取 tab");
+      },
+      sendMessage() {
+        throw new Error("无授权上下文时不应向页面发消息");
+      }
+    },
+    scripting: {
+      executeScript() {
+        throw new Error("无授权上下文时不应注入");
+      }
+    }
+  };
+  assert.equal(serviceWorker.registerMessageListener(chromeApi), true);
+  const response = await new Promise((resolve) => {
+    assert.equal(listener({ type: serviceWorker.SCAN_AUTHORIZED_TAB_MESSAGE_TYPE }, {}, resolve), true);
+  });
+  assert.equal(response.ok, false);
+  assert.equal(response.code, "ACTIVE_TAB_ACCESS_MISSING");
+  assert.match(response.error, /点击扩展工具栏图标授权/);
+});
+
+test("Service Worker 授权上下文丢失、切换标签页或导航后安全失败", async () => {
+  serviceWorker.clearAuthorizedScanContext();
+  await assert.rejects(
+    serviceWorker.scanAuthorizedTab({ runtime: { lastError: null }, tabs: {}, scripting: {} }),
+    (error) => error.code === "ACTIVE_TAB_ACCESS_MISSING"
+  );
+
+  const listeners = {};
+  serviceWorker.rememberActionGrant({ id: 7, windowId: 1, url: "https://item.taobao.com/item.htm?id=1" }, 2000);
+  assert.equal(serviceWorker.registerTabLifecycleListeners({
+    tabs: {
+      onActivated: { addListener(listener) { listeners.activated = listener; } },
+      onUpdated: { addListener(listener) { listeners.updated = listener; } },
+      onRemoved: { addListener(listener) { listeners.removed = listener; } }
+    }
+  }), true);
+  listeners.activated({ tabId: 8, windowId: 1 });
+  assert.equal(serviceWorker.cloneAuthorizedScanContext(), null);
+
+  serviceWorker.rememberActionGrant({ id: 7, windowId: 1, url: "https://item.taobao.com/item.htm?id=1" }, 2000);
+  listeners.updated(7, { url: "https://other.example.test/product" });
+  assert.equal(serviceWorker.cloneAuthorizedScanContext(), null);
+
+  serviceWorker.rememberActionGrant({ id: 7, windowId: 1, url: "https://item.taobao.com/item.htm?id=1" }, 2000);
+  listeners.removed(7);
+  assert.equal(serviceWorker.cloneAuthorizedScanContext(), null);
+});
+
+test("scan-bridge 错误码区分受限页、注入失败、二次握手失败、依赖缺失和扫描失败", async () => {
   const scanWith = (overrides) => {
     const runtime = { lastError: null };
-    return sidePanel.scanActiveTab({
+    return scanBridge.scanTab({
       runtime,
       tabs: {
-        async query() {
-          return [overrides.tab || { id: 5, title: "商品页", url: "https://item.taobao.com/item.htm?id=1" }];
-        },
         sendMessage(tabId, message, callback) {
           if (overrides.sendMessage) {
             overrides.sendMessage({ tabId, message, callback, runtime });
@@ -818,7 +928,7 @@ test("Side Panel 桥接错误码区分受限页、注入失败、二次握手失
           return undefined;
         }
       }
-    });
+    }, overrides.tab || { id: 5, title: "商品页", url: "https://item.taobao.com/item.htm?id=1" });
   };
 
   await assert.rejects(
@@ -854,7 +964,7 @@ test("Side Panel 桥接错误码区分受限页、注入失败、二次握手失
   await assert.rejects(
     scanWith({
       sendMessage({ message, callback }) {
-        if (message.type === sidePanel.PING_MESSAGE_TYPE) {
+        if (message.type === scanBridge.PING_MESSAGE_TYPE) {
           pingCount += 1;
         }
         callback({ ok: false, code: "BRIDGE_DEPENDENCY_MISSING", error: "缺少 Project012Core.discoverPageImages" });
@@ -867,7 +977,7 @@ test("Side Panel 桥接错误码区分受限页、注入失败、二次握手失
   await assert.rejects(
     scanWith({
       sendMessage({ message, callback }) {
-        if (message.type === sidePanel.PING_MESSAGE_TYPE) {
+        if (message.type === scanBridge.PING_MESSAGE_TYPE) {
           callback({ ok: true, bridge: "PROJECT_012_CONTENT_BRIDGE", version: "test" });
           return;
         }
@@ -890,4 +1000,19 @@ test("Side Panel 桥接错误码区分受限页、注入失败、二次握手失
     (error) => error.code === "BRIDGE_UNREACHABLE"
   );
   assert.equal(noReceiverCount, 2);
+});
+
+test("Service Worker 加载 scan-bridge，Manifest 权限不变且 Side Panel 不保留重复扫描实现", () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "extension", "manifest.json"), "utf8"));
+  assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "downloads", "sidePanel"]);
+  assert.equal(Object.prototype.hasOwnProperty.call(manifest.action, "default_popup"), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(manifest, "host_permissions"), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(manifest, "optional_host_permissions"), false);
+  const serviceWorkerSource = fs.readFileSync(path.join(__dirname, "..", "extension", "service-worker.js"), "utf8");
+  const sidePanelSource = fs.readFileSync(path.join(__dirname, "..", "extension", "side-panel.js"), "utf8");
+  assert.match(serviceWorkerSource, /importScripts\("scan-bridge\.js"\)/);
+  assert.match(serviceWorkerSource, /scanBridge\.scanTab/);
+  assert.match(serviceWorkerSource, /chromeApi\.action\.onClicked\.addListener/);
+  assert.doesNotMatch(sidePanelSource, /chromeApi\.tabs\.sendMessage|chromeApi\.scripting\.executeScript|tabs\.query/);
+  assert.match(sidePanelSource, /runtime\.sendMessage/);
 });

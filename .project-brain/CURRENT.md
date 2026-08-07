@@ -1,10 +1,20 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m3-b-1-side-panel-scan-bridge-automated-pass-manual-acceptance-failed-m2-m3-a-m3-b-open-frontend-only"
+status: "m3-b-1-active-tab-grant-automated-pass-manual-acceptance-failed-m2-m3-a-m3-b-open-frontend-only"
 ---
 
 # 当前事实
+
+## KNOWN：M3-B.1 第 5 轮 activeTab 授权入口修复（2026-08-07）
+
+- 用户真实 Chrome 人工验收已确认：第 4 轮重新加载扩展后，淘宝页不再显示“不支持扫描”，而是显示“当前页面暂未获得按需扫描授权。（ACTIVE_TAB_ACCESS_MISSING）/ Cannot access contents of the page...”。这证明活动标签页识别 `PASS`、受限页面判断修复 `PASS`，但 activeTab 临时授权入口 `FAIL`，脚本注入 `BLOCKED`，content bridge 扫描 `NOT_RUN`。
+- 本轮根因确认：旧实现依赖 `chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })` 打开原生 Side Panel，再由 `side-panel.js` 后续自行执行活动标签页查询、脚本注入和页面消息；该链路能识别标签页，但后续扫描不处在工具栏点击的 activeTab 授权上下文中。
+- 本轮实现改为唯一工具栏入口 `chrome.action.onClicked(tab)`：Service Worker 直接使用点击事件提供的 `tab.id` 建立短生命周期内存授权上下文，并立即调用 `chrome.sidePanel.open({ tabId })`；同时显式设置 `openPanelOnActionClick: false`，避免持久声明式入口继续竞争。
+- `extension/scan-bridge.js` 已接入正式运行链路，由经典 MV3 Service Worker 通过 `importScripts("scan-bridge.js")` 加载；Service Worker 负责授权目标验证、PING、按依赖顺序注入、二次 PING 和 SCAN；Side Panel 不再直接调用 `chrome.scripting.executeScript` 或 `chrome.tabs.sendMessage`。
+- 扫描桥注入顺序保持为：`core.js`、`platform.js`、`structured-adapter.js`、`adapters.js`、`taobao-adapter.js`、`tmall-adapter.js`、`content-bridge.js`。
+- 自动化验证结果：M2/M3-A/M3-B/M3-B.1 回归合计 `64/64 PASS`；Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无 `host_permissions` 或 `optional_host_permissions`，action 无 `default_popup`。
+- 原生 Side Panel 布局：`MANUAL PASS`；活动标签页识别：`MANUAL PASS`；activeTab 授权入口修复：`AUTOMATED PASS`；真实 Chrome 重新扫描：`NOT_RUN`；真实淘宝分类仍为 `FAILED/NOT_RUN`；真实淘宝噪声过滤仍为 `FAILED/NOT_RUN`；M3-B.1 仍为 `IMPLEMENTED / MANUAL ACCEPTANCE FAILED`，不得关闭。
 
 ## KNOWN：M3-B.1 第 4 轮 Side Panel 扫描桥接修复（2026-08-06）
 

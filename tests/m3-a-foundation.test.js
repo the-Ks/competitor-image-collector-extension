@@ -9,6 +9,7 @@ const adapters = require("../extension/adapters.js");
 const sidebar = require("../extension/sidebar.js");
 const sidePanel = require("../extension/side-panel.js");
 const serviceWorker = require("../extension/service-worker.js");
+const scanBridge = require("../extension/scan-bridge.js");
 
 test("platform identification uses hostname boundaries and keeps diagnostics non-sensitive", () => {
   assert.equal(platform.identifyPlatform("https://item.taobao.com/item?id=1").platform, "TAOBAO");
@@ -95,7 +96,7 @@ test("网页覆盖层宿主已移除，原生 Side Panel 负责承载工作台",
   const html = fs.readFileSync(require.resolve("../extension/side-panel.html"), "utf8");
   assert.match(html, /id="sidePanelRoot"/);
   assert.match(html, /side-panel\.js/);
-  assert.deepEqual(sidePanel.CONTENT_BRIDGE_FILES, [
+  assert.deepEqual(scanBridge.CONTENT_BRIDGE_FILES, [
     "core.js",
     "platform.js",
     "structured-adapter.js",
@@ -106,7 +107,7 @@ test("网页覆盖层宿主已移除，原生 Side Panel 负责承载工作台",
   ]);
 });
 
-test("Service Worker 配置点击扩展图标打开原生 Side Panel", () => {
+test("Service Worker 关闭声明式 Side Panel 点击入口", () => {
   let behavior;
   const chromeApi = {
     sidePanel: {
@@ -117,7 +118,7 @@ test("Service Worker 配置点击扩展图标打开原生 Side Panel", () => {
     }
   };
   assert.equal(serviceWorker.registerSidePanelBehavior(chromeApi), true);
-  assert.deepEqual(behavior, { openPanelOnActionClick: true });
+  assert.deepEqual(behavior, { openPanelOnActionClick: false });
 });
 
 test("service worker validates candidates and reports final download states", async () => {
