@@ -261,6 +261,17 @@ function findAllByClass(node, className, result = []) {
   return result;
 }
 
+function findButtonByText(node, text) {
+  if (node.tagName === "BUTTON" && node.textContent === text) {
+    return node;
+  }
+  for (const child of node.children || []) {
+    const found = findButtonByText(child, text);
+    if (found) return found;
+  }
+  return null;
+}
+
 test("天猫适配器只处理 detail.tmall.com，仿冒和其他子域名被拒绝", () => {
   const tmallContext = {
     hostname: "detail.tmall.com",
@@ -449,6 +460,217 @@ test("预览按钮不改变选择，失败可见，Esc 和关闭后恢复焦点"
   overlay.dispatch("click", { target: overlay });
   assert.equal(overlay.hidden, true);
   assert.equal(documentRef.activeElement, previewButton);
+  if (previousLocation === undefined) delete global.location; else global.location = previousLocation;
+});
+
+test("标注模式展示全部唯一候选并忽略普通筛选", () => {
+  const previousLocation = global.location;
+  global.location = { href: "https://item.taobao.com/item.htm?id=1&token=hidden#frag" };
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {});
+  const shadowRoot = new UiElement("shadow-root", documentRef);
+  instance.mount(shadowRoot);
+  const items = Array.from({ length: 44 }, (_value, index) => candidate({
+    absoluteUrl: "https://img.alicdn.test/item/" + String(index + 1).padStart(3, "0") + ".webp?token=hidden#frag",
+    naturalWidth: 15 + index,
+    naturalHeight: 14 + index,
+    category: "OTHER",
+    classificationSource: "adapter-dom-evidence",
+    suspicious: true,
+    previewSupported: true,
+    sources: [{
+      sourceType: "lazy-data-attribute",
+      tagName: "img",
+      attributeName: "data-src",
+      elementId: "item-image-" + index,
+      className: "tb-item-image",
+      context: "tb-gallery",
+      scope: "taobao"
+    }]
+  }));
+  instance.state.platform = { platform: "TAOBAO", hostname: "item.taobao.com" };
+  instance.state.mode = "TAOBAO_ADAPTER";
+  instance.state.candidates = items;
+  instance.state.report = { candidates: items, pageUrl: global.location.href };
+  instance.state.showSuspicious = false;
+  instance.state.filters.category = "MAIN";
+  instance.state.filters.minWidth = "9999";
+  instance.render();
+  assert.equal(findAllByClass(shadowRoot, "card").length, 0, "普通筛选可以隐藏当前结果");
+
+  findByClass(shadowRoot, "annotation-toggle").dispatch("click");
+  assert.equal(instance.state.annotationMode, true);
+  const annotationCards = findAllByClass(shadowRoot, "annotation-card");
+  assert.equal(annotationCards.length, 44, "标注模式必须展示全部扫描候选");
+  const numbers = findAllByClass(shadowRoot, "annotation-number").map((node) => node.textContent);
+  assert.equal(numbers[0], "#001");
+  assert.equal(numbers[43], "#044");
+  assert.equal(findByClass(shadowRoot, "annotation-summary").textContent, "全部：44　主图：0　详情图：0　噪声：0　暂不确定：44");
+  assert.equal(findAllByClass(shadowRoot, "annotation-auto").every((node) => /其他 \/ 未分类/.test(node.textContent)), true);
+  assert.equal(sidebar.getCandidateAnnotationIdentity(items[0], 0).candidateId, "candidate-001");
+  assert.equal(sidebar.getCandidateAnnotationIdentity(items[43], 43).candidateId, "candidate-044");
+
+  sidebar.setManualLabel(instance.state, items[0], "MAIN", 0);
+  assert.equal(sidebar.getAnnotationStats(instance.state).MAIN, 1);
+  instance.clearResults();
+  assert.equal(instance.state.manualLabels.size, 0);
+  assert.equal(instance.state.candidates.length, 0);
+  if (previousLocation === undefined) delete global.location; else global.location = previousLocation;
+});
+
+test("人工标注四选一互斥且不改变下载选择状态", () => {
+  const previousLocation = global.location;
+  global.location = { href: "https://item.taobao.com/item.htm?id=1" };
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {});
+  const shadowRoot = new UiElement("shadow-root", documentRef);
+  instance.mount(shadowRoot);
+  const item = candidate({
+    absoluteUrl: "https://img.alicdn.test/main.webp",
+    category: "OTHER",
+    previewSupported: true
+  });
+  instance.state.candidates = [item];
+  instance.state.report = { candidates: [item], pageUrl: global.location.href };
+  instance.state.selected.add(item.absoluteUrl);
+  instance.state.annotationMode = true;
+  instance.render();
+
+  findButtonByText(shadowRoot, "主图").dispatch("click");
+  assert.equal(sidebar.getManualLabel(instance.state, item, 0), "MAIN");
+  assert.equal(instance.state.selected.has(item.absoluteUrl), true);
+  assert.equal(findByClass(shadowRoot, "annotation-summary").textContent, "全部：1　主图：1　详情图：0　噪声：0　暂不确定：0");
+  assert.equal(findAllByClass(findByClass(shadowRoot, "annotation-card"), "is-active").length, 1);
+
+  findButtonByText(shadowRoot, "噪声/排除").dispatch("click");
+  assert.equal(sidebar.getManualLabel(instance.state, item, 0), "NOISE");
+  assert.equal(instance.state.selected.has(item.absoluteUrl), true);
+  assert.equal(findByClass(shadowRoot, "annotation-summary").textContent, "全部：1　主图：0　详情图：0　噪声：1　暂不确定：0");
+  assert.equal(findAllByClass(findByClass(shadowRoot, "annotation-card"), "is-active").length, 1);
+
+  findButtonByText(shadowRoot, "暂不确定").dispatch("click");
+  assert.equal(sidebar.getManualLabel(instance.state, item, 0), "UNKNOWN");
+  assert.equal(instance.state.selected.has(item.absoluteUrl), true);
+  assert.equal(findByClass(shadowRoot, "annotation-summary").textContent, "全部：1　主图：0　详情图：0　噪声：0　暂不确定：1");
+  if (previousLocation === undefined) delete global.location; else global.location = previousLocation;
+});
+
+test("标注报告包含全部候选、准确标签和脱敏后的 URL/DOM 证据", () => {
+  const state = sidebar.createSidebarState();
+  state.platform = { platform: "TAOBAO", hostname: "item.taobao.com" };
+  state.mode = "TAOBAO_ADAPTER";
+  state.candidates = [
+    candidate({
+      absoluteUrl: "https://user:pass@img.alicdn.test/path/main.webp?token=secret#frag",
+      naturalWidth: 800,
+      naturalHeight: 800,
+      category: "OTHER",
+      previewSupported: true,
+      sources: [{
+        sourceType: "lazy-data-attribute",
+        tagName: "img",
+        attributeName: "data-src",
+        rawValue: "https://img.alicdn.test/path/main.webp?token=secret",
+        elementId: "main-gallery",
+        className: "tb-gallery",
+        context: "tb-gallery top-image",
+        scope: "taobao"
+      }]
+    }),
+    candidate({
+      absoluteUrl: "https://img.alicdn.test/detail.webp?auth=secret",
+      naturalWidth: 750,
+      naturalHeight: 1200,
+      category: "DETAIL",
+      previewSupported: true,
+      sources: [{
+        sourceType: "img-src",
+        tagName: "img",
+        attributeName: "src",
+        elementId: "detail",
+        className: "detail cookie-token",
+        context: "<html>完整页面文本 localStorage token secret</html>",
+        scope: "taobao"
+      }]
+    })
+  ];
+  sidebar.setManualLabel(state, state.candidates[0], "MAIN", 0);
+  sidebar.setManualLabel(state, state.candidates[1], "NOISE", 1);
+
+  const report = sidebar.buildAnnotationReport(state, {
+    now: new Date("2026-08-07T10:20:30Z"),
+    pageUrl: "https://item.taobao.com/item.htm?id=123&token=secret#frag"
+  });
+  assert.equal(report.reportType, "PROJECT_012_TAOBAO_IMAGE_LABELS");
+  assert.equal(report.pageUrl, "https://item.taobao.com/item.htm");
+  assert.equal(report.candidates.length, 2);
+  assert.deepEqual(report.stats, { total: 2, MAIN: 1, DETAIL: 0, NOISE: 1, UNKNOWN: 0 });
+  assert.equal(report.candidates[0].candidateId, "candidate-001");
+  assert.equal(report.candidates[0].displayIndex, 1);
+  assert.equal(report.candidates[0].manualLabel, "MAIN");
+  assert.equal(report.candidates[0].automaticCategory, "OTHER");
+  assert.equal(report.candidates[0].safeImageUrl, "https://img.alicdn.test/path/main.webp");
+  assert.equal(report.candidates[0].discoverySource, "lazy-data-attribute / img / data-src");
+  assert.equal(Object.prototype.hasOwnProperty.call(report.candidates[0].domEvidence.sources[0], "rawValue"), false);
+  assert.equal(report.candidates[1].domEvidence.sources[0].className, "[redacted]");
+  assert.equal(report.candidates[1].domEvidence.sources[0].context, "[redacted]");
+  const payload = JSON.stringify(report);
+  assert.doesNotMatch(payload, /token=|secret|pass@|#frag|cookie|localStorage|sessionStorage|<html>|完整页面文本/i);
+});
+
+test("导出标注报告通过 Service Worker 下载 JSON，不复用图片下载协议", async () => {
+  const previousLocation = global.location;
+  global.location = { href: "https://item.taobao.com/item.htm?id=1&token=hidden#frag" };
+  const sentMessages = [];
+  const chromeApi = {
+    runtime: {
+      sendMessage(message) {
+        sentMessages.push(message);
+        return Promise.resolve({ ok: true, downloadId: 88, filename: message.filename });
+      }
+    }
+  };
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, chromeApi);
+  const shadowRoot = new UiElement("shadow-root", documentRef);
+  instance.mount(shadowRoot);
+  const items = [
+    candidate({ absoluteUrl: "https://img.alicdn.test/main.webp?token=hidden", category: "OTHER" }),
+    candidate({ absoluteUrl: "https://img.alicdn.test/detail.webp?token=hidden", category: "DETAIL" })
+  ];
+  instance.state.platform = { platform: "TAOBAO", hostname: "item.taobao.com" };
+  instance.state.mode = "TAOBAO_ADAPTER";
+  instance.state.candidates = items;
+  instance.state.report = { candidates: items, pageUrl: global.location.href };
+  sidebar.setManualLabel(instance.state, items[0], "MAIN", 0);
+  const exported = await instance.exportAnnotationReport(new Date("2026-08-07T10:20:30Z"));
+
+  assert.equal(instance.state.busy, false);
+  assert.equal(exported.filename, "competitor-images/2026-08-07/taobao-image-labels-20260807102030.json");
+  assert.equal(sentMessages.length, 1);
+  assert.equal(sentMessages[0].type, core.ANNOTATION_EXPORT_MESSAGE_TYPE);
+  assert.equal(sentMessages[0].report.candidates.length, 2);
+  assert.equal(sentMessages[0].report.candidates[0].manualLabel, "MAIN");
+  assert.equal(sentMessages[0].report.candidates[1].manualLabel, "UNKNOWN");
+
+  const downloads = [];
+  const serviceResponse = await serviceWorker.downloadAnnotationReport(sentMessages[0], {
+    runtime: { lastError: null },
+    downloads: {
+      download(options, callback) {
+        downloads.push(options);
+        callback(123);
+      }
+    }
+  });
+  assert.equal(serviceResponse.ok, true);
+  assert.equal(serviceResponse.candidateCount, 2);
+  assert.equal(downloads.length, 1);
+  assert.equal(downloads[0].filename, exported.filename);
+  assert.match(downloads[0].url, /^data:application\/json;charset=utf-8,/);
+  const downloadedJson = JSON.parse(decodeURIComponent(downloads[0].url.split(",", 2)[1]));
+  assert.equal(downloadedJson.candidates.length, 2);
+  assert.doesNotMatch(downloads[0].url, /data:image/i);
   if (previousLocation === undefined) delete global.location; else global.location = previousLocation;
 });
 

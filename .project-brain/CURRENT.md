@@ -1,10 +1,21 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m3-b-1-active-tab-grant-automated-pass-manual-acceptance-failed-m2-m3-a-m3-b-open-frontend-only"
+status: "m3-b-2a-annotation-mode-implemented-manual-labeling-not-run-taobao-classification-failed"
 ---
 
 # 当前事实
+
+## KNOWN：M3-B.2A 淘宝全量候选图片人工标注模式（2026-08-07）
+
+- 用户真实 Chrome 人工验收已确认：重新加载扩展并在淘宝商品页扫描后，Side Panel 显示 `当前平台：TAOBAO`、`当前模式：淘宝页面适配`、`主图：0张`、`详情图：0张`、`其他/未分类：44张`，且未再出现 `ACTIVE_TAB_ACCESS_MISSING`。
+- 因此状态更新为：activeTab 授权入口 `MANUAL PASS`；真实 Chrome 重新扫描 `MANUAL PASS`；真实淘宝分类 `MANUAL FAILED`；真实淘宝噪声过滤 `MANUAL FAILED`。截图中已出现淘宝 Logo 等明显噪声图，但本轮不修分类和噪声规则。
+- 本轮只新增面向人工校准的“全部候选 / 标注模式”：在现有原生 Side Panel 图片工作台中按当前扫描结果原始顺序显示全部唯一候选，不受 `MAIN`/`DETAIL`/`OTHER` 自动分组和右侧普通筛选隐藏影响。
+- 每个候选在当前扫描结果内获得稳定编号 `#001`、`#002`、`#003`……；默认人工标注为 `UNKNOWN` / “暂不确定”，可互斥改为 `MAIN` / “主图”、`DETAIL` / “详情图”、`NOISE` / “噪声/排除”。人工标注与下载勾选相互独立，不触发下载。
+- 标注报告导出使用现有 `downloads` 权限，经 Service Worker 下载 JSON；报告包含全部候选，并导出 `candidateId`、`displayIndex`、`manualLabel`、`automaticCategory`、自然尺寸、来源域名、脱敏图片 URL、发现来源摘要和结构性 DOM 证据。
+- 导出的 `safeImageUrl` 和页面 URL 移除用户名、密码、query 和 fragment；`domEvidence` 只保留标签名、属性名、必要 class/id/role/context 摘要、scope、尺寸和 occurrenceCount，不导出完整 HTML、完整页面文本、Cookie、Token、LocalStorage、SessionStorage 或浏览器 Profile。
+- 自动化验证结果：M2/M3-A/M3-B/M3-B.1/M3-B.2A 回归合计 `68/68 PASS`；Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无 `host_permissions` 或 `optional_host_permissions`。
+- 真实 Chrome 中的标注模式打开、44 张候选逐项人工标注和 JSON 报告导出仍为 `NOT_RUN`；淘宝分类与噪声过滤仍为 `MANUAL FAILED`，不得宣布通过。
 
 ## KNOWN：M3-B.1 第 5 轮 activeTab 授权入口修复（2026-08-07）
 
@@ -14,7 +25,7 @@ status: "m3-b-1-active-tab-grant-automated-pass-manual-acceptance-failed-m2-m3-a
 - `extension/scan-bridge.js` 已接入正式运行链路，由经典 MV3 Service Worker 通过 `importScripts("scan-bridge.js")` 加载；Service Worker 负责授权目标验证、PING、按依赖顺序注入、二次 PING 和 SCAN；Side Panel 不再直接调用 `chrome.scripting.executeScript` 或 `chrome.tabs.sendMessage`。
 - 扫描桥注入顺序保持为：`core.js`、`platform.js`、`structured-adapter.js`、`adapters.js`、`taobao-adapter.js`、`tmall-adapter.js`、`content-bridge.js`。
 - 自动化验证结果：M2/M3-A/M3-B/M3-B.1 回归合计 `64/64 PASS`；Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无 `host_permissions` 或 `optional_host_permissions`，action 无 `default_popup`。
-- 原生 Side Panel 布局：`MANUAL PASS`；活动标签页识别：`MANUAL PASS`；activeTab 授权入口修复：`AUTOMATED PASS`；真实 Chrome 重新扫描：`NOT_RUN`；真实淘宝分类仍为 `FAILED/NOT_RUN`；真实淘宝噪声过滤仍为 `FAILED/NOT_RUN`；M3-B.1 仍为 `IMPLEMENTED / MANUAL ACCEPTANCE FAILED`，不得关闭。
+- 原生 Side Panel 布局：`MANUAL PASS`；活动标签页识别：`MANUAL PASS`；activeTab 授权入口修复：`AUTOMATED PASS` 且后续真实 Chrome 复验为 `MANUAL PASS`；真实 Chrome 重新扫描：`MANUAL PASS`；真实淘宝分类为 `MANUAL FAILED`；真实淘宝噪声过滤为 `MANUAL FAILED`；M3-B.1 仍为 `IMPLEMENTED / MANUAL ACCEPTANCE FAILED`，不得关闭。
 
 ## KNOWN：M3-B.1 第 4 轮 Side Panel 扫描桥接修复（2026-08-06）
 

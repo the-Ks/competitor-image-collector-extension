@@ -24,6 +24,7 @@
     ? require("./scan-bridge.js")
     : globalThis.Project012ScanBridge;
   const MESSAGE_TYPE = core.DOWNLOAD_MESSAGE_TYPE;
+  const ANNOTATION_EXPORT_MESSAGE_TYPE = core.ANNOTATION_EXPORT_MESSAGE_TYPE;
   const SCAN_AUTHORIZED_TAB_MESSAGE_TYPE = "PROJECT_012_SCAN_AUTHORIZED_TAB";
   const GRANT_TIMEOUT_MS = 5 * 60 * 1000;
   let authorizedScanContext = null;
@@ -282,6 +283,59 @@
     };
   }
 
+  function isValidAnnotationExportMessage(message) {
+    return Boolean(
+      message &&
+      message.type === ANNOTATION_EXPORT_MESSAGE_TYPE &&
+      message.report &&
+      typeof message.report === "object" &&
+      Array.isArray(message.report.candidates) &&
+      message.report.candidates.length > 0 &&
+      message.report.candidates.length <= 500 &&
+      core.isSafeRelativeFilename(message.filename) &&
+      /\.json$/i.test(message.filename)
+    );
+  }
+
+  async function downloadAnnotationReport(message, chromeApi) {
+    if (!isValidAnnotationExportMessage(message)) {
+      return { ok: false, error: "标注报告导出请求格式无效。" };
+    }
+    if (!chromeApi?.downloads || typeof chromeApi.downloads.download !== "function") {
+      return { ok: false, error: "当前扩展上下文不支持本地下载标注报告。" };
+    }
+
+    let reportJson;
+    try {
+      reportJson = JSON.stringify(message.report, null, 2);
+    } catch (_error) {
+      return { ok: false, error: "标注报告无法序列化。" };
+    }
+    if (!reportJson || reportJson.length > 5 * 1024 * 1024) {
+      return { ok: false, error: "标注报告内容为空或过大。" };
+    }
+
+    const downloadId = await invokeChromeMethod(
+      chromeApi.downloads.download.bind(chromeApi.downloads),
+      [{
+        url: "data:application/json;charset=utf-8," + encodeURIComponent(reportJson),
+        filename: message.filename,
+        conflictAction: "uniquify",
+        saveAs: false
+      }],
+      chromeApi.runtime
+    );
+    if (!Number.isInteger(downloadId)) {
+      throw new Error("浏览器未返回有效的标注报告下载编号。");
+    }
+    return {
+      ok: true,
+      downloadId,
+      filename: message.filename,
+      candidateCount: message.report.candidates.length
+    };
+  }
+
   function registerSidePanelBehavior(chromeApi) {
     if (!chromeApi?.sidePanel || typeof chromeApi.sidePanel.setPanelBehavior !== "function") {
       return false;
@@ -362,13 +416,19 @@
       return false;
     }
     chromeApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
-      if (!message || (message.type !== MESSAGE_TYPE && message.type !== SCAN_AUTHORIZED_TAB_MESSAGE_TYPE)) {
+      if (!message || (message.type !== MESSAGE_TYPE && message.type !== SCAN_AUTHORIZED_TAB_MESSAGE_TYPE && message.type !== ANNOTATION_EXPORT_MESSAGE_TYPE)) {
         return false;
       }
       if (message.type === SCAN_AUTHORIZED_TAB_MESSAGE_TYPE) {
         scanAuthorizedTab(chromeApi)
           .then((collection) => sendResponse({ ok: true, collection }))
           .catch((error) => sendResponse(scanBridge.toErrorResponse(error)));
+        return true;
+      }
+      if (message.type === ANNOTATION_EXPORT_MESSAGE_TYPE) {
+        downloadAnnotationReport(message, chromeApi)
+          .then(sendResponse)
+          .catch((error) => sendResponse({ ok: false, error: error.message }));
         return true;
       }
       if (!sender || !sender.tab || typeof sender.tab.id !== "number") {
@@ -387,6 +447,7 @@
     GRANT_TIMEOUT_MS,
     SCAN_AUTHORIZED_TAB_MESSAGE_TYPE,
     clearAuthorizedScanContext,
+    downloadAnnotationReport,
     downloadSelected,
     getSafeOrigin,
     cloneAuthorizedScanContext,

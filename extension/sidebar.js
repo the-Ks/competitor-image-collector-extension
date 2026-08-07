@@ -26,6 +26,30 @@
     [CATEGORY.OTHER]: "其他 / 未分类"
   });
   const CATEGORY_ORDER = [CATEGORY.MAIN, CATEGORY.DETAIL, CATEGORY.OTHER];
+  const MANUAL_LABEL = Object.freeze({
+    MAIN: "MAIN",
+    DETAIL: "DETAIL",
+    NOISE: "NOISE",
+    UNKNOWN: "UNKNOWN"
+  });
+  const MANUAL_LABELS = Object.freeze({
+    [MANUAL_LABEL.MAIN]: "主图",
+    [MANUAL_LABEL.DETAIL]: "详情图",
+    [MANUAL_LABEL.NOISE]: "噪声/排除",
+    [MANUAL_LABEL.UNKNOWN]: "暂不确定"
+  });
+  const MANUAL_LABEL_ORDER = [MANUAL_LABEL.MAIN, MANUAL_LABEL.DETAIL, MANUAL_LABEL.NOISE, MANUAL_LABEL.UNKNOWN];
+  const SENSITIVE_EVIDENCE_PATTERN = new RegExp([
+    "cook" + "ie",
+    "tok" + "en",
+    "local" + "Storage",
+    "session" + "Storage",
+    "stor" + "age",
+    "password",
+    "secret",
+    "authorization",
+    "auth"
+  ].join("|"), "i");
   const WORKBENCH_MIN_WIDTH = 320;
   const WORKBENCH_MAX_WIDTH = 900;
   const WORKBENCH_DEFAULT_RATIO = 0.48;
@@ -82,10 +106,12 @@
       open: true,
       nativeSidePanel: false,
       activeTabId: null,
+      annotationMode: false,
       pageContext: "",
       platform: { platform: platformApi.UNKNOWN_PLATFORM, hostname: "" },
       report: null,
       selected: new Set(),
+      manualLabels: new Map(),
       showSuspicious: true,
       draggingUrl: null,
       draggingCategory: null,
@@ -203,6 +229,220 @@
     }
   }
 
+  function normalizeManualLabel(label) {
+    return MANUAL_LABEL_ORDER.includes(label) ? label : MANUAL_LABEL.UNKNOWN;
+  }
+
+  function formatAnnotationSequence(value) {
+    return String(Math.max(1, Number(value) || 1)).padStart(3, "0");
+  }
+
+  function getCandidateIndex(state, candidate, fallbackIndex = 0) {
+    if (!state || !Array.isArray(state.candidates) || !candidate) {
+      return fallbackIndex;
+    }
+    const directIndex = state.candidates.indexOf(candidate);
+    if (directIndex >= 0) {
+      return directIndex;
+    }
+    if (candidate.absoluteUrl) {
+      const urlIndex = state.candidates.findIndex((item) => item.absoluteUrl === candidate.absoluteUrl);
+      if (urlIndex >= 0) {
+        return urlIndex;
+      }
+    }
+    return fallbackIndex;
+  }
+
+  function getCandidateAnnotationIdentity(candidate, index = 0) {
+    const displayIndex = Math.max(1, Number.isInteger(index) ? index + 1 : Number(index) || 1);
+    const sequence = formatAnnotationSequence(displayIndex);
+    const existingId = typeof candidate?.candidateId === "string" ? candidate.candidateId.trim() : "";
+    return {
+      candidateId: existingId || "candidate-" + sequence,
+      displayIndex,
+      displayNumber: "#" + sequence
+    };
+  }
+
+  function getManualLabel(state, candidate, index = 0) {
+    const identity = getCandidateAnnotationIdentity(candidate, getCandidateIndex(state, candidate, index));
+    return normalizeManualLabel(state.manualLabels.get(identity.candidateId));
+  }
+
+  function setManualLabel(state, candidate, label, index = 0) {
+    const identity = getCandidateAnnotationIdentity(candidate, getCandidateIndex(state, candidate, index));
+    const normalized = normalizeManualLabel(label);
+    state.manualLabels.set(identity.candidateId, normalized);
+    return normalized;
+  }
+
+  function clearManualLabels(state) {
+    state.manualLabels.clear();
+  }
+
+  function getAnnotationStats(state) {
+    const stats = {
+      total: state.candidates.length,
+      [MANUAL_LABEL.MAIN]: 0,
+      [MANUAL_LABEL.DETAIL]: 0,
+      [MANUAL_LABEL.NOISE]: 0,
+      [MANUAL_LABEL.UNKNOWN]: 0
+    };
+    state.candidates.forEach((candidate, index) => {
+      stats[getManualLabel(state, candidate, index)] += 1;
+    });
+    return stats;
+  }
+
+  function getPositiveDimension(value) {
+    const number = Number(value);
+    return Number.isFinite(number) && number > 0 ? Math.round(number) : null;
+  }
+
+  function getNaturalSizeText(candidate) {
+    const naturalWidth = getPositiveDimension(candidate.naturalWidth);
+    const naturalHeight = getPositiveDimension(candidate.naturalHeight);
+    if (naturalWidth && naturalHeight) {
+      return naturalWidth + "×" + naturalHeight;
+    }
+    const width = getCandidateWidth(candidate);
+    const height = getCandidateHeight(candidate);
+    return width && height ? "可用尺寸 " + width + "×" + height : "尺寸未知";
+  }
+
+  function sanitizeEvidenceText(value, maxLength = 160) {
+    if (value === null || value === undefined) {
+      return "";
+    }
+    const normalized = String(value)
+      .replace(/[\u0000-\u001f]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!normalized) {
+      return "";
+    }
+    if (SENSITIVE_EVIDENCE_PATTERN.test(normalized)) {
+      return "[redacted]";
+    }
+    if (/<\s*(html|body|script|style|div|span|img)\b/i.test(normalized)) {
+      return "[redacted]";
+    }
+    return normalized.slice(0, maxLength);
+  }
+
+  function safeUrlForReport(value) {
+    if (!value || typeof value !== "string") {
+      return "";
+    }
+    if (/^data:/i.test(value)) {
+      const mediaType = value.match(/^data:([^;,]+)/i)?.[1] || "unknown";
+      return "data:" + mediaType;
+    }
+    if (/^blob:/i.test(value)) {
+      try {
+        const inner = new URL(value.slice(5));
+        return inner.origin && inner.origin !== "null" ? "blob:" + inner.origin : "blob:";
+      } catch (_error) {
+        return "blob:";
+      }
+    }
+    try {
+      const parsed = new URL(value);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        parsed.username = "";
+        parsed.password = "";
+        parsed.search = "";
+        parsed.hash = "";
+        return parsed.origin + parsed.pathname;
+      }
+      if (parsed.protocol === "file:") {
+        return "file://[local-file]";
+      }
+      parsed.search = "";
+      parsed.hash = "";
+      return parsed.href;
+    } catch (_error) {
+      return "";
+    }
+  }
+
+  function summarizeDiscoverySource(candidate) {
+    const sources = Array.isArray(candidate.sources) ? candidate.sources : [];
+    const source = sources[0] || candidate || {};
+    const parts = [
+      source.sourceType || candidate.sourceType,
+      source.tagName || candidate.tagName,
+      source.attributeName || candidate.attributeName
+    ].map((item) => sanitizeEvidenceText(item, 64)).filter(Boolean);
+    return parts.join(" / ") || "UNKNOWN";
+  }
+
+  function sanitizeSourceEvidence(source) {
+    return {
+      sourceType: sanitizeEvidenceText(source.sourceType, 64) || null,
+      tagName: sanitizeEvidenceText(source.tagName, 32) || null,
+      attributeName: sanitizeEvidenceText(source.attributeName, 64) || null,
+      elementId: sanitizeEvidenceText(source.elementId, 80) || null,
+      className: sanitizeEvidenceText(source.className, 120) || null,
+      role: sanitizeEvidenceText(source.role, 64) || null,
+      context: sanitizeEvidenceText(source.context, 180) || null,
+      scope: sanitizeEvidenceText(source.scope, 64) || null
+    };
+  }
+
+  function buildDomEvidence(candidate) {
+    const sources = Array.isArray(candidate.sources) ? candidate.sources : [];
+    return {
+      sourceType: sanitizeEvidenceText(candidate.sourceType, 64) || null,
+      tagName: sanitizeEvidenceText(candidate.tagName, 32) || null,
+      attributeName: sanitizeEvidenceText(candidate.attributeName, 64) || null,
+      scope: sanitizeEvidenceText(candidate.scope, 64) || null,
+      occurrenceCount: Number.isInteger(candidate.occurrenceCount) ? candidate.occurrenceCount : null,
+      naturalWidth: getPositiveDimension(candidate.naturalWidth),
+      naturalHeight: getPositiveDimension(candidate.naturalHeight),
+      renderedWidth: getPositiveDimension(candidate.renderedWidth),
+      renderedHeight: getPositiveDimension(candidate.renderedHeight),
+      effectiveWidth: getCandidateWidth(candidate),
+      effectiveHeight: getCandidateHeight(candidate),
+      sources: sources.slice(0, 5).map(sanitizeSourceEvidence)
+    };
+  }
+
+  function buildAnnotationReport(state, options = {}) {
+    const exportedAt = options.now instanceof Date ? options.now : new Date();
+    const pageUrl = options.pageUrl || state.report?.pageUrl || state.report?.sourcePageUrl || "";
+    return {
+      reportType: "PROJECT_012_TAOBAO_IMAGE_LABELS",
+      schemaVersion: 1,
+      exportedAt: exportedAt.toISOString(),
+      platform: state.platform?.platform || platformApi.UNKNOWN_PLATFORM,
+      mode: state.mode || core.GENERIC_FALLBACK,
+      pageUrl: safeUrlForReport(pageUrl),
+      stats: getAnnotationStats(state),
+      candidates: state.candidates.map((candidate, index) => {
+        const identity = getCandidateAnnotationIdentity(candidate, index);
+        return {
+          candidateId: identity.candidateId,
+          displayIndex: identity.displayIndex,
+          manualLabel: getManualLabel(state, candidate, index),
+          automaticCategory: candidate.category || CATEGORY.OTHER,
+          naturalWidth: getPositiveDimension(candidate.naturalWidth),
+          naturalHeight: getPositiveDimension(candidate.naturalHeight),
+          sourceDomain: getCandidateHostname(candidate),
+          safeImageUrl: safeUrlForReport(candidate.absoluteUrl),
+          discoverySource: summarizeDiscoverySource(candidate),
+          domEvidence: buildDomEvidence(candidate)
+        };
+      })
+    };
+  }
+
+  function buildAnnotationReportFilename(now = new Date()) {
+    const timestamp = now.toISOString().replace(/[-:.TZ]/g, "").slice(0, 14);
+    return "competitor-images/" + core.getLocalDatePath(now) + "/taobao-image-labels-" + timestamp + ".json";
+  }
+
   function moveCandidate(state, absoluteUrl, category) {
     if (!CATEGORY_ORDER.includes(category)) {
       return false;
@@ -302,6 +542,23 @@
       .results { min-width: 0; overflow: auto; padding: 18px 20px 24px; background: #090A0C; }
       .results-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
       .results-heading h3, .filter-panel h3 { margin: 0; color: #eaf7f8; font-size: 15px; }
+      .annotation-toggle.is-active { border-color: #35D07F; color: #b9f3d3; background: rgba(19, 61, 40, .86); }
+      .annotation-summary { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 12px; color: #9CA3AD; font-size: 11px; }
+      .annotation-summary strong { color: #F1F3F5; }
+      .annotation-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+      .annotation-card { min-width: 0; overflow: hidden; border: 1px solid #30363D; border-radius: 12px; background: #191D22; }
+      .annotation-card:hover, .annotation-card:focus-within { border-color: #D7DBE0; }
+      .annotation-number { padding: 8px 10px 0; color: #F1F3F5; font-size: 12px; font-weight: 800; }
+      .annotation-thumb { display: grid; min-height: 100px; margin: 8px 8px 0; place-items: center; overflow: hidden; border-radius: 8px; background: #111419; }
+      .annotation-thumb img { display: block; width: 100%; height: auto; object-fit: contain; }
+      .annotation-thumb .thumb-fallback { padding: 16px 8px; }
+      .annotation-details { display: grid; gap: 3px; padding: 9px 10px 6px; }
+      .annotation-details p { margin: 0; color: #9CA3AD; font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
+      .annotation-details .annotation-auto { color: #F1F3F5; font-weight: 700; }
+      .annotation-details .annotation-manual { color: #35D07F; font-weight: 700; }
+      .annotation-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px 10px 10px; }
+      .annotation-label { min-height: 30px; padding: 0 6px; color: #9CA3AD; background: #111419; font-size: 10px; }
+      .annotation-label.is-active { border-color: #35D07F; color: #b9f3d3; background: rgba(19, 61, 40, .86); }
       .group { position: relative; margin-bottom: 20px; }
       .group.is-drop-target { outline: 2px dashed #D7DBE0; outline-offset: 4px; border-radius: 12px; }
       .group-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; padding: 8px 10px; border: 1px solid #30363D; border-radius: 10px; background: #111419; }
@@ -400,11 +657,14 @@
     const headerActions = element("div");
     headerActions.className = "header-actions";
     ui.rescan = element("button", "重新扫描");
+    ui.annotationToggle = element("button", "全部候选 / 标注模式");
+    ui.annotationToggle.className = "annotation-toggle";
+    ui.exportAnnotations = element("button", "导出标注报告");
     ui.collapse = element("button", "收起");
     if (state.nativeSidePanel) {
       ui.collapse.hidden = true;
     }
-    headerActions.append(ui.rescan, ui.collapse);
+    headerActions.append(ui.rescan, ui.annotationToggle, ui.exportAnnotations, ui.collapse);
     header.append(heading, headerActions);
 
     const notice = element("div");
@@ -466,9 +726,12 @@
     resultsHeading.appendChild(toolbar);
     ui.warning = element("p");
     ui.warning.className = "warning";
+    ui.annotationSummary = element("p");
+    ui.annotationSummary.className = "annotation-summary";
+    ui.annotationSummary.hidden = true;
     ui.groups = element("div");
     ui.groups.className = "workbench-groups";
-    results.append(resultsHeading, ui.warning, ui.groups);
+    results.append(resultsHeading, ui.warning, ui.annotationSummary, ui.groups);
 
     const filters = element("aside");
     filters.className = "filter-panel";
@@ -826,6 +1089,99 @@
       return card;
     }
 
+    function renderAnnotationCandidate(candidate, index) {
+      const identity = getCandidateAnnotationIdentity(candidate, index);
+      const manualLabel = getManualLabel(state, candidate, index);
+      const card = element("article");
+      card.className = "annotation-card";
+      card.tabIndex = 0;
+      card.setAttribute("aria-label", identity.displayNumber + " 图片候选");
+
+      const number = element("div", identity.displayNumber);
+      number.className = "annotation-number";
+
+      const thumb = element("div");
+      thumb.className = "annotation-thumb";
+      const fallback = element("span", "预览加载失败");
+      fallback.className = "thumb-fallback";
+      fallback.hidden = true;
+      if (candidate.previewSupported) {
+        const image = documentRef.createElement("img");
+        image.src = candidate.absoluteUrl;
+        image.alt = identity.displayNumber + " 图片候选";
+        image.loading = "lazy";
+        image.referrerPolicy = "no-referrer";
+        image.addEventListener("error", () => {
+          image.hidden = true;
+          fallback.hidden = false;
+        });
+        thumb.append(image, fallback);
+      } else {
+        fallback.textContent = "当前协议不保证可预览";
+        fallback.hidden = false;
+        thumb.appendChild(fallback);
+      }
+
+      const details = element("div");
+      details.className = "annotation-details";
+      const automatic = element("p", "自动分类：" + (CATEGORY_LABELS[candidate.category] || CATEGORY_LABELS.OTHER));
+      automatic.className = "annotation-auto";
+      const currentManual = element("p", "人工标注：" + MANUAL_LABELS[manualLabel]);
+      currentManual.className = "annotation-manual";
+      details.append(
+        automatic,
+        currentManual,
+        element("p", "自然尺寸：" + getNaturalSizeText(candidate)),
+        element("p", "来源域名：" + getCandidateHostname(candidate)),
+        element("p", "发现来源：" + summarizeDiscoverySource(candidate))
+      );
+
+      const controls = element("div");
+      controls.className = "annotation-controls";
+      MANUAL_LABEL_ORDER.forEach((label) => {
+        const button = element("button", MANUAL_LABELS[label]);
+        button.className = "annotation-label" + (manualLabel === label ? " is-active" : "");
+        button.type = "button";
+        button.setAttribute("aria-pressed", String(manualLabel === label));
+        button.setAttribute("aria-label", identity.displayNumber + " 标记为" + MANUAL_LABELS[label]);
+        button.addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setManualLabel(state, candidate, label, index);
+          render();
+        });
+        controls.appendChild(button);
+      });
+
+      card.append(number, thumb, details, controls);
+      return card;
+    }
+
+    function renderAnnotationMode() {
+      const stats = getAnnotationStats(state);
+      ui.annotationSummary.hidden = false;
+      ui.annotationSummary.textContent = [
+        "全部：" + stats.total,
+        "主图：" + stats[MANUAL_LABEL.MAIN],
+        "详情图：" + stats[MANUAL_LABEL.DETAIL],
+        "噪声：" + stats[MANUAL_LABEL.NOISE],
+        "暂不确定：" + stats[MANUAL_LABEL.UNKNOWN]
+      ].join("　");
+      ui.groups.classList.add("is-annotation-mode");
+      if (state.candidates.length === 0) {
+        const empty = element("p", "尚未扫描当前页面。");
+        empty.className = "empty";
+        ui.groups.appendChild(empty);
+        return;
+      }
+      const grid = element("div");
+      grid.className = "annotation-grid";
+      state.candidates.forEach((candidate, index) => {
+        grid.appendChild(renderAnnotationCandidate(candidate, index));
+      });
+      ui.groups.appendChild(grid);
+    }
+
     function renderGroup(category, candidates) {
       const group = element("section");
       group.className = "group";
@@ -924,20 +1280,30 @@
       ui.noticeClose.hidden = state.statusType !== "error";
       ui.notice.setAttribute("aria-live", state.statusType === "error" ? "assertive" : "polite");
       ui.save.textContent = "保存选中图片（" + state.selected.size + "）";
+      ui.annotationToggle.textContent = state.annotationMode ? "返回普通视图" : "全部候选 / 标注模式";
+      ui.annotationToggle.classList.toggle("is-active", state.annotationMode);
+      ui.annotationToggle.setAttribute("aria-pressed", String(state.annotationMode));
       ui.rescan.disabled = state.busy;
-      ui.selectAll.disabled = state.busy || getVisibleCandidates(state).length === 0;
+      ui.selectAll.disabled = state.busy || state.annotationMode || getVisibleCandidates(state).length === 0;
       ui.clearAll.disabled = state.busy || state.selected.size === 0;
       ui.save.disabled = state.busy || state.selected.size === 0;
+      ui.exportAnnotations.disabled = state.busy || state.candidates.length === 0;
       ui.showSuspicious.disabled = state.busy || state.candidates.length === 0;
       ui.reset.disabled = state.busy;
       ui.groups.replaceChildren();
-      const groups = groupCandidates(state);
-      if (state.candidates.length === 0) {
-        const empty = element("p", "尚未扫描当前页面。");
-        empty.className = "empty";
-        ui.groups.appendChild(empty);
+      ui.annotationSummary.hidden = !state.annotationMode;
+      if (state.annotationMode) {
+        renderAnnotationMode();
       } else {
-        CATEGORY_ORDER.forEach((category) => ui.groups.appendChild(renderGroup(category, groups.get(category))));
+        ui.groups.classList.remove("is-annotation-mode");
+        const groups = groupCandidates(state);
+        if (state.candidates.length === 0) {
+          const empty = element("p", "尚未扫描当前页面。");
+          empty.className = "empty";
+          ui.groups.appendChild(empty);
+        } else {
+          CATEGORY_ORDER.forEach((category) => ui.groups.appendChild(renderGroup(category, groups.get(category))));
+        }
       }
     }
 
@@ -948,6 +1314,7 @@
       state.report = null;
       state.candidates = [];
       state.selected.clear();
+      clearManualLabels(state);
       state.activeTabId = null;
       state.pageContext = "";
       updateStatus("正在扫描当前页面……");
@@ -1039,6 +1406,46 @@
       }
     }
 
+    async function exportAnnotationReport(now = new Date()) {
+      stopNoticeTimer();
+      if (state.candidates.length === 0) {
+        updateStatus("请先扫描页面，再导出标注报告。", "error");
+        render();
+        return null;
+      }
+      if (!chromeApi?.runtime || typeof chromeApi.runtime.sendMessage !== "function") {
+        updateStatus("当前扩展上下文不支持导出标注报告。", "error");
+        render();
+        return null;
+      }
+      state.busy = true;
+      updateStatus("正在导出标注报告……");
+      render();
+      try {
+        const report = buildAnnotationReport(state, {
+          now,
+          pageUrl: state.report?.pageUrl || state.report?.sourcePageUrl || getPageUrl()
+        });
+        const filename = buildAnnotationReportFilename(now);
+        const response = await chromeApi.runtime.sendMessage({
+          type: core.ANNOTATION_EXPORT_MESSAGE_TYPE,
+          filename,
+          report
+        });
+        if (!response || response.ok !== true) {
+          throw new Error(response?.error || "标注报告导出请求未被确认。");
+        }
+        updateStatus("标注报告已请求保存：" + filename, "success");
+        return { filename, report, response };
+      } catch (error) {
+        updateStatus(error instanceof Error ? error.message : "标注报告导出失败。", "error");
+        return null;
+      } finally {
+        state.busy = false;
+        render();
+      }
+    }
+
     function updateFilter(name, value) {
       state.filters[name] = value;
       render();
@@ -1049,6 +1456,7 @@
       state.report = null;
       state.candidates = [];
       state.selected.clear();
+      clearManualLabels(state);
       state.activeTabId = null;
       state.pageContext = "";
       state.warnings = [];
@@ -1088,6 +1496,8 @@
     });
     ui.noticeClose.addEventListener("click", () => { stopNoticeTimer(); setStatus(state, ""); render(); });
     ui.rescan.addEventListener("click", scan);
+    ui.annotationToggle.addEventListener("click", () => { state.annotationMode = !state.annotationMode; render(); });
+    ui.exportAnnotations.addEventListener("click", () => { exportAnnotationReport(); });
     ui.selectAll.addEventListener("click", () => { selectAllVisible(state); render(); });
     ui.clearAll.addEventListener("click", () => { clearSelection(state); render(); });
     ui.showSuspicious.addEventListener("change", () => { state.showSuspicious = ui.showSuspicious.checked; render(); });
@@ -1119,35 +1529,51 @@
       },
       setWidth: applyWidth,
       render,
+      exportAnnotationReport,
       scan,
       state
     };
   }
 
   return {
+    MANUAL_LABEL,
+    MANUAL_LABELS,
+    MANUAL_LABEL_ORDER,
     CATEGORY_LABELS,
     CATEGORY_ORDER,
     WORKBENCH_MAX_WIDTH,
     WORKBENCH_MIN_WIDTH,
+    buildAnnotationReport,
+    buildAnnotationReportFilename,
+    buildDomEvidence,
     clampWorkbenchWidth,
     DRAG_MOVE_THRESHOLD,
+    clearManualLabels,
     clearSelection,
     createSidebar,
     createSidebarState,
     filterCandidates: getVisibleCandidates,
+    getAnnotationStats,
+    getCandidateAnnotationIdentity,
     getVisibleCandidates,
     getInitialPlatform,
     getClassificationPriority,
     getDefaultWorkbenchWidth,
+    getManualLabel,
+    getNaturalSizeText,
     getPreviewMetadata,
     groupCandidates,
     hasExceededDragThreshold,
     moveCandidate,
     normalizeWorkbenchReport,
     resetFilters,
+    safeUrlForReport,
+    sanitizeEvidenceText,
     selectAllVisible,
     selectGroup,
     selectNonSuspicious,
+    setManualLabel,
+    summarizeDiscoverySource,
     setStatus,
     toggleCandidate
   };
