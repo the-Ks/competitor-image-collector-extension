@@ -823,6 +823,14 @@ test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实�
   assert.doesNotMatch(source, /object-fit:\s*cover/);
 });
 
+test("annotation mode uses masonry columns instead of row-aligned grid", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
+  assert.match(source, /\.annotation-grid \{ column-width: 190px; column-count: auto; column-gap: 10px; \}/);
+  assert.match(source, /\.annotation-card \{ display: inline-block; width: 100%;/);
+  assert.match(source, /\.annotation-card \{[^}]*break-inside: avoid;/);
+  assert.doesNotMatch(source, /\.annotation-grid \{ display: grid; grid-template-columns/);
+});
+
 test("Popup收到工作台启动确认后关闭，启动失败不关闭", async () => {
   const previousChrome = global.chrome;
   const previousWindow = global.window;

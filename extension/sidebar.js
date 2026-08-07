@@ -545,8 +545,8 @@
       .annotation-toggle.is-active { border-color: #35D07F; color: #b9f3d3; background: rgba(19, 61, 40, .86); }
       .annotation-summary { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 12px; color: #9CA3AD; font-size: 11px; }
       .annotation-summary strong { color: #F1F3F5; }
-      .annotation-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
-      .annotation-card { min-width: 0; overflow: hidden; border: 1px solid #30363D; border-radius: 12px; background: #191D22; }
+      .annotation-grid { column-width: 190px; column-count: auto; column-gap: 10px; }
+      .annotation-card { display: inline-block; width: 100%; min-width: 0; margin: 0 0 10px; break-inside: avoid; overflow: hidden; border: 1px solid #30363D; border-radius: 12px; background: #191D22; }
       .annotation-card:hover, .annotation-card:focus-within { border-color: #D7DBE0; }
       .annotation-number { padding: 8px 10px 0; color: #F1F3F5; font-size: 12px; font-weight: 800; }
       .annotation-thumb { display: grid; min-height: 100px; margin: 8px 8px 0; place-items: center; overflow: hidden; border-radius: 8px; background: #111419; }
