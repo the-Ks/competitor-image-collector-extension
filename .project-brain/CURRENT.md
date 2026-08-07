@@ -1,25 +1,21 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m3-b-2c-tmall-first-calibration-implemented-manual-not-run"
+status: "m3-b-2c-manual-pass"
 ---
 
 # 当前事实
 
-## KNOWN：M3-B.2C 天猫分类路由首次校准（2026-08-07）
-- 用户确认上一轮“全部候选/标注模式”卡片瀑布流视觉修复在真实 Chrome 中已经自然补位，记录为 `MANUAL PASS`；该修复提交为 `dc9e7bd6e5411cf6ef2b892b3a1a8cf35a30e751`，但此前推送因 GitHub 443 连接失败未完成。
-- 本轮只读核验了用户重新导出的天猫标注报告：`taobao-image-labels-20260807071108.json`，大小 `156815` bytes，SHA-256 `081c101799240b024c9efb2210581f6fa516661ba2ef3c6f1e992de55658c457`；原报告未修改、未纳入仓库。
-- 对比旧天猫标注报告 `taobao-image-labels-20260807060430.json` 后，采用旧报告的分类口径作为本轮真实页面分类事实：`#010-#014` 为 5 张 MAIN，`#023-#038` 为 16 张 DETAIL，`#039/#040` 为 OTHER/跨商品推荐或非当前商品；新报告仅用于补充推荐模块 DOM 结构证据。
-- 已确认根因：`TMALL_IMAGE_ADAPTER` 保持独立平台身份，但之前没有接入 M3-B.2B 已校准的淘宝系同构 DOM 分类逻辑，因此同构天猫主图/详情图全部落为 `OTHER`。
-- 已实现最小修复：`extension/taobao-adapter.js` 暴露淘宝系共享分类器，`extension/tmall-adapter.js` 继续保持 `TMALL_IMAGE_ADAPTER` / `TMALL` 身份并复用该共享分类器；没有把天猫伪装成淘宝。
-- 共享规则仍只接受结构组合证据：主图为 `thumbnailPic--*` + 祖先 `thumbnailItem--*` + 祖先 `thumbnails--*`；详情图为 `descV8-singleImage-image` + 详情容器 + 详情根区域；推荐模块 `recommend--*` + `card--*`/`cardPic--*` 的负向证据优先于详情图正向证据。
-- 平台素材 `!!<数字>-tps-<宽>-<高>` 继续保持 `OTHER`；推荐模块和平台素材可通过现有疑似/低质量机制在普通模式隐藏，标注模式仍保留全部候选。
-- 本地自动化验证为 `82/82 PASS`；Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无 `host_permissions` 或 `optional_host_permissions`。
-
-## UNKNOWN / NOT_RUN：M3-B.2C
-- 天猫分类在原真实天猫商品页的 Chrome 复验：`MANUAL NOT_RUN`。
-- 天猫推荐商品排除在原真实天猫商品页的 Chrome 复验：`MANUAL NOT_RUN`。
-- 天猫跨商品通用性：`NOT_VERIFIED`；不得宣布天猫全站通过。
+## KNOWN：M3-B.2C 天猫分类真实人工验收封板（2026-08-07）
+- 代码实施提交 `8a492efdc4d89a0c62e1a8fb760b9cfa196b0ccf` 已完成：`TMALL_IMAGE_ADAPTER` 保持独立 `TMALL` 身份并复用淘宝系同构结构分类器；本地自动化为 `82/82 PASS`，Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无 `host_permissions` 或 `optional_host_permissions`。
+- 用户已在真实 Chrome 的原天猫商品页完成复验；该事实来自用户人工验收，不是 Codex 本轮控制浏览器或重新访问真实网站。
+- 原天猫商品页最终正确基准为：`MAIN` 5 张、`DETAIL` 17 张、跨商品推荐保持 `OTHER`。
+- 旧报告中记录的 16 张详情图是人工首次标注时漏数 1 张；重新逐张比对后，17 张全部属于当前商品真实详情图。这不是代码误判，也不需要修改分类规则。
+- 用户随后更换 3 个新的天猫商品链接测试，3 个新商品的主图分类均正确、详情图分类均正确，未发现新的误分类。
+- 本轮人工验证样本总数为 4 个真实天猫商品：原校准商品 1 个 + 新增商品 3 个。
+- 状态更新为：天猫主图分类 `MANUAL PASS`；天猫详情图分类 `MANUAL PASS`；天猫推荐商品排除 `MANUAL PASS`；天猫跨商品通用性 `MANUAL PASS（4个真实商品样本）`；`M3-B.2C` 为 `MANUAL PASS`。
+- 适用边界：`MANUAL PASS` 仅代表当前 4 个真实天猫商品样本通过，不代表天猫全站所有店铺、版本和页面结构均已覆盖。后续遇到新 DOM 结构或新分类错误时，应作为独立校准任务处理，不能把当前规则描述为全站永久通用。
+- 淘宝现有验收状态保持不变；本轮不宣布整个 M3-B 或插件生产可用。
 
 ## KNOWN：M3-B.2B 淘宝图片分类首次校准（2026-08-07）
 

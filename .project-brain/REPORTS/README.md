@@ -24,4 +24,4 @@ status: "active"
 - [[2026-08-07-m3-b-1-active-tab-grant-repair-verification|M3-B.1 第 5 轮 activeTab 授权入口修复验证]]：记录第 4 轮后真实 Chrome 显示 `ACTIVE_TAB_ACCESS_MISSING` 的人工事实，以及显式 `chrome.action.onClicked(tab)` 授权入口、Service Worker 绑定授权 tabId、`scan-bridge.js` 正式接入和 `64/64` 本地自动化回归；真实 Chrome 重新扫描仍为 `NOT_RUN`。
 - [[2026-08-07-m3-b-2a-taobao-annotation-mode-verification|M3-B.2A 淘宝全量候选图片人工标注模式验证]]：记录真实 Chrome 重新扫描已为 `MANUAL PASS`、真实淘宝分类和噪声过滤为 `MANUAL FAILED`，以及“全部候选 / 标注模式”、脱敏 JSON 导出和 `68/68` 本地自动化回归；后续用户已提供真实标注导出 JSON，M3-B.2A 标注模式和真实 JSON 导出更新为 `MANUAL PASS`。
 - [[2026-08-07-m3-b-2b-taobao-first-calibration-verification|M3-B.2B 淘宝图片分类首次校准验证]]：记录人工标注报告只读核验、主图/详情图高精度 DOM 规则、平台素材保护、明确 UI 噪声标记、精确安全 URL 去重和 `76/76` 本地自动化回归；真实淘宝首次校准复验为 `NOT_RUN`，跨商品通用性为 `NOT_VERIFIED`。
-- [[2026-08-07-m3-b-2c-tmall-first-calibration-verification|M3-B.2C 天猫分类路由首次校准验证]]：记录天猫复用淘宝系同构分类器、推荐模块排除、`82/82` 本地自动化回归；真实天猫原商品页复验仍为 `MANUAL NOT_RUN`，跨商品通用性为 `NOT_VERIFIED`。
+- [[2026-08-07-m3-b-2c-tmall-first-calibration-verification|M3-B.2C 天猫分类路由首次校准与人工验收封板]]：记录天猫复用淘宝系同构分类器、推荐模块排除、`82/82` 本地自动化回归，以及用户真实 Chrome 人工复验通过；原天猫商品页最终基准为 5 张 MAIN、17 张 DETAIL、跨商品推荐保持 OTHER，跨商品通用性为 `MANUAL PASS（4个真实商品样本）`。
