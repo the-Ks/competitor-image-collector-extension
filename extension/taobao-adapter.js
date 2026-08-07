@@ -23,7 +23,10 @@
     detailItem: "descV8-singleImage",
     detailContainer: "descV8-container",
     detailContent: "imageTextInfo-content",
-    detailRoot: "desc-root"
+    detailRoot: "desc-root",
+    recommendationCard: "card--",
+    recommendationImage: "cardPic--",
+    recommendationRoot: "recommend--"
   });
 
   function classTokens(element) {
@@ -52,6 +55,10 @@
     return false;
   }
 
+  function hasSelfOrAncestorClassPrefix(element, prefix) {
+    return hasClassPrefix(element, prefix) || hasClassToken(element, prefix) || hasAncestorClassPrefix(element, prefix);
+  }
+
   function hasAnyAncestorClass(element, prefixes) {
     return prefixes.some((prefix) => hasAncestorClassPrefix(element, prefix));
   }
@@ -78,6 +85,14 @@
       hasAncestorClassPrefix(element, CLASS_PREFIXES.thumbnails);
   }
 
+  function isTaobaoRecommendationEvidence(element) {
+    return hasSelfOrAncestorClassPrefix(element, CLASS_PREFIXES.recommendationRoot) &&
+      (
+        hasSelfOrAncestorClassPrefix(element, CLASS_PREFIXES.recommendationCard) ||
+        hasSelfOrAncestorClassPrefix(element, CLASS_PREFIXES.recommendationImage)
+      );
+  }
+
   function isTaobaoDetailEvidence(element) {
     if (String(element?.tagName || "").toLowerCase() !== "img" ||
       !hasClassToken(element, CLASS_PREFIXES.detailImage) ||
@@ -88,7 +103,10 @@
       hasAnyAncestorClass(element, [CLASS_PREFIXES.detailContent, CLASS_PREFIXES.detailRoot]);
   }
 
-  function classifyTaobaoElement(element) {
+  function classifyTaobaoFamilyElement(element) {
+    if (isTaobaoRecommendationEvidence(element)) {
+      return null;
+    }
     if (isTaobaoMainEvidence(element)) {
       return core.IMAGE_CATEGORIES.MAIN;
     }
@@ -98,6 +116,8 @@
     return null;
   }
 
+  const classifyTaobaoElement = classifyTaobaoFamilyElement;
+
   const result = structured.createStructuredAdapter({
     adapterId: "TAOBAO_IMAGE_ADAPTER",
     supportedPlatform: "TAOBAO",
@@ -105,7 +125,7 @@
     warningLabel: "淘宝",
     mainSelectors: [],
     detailSelectors: [],
-    evidenceResolver: classifyTaobaoElement
+    evidenceResolver: classifyTaobaoFamilyElement
   });
 
   return {
@@ -113,11 +133,13 @@
     ADAPTER_ID: result.adapter.adapterId,
     adapter: result.adapter,
     CLASS_PREFIXES,
+    classifyTaobaoFamilyElement,
     classifyTaobaoElement,
     DETAIL_SELECTORS: result.detailSelectors,
     MAIN_SELECTORS: result.mainSelectors,
     isTaobaoDetailEvidence,
     isTaobaoMainEvidence,
+    isTaobaoRecommendationEvidence,
     isTaobaoPlatformMaterialUrl
   };
 });

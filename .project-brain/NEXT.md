@@ -1,10 +1,16 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m3-b-2b-first-calibration-implemented-awaiting-real-page-reverification"
+status: "m3-b-2c-tmall-first-calibration-implemented-awaiting-real-page-reverification"
 ---
 
 # 下一步
+
+## M3-B.2C 下一步（2026-08-07）
+
+M3-B.2C 已完成本地实现和自动化验证：天猫 `detail.tmall.com` 继续保持独立 `TMALL_IMAGE_ADAPTER` 身份，但复用淘宝系同构结构分类器。当前只允许记录为：天猫分类 `FIRST CALIBRATION IMPLEMENTED / MANUAL NOT_RUN`，天猫推荐商品排除 `FIRST CALIBRATION IMPLEMENTED / MANUAL NOT_RUN`，天猫跨商品通用性 `NOT_VERIFIED`。
+
+下一步由用户在原天猫商品页重新加载扩展并复验：预期 5 张轮播缩略图进入 MAIN，16 张详情图进入 DETAIL，`#039/#040` 对应跨商品推荐保持 OTHER/低质量隐藏但在标注模式可见。复验前不得宣布天猫分类 `MANUAL PASS`，也不得扩展到其他天猫商品页或新增平台规则。
 
 ## 当前状态
 

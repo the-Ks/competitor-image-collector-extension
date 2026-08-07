@@ -10,35 +10,25 @@
     ? require("./structured-adapter.js")
     : globalThis.Project012StructuredAdapter;
 
+  const taobaoFamily = typeof module !== "undefined" && module.exports
+    ? require("./taobao-adapter.js")
+    : globalThis.Project012TaobaoAdapter;
+
   const result = structured.createStructuredAdapter({
     adapterId: "TMALL_IMAGE_ADAPTER",
     supportedPlatform: "TMALL",
     hostname: "detail.tmall.com",
     warningLabel: "天猫",
-    mainSelectors: [
-      "#J_ImgBooth",
-      "#J_UlThumb img",
-      ".tb-gallery img",
-      "[data-project012-role=\"main\"]",
-      "[data-project012-region=\"gallery\"] img",
-      "[data-testid=\"product-gallery\"] img",
-      "[data-testid=\"main-image\"]"
-    ],
-    detailSelectors: [
-      "#description img",
-      "#detail img",
-      "#J_DivItemDesc img",
-      ".detail-content img",
-      "[data-project012-role=\"detail\"]",
-      "[data-project012-region=\"description\"] img",
-      "[data-testid=\"product-description\"] img"
-    ]
+    mainSelectors: [],
+    detailSelectors: [],
+    evidenceResolver: taobaoFamily.classifyTaobaoFamilyElement
   });
 
   return {
     ...result,
     ADAPTER_ID: result.adapter.adapterId,
     adapter: result.adapter,
+    classifyTmallElement: taobaoFamily.classifyTaobaoFamilyElement,
     DETAIL_SELECTORS: result.detailSelectors,
     MAIN_SELECTORS: result.mainSelectors
   };

@@ -26,6 +26,8 @@ class FakeElement {
     this.naturalWidth = dimensions.naturalWidth || 0;
     this.naturalHeight = dimensions.naturalHeight || 0;
     this._rect = dimensions.rect || { width: dimensions.naturalWidth || 0, height: dimensions.naturalHeight || 0 };
+    this.parentElement = dimensions.parentElement || null;
+    this.parentNode = this.parentElement;
     this.children = dimensions.children || [];
     this.shadowRoot = null;
   }
@@ -272,6 +274,46 @@ function findButtonByText(node, text) {
   return null;
 }
 
+function connectElement(parent, child) {
+  child.parentElement = parent;
+  child.parentNode = parent;
+  parent.children.push(child);
+  return child;
+}
+
+function createTmallFamilyMainImage(url, suffix = "sample") {
+  const carousel = new FakeElement("div", { class: "thumbnails--" + suffix });
+  const item = connectElement(carousel, new FakeElement("div", { class: "thumbnailItem--" + suffix }));
+  const thumbnail = connectElement(item, new FakeElement("div", { class: "thumbnail--" + suffix }));
+  return connectElement(thumbnail, new FakeElement("img", {
+    class: "thumbnailPic--" + suffix,
+    src: url
+  }, { naturalWidth: 800, naturalHeight: 800, rect: { width: 68, height: 68 } }));
+}
+
+function createTmallFamilyDetailImage(url, suffix = "sample") {
+  const rootElement = new FakeElement("div", { class: "desc-root" });
+  const content = connectElement(rootElement, new FakeElement("div", { class: "imageTextInfo-content" }));
+  const container = connectElement(content, new FakeElement("div", { class: "descV8-container" }));
+  const item = connectElement(container, new FakeElement("div", { class: "descV8-singleImage" }));
+  return connectElement(item, new FakeElement("img", {
+    class: "descV8-singleImage-image " + suffix,
+    src: url
+  }, { naturalWidth: 790, naturalHeight: 1208, rect: { width: 541, height: 827 } }));
+}
+
+function createTmallRecommendationImage(url, suffix = "sample") {
+  const rootElement = new FakeElement("div", { class: "desc-root" });
+  const content = connectElement(rootElement, new FakeElement("div", { class: "imageTextInfo-content" }));
+  const container = connectElement(content, new FakeElement("div", { class: "descV8-container" }));
+  const recommend = connectElement(container, new FakeElement("div", { class: "recommend--" + suffix }));
+  const card = connectElement(recommend, new FakeElement("div", { class: "card--" + suffix }));
+  return connectElement(card, new FakeElement("img", {
+    class: "cardPic--" + suffix + " descV8-singleImage-image",
+    src: url
+  }, { naturalWidth: 760, naturalHeight: 760, rect: { width: 263, height: 263 } }));
+}
+
 test("天猫适配器只处理 detail.tmall.com，仿冒和其他子域名被拒绝", () => {
   const tmallContext = {
     hostname: "detail.tmall.com",
@@ -285,15 +327,10 @@ test("天猫适配器只处理 detail.tmall.com，仿冒和其他子域名被拒
 });
 
 test("淘宝和天猫适配器按明确区域证据分类，未命中区域保持 OTHER", () => {
-  const main = new FakeElement("img", { src: "https://cdn.example.test/main.webp" });
-  const detail = new FakeElement("img", { "data-original": "https://cdn.example.test/detail.webp" });
+  const main = createTmallFamilyMainImage("https://cdn.example.test/main.webp", "tmall-main");
+  const detail = createTmallFamilyDetailImage("https://cdn.example.test/detail.webp", "tmall-detail");
   const other = new FakeElement("img", { src: "https://cdn.example.test/recommend.webp", class: "recommend-card" });
-  const documentRef = new FakeDocument([main, detail, other], new Map([
-    ["#J_ImgBooth", [main]],
-    ["#J_UlThumb img", []],
-    ["#detail img", [detail]],
-    ["#description img", []]
-  ]), "https://detail.tmall.com/item.htm?id=fixture");
+  const documentRef = new FakeDocument([main, detail, other], new Map(), "https://detail.tmall.com/item.htm?id=fixture");
   const report = withPage(documentRef, () => tmall.discover({ document: documentRef }));
   assert.equal(report.candidates.find((item) => item.absoluteUrl.endsWith("/main.webp")).category, "MAIN");
   assert.equal(report.candidates.find((item) => item.absoluteUrl.endsWith("/detail.webp")).category, "DETAIL");
