@@ -1,10 +1,27 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m3-b-2c-manual-pass"
+status: "m3-b-2d-taobao-rich-detail-implemented-automated-pass-manual-not-run"
 ---
 
 # 当前事实
+
+## KNOWN：M3-B.2D 淘宝富文本详情图新结构校准（2026-08-07）
+
+- 用户提供的淘宝人工标注报告已只读核验：`taobao-image-labels-20260807093342.json`，大小 `79423` bytes，SHA-256 为 `2DDB9498ADE750E689DA052BDE550CC788CF78A8CD4E2D76AF3DBE2B20730ADC`；原始 JSON 未修改、未纳入仓库。
+- 报告包含 55 条候选：修复前自动分类为 `MAIN` 5、`DETAIL` 0、`OTHER` 50；人工标注为 `MAIN` 5、`DETAIL` 14、`NOISE` 33、`UNKNOWN` 3。
+- 已确认根因：M3-B.2B 的详情正向规则只覆盖 `descV8-singleImage-image` 结构，缺少 `richImg + descV8-richtext` 和 `richImg + hlg_list_*` 详情富文本结构；另有一张 `descV8-singleImage-image` 漏判，是因为此前对淘宝系 `!!<数字>-tps-<宽>-<高>` URL 的阻断过宽，淘宝详情结构证据被 URL 规则覆盖。
+- 已实现最小修复：`extension/taobao-adapter.js` 中的淘宝系共享分类器新增 `richImg + descV8-richtext` 与 `richImg + hlg_list_*` 详情证据；`richImg` 单独出现仍不判 `DETAIL`；推荐模块 `recommend--*` 负向证据先于详情正向规则。
+- 当前 `tps` 规则已收窄：淘宝 `item.taobao.com` 不再因 URL 命中 `tps` 而单独覆盖完整详情结构证据；天猫 `tmall.com` 仍保留 M3-B.2C 封板所需的平台素材保护，天猫已验收样本不降级。
+- 已新增/调整匿名化结构测试，覆盖富文本详情、动态 `hlg_list_*`、孤立 `richImg`、推荐模块误判保护、淘宝旧主图/详情规则、天猫封板主图/详情/推荐回归和 Manifest 权限边界。
+- 自动化验证结果为 `84/84 PASS`；修改前测试数量为 `82`，本轮新增测试数量为 `2`。Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无 `host_permissions` 或 `optional_host_permissions`。
+- 本轮未访问真实淘宝/天猫页面、未控制 Chrome、未执行真实下载、未读取 Cookie/Token/LocalStorage/SessionStorage/浏览器 Profile。
+
+## UNKNOWN / NOT_RUN：M3-B.2D
+
+- 真实淘宝页面复验：`NOT_RUN`。自动化通过不等于真实页面人工验收通过。
+- 淘宝跨商品通用性：`NOT_VERIFIED / FAILED SAMPLES REQUIRE REVERIFICATION`。
+- 当前只能记录：淘宝跨商品验证发现 2 个 `DETAIL` 失败样本，其中 1 个样本取得标注报告并完成本轮自动化校准；另 1 个失败样本尚无 DOM 标注证据，不得声称已修复。
 
 ## KNOWN：M3-B.2C 天猫分类真实人工验收封板（2026-08-07）
 - 代码实施提交 `8a492efdc4d89a0c62e1a8fb760b9cfa196b0ccf` 已完成：`TMALL_IMAGE_ADAPTER` 保持独立 `TMALL` 身份并复用淘宝系同构结构分类器；本地自动化为 `82/82 PASS`，Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无 `host_permissions` 或 `optional_host_permissions`。
@@ -22,7 +39,7 @@ status: "m3-b-2c-manual-pass"
 - 用户提供的人工标注报告已只读核验：文件大小 `92159` bytes，SHA-256 为 `148e1cc9fa3667ff5b48e051ae9ef18d21027304ff70cb81474782e462864529`；原报告未修改，也未纳入仓库。
 - 本轮人工验收状态更新为：activeTab 授权入口 `MANUAL PASS`；真实 Chrome 重新扫描 `MANUAL PASS`；M3-B.2A 标注模式 `MANUAL PASS`；真实 JSON 标注导出 `MANUAL PASS`；真实淘宝分类 `MANUAL FAILED`，进入首次校准；真实淘宝噪声过滤 `MANUAL FAILED`，进入首次校准。
 - 报告包含 61 条候选记录、5 张人工主图（`#009–#013`）、13 张人工详情图（`#022–#034`）、25 张人工噪声和 18 张暂不确定；当前自动分类为 61 张 `OTHER`。移除用户名、密码、query 和 fragment 后，安全 URL 为 60 个唯一值，唯一重复组为 `#016/#017`。
-- 已实现第一版高精度淘宝分类：主图必须同时命中 `thumbnailPic--*`、祖先 `thumbnailItem--*` 和祖先 `thumbnails--*`；详情图必须命中 `descV8-singleImage-image`、详情容器组合和商品详情根区域；命中 `!!<数字>-tps-<宽>-<高>` 平台素材路径时保持 `OTHER`。
+- M3-B.2B 初版高精度淘宝分类：主图必须同时命中 `thumbnailPic--*`、祖先 `thumbnailItem--*` 和祖先 `thumbnails--*`；详情图必须命中 `descV8-singleImage-image`、详情容器组合和商品详情根区域；当时命中 `!!<数字>-tps-<宽>-<高>` 平台素材路径时保持 `OTHER`。M3-B.2D 后，淘宝详情结构内的 `tps` URL 不再被该 URL 规则单独覆盖，天猫仍按 M3-B.2C 封板边界保留平台素材保护。
 - `mainPicImageEl`、`mainPic--*`、缩放背景、`valueItemImg--*` 和缺少完整组合证据的候选不因尺寸或长宽比进入 `MAIN`/`DETAIL`；#035 的平台素材保护不按整个 CDN 域名排除。
 - 通用发现已按去除用户名、密码、query 和 fragment 后的精确安全 URL 去重；保留首个下载 URL，合并 `sources`、`occurrenceCount` 和可用尺寸，不激进合并不同路径变体。
 - 已增加淘宝页面 UI 语义的现有低质量标记覆盖；普通模式仍由现有疑似候选隐藏机制隐藏明确 UI 素材，全部候选/标注模式仍保留完整候选。`leftAvatar--` 对应的人工暂不确定样本不被本轮单独提升为明确噪声。

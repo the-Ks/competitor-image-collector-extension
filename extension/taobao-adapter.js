@@ -63,6 +63,20 @@
     return prefixes.some((prefix) => hasAncestorClassPrefix(element, prefix));
   }
 
+  function getDocumentHostname(documentRef) {
+    try {
+      const raw = String(documentRef?.baseURI || (typeof location !== "undefined" ? location.href : "") || "");
+      return new URL(raw).hostname.toLowerCase();
+    } catch (_error) {
+      return "";
+    }
+  }
+
+  function isTmallDocument(documentRef) {
+    const hostname = getDocumentHostname(documentRef);
+    return hostname === "tmall.com" || hostname.endsWith(".tmall.com");
+  }
+
   function isTaobaoPlatformMaterialUrl(value) {
     try {
       const url = new URL(String(value || ""));
@@ -86,31 +100,42 @@
   }
 
   function isTaobaoRecommendationEvidence(element) {
-    return hasSelfOrAncestorClassPrefix(element, CLASS_PREFIXES.recommendationRoot) &&
-      (
-        hasSelfOrAncestorClassPrefix(element, CLASS_PREFIXES.recommendationCard) ||
-        hasSelfOrAncestorClassPrefix(element, CLASS_PREFIXES.recommendationImage)
-      );
+    return hasSelfOrAncestorClassPrefix(element, CLASS_PREFIXES.recommendationRoot);
   }
 
-  function isTaobaoDetailEvidence(element) {
+  function isTaobaoRichDetailEvidence(element) {
     if (String(element?.tagName || "").toLowerCase() !== "img" ||
-      !hasClassToken(element, CLASS_PREFIXES.detailImage) ||
-      elementHasPlatformMaterial(element)) {
+      !hasClassToken(element, "richImg")) {
+      return false;
+    }
+    return hasAncestorClassPrefix(element, "hlg_list_") ||
+      hasAncestorClassPrefix(element, "descV8-richtext");
+  }
+
+  function isTaobaoStructuredDetailEvidence(element) {
+    if (String(element?.tagName || "").toLowerCase() !== "img" ||
+      !hasClassToken(element, CLASS_PREFIXES.detailImage)) {
       return false;
     }
     return hasAnyAncestorClass(element, [CLASS_PREFIXES.detailItem, CLASS_PREFIXES.detailContainer]) &&
       hasAnyAncestorClass(element, [CLASS_PREFIXES.detailContent, CLASS_PREFIXES.detailRoot]);
   }
 
-  function classifyTaobaoFamilyElement(element) {
+  function isTaobaoDetailEvidence(element, documentRef) {
+    if (isTmallDocument(documentRef) && elementHasPlatformMaterial(element)) {
+      return false;
+    }
+    return isTaobaoStructuredDetailEvidence(element) || isTaobaoRichDetailEvidence(element);
+  }
+
+  function classifyTaobaoFamilyElement(element, documentRef) {
     if (isTaobaoRecommendationEvidence(element)) {
-      return null;
+      return core.IMAGE_CATEGORIES.OTHER;
     }
     if (isTaobaoMainEvidence(element)) {
       return core.IMAGE_CATEGORIES.MAIN;
     }
-    if (isTaobaoDetailEvidence(element)) {
+    if (isTaobaoDetailEvidence(element, documentRef)) {
       return core.IMAGE_CATEGORIES.DETAIL;
     }
     return null;
@@ -140,6 +165,7 @@
     isTaobaoDetailEvidence,
     isTaobaoMainEvidence,
     isTaobaoRecommendationEvidence,
+    isTaobaoRichDetailEvidence,
     isTaobaoPlatformMaterialUrl
   };
 });

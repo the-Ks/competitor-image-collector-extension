@@ -99,6 +99,55 @@ function makeDetail(url, suffix, options = {}) {
   );
 }
 
+function makeRichTextDetail(url, suffix, options = {}) {
+  const root = new FakeElement("div", { class: "desc-root" });
+  const content = connect(root, new FakeElement("div", { class: "imageTextInfo-content" }));
+  const container = connect(content, new FakeElement("div", { class: "descV8-container" }));
+  const richText = connect(container, new FakeElement("div", {
+    class: options.moduleClass || "descV8-richtext"
+  }));
+  return makeImage(
+    url,
+    "richImg",
+    richText,
+    {
+      naturalWidth: options.naturalWidth || 750,
+      naturalHeight: options.naturalHeight || 1200,
+      rect: options.rect || { width: 480, height: 768 }
+    }
+  );
+}
+
+function makeHlgListDetail(url, suffix, options = {}) {
+  const module = new FakeElement("div", { class: "hlg_list_" + suffix });
+  return makeImage(
+    url,
+    "richImg",
+    module,
+    {
+      naturalWidth: options.naturalWidth || 750,
+      naturalHeight: options.naturalHeight || 930,
+      rect: options.rect || { width: 480, height: 595 }
+    }
+  );
+}
+
+function makeRecommendationRich(url, suffix, options = {}) {
+  const root = new FakeElement("section", { class: "recommend--" + suffix });
+  const card = connect(root, new FakeElement("a", { class: "card--" + suffix }));
+  const richText = connect(card, new FakeElement("div", { class: "descV8-richtext" }));
+  return makeImage(
+    url,
+    options.className || "richImg",
+    richText,
+    {
+      naturalWidth: options.naturalWidth || 760,
+      naturalHeight: options.naturalHeight || 760,
+      rect: options.rect || { width: 260, height: 260 }
+    }
+  );
+}
+
 function makeOther(url, className = "other-image", dimensions = {}) {
   return new FakeElement("img", {
     class: className,
@@ -168,7 +217,7 @@ test("主图规则只接受 thumbnailPic、thumbnailItem 和 thumbnails 组合�
   }), true);
 });
 
-test("详情结构使用稳定 class 组合，class 后缀变化仍可判 DETAIL，平台 tps 素材保持 OTHER", () => {
+test("详情结构使用稳定 class 组合，class 后缀变化仍可判 DETAIL，淘宝 tps URL 不再单独覆盖详情证据", () => {
   const detailImages = Array.from({ length: 13 }, (_, offset) =>
     makeDetail("https://img.example.test/detail-" + (offset + 22) + ".webp", "detail-" + offset, {
       naturalWidth: offset % 2 === 0 ? 790 : 750,
@@ -185,8 +234,38 @@ test("详情结构使用稳定 class 组合，class 后缀变化仍可判 DETAIL
   const platformCandidate = report.candidates.find((item) => item.absoluteUrl.endsWith(".png"));
   assert.equal(detailCandidates.length, 13);
   assert.equal(detailCandidates.every((item) => item.category === "DETAIL"), true);
-  assert.equal(platformCandidate.category, "OTHER");
+  assert.equal(platformCandidate.category, "DETAIL");
   assert.equal(taobao.isTaobaoPlatformMaterialUrl(platformCandidate.absoluteUrl), true);
+});
+
+test("richImg 只有在 descV8-richtext 或 hlg_list_* 详情结构内才判为 DETAIL", () => {
+  const richText = makeRichTextDetail("https://img.example.test/richtext-detail.webp", "richtext-a");
+  const dynamicModule = makeRichTextDetail("https://img.example.test/module-detail.webp", "module-a", {
+    moduleClass: "ids-module-fixture dm_module descV8-richtext"
+  });
+  const hlgFirst = makeHlgListDetail("https://img.example.test/hlg-detail-a.webp", "69158306");
+  const hlgSecond = makeHlgListDetail("https://img.example.test/hlg-detail-b.webp", "70546505");
+  const bareRich = makeOther("https://img.example.test/bare-rich.webp", "richImg");
+  const { report } = collectTaobao([richText, dynamicModule, hlgFirst, hlgSecond, bareRich]);
+  const byName = (name) => report.candidates.find((item) => item.absoluteUrl.endsWith(name));
+  assert.equal(byName("/richtext-detail.webp").category, "DETAIL");
+  assert.equal(byName("/module-detail.webp").category, "DETAIL");
+  assert.equal(byName("/hlg-detail-a.webp").category, "DETAIL");
+  assert.equal(byName("/hlg-detail-b.webp").category, "DETAIL");
+  assert.equal(byName("/bare-rich.webp").category, "OTHER");
+});
+
+test("推荐模块内的 richImg 或详情相似类名优先保持 OTHER", () => {
+  const richRecommendation = makeRecommendationRich("https://img.example.test/recommend-rich.webp", "module-a");
+  const detailLikeRecommendation = makeRecommendationRich("https://img.example.test/recommend-detail-like.webp", "module-b", {
+    className: "richImg descV8-singleImage-image"
+  });
+  const realDetail = makeRichTextDetail("https://img.example.test/real-rich-detail.webp", "real-detail");
+  const { report } = collectTaobao([richRecommendation, detailLikeRecommendation, realDetail]);
+  const byName = (name) => report.candidates.find((item) => item.absoluteUrl.endsWith(name));
+  assert.equal(byName("/real-rich-detail.webp").category, "DETAIL");
+  assert.equal(byName("/recommend-rich.webp").category, "OTHER");
+  assert.equal(byName("/recommend-detail-like.webp").category, "OTHER");
 });
 
 test("详情分类不依赖固定店铺 ID，也不依赖长图尺寸", () => {
