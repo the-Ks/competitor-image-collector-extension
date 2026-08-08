@@ -8,14 +8,16 @@ status: "side-panel-workbench-redesign-automated-pass-manual-not-run"
 
 ## KNOWN：Side Panel 图片工作台交互改版（2026-08-08）
 
-- 本轮只修改 Side Panel 图片工作台展示与交互：顶部无响应残留元素、筛选抽屉、`MAIN` 横向手风琴、`DETAIL` 纵向手风琴和统一动效。
+- 本轮只修改 Side Panel 图片工作台展示与交互：顶部无响应残留元素、筛选抽屉、`MAIN`/`DETAIL` 统一横向画廊、三组折叠和统一动效。
+- 用户真实界面反馈纠正了上一轮状态：筛选抽屉功能存在但视觉上瞬间出现，动画为 `FAIL`；`MAIN` 默认首图主导状态不够明显且切换会突然变大；`DETAIL` 纵向手风琴不符合需求，应与 `MAIN` 一样横向排列；`MAIN`、`DETAIL`、`OTHER` 三组此前未全部实现折叠交互。本轮修复后的真实 Chrome 视觉确认仍为 `NOT_RUN`。
 - 顶部目标记录为“无响应视觉残留”，不是已证实的开关。真实代码来源为旧网页覆盖式工作台残留的 `.resize-handle` 和 `.handle` 控件，以及顶部通知隐藏态缺少明确 `display: none` 的残留风险；原生 Side Panel 模式已改为只挂载 `panel`，不再创建这些网页覆盖层控件。
-- 筛选区已由永久右侧栏改为默认关闭的推入式抽屉：`state.filterDrawerOpen` 默认为 `false`，`.workspace` 默认第二列为 `0px`，打开后第二列参与 grid 布局并推动图片结果区收缩；抽屉不覆盖图片。
+- 筛选区已由永久右侧栏改为默认关闭的推入式抽屉：`state.filterDrawerOpen` 默认为 `false`；`.workspace` 改为稳定 flex 布局，`.filter-panel` 在关闭态保持 DOM 存在但 `width/max-width/flex-basis` 为 `0`，打开态过渡到 `--drawer-width` 并推动图片结果区收缩；`.filter-panel-inner` 同步执行 `translateX(100%) -> translateX(0)` 和透明度过渡，抽屉不覆盖图片。
 - “筛选”按钮具有 `aria-expanded` 和 `aria-controls`；存在非默认筛选时显示“筛选（N）”和绿色状态提示。关闭抽屉不会重置筛选值，只有“重置筛选”恢复默认值；“包含低质量图片”继续保留且被纳入重置。
-- `MAIN` 分组使用横向手风琴，1 张、2 至 3 张、4 张及以上分别使用不同尺寸状态；hover/focus 当前卡片只改变展示主导状态，不改变分类、排序、选中或下载。
-- `DETAIL` 分组使用纵向手风琴，折叠态显示压缩预览，hover/focus 当前详情图后在当前图片区域内完整查看并使用 `object-fit: contain`；`OTHER` 和标注模式业务规则不变。
-- 动效新增统一 CSS token；按钮点击使用短暂回弹，错误晃动只用于失败通知，成功粒子只用于扫描成功取得图片或保存完全成功，动画结束后清理 DOM；`prefers-reduced-motion` 下粒子和晃动关闭，手风琴大幅动效降级。
-- 本轮自动化验证：第一提交后继续点 `86/86 PASS`，第二阶段新增测试 4 条，当前完整测试 `90/90 PASS`。
+- `MAIN` 与 `DETAIL` 分组统一使用横向画廊：桌面宽度每行最多 7 张，响应式降级为 6/5/4 张；整个分组第一张默认获得 `is-gallery-default is-gallery-active` 主导状态，主导卡片使用 `flex-grow: 2.6` 和 `flex-basis: clamp(148px, 34%, 280px)`，少量图片场景使用 `flex-grow: 2.4` 和更宽的 basis。
+- hover/focus 其他卡片时只在稳定 DOM 节点上切换 `is-gallery-active`，不重建分组 DOM；鼠标离开整个画廊或键盘焦点离开画廊后，平滑恢复分组第一张为默认主导图；展示切换不改变分类、排序、选中或下载。
+- `MAIN`、`DETAIL`、`OTHER` 三个分组均支持折叠：`MAIN` 与 `DETAIL` 默认展开，`OTHER` 默认折叠；标题按钮包含分组名、数量、箭头、`aria-expanded` 和 `aria-controls`。折叠/展开使用 `scrollHeight` 与像素高度过渡，`transitionend` 后展开态恢复 `height: auto`，不使用 `display:none`、`hidden` 或删除 DOM 来完成分组折叠。
+- 动效新增统一 CSS token；按钮点击使用短暂回弹，错误晃动只用于失败通知，成功粒子只用于扫描成功取得图片或保存完全成功，动画结束后清理 DOM；`prefers-reduced-motion` 下粒子和晃动关闭，画廊、抽屉和分组折叠动效降级但保留最终状态。
+- 本轮自动化验证：修改前完整测试为 `90/90 PASS`；本轮新增/调整 Side Panel 画廊与分组折叠测试，重点测试 `36/36 PASS`，当前完整测试 `91/91 PASS`。
 - 本轮未修改淘宝/天猫分类生产规则、图片发现、去重、排序、下载协议、Manifest 权限或其他平台适配器。
 - Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无 `host_permissions` 或 `optional_host_permissions`。
 

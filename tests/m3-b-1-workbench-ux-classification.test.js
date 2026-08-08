@@ -116,6 +116,7 @@ class UiElement {
     this.type = "";
     this.src = "";
     this.focused = false;
+    this.scrollHeight = 240;
   }
 
   append(...items) {
@@ -166,6 +167,11 @@ class UiElement {
   removeAttribute(name) {
     this.attributes.delete(name);
     if (name === "src") this.src = "";
+  }
+
+  contains(item) {
+    if (item === this) return true;
+    return this.children.some((child) => typeof child.contains === "function" && child.contains(item));
   }
 
   addEventListener(type, listener) {
@@ -904,8 +910,17 @@ test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实�
   assert.match(source, /aria-atomic/);
   assert.match(source, /prefers-reduced-motion/);
   assert.match(source, /--motion-fast/);
-  assert.match(source, /\.workspace \{[^}]*grid-template-columns: minmax\(0, 1fr\) 0px;/);
-  assert.match(source, /\.workspace\.is-filter-open \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(240px, 280px\);/);
+  assert.match(source, /--motion-gallery/);
+  assert.match(source, /--motion-group/);
+  assert.match(source, /\.workspace \{[^}]*display: flex;/);
+  assert.match(source, /\.filter-panel \{[^}]*width: 0;[\s\S]*flex: 0 0 0;[\s\S]*overflow: hidden;/);
+  assert.match(source, /\.workspace\.is-filter-open \.filter-panel \{[^}]*width: var\(--drawer-width\);[\s\S]*flex-basis: var\(--drawer-width\);/);
+  assert.match(source, /\.filter-panel-inner \{[^}]*opacity: 0;[\s\S]*transform: translateX\(100%\);/);
+  assert.match(source, /\.workspace\.is-filter-open \.filter-panel-inner \{[^}]*opacity: 1;[\s\S]*transform: translateX\(0\);/);
+  assert.match(source, /\.horizontal-gallery \{[^}]*display: grid;/);
+  assert.match(source, /\.gallery-row \{[^}]*display: flex;/);
+  assert.match(source, /\.horizontal-gallery \.card\.is-gallery-active \{[^}]*flex-grow: 2\.6;[\s\S]*flex-basis: clamp\(148px, 34%, 280px\);/);
+  assert.match(source, /\.group-body \{[^}]*transition: height var\(--motion-group\)/);
   assert.match(source, /\.success-particle/);
   assert.match(source, /prefers-reduced-motion[\s\S]*\.success-particle/);
   assert.match(source, /\.card-info/);
@@ -922,8 +937,8 @@ test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实�
   assert.match(source, /#090A0C/);
   assert.match(source, /category: candidate\.category/);
   assert.match(source, /height: auto; max-height: none; object-fit: contain/);
-  assert.match(source, /\.detail-accordion \.thumb img \{[^}]*object-fit: cover;/);
-  assert.match(source, /\.detail-accordion \.card:hover \.thumb img[\s\S]*object-fit: contain;/);
+  assert.doesNotMatch(source, /transition:\s*all/);
+  assert.doesNotMatch(source, /\.detail-accordion/);
   assert.doesNotMatch(source, /移入主图|移入详情图|card-actions/);
   assert.doesNotMatch(source, /\.footer\s*\{/);
 });
@@ -953,10 +968,12 @@ test("筛选抽屉默认关闭、不占布局宽度，打开关闭不会重置�
 
   const workspace = findByClass(shadowRoot, "workspace");
   const filterPanel = findByClass(shadowRoot, "filter-panel");
+  const filterInner = findByClass(shadowRoot, "filter-panel-inner");
   const filterToggle = findByClass(shadowRoot, "filter-toggle");
   assert.equal(instance.state.filterDrawerOpen, false);
   assert.equal(hasClass(workspace, "is-filter-open"), false);
   assert.equal(filterPanel.getAttribute("aria-hidden"), "true");
+  assert.ok(filterInner, "筛选抽屉内部节点关闭时仍稳定存在");
   assert.equal(filterToggle.getAttribute("aria-expanded"), "false");
   assert.equal(findByClass(shadowRoot, "check-field").children[0].textContent, "包含低质量图片");
 
@@ -964,6 +981,7 @@ test("筛选抽屉默认关闭、不占布局宽度，打开关闭不会重置�
   assert.equal(instance.state.filterDrawerOpen, true);
   assert.equal(hasClass(workspace, "is-filter-open"), true);
   assert.equal(filterPanel.getAttribute("aria-hidden"), "false");
+  assert.equal(findByClass(shadowRoot, "filter-panel"), filterPanel, "打开抽屉不重建抽屉节点");
   assert.equal(filterToggle.getAttribute("aria-expanded"), "true");
   assert.equal(hasClass(filterToggle, "is-popping"), true);
 
@@ -978,6 +996,7 @@ test("筛选抽屉默认关闭、不占布局宽度，打开关闭不会重置�
   documentRef.dispatch("keydown", { key: "Escape" });
   assert.equal(instance.state.filterDrawerOpen, false);
   assert.equal(filterPanel.getAttribute("aria-hidden"), "true");
+  assert.equal(findByClass(shadowRoot, "filter-panel"), filterPanel, "关闭抽屉不删除抽屉节点");
   assert.equal(documentRef.activeElement, filterToggle);
   assert.equal(instance.state.filters.minWidth, "700");
 
@@ -993,7 +1012,7 @@ test("筛选抽屉默认关闭、不占布局宽度，打开关闭不会重置�
   assert.equal(sidebar.countActiveFilters(instance.state), 0);
 });
 
-test("MAIN 使用横向手风琴、DETAIL 使用纵向手风琴，hover 和 focus 不改分类或选择", () => {
+test("MAIN 和 DETAIL 均使用横向画廊，hover 和 focus 只切换稳定节点状态", () => {
   const documentRef = new UiDocument();
   const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
   const shadowRoot = new UiElement("shadow-root", documentRef);
@@ -1013,31 +1032,47 @@ test("MAIN 使用横向手风琴、DETAIL 使用纵向手风琴，hover 和 focu
   instance.render();
 
   const mainAccordion = findByClass(shadowRoot, "main-accordion");
-  const detailAccordion = findByClass(shadowRoot, "detail-accordion");
+  const detailGallery = findByClass(shadowRoot, "detail-gallery");
   assert.ok(mainAccordion);
-  assert.ok(detailAccordion);
+  assert.ok(detailGallery);
   assert.equal(hasClass(mainAccordion, "is-many"), true);
+  assert.equal(hasClass(mainAccordion, "horizontal-gallery"), true);
+  assert.equal(hasClass(detailGallery, "horizontal-gallery"), true);
+  assert.equal(findByClass(shadowRoot, "detail-accordion"), null);
   assert.equal(findByClass(shadowRoot, "group-other") !== null, true);
 
-  const mainCard = mainAccordion.children[0];
-  mainCard.dispatch("mouseenter");
-  assert.equal(hasClass(mainCard, "is-accordion-active"), true);
+  const mainCardsBefore = findAllByClass(mainAccordion, "gallery-card");
+  const mainDefault = mainCardsBefore[0];
+  const mainTarget = mainCardsBefore[1];
+  assert.equal(hasClass(mainDefault, "is-gallery-default"), true);
+  assert.equal(hasClass(mainDefault, "is-gallery-active"), true);
+  mainTarget.dispatch("mouseenter");
+  assert.equal(findAllByClass(mainAccordion, "gallery-card")[1], mainTarget, "hover 不重建图片 DOM");
+  assert.equal(hasClass(mainTarget, "is-gallery-active"), true);
+  assert.equal(hasClass(mainDefault, "is-gallery-active"), false);
   assert.equal(items[0].category, "MAIN");
   assert.equal(instance.state.selected.has(items[0].absoluteUrl), true);
-  mainCard.dispatch("mouseleave");
-  assert.equal(hasClass(mainCard, "is-accordion-active"), false);
+  mainAccordion.dispatch("mouseleave");
+  assert.equal(hasClass(mainDefault, "is-gallery-active"), true);
+  assert.equal(hasClass(mainTarget, "is-gallery-active"), false);
 
-  const detailCard = detailAccordion.children[0];
+  const detailCards = findAllByClass(detailGallery, "gallery-card");
+  const detailDefault = detailCards[0];
+  const detailCard = detailCards[1];
+  assert.equal(hasClass(detailDefault, "is-gallery-active"), true);
   detailCard.dispatch("focusin");
-  assert.equal(hasClass(detailCard, "is-accordion-active"), true);
+  assert.equal(hasClass(detailCard, "is-gallery-active"), true);
+  assert.equal(hasClass(detailDefault, "is-gallery-active"), false);
   assert.equal(items[4].category, "DETAIL");
   assert.equal(instance.state.selected.has(items[4].absoluteUrl), false);
   detailCard.dispatch("focusout");
-  assert.equal(hasClass(detailCard, "is-accordion-active"), false);
+  assert.equal(hasClass(detailDefault, "is-gallery-active"), true);
+  assert.equal(hasClass(detailCard, "is-gallery-active"), false);
 });
 
-test("主图手风琴按数量区分单张、少量和多图布局", () => {
+test("横向画廊按数量和宽度确定默认主导与每行上限", () => {
   const documentRef = new UiDocument();
+  documentRef.defaultView.innerWidth = 920;
   const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
   const shadowRoot = new UiElement("shadow-root", documentRef);
   instance.mount(shadowRoot);
@@ -1054,7 +1089,81 @@ test("主图手风琴按数量区分单张、少量和多图布局", () => {
 
   assert.equal(hasClass(setMainCount(1), "is-single"), true);
   assert.equal(hasClass(setMainCount(3), "is-few"), true);
-  assert.equal(hasClass(setMainCount(4), "is-many"), true);
+  const many = setMainCount(15);
+  assert.equal(hasClass(many, "is-many"), true);
+  assert.equal(many.getAttribute("data-items-per-row"), "7");
+  const rows = findAllByClass(many, "gallery-row");
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].children.length, 7);
+  assert.equal(rows[1].children.length, 7);
+  assert.equal(rows[2].children.length, 1);
+  assert.equal(hasClass(findAllByClass(many, "gallery-card")[0], "is-gallery-active"), true);
+  assert.equal(sidebar.getGalleryItemsPerRow(920), 7);
+  assert.equal(sidebar.getGalleryItemsPerRow(700), 6);
+  assert.equal(sidebar.getGalleryItemsPerRow(540), 5);
+  assert.equal(sidebar.getGalleryItemsPerRow(360), 4);
+});
+
+test("主图、详情图和其他分组支持带高度过程的折叠，默认状态正确", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
+  assert.match(source, /getDefaultCollapsedGroups/);
+  assert.match(source, /scrollHeight/);
+  assert.match(source, /transitionend/);
+  assert.match(source, /body\.style\.height = collapsed \? "0px" : "auto"/);
+  assert.doesNotMatch(source, /\.group-body[^}]*display:\s*none/);
+  assert.doesNotMatch(source, /group\.remove\(\)/);
+
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+  const shadowRoot = new UiElement("shadow-root", documentRef);
+  instance.mount(shadowRoot);
+  const items = [
+    candidate({ absoluteUrl: "https://img.example.test/main.webp", category: "MAIN" }),
+    candidate({ absoluteUrl: "https://img.example.test/detail.webp", category: "DETAIL" }),
+    candidate({ absoluteUrl: "https://img.example.test/other.webp", category: "OTHER" })
+  ];
+  instance.state.candidates = items;
+  instance.state.report = { candidates: items };
+  instance.render();
+
+  const mainGroup = findByClass(shadowRoot, "group-main");
+  const detailGroup = findByClass(shadowRoot, "group-detail");
+  const otherGroup = findByClass(shadowRoot, "group-other");
+  const mainToggle = findByClass(mainGroup, "group-collapse-toggle");
+  const detailToggle = findByClass(detailGroup, "group-collapse-toggle");
+  const otherToggle = findByClass(otherGroup, "group-collapse-toggle");
+  const mainBody = findByClass(mainGroup, "group-body");
+  const otherBody = findByClass(otherGroup, "group-body");
+
+  assert.equal(mainToggle.getAttribute("aria-expanded"), "true");
+  assert.equal(detailToggle.getAttribute("aria-expanded"), "true");
+  assert.equal(otherToggle.getAttribute("aria-expanded"), "false");
+  assert.equal(mainBody.style.height, "auto");
+  assert.equal(otherBody.style.height, "0px");
+  assert.equal(otherBody.getAttribute("aria-hidden"), "true");
+
+  mainToggle.dispatch("click");
+  assert.equal(instance.state.collapsedGroups.MAIN, true);
+  assert.equal(mainToggle.getAttribute("aria-expanded"), "false");
+  assert.equal(mainBody.style.height, "0px");
+  assert.equal(mainBody.getAttribute("aria-hidden"), "true");
+  mainBody.dispatch("transitionend", { propertyName: "height" });
+  assert.equal(mainBody.style.height, "0px");
+
+  mainToggle.dispatch("click");
+  assert.equal(instance.state.collapsedGroups.MAIN, false);
+  assert.equal(mainToggle.getAttribute("aria-expanded"), "true");
+  assert.equal(mainBody.style.height, "240px");
+  mainBody.dispatch("transitionend", { propertyName: "height" });
+  assert.equal(mainBody.style.height, "auto");
+  assert.equal(mainBody.style.overflow, "visible");
+
+  otherToggle.dispatch("click");
+  otherToggle.dispatch("click");
+  otherBody.dispatch("transitionend", { propertyName: "height" });
+  assert.equal(instance.state.collapsedGroups.OTHER, true);
+  assert.equal(otherToggle.getAttribute("aria-expanded"), "false");
+  assert.equal(otherBody.style.height, "0px");
 });
 
 test("成功粒子会清理，错误通知才晃动，reduced-motion 下不产生粒子", async () => {

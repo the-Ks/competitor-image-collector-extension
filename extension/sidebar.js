@@ -54,6 +54,7 @@
   const WORKBENCH_MAX_WIDTH = 900;
   const WORKBENCH_DEFAULT_RATIO = 0.48;
   const DRAG_MOVE_THRESHOLD = 6;
+  const GALLERY_MAX_ITEMS_PER_ROW = 7;
 
   function clampWorkbenchWidth(value, viewportWidth = 1280) {
     const numeric = Number(value);
@@ -68,6 +69,28 @@
     }
     const max = Math.min(WORKBENCH_MAX_WIDTH, Math.max(WORKBENCH_MIN_WIDTH, viewportWidth - 12));
     return clampWorkbenchWidth(Math.round(viewportWidth * WORKBENCH_DEFAULT_RATIO), viewportWidth) || max;
+  }
+
+  function getGalleryItemsPerRow(viewportWidth = 900) {
+    const width = Number(viewportWidth);
+    if (!Number.isFinite(width) || width >= 860) {
+      return GALLERY_MAX_ITEMS_PER_ROW;
+    }
+    if (width >= 660) {
+      return 6;
+    }
+    if (width >= 500) {
+      return 5;
+    }
+    return 4;
+  }
+
+  function getDefaultCollapsedGroups() {
+    return {
+      [CATEGORY.MAIN]: false,
+      [CATEGORY.DETAIL]: false,
+      [CATEGORY.OTHER]: true
+    };
   }
 
   function getClassificationPriority(source) {
@@ -114,6 +137,7 @@
       manualLabels: new Map(),
       showSuspicious: true,
       filterDrawerOpen: false,
+      collapsedGroups: getDefaultCollapsedGroups(),
       draggingUrl: null,
       draggingCategory: null,
       dragOverCategory: null,
@@ -529,7 +553,7 @@
 
     const style = documentRef.createElement("style");
     style.textContent = `
-      :host { all: initial; color-scheme: dark; --motion-fast: 160ms; --motion-base: 220ms; --motion-drawer: 280ms; --motion-ease: cubic-bezier(.2, .8, .2, 1); --motion-pop: cubic-bezier(.18, 1.35, .32, 1); }
+      :host { all: initial; color-scheme: dark; --motion-fast: 160ms; --motion-base: 220ms; --motion-drawer: 480ms; --motion-gallery: 440ms; --motion-group: 380ms; --motion-ease: cubic-bezier(0.22, 1, 0.36, 1); --motion-pop: cubic-bezier(.18, 1.35, .32, 1); --drawer-width: 280px; }
       * { box-sizing: border-box; }
       .shell { position: fixed; top: 0; right: 0; display: flex; width: clamp(320px, 48vw, 900px); max-width: 100vw; height: 100vh; min-height: 320px; color: #F1F3F5; font: 13px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; pointer-events: none; }
       .shell.native-side-panel { position: static; width: 100% !important; max-width: none; height: 100%; min-height: 100%; pointer-events: auto; }
@@ -554,9 +578,8 @@
       button.is-popping:not(:disabled) { animation: button-pop var(--motion-base) var(--motion-pop); }
       button:disabled { cursor: not-allowed; opacity: .45; }
       button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid rgba(215, 219, 224, .65); outline-offset: 2px; }
-      .workspace { display: grid; min-height: 0; flex: 1; grid-template-columns: minmax(0, 1fr) 0px; overflow: hidden; transition: grid-template-columns var(--motion-drawer) var(--motion-ease); }
-      .workspace.is-filter-open { grid-template-columns: minmax(0, 1fr) minmax(240px, 280px); }
-      .results { min-width: 0; overflow: auto; padding: 18px 20px 24px; background: #090A0C; }
+      .workspace { display: flex; min-height: 0; flex: 1; overflow: hidden; }
+      .results { min-width: 0; flex: 1 1 auto; overflow: auto; padding: 18px 20px 24px; background: #090A0C; transition: flex-basis var(--motion-drawer) var(--motion-ease), max-width var(--motion-drawer) var(--motion-ease); }
       .results-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
       .results-heading h3, .filter-panel h3 { margin: 0; color: #eaf7f8; font-size: 15px; }
       .filter-toggle { position: relative; }
@@ -584,28 +607,33 @@
       .group.is-drop-target { outline: 2px dashed #D7DBE0; outline-offset: 4px; border-radius: 12px; }
       .group-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; padding: 8px 10px; border: 1px solid #30363D; border-radius: 10px; background: #111419; }
       .group-heading.is-drop-target { border-color: #D7DBE0; background: #30363D; }
-      .group-heading label { display: inline-flex; align-items: center; gap: 7px; color: #F1F3F5; font-weight: 800; }
+      .group-collapse-toggle { display: inline-flex; min-width: 0; flex: 1 1 auto; align-items: center; justify-content: flex-start; gap: 8px; padding: 0; border: 0; color: #F1F3F5; background: transparent; text-align: left; }
+      .group-collapse-toggle:hover:not(:disabled) { border-color: transparent; background: transparent; transform: none; }
+      .group-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
+      .group-arrow { display: inline-grid; width: 18px; height: 18px; flex: 0 0 18px; place-items: center; color: #9CA3AD; transform: rotate(90deg); transition: transform var(--motion-group) var(--motion-ease), color var(--motion-fast) var(--motion-ease); }
+      .group.is-collapsed .group-arrow { transform: rotate(0deg); }
+      .group-collapse-toggle:hover .group-arrow, .group-collapse-toggle:focus-visible .group-arrow { color: #F1F3F5; }
+      .group-select { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 7px; color: #9CA3AD; font-size: 11px; font-weight: 800; }
       .group-count { color: #9CA3AD; font-size: 11px; }
+      .group-body { height: auto; overflow: visible; opacity: 1; transition: height var(--motion-group) var(--motion-ease), opacity calc(var(--motion-group) - 80ms) var(--motion-ease); }
+      .group.is-collapsed .group-body { overflow: hidden; pointer-events: none; }
       .drop-hint { display: none; margin: 0 0 8px; color: #9CA3AD; font-size: 10px; }
       .workbench-groups.is-dragging .drop-hint { display: block; }
       .workbench-groups.is-dragging .group-heading { border-color: rgba(215, 219, 224, .7); }
       .grid { column-width: 150px; column-count: auto; column-gap: 10px; }
       .accordion-grid { column-width: auto; column-count: initial; }
-      .main-accordion { display: flex; gap: 10px; align-items: stretch; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x proximity; }
-      .main-accordion .card { display: flex; flex: 1 1 0; min-width: 86px; margin: 0; flex-direction: column; scroll-snap-align: start; transition: flex-grow var(--motion-drawer) var(--motion-ease), flex-basis var(--motion-drawer) var(--motion-ease), min-width var(--motion-drawer) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease), filter var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease); }
-      .main-accordion.is-single .card { flex: 1 1 100%; min-width: 0; }
-      .main-accordion.is-few .card { flex: 1 1 140px; min-width: 130px; }
-      .main-accordion.is-many .card { flex: 1 1 62px; min-width: 62px; }
-      .main-accordion.is-many .card:hover, .main-accordion.is-many .card:focus-visible, .main-accordion.is-many .card:focus-within, .main-accordion.is-many .card.is-accordion-active { flex-grow: 3.4; min-width: 160px; }
-      .main-accordion:not(.is-many) .card:hover, .main-accordion:not(.is-many) .card:focus-visible, .main-accordion:not(.is-many) .card:focus-within, .main-accordion:not(.is-many) .card.is-accordion-active { flex-grow: 1.35; }
-      .main-accordion .thumb { min-height: 160px; height: clamp(160px, 28vw, 260px); }
-      .detail-accordion { display: flex; flex-direction: column; gap: 10px; column-width: auto; column-count: initial; }
-      .detail-accordion .card { display: block; margin: 0; max-height: 154px; transition: max-height var(--motion-drawer) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease), filter var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease); }
-      .detail-accordion .thumb { min-height: 104px; max-height: 144px; align-items: start; overflow: hidden; }
-      .detail-accordion .thumb img { width: 100%; height: 144px; object-fit: cover; object-position: top center; }
-      .detail-accordion .card:hover, .detail-accordion .card:focus-visible, .detail-accordion .card:focus-within, .detail-accordion .card.is-accordion-active { max-height: min(72vh, 720px); }
-      .detail-accordion .card:hover .thumb, .detail-accordion .card:focus-within .thumb, .detail-accordion .card.is-accordion-active .thumb { max-height: min(70vh, 680px); overflow: auto; }
-      .detail-accordion .card:hover .thumb img, .detail-accordion .card:focus-within .thumb img, .detail-accordion .card.is-accordion-active .thumb img { height: auto; object-fit: contain; }
+      .horizontal-gallery { display: grid; gap: 10px; column-width: auto; column-count: initial; }
+      .gallery-row { display: flex; min-width: 0; gap: 10px; align-items: stretch; }
+      .horizontal-gallery .card { display: flex; flex: 1 1 0; min-width: 52px; margin: 0; flex-direction: column; scroll-snap-align: start; transition: flex-grow var(--motion-gallery) var(--motion-ease), flex-basis var(--motion-gallery) var(--motion-ease), min-width var(--motion-gallery) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease), filter var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease); }
+      .horizontal-gallery .card.is-gallery-active { flex-grow: 2.6; flex-basis: clamp(148px, 34%, 280px); min-width: 148px; border-color: rgba(215, 219, 224, .9); box-shadow: 0 10px 26px rgba(0, 0, 0, .28); }
+      .horizontal-gallery.is-single .card { flex-basis: 100%; min-width: 0; }
+      .horizontal-gallery.is-single .card.is-gallery-active { flex-grow: 1; flex-basis: 100%; }
+      .horizontal-gallery.is-few .card { flex-basis: 112px; min-width: 104px; }
+      .horizontal-gallery.is-few .card.is-gallery-active { flex-grow: 2.4; flex-basis: clamp(176px, 44%, 320px); min-width: 168px; }
+      .horizontal-gallery .thumb { min-height: 142px; height: clamp(142px, 24vw, 232px); }
+      .horizontal-gallery .thumb img { height: 100%; object-fit: contain; object-position: center; transition: filter var(--motion-fast) var(--motion-ease), transform var(--motion-gallery) var(--motion-ease); }
+      .horizontal-gallery .card:not(.is-gallery-active) .thumb img { transform: scale(.985); }
+      .horizontal-gallery .card.is-gallery-active .thumb img { transform: scale(1); }
       .card { position: relative; min-width: 0; margin: 0 0 10px; break-inside: avoid; overflow: hidden; border: 1px solid #30363D; border-radius: 12px; background: #191D22; cursor: pointer; transition: border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease), filter var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease); }
       .card:hover, .card:focus-visible, .card:focus-within { border-color: #D7DBE0; filter: brightness(1.06); }
       .card.is-selected, .card.is-selected:hover, .card.is-selected:focus-visible, .card.is-selected:focus-within { border-color: #35D07F; box-shadow: 0 0 0 1px #35D07F, 0 0 16px rgba(53, 208, 127, .24); filter: none; }
@@ -629,8 +657,10 @@
       .card-meta, .card-reason { margin: 0; color: #9CA3AD; font-size: 10px; line-height: 1.45; }
       .card-reason { color: #f2a65a; }
       .empty { padding: 38px 16px; border: 1px dashed #30363D; border-radius: 12px; color: #9CA3AD; text-align: center; }
-      .filter-panel { width: 280px; max-width: 280px; min-width: 0; overflow: auto; padding: 18px; border-left: 1px solid #30363D; background: #111419; opacity: 0; pointer-events: none; visibility: hidden; transform: translateX(18px); transition: opacity var(--motion-drawer) var(--motion-ease), transform var(--motion-drawer) var(--motion-ease), visibility var(--motion-drawer) var(--motion-ease); }
-      .workspace.is-filter-open .filter-panel { opacity: 1; pointer-events: auto; visibility: visible; transform: translateX(0); }
+      .filter-panel { width: 0; max-width: 0; min-width: 0; flex: 0 0 0; overflow: hidden; border-left: 1px solid transparent; background: #111419; pointer-events: none; transition: width var(--motion-drawer) var(--motion-ease), max-width var(--motion-drawer) var(--motion-ease), flex-basis var(--motion-drawer) var(--motion-ease), border-color var(--motion-drawer) var(--motion-ease); }
+      .workspace.is-filter-open .filter-panel { width: var(--drawer-width); max-width: var(--drawer-width); flex-basis: var(--drawer-width); border-left-color: #30363D; pointer-events: auto; }
+      .filter-panel-inner { width: var(--drawer-width); max-width: var(--drawer-width); height: 100%; overflow: auto; padding: 18px; opacity: 0; transform: translateX(100%); transition: opacity 400ms var(--motion-ease), transform 440ms var(--motion-ease); }
+      .workspace.is-filter-open .filter-panel-inner { opacity: 1; transform: translateX(0); }
       .filter-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
       .filter-heading h3 { margin: 0; }
       .filter-close { min-width: 54px; padding: 0 10px; }
@@ -664,8 +694,8 @@
       @keyframes button-pop { 0% { transform: scale(1); } 45% { transform: scale(1.05); } 100% { transform: scale(1); } }
       @keyframes error-shake { 0%, 100% { transform: translateX(-50%); } 18% { transform: translateX(calc(-50% - 5px)); } 36% { transform: translateX(calc(-50% + 5px)); } 54% { transform: translateX(calc(-50% - 3px)); } 72% { transform: translateX(calc(-50% + 3px)); } }
       @keyframes success-particle { 0% { opacity: 0; transform: translate(0, 0) scale(.7); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--particle-x, -18px), var(--particle-y, -42px)) scale(.2); } }
-      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } .success-particle { display: none !important; animation: none !important; } .notice.error.is-shaking { animation: none !important; } .main-accordion.is-many .card:hover, .main-accordion.is-many .card:focus-visible, .main-accordion.is-many .card:focus-within, .main-accordion.is-many .card.is-accordion-active { flex-grow: 1.15; min-width: 88px; } .detail-accordion .card:hover, .detail-accordion .card:focus-visible, .detail-accordion .card:focus-within, .detail-accordion .card.is-accordion-active { max-height: 240px; } }
-      @media (max-width: 760px) { .shell { width: calc(100vw - 8px); } .workspace { grid-template-columns: minmax(0, 1fr) 0px; } .workspace.is-filter-open { grid-template-columns: minmax(0, 1fr) minmax(220px, 260px); } .results { overflow: auto; padding-right: 14px; padding-left: 14px; } .filter-panel { width: 260px; max-width: 260px; border-left: 1px solid #30363D; } .main-accordion.is-many .card { min-width: 58px; } .main-accordion.is-many .card:hover, .main-accordion.is-many .card:focus-visible, .main-accordion.is-many .card:focus-within, .main-accordion.is-many .card.is-accordion-active { min-width: 128px; } }
+      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } .success-particle { display: none !important; animation: none !important; } .notice.error.is-shaking { animation: none !important; } .horizontal-gallery .card.is-gallery-active { flex-grow: 1.35; min-width: 96px; } .group-body, .filter-panel, .filter-panel-inner { transition-duration: .01ms !important; } }
+      @media (max-width: 760px) { :host { --drawer-width: 260px; } .shell { width: calc(100vw - 8px); } .results { overflow: auto; padding-right: 14px; padding-left: 14px; } .horizontal-gallery .card { min-width: 46px; } .horizontal-gallery .card.is-gallery-active { flex-basis: clamp(128px, 38%, 220px); min-width: 128px; } }
     `;
 
     const shell = documentRef.createElement("div");
@@ -801,6 +831,9 @@
     filters.setAttribute("aria-label", "筛选条件");
     filters.setAttribute("aria-hidden", "true");
     ui.filterPanel = filters;
+    const filterInner = element("div");
+    filterInner.className = "filter-panel-inner";
+    ui.filterPanelInner = filterInner;
     const filterHeading = element("div");
     filterHeading.className = "filter-heading";
     filterHeading.appendChild(element("h3", "筛选"));
@@ -809,7 +842,6 @@
     ui.filterClose.type = "button";
     ui.filterClose.setAttribute("aria-label", "关闭筛选抽屉");
     filterHeading.appendChild(ui.filterClose);
-    filters.appendChild(filterHeading);
     const field = (label, control) => {
       const wrapper = element("label");
       wrapper.className = "filter-field";
@@ -829,14 +861,6 @@
     ui.minHeight.type = "number";
     ui.minHeight.min = "0";
     ui.minHeight.placeholder = "不限";
-    filters.append(
-      field("图片类型", ui.categoryFilter),
-      field("最低宽度", ui.minWidth),
-      field("最低高度", ui.minHeight),
-      field("图片格式", ui.formatFilter),
-      field("来源域名", ui.hostnameFilter),
-      field("选择状态", ui.selectionFilter)
-    );
     const lowQualityLabel = element("label");
     lowQualityLabel.className = "check-field";
     ui.showSuspicious = documentRef.createElement("input");
@@ -845,7 +869,8 @@
     ui.showSuspicious.setAttribute("aria-label", "包含低质量图片");
     lowQualityLabel.append(element("span", "包含低质量图片"), ui.showSuspicious);
     ui.reset = element("button", "重置筛选");
-    filters.append(lowQualityLabel, ui.reset);
+    filterInner.append(filterHeading, field("图片类型", ui.categoryFilter), field("最低宽度", ui.minWidth), field("最低高度", ui.minHeight), field("图片格式", ui.formatFilter), field("来源域名", ui.hostnameFilter), field("选择状态", ui.selectionFilter), lowQualityLabel, ui.reset);
+    filters.appendChild(filterInner);
     workspace.append(results, filters);
 
     ui.save = element("button", "保存选中图片（0）");
@@ -999,10 +1024,135 @@
 
     function setFilterDrawerOpen(open, restoreFocus = false) {
       state.filterDrawerOpen = Boolean(open);
-      render();
+      refreshFilterDrawerPresentation();
       if (restoreFocus && ui.filterToggle && typeof ui.filterToggle.focus === "function") {
         ui.filterToggle.focus();
       }
+    }
+
+    function getViewportWidth() {
+      return documentRef.defaultView?.innerWidth || root.innerWidth || state.width || 900;
+    }
+
+    function chunkCandidatesForGallery(candidates) {
+      const perRow = getGalleryItemsPerRow(getViewportWidth());
+      const rows = [];
+      for (let index = 0; index < candidates.length; index += perRow) {
+        rows.push(candidates.slice(index, index + perRow));
+      }
+      return { perRow, rows };
+    }
+
+    function activateGalleryCard(gallery, card) {
+      if (!gallery || !card) {
+        return;
+      }
+      Array.from(gallery.querySelectorAll?.(".gallery-card") || []).forEach((item) => {
+        item.classList.remove("is-gallery-active");
+      });
+      card.classList.add("is-gallery-active");
+      gallery.classList.add("is-gallery-user-active");
+    }
+
+    function restoreDefaultGalleryCard(gallery) {
+      if (!gallery) {
+        return;
+      }
+      const cards = Array.from(gallery.querySelectorAll?.(".gallery-card") || []);
+      cards.forEach((item) => item.classList.remove("is-gallery-active"));
+      const defaultCard = cards.find((item) => item.className.split(/\s+/).includes("is-gallery-default")) || cards[0];
+      if (defaultCard) {
+        defaultCard.classList.add("is-gallery-active");
+      }
+      gallery.classList.remove("is-gallery-user-active");
+    }
+
+    function isNodeInside(parent, child) {
+      if (!parent || !child) {
+        return false;
+      }
+      if (typeof parent.contains === "function") {
+        return parent.contains(child);
+      }
+      let current = child;
+      while (current) {
+        if (current === parent) {
+          return true;
+        }
+        current = current.parentNode;
+      }
+      return false;
+    }
+
+    function wireGalleryCard(gallery, card, isDefault) {
+      card.classList.add("gallery-card");
+      if (isDefault) {
+        card.classList.add("is-gallery-default", "is-gallery-active");
+      }
+      card.addEventListener("mouseenter", () => activateGalleryCard(gallery, card));
+      card.addEventListener("focusin", () => activateGalleryCard(gallery, card));
+    }
+
+    function requestFrame(callback) {
+      if (typeof root.requestAnimationFrame === "function") {
+        root.requestAnimationFrame(callback);
+      } else {
+        callback();
+      }
+    }
+
+    function getGroupBodyTargetHeight(body) {
+      const scrollHeight = Number(body?.scrollHeight);
+      if (Number.isFinite(scrollHeight) && scrollHeight > 0) {
+        return Math.ceil(scrollHeight);
+      }
+      return 1;
+    }
+
+    function setGroupBodyInitialState(group, body, category) {
+      const collapsed = state.collapsedGroups?.[category] === true;
+      group.classList.toggle("is-collapsed", collapsed);
+      group.classList.toggle("is-expanded", !collapsed);
+      body.setAttribute("aria-hidden", String(collapsed));
+      body.style.height = collapsed ? "0px" : "auto";
+      body.style.opacity = collapsed ? "0" : "1";
+      body.style.overflow = collapsed ? "hidden" : "visible";
+    }
+
+    function finishGroupBodyTransition(body, category) {
+      const collapsed = state.collapsedGroups?.[category] === true;
+      body.style.height = collapsed ? "0px" : "auto";
+      body.style.opacity = collapsed ? "0" : "1";
+      body.style.overflow = collapsed ? "hidden" : "visible";
+    }
+
+    function animateGroupBody(group, body, toggleButton, category, collapsed) {
+      group.classList.toggle("is-collapsed", collapsed);
+      group.classList.toggle("is-expanded", !collapsed);
+      body.setAttribute("aria-hidden", String(collapsed));
+      toggleButton.setAttribute("aria-expanded", String(!collapsed));
+      body.style.overflow = "hidden";
+      if (collapsed) {
+        body.style.height = getGroupBodyTargetHeight(body) + "px";
+        body.style.opacity = "1";
+        requestFrame(() => {
+          body.style.height = "0px";
+          body.style.opacity = "0";
+        });
+      } else {
+        body.style.height = "0px";
+        body.style.opacity = "0";
+        requestFrame(() => {
+          body.style.height = getGroupBodyTargetHeight(body) + "px";
+          body.style.opacity = "1";
+        });
+      }
+    }
+
+    function toggleGroupCollapsed(group, body, toggleButton, category) {
+      const collapsed = state.collapsedGroups?.[category] !== true;
+      state.collapsedGroups[category] = collapsed;
+      animateGroupBody(group, body, toggleButton, category, collapsed);
     }
 
     function closePreview() {
@@ -1145,14 +1295,6 @@
       card.setAttribute("aria-label", "图片候选：" + (CATEGORY_LABELS[candidate.category] || CATEGORY_LABELS.OTHER) + "，" + getPreviewMetadata(candidate));
       card.setAttribute("aria-keyshortcuts", "Enter Space");
       card.draggable = true;
-      if (groupCategory === CATEGORY.MAIN || groupCategory === CATEGORY.DETAIL) {
-        const activateAccordionItem = () => card.classList.add("is-accordion-active");
-        const deactivateAccordionItem = () => card.classList.remove("is-accordion-active");
-        card.addEventListener("mouseenter", activateAccordionItem);
-        card.addEventListener("focusin", activateAccordionItem);
-        card.addEventListener("mouseleave", deactivateAccordionItem);
-        card.addEventListener("focusout", deactivateAccordionItem);
-      }
       card.addEventListener("pointerdown", (event) => {
         if (event.button !== undefined && event.button !== 0) {
           return;
@@ -1380,7 +1522,7 @@
       ui.groups.appendChild(grid);
     }
 
-    function getAccordionSizeClass(count) {
+    function getGallerySizeClass(count) {
       if (count <= 1) {
         return "is-single";
       }
@@ -1390,9 +1532,42 @@
       return "is-many";
     }
 
+    function renderHorizontalGallery(category, candidates) {
+      const gallery = element("div");
+      const lowerCategory = String(category).toLowerCase();
+      const { perRow, rows } = chunkCandidatesForGallery(candidates);
+      gallery.className = "grid accordion-grid horizontal-gallery " + lowerCategory + "-gallery " + getGallerySizeClass(candidates.length);
+      if (category === CATEGORY.MAIN) {
+        gallery.classList.add("main-accordion");
+      }
+      gallery.setAttribute("data-items-per-row", String(perRow));
+      gallery.addEventListener("mouseleave", () => restoreDefaultGalleryCard(gallery));
+      gallery.addEventListener("focusout", (event) => {
+        if (!isNodeInside(gallery, event.relatedTarget)) {
+          restoreDefaultGalleryCard(gallery);
+        }
+      });
+      let globalIndex = 0;
+      rows.forEach((rowItems, rowIndex) => {
+        const row = element("div");
+        row.className = "gallery-row";
+        row.setAttribute("data-row-index", String(rowIndex));
+        row.setAttribute("data-row-size", String(rowItems.length));
+        rowItems.forEach((candidate) => {
+          const card = renderCandidate(candidate, category);
+          wireGalleryCard(gallery, card, globalIndex === 0);
+          row.appendChild(card);
+          globalIndex += 1;
+        });
+        gallery.appendChild(row);
+      });
+      return gallery;
+    }
+
     function renderGroup(category, candidates) {
       const group = element("section");
       group.className = "group group-" + String(category).toLowerCase();
+      const bodyId = "project012-group-" + String(category).toLowerCase() + "-body";
       const headingRow = element("div");
       headingRow.className = "group-heading";
       const markDropTarget = (event) => {
@@ -1431,38 +1606,70 @@
         }
         render();
       });
+      const toggle = element("button");
+      toggle.className = "group-collapse-toggle";
+      toggle.type = "button";
+      toggle.setAttribute("aria-expanded", String(state.collapsedGroups?.[category] !== true));
+      toggle.setAttribute("aria-controls", bodyId);
+      toggle.setAttribute("aria-label", (state.collapsedGroups?.[category] === true ? "展开" : "折叠") + CATEGORY_LABELS[category]);
+      const arrow = element("span", "›");
+      arrow.className = "group-arrow";
+      arrow.setAttribute("aria-hidden", "true");
+      const title = element("span", CATEGORY_LABELS[category]);
+      title.className = "group-title";
+      const count = element("span", String(candidates.length) + " 张");
+      count.className = "group-count";
+      toggle.append(arrow, title, count);
       const label = element("label");
+      label.className = "group-select";
       const checkbox = documentRef.createElement("input");
       checkbox.type = "checkbox";
       checkbox.checked = candidates.length > 0 && candidates.every((candidate) => state.selected.has(candidate.absoluteUrl));
       checkbox.indeterminate = candidates.some((candidate) => state.selected.has(candidate.absoluteUrl)) && !checkbox.checked;
       checkbox.setAttribute("aria-label", "选择" + CATEGORY_LABELS[category]);
+      checkbox.addEventListener("click", (event) => event.stopPropagation());
       checkbox.addEventListener("change", () => { selectGroup(state, category, checkbox.checked); render(); });
-      label.append(checkbox, element("span", CATEGORY_LABELS[category]));
-      const count = element("span", String(candidates.length) + " 张");
-      count.className = "group-count";
-      headingRow.append(label, count);
+      label.append(checkbox, element("span", "选择本组"));
+      headingRow.append(toggle, label);
       group.appendChild(headingRow);
+      const body = element("div");
+      body.className = "group-body";
+      body.id = bodyId;
+      body.setAttribute("id", bodyId);
+      body.addEventListener("transitionend", (event) => {
+        if (event.target && event.target !== body) {
+          return;
+        }
+        if (!event.propertyName || event.propertyName === "height") {
+          finishGroupBodyTransition(body, category);
+        }
+      });
+      toggle.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        toggleGroupCollapsed(group, body, toggle, category);
+        toggle.setAttribute("aria-label", (state.collapsedGroups?.[category] === true ? "展开" : "折叠") + CATEGORY_LABELS[category]);
+      });
       const dropHint = element("p", "释放后移入" + CATEGORY_LABELS[category]);
       dropHint.className = "drop-hint";
       dropHint.setAttribute("aria-hidden", "true");
-      group.appendChild(dropHint);
+      body.appendChild(dropHint);
       if (candidates.length === 0) {
         const empty = element("p", "当前筛选没有结果。");
         empty.className = "empty";
-        group.appendChild(empty);
+        body.appendChild(empty);
       } else {
-        const grid = element("div");
-        if (category === CATEGORY.MAIN) {
-          grid.className = "grid accordion-grid main-accordion " + getAccordionSizeClass(candidates.length);
-        } else if (category === CATEGORY.DETAIL) {
-          grid.className = "grid accordion-grid detail-accordion";
+        if (category === CATEGORY.MAIN || category === CATEGORY.DETAIL) {
+          body.appendChild(renderHorizontalGallery(category, candidates));
         } else {
+          const grid = element("div");
           grid.className = "grid";
+          candidates.forEach((candidate) => grid.appendChild(renderCandidate(candidate, category)));
+          body.appendChild(grid);
         }
-        candidates.forEach((candidate) => grid.appendChild(renderCandidate(candidate, category)));
-        group.appendChild(grid);
       }
+      group.appendChild(body);
+      setGroupBodyInitialState(group, body, category);
       return group;
     }
 
@@ -1531,6 +1738,7 @@
       state.candidates = [];
       state.selected.clear();
       clearManualLabels(state);
+      state.collapsedGroups = getDefaultCollapsedGroups();
       state.activeTabId = null;
       state.pageContext = "";
       updateStatus("正在扫描当前页面……");
@@ -1679,6 +1887,7 @@
       state.candidates = [];
       state.selected.clear();
       clearManualLabels(state);
+      state.collapsedGroups = getDefaultCollapsedGroups();
       state.activeTabId = null;
       state.pageContext = "";
       state.warnings = [];
@@ -1789,7 +1998,9 @@
     getVisibleCandidates,
     getInitialPlatform,
     getClassificationPriority,
+    getDefaultCollapsedGroups,
     getDefaultWorkbenchWidth,
+    getGalleryItemsPerRow,
     getManualLabel,
     getNaturalSizeText,
     getPreviewMetadata,

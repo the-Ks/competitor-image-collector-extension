@@ -26,4 +26,4 @@ status: "active"
 - [[2026-08-07-m3-b-2b-taobao-first-calibration-verification|M3-B.2B 淘宝图片分类首次校准验证]]：记录人工标注报告只读核验、主图/详情图高精度 DOM 规则、平台素材保护、明确 UI 噪声标记、精确安全 URL 去重和 `76/76` 本地自动化回归；真实淘宝首次校准复验为 `NOT_RUN`，跨商品通用性为 `NOT_VERIFIED`。
 - [[2026-08-07-m3-b-2c-tmall-first-calibration-verification|M3-B.2C 天猫分类路由首次校准与人工验收封板]]：记录天猫复用淘宝系同构分类器、推荐模块排除、`82/82` 本地自动化回归，以及用户真实 Chrome 人工复验通过；原天猫商品页最终基准为 5 张 MAIN、17 张 DETAIL、跨商品推荐保持 OTHER，跨商品通用性为 `MANUAL PASS（4个真实商品样本）`。
 - [[2026-08-07-m3-b-2d-taobao-rich-detail-calibration-verification|M3-B.2D 淘宝富文本详情图新结构校准实现与自动验证]]：记录一份真实淘宝标注报告的只读核验、`richImg + descV8-richtext`、`richImg + hlg_list_*`、淘宝详情结构内 `tps` URL 边界收窄、天猫封板回归保护、无文字低质量开关收尾和 `85/85` 本地自动化验证；此前两个淘宝 `DETAIL` 失败商品真实复验为 `MANUAL PASS`，淘宝全站永久通用性为 `NOT CLAIMED`。
-- [[2026-08-08-side-panel-workbench-interaction-redesign-verification|Side Panel 图片工作台交互改版实现与自动验证]]：记录顶部无响应残留元素来源、筛选区推入式抽屉、`MAIN` 横向手风琴、`DETAIL` 纵向手风琴、统一动效与 `90/90` 本地自动化验证；真实 Chrome 新界面复验仍为 `NOT_RUN`。
+- [[2026-08-08-side-panel-workbench-interaction-redesign-verification|Side Panel 图片工作台交互改版实现与自动验证]]：记录顶部无响应残留元素来源、筛选区稳定 DOM 推入式抽屉、`MAIN`/`DETAIL` 统一横向画廊、三组平滑折叠、统一动效与 `91/91` 本地自动化验证；真实 Chrome 新界面复验仍为 `NOT_RUN`。
