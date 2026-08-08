@@ -132,6 +132,20 @@ class UiElement {
     return item;
   }
 
+  removeChild(item) {
+    this.children = this.children.filter((child) => child !== item);
+    if (item) {
+      item.parentNode = null;
+    }
+    return item;
+  }
+
+  remove() {
+    if (this.parentNode && typeof this.parentNode.removeChild === "function") {
+      this.parentNode.removeChild(this);
+    }
+  }
+
   replaceChildren(...items) {
     this.children = [];
     this.append(...items);
@@ -270,6 +284,21 @@ function findButtonByText(node, text) {
   for (const child of node.children || []) {
     const found = findButtonByText(child, text);
     if (found) return found;
+  }
+  return null;
+}
+
+function hasClass(node, className) {
+  return Boolean(node?.className?.split(/\s+/).includes(className));
+}
+
+function findFilterControlByLabel(node, label) {
+  const fields = findAllByClass(node, "filter-field");
+  for (const field of fields) {
+    const labelText = field.children.find((child) => child.tagName === "SPAN" && child.textContent === label);
+    if (labelText) {
+      return field.children.find((child) => child.tagName === "INPUT" || child.tagName === "SELECT") || null;
+    }
   }
   return null;
 }
@@ -874,6 +903,11 @@ test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实�
   assert.match(source, /notice/);
   assert.match(source, /aria-atomic/);
   assert.match(source, /prefers-reduced-motion/);
+  assert.match(source, /--motion-fast/);
+  assert.match(source, /\.workspace \{[^}]*grid-template-columns: minmax\(0, 1fr\) 0px;/);
+  assert.match(source, /\.workspace\.is-filter-open \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(240px, 280px\);/);
+  assert.match(source, /\.success-particle/);
+  assert.match(source, /prefers-reduced-motion[\s\S]*\.success-particle/);
   assert.match(source, /\.card-info/);
   assert.match(source, /\.card-head \{ position: absolute/);
   assert.match(source, /\.card-info \{ position: absolute/);
@@ -888,9 +922,10 @@ test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实�
   assert.match(source, /#090A0C/);
   assert.match(source, /category: candidate\.category/);
   assert.match(source, /height: auto; max-height: none; object-fit: contain/);
+  assert.match(source, /\.detail-accordion \.thumb img \{[^}]*object-fit: cover;/);
+  assert.match(source, /\.detail-accordion \.card:hover \.thumb img[\s\S]*object-fit: contain;/);
   assert.doesNotMatch(source, /移入主图|移入详情图|card-actions/);
   assert.doesNotMatch(source, /\.footer\s*\{/);
-  assert.doesNotMatch(source, /object-fit:\s*cover/);
 });
 
 test("原生 Side Panel 不创建顶部残留 resize 或 collapse 控件", () => {
@@ -901,6 +936,186 @@ test("原生 Side Panel 不创建顶部残留 resize 或 collapse 控件", () =>
   assert.equal(findByClass(shadowRoot, "resize-handle"), null);
   assert.equal(findByClass(shadowRoot, "handle"), null);
   assert.equal(findByClass(shadowRoot, "notice").hidden, true);
+});
+
+test("筛选抽屉默认关闭、不占布局宽度，打开关闭不会重置筛选值", () => {
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+  const shadowRoot = new UiElement("shadow-root", documentRef);
+  instance.mount(shadowRoot);
+  const items = [
+    candidate({ absoluteUrl: "https://img.example.test/normal.webp", category: "OTHER" }),
+    candidate({ absoluteUrl: "https://img.example.test/noise.webp", category: "OTHER", suspicious: true })
+  ];
+  instance.state.candidates = items;
+  instance.state.report = { candidates: items };
+  instance.render();
+
+  const workspace = findByClass(shadowRoot, "workspace");
+  const filterPanel = findByClass(shadowRoot, "filter-panel");
+  const filterToggle = findByClass(shadowRoot, "filter-toggle");
+  assert.equal(instance.state.filterDrawerOpen, false);
+  assert.equal(hasClass(workspace, "is-filter-open"), false);
+  assert.equal(filterPanel.getAttribute("aria-hidden"), "true");
+  assert.equal(filterToggle.getAttribute("aria-expanded"), "false");
+  assert.equal(findByClass(shadowRoot, "check-field").children[0].textContent, "包含低质量图片");
+
+  filterToggle.dispatch("click");
+  assert.equal(instance.state.filterDrawerOpen, true);
+  assert.equal(hasClass(workspace, "is-filter-open"), true);
+  assert.equal(filterPanel.getAttribute("aria-hidden"), "false");
+  assert.equal(filterToggle.getAttribute("aria-expanded"), "true");
+  assert.equal(hasClass(filterToggle, "is-popping"), true);
+
+  const minWidth = findFilterControlByLabel(shadowRoot, "最低宽度");
+  minWidth.value = "700";
+  minWidth.dispatch("input");
+  assert.equal(instance.state.filters.minWidth, "700");
+  assert.equal(filterToggle.textContent, "筛选（1）");
+  assert.equal(hasClass(filterToggle, "has-active-filters"), true);
+  assert.equal(sidebar.countActiveFilters(instance.state), 1);
+
+  documentRef.dispatch("keydown", { key: "Escape" });
+  assert.equal(instance.state.filterDrawerOpen, false);
+  assert.equal(filterPanel.getAttribute("aria-hidden"), "true");
+  assert.equal(documentRef.activeElement, filterToggle);
+  assert.equal(instance.state.filters.minWidth, "700");
+
+  filterToggle.dispatch("click");
+  const lowQualityCheckbox = findByClass(shadowRoot, "check-field").children.find((child) => child.tagName === "INPUT");
+  lowQualityCheckbox.checked = true;
+  lowQualityCheckbox.dispatch("change");
+  assert.equal(sidebar.countActiveFilters(instance.state), 2);
+  findButtonByText(shadowRoot, "重置筛选").dispatch("click");
+  assert.equal(instance.state.filters.minWidth, "");
+  assert.equal(instance.state.showSuspicious, false);
+  assert.equal(filterToggle.textContent, "筛选");
+  assert.equal(sidebar.countActiveFilters(instance.state), 0);
+});
+
+test("MAIN 使用横向手风琴、DETAIL 使用纵向手风琴，hover 和 focus 不改分类或选择", () => {
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+  const shadowRoot = new UiElement("shadow-root", documentRef);
+  instance.mount(shadowRoot);
+  const items = [
+    candidate({ absoluteUrl: "https://img.example.test/main-1.webp", category: "MAIN" }),
+    candidate({ absoluteUrl: "https://img.example.test/main-2.webp", category: "MAIN" }),
+    candidate({ absoluteUrl: "https://img.example.test/main-3.webp", category: "MAIN" }),
+    candidate({ absoluteUrl: "https://img.example.test/main-4.webp", category: "MAIN" }),
+    candidate({ absoluteUrl: "https://img.example.test/detail-1.webp", category: "DETAIL", naturalHeight: 1800, renderedHeight: 1200 }),
+    candidate({ absoluteUrl: "https://img.example.test/detail-2.webp", category: "DETAIL", naturalHeight: 1600, renderedHeight: 1000 }),
+    candidate({ absoluteUrl: "https://img.example.test/other.webp", category: "OTHER" })
+  ];
+  instance.state.candidates = items;
+  instance.state.report = { candidates: items };
+  instance.state.selected.add(items[0].absoluteUrl);
+  instance.render();
+
+  const mainAccordion = findByClass(shadowRoot, "main-accordion");
+  const detailAccordion = findByClass(shadowRoot, "detail-accordion");
+  assert.ok(mainAccordion);
+  assert.ok(detailAccordion);
+  assert.equal(hasClass(mainAccordion, "is-many"), true);
+  assert.equal(findByClass(shadowRoot, "group-other") !== null, true);
+
+  const mainCard = mainAccordion.children[0];
+  mainCard.dispatch("mouseenter");
+  assert.equal(hasClass(mainCard, "is-accordion-active"), true);
+  assert.equal(items[0].category, "MAIN");
+  assert.equal(instance.state.selected.has(items[0].absoluteUrl), true);
+  mainCard.dispatch("mouseleave");
+  assert.equal(hasClass(mainCard, "is-accordion-active"), false);
+
+  const detailCard = detailAccordion.children[0];
+  detailCard.dispatch("focusin");
+  assert.equal(hasClass(detailCard, "is-accordion-active"), true);
+  assert.equal(items[4].category, "DETAIL");
+  assert.equal(instance.state.selected.has(items[4].absoluteUrl), false);
+  detailCard.dispatch("focusout");
+  assert.equal(hasClass(detailCard, "is-accordion-active"), false);
+});
+
+test("主图手风琴按数量区分单张、少量和多图布局", () => {
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+  const shadowRoot = new UiElement("shadow-root", documentRef);
+  instance.mount(shadowRoot);
+  const setMainCount = (count) => {
+    const items = Array.from({ length: count }, (_value, index) => candidate({
+      absoluteUrl: "https://img.example.test/main-count-" + index + ".webp",
+      category: "MAIN"
+    }));
+    instance.state.candidates = items;
+    instance.state.report = { candidates: items };
+    instance.render();
+    return findByClass(shadowRoot, "main-accordion");
+  };
+
+  assert.equal(hasClass(setMainCount(1), "is-single"), true);
+  assert.equal(hasClass(setMainCount(3), "is-few"), true);
+  assert.equal(hasClass(setMainCount(4), "is-many"), true);
+});
+
+test("成功粒子会清理，错误通知才晃动，reduced-motion 下不产生粒子", async () => {
+  const previousMatchMedia = global.matchMedia;
+  const scanCollection = (item) => ({
+    report: { candidates: [item] },
+    platform: { platform: "TAOBAO", hostname: "item.taobao.com" },
+    mode: "adapter-dom-evidence",
+    warnings: [],
+    pageTitle: "商品页"
+  });
+
+  try {
+    global.matchMedia = () => ({ matches: false });
+    const documentRef = new UiDocument();
+    const item = candidate({ absoluteUrl: "https://img.example.test/success.webp", category: "MAIN" });
+    const instance = sidebar.createSidebar(documentRef, {}, {
+      nativeSidePanel: true,
+      scanProvider: async () => scanCollection(item)
+    });
+    const shadowRoot = new UiElement("shadow-root", documentRef);
+    instance.mount(shadowRoot);
+    await instance.scan();
+    assert.equal(instance.state.statusType, "success");
+    assert.equal(hasClass(findByClass(shadowRoot, "notice"), "is-shaking"), false);
+    const particles = findAllByClass(shadowRoot, "success-particle");
+    assert.equal(particles.length, 6);
+    particles.forEach((particle) => particle.dispatch("animationend"));
+    assert.equal(findAllByClass(shadowRoot, "success-particle").length, 0);
+
+    const failedDocument = new UiDocument();
+    const failedInstance = sidebar.createSidebar(failedDocument, {}, {
+      nativeSidePanel: true,
+      scanProvider: async () => { throw new Error("页面通信失败"); }
+    });
+    const failedRoot = new UiElement("shadow-root", failedDocument);
+    failedInstance.mount(failedRoot);
+    await failedInstance.scan();
+    assert.equal(failedInstance.state.statusType, "error");
+    assert.equal(hasClass(findByClass(failedRoot, "notice"), "is-shaking"), true);
+    assert.equal(findAllByClass(failedRoot, "success-particle").length, 0);
+
+    global.matchMedia = () => ({ matches: true });
+    const reducedDocument = new UiDocument();
+    const reducedItem = candidate({ absoluteUrl: "https://img.example.test/reduced.webp", category: "MAIN" });
+    const reducedInstance = sidebar.createSidebar(reducedDocument, {}, {
+      nativeSidePanel: true,
+      scanProvider: async () => scanCollection(reducedItem)
+    });
+    const reducedRoot = new UiElement("shadow-root", reducedDocument);
+    reducedInstance.mount(reducedRoot);
+    await reducedInstance.scan();
+    assert.equal(reducedInstance.state.statusType, "success");
+    assert.equal(findAllByClass(reducedRoot, "success-particle").length, 0);
+  } finally {
+    if (previousMatchMedia === undefined) {
+      delete global.matchMedia;
+    } else {
+      global.matchMedia = previousMatchMedia;
+    }
+  }
 });
 
 test("annotation mode uses masonry columns instead of row-aligned grid", () => {

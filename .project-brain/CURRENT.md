@@ -1,10 +1,28 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m3-b-2d-taobao-rich-detail-manual-pass-unlabeled-control-implemented"
+status: "side-panel-workbench-redesign-automated-pass-manual-not-run"
 ---
 
 # 当前事实
+
+## KNOWN：Side Panel 图片工作台交互改版（2026-08-08）
+
+- 本轮只修改 Side Panel 图片工作台展示与交互：顶部无响应残留元素、筛选抽屉、`MAIN` 横向手风琴、`DETAIL` 纵向手风琴和统一动效。
+- 顶部目标记录为“无响应视觉残留”，不是已证实的开关。真实代码来源为旧网页覆盖式工作台残留的 `.resize-handle` 和 `.handle` 控件，以及顶部通知隐藏态缺少明确 `display: none` 的残留风险；原生 Side Panel 模式已改为只挂载 `panel`，不再创建这些网页覆盖层控件。
+- 筛选区已由永久右侧栏改为默认关闭的推入式抽屉：`state.filterDrawerOpen` 默认为 `false`，`.workspace` 默认第二列为 `0px`，打开后第二列参与 grid 布局并推动图片结果区收缩；抽屉不覆盖图片。
+- “筛选”按钮具有 `aria-expanded` 和 `aria-controls`；存在非默认筛选时显示“筛选（N）”和绿色状态提示。关闭抽屉不会重置筛选值，只有“重置筛选”恢复默认值；“包含低质量图片”继续保留且被纳入重置。
+- `MAIN` 分组使用横向手风琴，1 张、2 至 3 张、4 张及以上分别使用不同尺寸状态；hover/focus 当前卡片只改变展示主导状态，不改变分类、排序、选中或下载。
+- `DETAIL` 分组使用纵向手风琴，折叠态显示压缩预览，hover/focus 当前详情图后在当前图片区域内完整查看并使用 `object-fit: contain`；`OTHER` 和标注模式业务规则不变。
+- 动效新增统一 CSS token；按钮点击使用短暂回弹，错误晃动只用于失败通知，成功粒子只用于扫描成功取得图片或保存完全成功，动画结束后清理 DOM；`prefers-reduced-motion` 下粒子和晃动关闭，手风琴大幅动效降级。
+- 本轮自动化验证：第一提交后继续点 `86/86 PASS`，第二阶段新增测试 4 条，当前完整测试 `90/90 PASS`。
+- 本轮未修改淘宝/天猫分类生产规则、图片发现、去重、排序、下载协议、Manifest 权限或其他平台适配器。
+- Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无 `host_permissions` 或 `optional_host_permissions`。
+
+## UNKNOWN / NOT_RUN：Side Panel 图片工作台交互改版
+
+- 新筛选抽屉、手风琴画廊、统一动效和顶部残留清理后的真实 Chrome 界面重新加载确认：`NOT_RUN`。
+- 本地自动化只能证明 DOM 状态、ARIA、事件链和回归边界；不能替代真实 Side Panel 视觉确认。
 
 ## KNOWN：M3-B.2D 淘宝富文本详情图新结构校准（2026-08-07）
 

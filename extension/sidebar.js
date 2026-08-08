@@ -113,6 +113,7 @@
       selected: new Set(),
       manualLabels: new Map(),
       showSuspicious: true,
+      filterDrawerOpen: false,
       draggingUrl: null,
       draggingCategory: null,
       dragOverCategory: null,
@@ -123,7 +124,8 @@
       status: "",
       statusType: "",
       warnings: [],
-      noticeTimer: null
+      noticeTimer: null,
+      particleSerial: 0
     };
   }
 
@@ -469,6 +471,20 @@
       hostname: "ALL",
       selection: "ALL"
     };
+    state.showSuspicious = false;
+  }
+
+  function countActiveFilters(state) {
+    const filters = state?.filters || {};
+    return [
+      filters.category && filters.category !== "ALL",
+      filters.minWidth !== undefined && filters.minWidth !== null && String(filters.minWidth).trim() !== "",
+      filters.minHeight !== undefined && filters.minHeight !== null && String(filters.minHeight).trim() !== "",
+      filters.format && filters.format !== "ALL",
+      filters.hostname && filters.hostname !== "ALL",
+      filters.selection && filters.selection !== "ALL",
+      state?.showSuspicious === true
+    ].filter(Boolean).length;
   }
 
   function setStatus(state, message, type = "") {
@@ -513,7 +529,7 @@
 
     const style = documentRef.createElement("style");
     style.textContent = `
-      :host { all: initial; color-scheme: dark; }
+      :host { all: initial; color-scheme: dark; --motion-fast: 160ms; --motion-base: 220ms; --motion-drawer: 280ms; --motion-ease: cubic-bezier(.2, .8, .2, 1); --motion-pop: cubic-bezier(.18, 1.35, .32, 1); }
       * { box-sizing: border-box; }
       .shell { position: fixed; top: 0; right: 0; display: flex; width: clamp(320px, 48vw, 900px); max-width: 100vw; height: 100vh; min-height: 320px; color: #F1F3F5; font: 13px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; pointer-events: none; }
       .shell.native-side-panel { position: static; width: 100% !important; max-width: none; height: 100%; min-height: 100%; pointer-events: auto; }
@@ -530,17 +546,23 @@
       .subtle { margin: 4px 0 0; color: #9CA3AD; font-size: 12px; }
       .header-actions, .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
       button, select, input { font: inherit; }
-      button { min-height: 34px; padding: 0 12px; border: 1px solid #30363D; border-radius: 9px; color: #F1F3F5; background: #191D22; cursor: pointer; font-size: 12px; font-weight: 700; transition: background 120ms ease, transform 120ms ease, border-color 120ms ease; }
+      button { min-height: 34px; padding: 0 12px; border: 1px solid #30363D; border-radius: 9px; color: #F1F3F5; background: #191D22; cursor: pointer; font-size: 12px; font-weight: 700; transition: background var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease); }
       button:hover:not(:disabled) { border-color: #D7DBE0; background: #30363D; transform: translateY(-1px); }
       button:active:not(:disabled) { transform: translateY(0) scale(.98); }
       button.primary { color: #fff; background: #30363D; }
       button.accent { color: #fff; background: #35D07F; }
+      button.is-popping:not(:disabled) { animation: button-pop var(--motion-base) var(--motion-pop); }
       button:disabled { cursor: not-allowed; opacity: .45; }
       button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid rgba(215, 219, 224, .65); outline-offset: 2px; }
-      .workspace { display: grid; min-height: 0; flex: 1; grid-template-columns: minmax(0, 1fr) 280px; }
+      .workspace { display: grid; min-height: 0; flex: 1; grid-template-columns: minmax(0, 1fr) 0px; overflow: hidden; transition: grid-template-columns var(--motion-drawer) var(--motion-ease); }
+      .workspace.is-filter-open { grid-template-columns: minmax(0, 1fr) minmax(240px, 280px); }
       .results { min-width: 0; overflow: auto; padding: 18px 20px 24px; background: #090A0C; }
       .results-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
       .results-heading h3, .filter-panel h3 { margin: 0; color: #eaf7f8; font-size: 15px; }
+      .filter-toggle { position: relative; }
+      .filter-toggle.is-active { border-color: #D7DBE0; background: #30363D; }
+      .filter-toggle.has-active-filters { padding-right: 20px; border-color: rgba(53, 208, 127, .8); color: #b9f3d3; }
+      .filter-toggle.has-active-filters::after { content: ""; position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: #35D07F; box-shadow: 0 0 10px rgba(53, 208, 127, .55); }
       .annotation-toggle.is-active { border-color: #35D07F; color: #b9f3d3; background: rgba(19, 61, 40, .86); }
       .annotation-summary { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 12px; color: #9CA3AD; font-size: 11px; }
       .annotation-summary strong { color: #F1F3F5; }
@@ -568,7 +590,23 @@
       .workbench-groups.is-dragging .drop-hint { display: block; }
       .workbench-groups.is-dragging .group-heading { border-color: rgba(215, 219, 224, .7); }
       .grid { column-width: 150px; column-count: auto; column-gap: 10px; }
-      .card { position: relative; min-width: 0; margin: 0 0 10px; break-inside: avoid; overflow: hidden; border: 1px solid #30363D; border-radius: 12px; background: #191D22; cursor: pointer; transition: border-color 140ms ease, box-shadow 140ms ease, filter 140ms ease; }
+      .accordion-grid { column-width: auto; column-count: initial; }
+      .main-accordion { display: flex; gap: 10px; align-items: stretch; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x proximity; }
+      .main-accordion .card { display: flex; flex: 1 1 0; min-width: 86px; margin: 0; flex-direction: column; scroll-snap-align: start; transition: flex-grow var(--motion-drawer) var(--motion-ease), flex-basis var(--motion-drawer) var(--motion-ease), min-width var(--motion-drawer) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease), filter var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease); }
+      .main-accordion.is-single .card { flex: 1 1 100%; min-width: 0; }
+      .main-accordion.is-few .card { flex: 1 1 140px; min-width: 130px; }
+      .main-accordion.is-many .card { flex: 1 1 62px; min-width: 62px; }
+      .main-accordion.is-many .card:hover, .main-accordion.is-many .card:focus-visible, .main-accordion.is-many .card:focus-within, .main-accordion.is-many .card.is-accordion-active { flex-grow: 3.4; min-width: 160px; }
+      .main-accordion:not(.is-many) .card:hover, .main-accordion:not(.is-many) .card:focus-visible, .main-accordion:not(.is-many) .card:focus-within, .main-accordion:not(.is-many) .card.is-accordion-active { flex-grow: 1.35; }
+      .main-accordion .thumb { min-height: 160px; height: clamp(160px, 28vw, 260px); }
+      .detail-accordion { display: flex; flex-direction: column; gap: 10px; column-width: auto; column-count: initial; }
+      .detail-accordion .card { display: block; margin: 0; max-height: 154px; transition: max-height var(--motion-drawer) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease), filter var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease); }
+      .detail-accordion .thumb { min-height: 104px; max-height: 144px; align-items: start; overflow: hidden; }
+      .detail-accordion .thumb img { width: 100%; height: 144px; object-fit: cover; object-position: top center; }
+      .detail-accordion .card:hover, .detail-accordion .card:focus-visible, .detail-accordion .card:focus-within, .detail-accordion .card.is-accordion-active { max-height: min(72vh, 720px); }
+      .detail-accordion .card:hover .thumb, .detail-accordion .card:focus-within .thumb, .detail-accordion .card.is-accordion-active .thumb { max-height: min(70vh, 680px); overflow: auto; }
+      .detail-accordion .card:hover .thumb img, .detail-accordion .card:focus-within .thumb img, .detail-accordion .card.is-accordion-active .thumb img { height: auto; object-fit: contain; }
+      .card { position: relative; min-width: 0; margin: 0 0 10px; break-inside: avoid; overflow: hidden; border: 1px solid #30363D; border-radius: 12px; background: #191D22; cursor: pointer; transition: border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease), filter var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease); }
       .card:hover, .card:focus-visible, .card:focus-within { border-color: #D7DBE0; filter: brightness(1.06); }
       .card.is-selected, .card.is-selected:hover, .card.is-selected:focus-visible, .card.is-selected:focus-within { border-color: #35D07F; box-shadow: 0 0 0 1px #35D07F, 0 0 16px rgba(53, 208, 127, .24); filter: none; }
       .card.is-low-quality:not(.is-selected) { border-color: #9a6b34; }
@@ -591,8 +629,11 @@
       .card-meta, .card-reason { margin: 0; color: #9CA3AD; font-size: 10px; line-height: 1.45; }
       .card-reason { color: #f2a65a; }
       .empty { padding: 38px 16px; border: 1px dashed #30363D; border-radius: 12px; color: #9CA3AD; text-align: center; }
-      .filter-panel { min-width: 0; overflow: auto; padding: 18px; border-left: 1px solid #30363D; background: #111419; }
-      .filter-panel h3 { margin-bottom: 14px; }
+      .filter-panel { width: 280px; max-width: 280px; min-width: 0; overflow: auto; padding: 18px; border-left: 1px solid #30363D; background: #111419; opacity: 0; pointer-events: none; visibility: hidden; transform: translateX(18px); transition: opacity var(--motion-drawer) var(--motion-ease), transform var(--motion-drawer) var(--motion-ease), visibility var(--motion-drawer) var(--motion-ease); }
+      .workspace.is-filter-open .filter-panel { opacity: 1; pointer-events: auto; visibility: visible; transform: translateX(0); }
+      .filter-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+      .filter-heading h3 { margin: 0; }
+      .filter-close { min-width: 54px; padding: 0 10px; }
       .filter-field { display: grid; gap: 5px; margin-bottom: 12px; color: #9CA3AD; font-size: 11px; font-weight: 700; }
       .filter-field input[type=number], .filter-field select { width: 100%; min-height: 32px; padding: 0 8px; border: 1px solid #30363D; border-radius: 8px; color: #F1F3F5; background: #191D22; }
       .check-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin: 14px 0; padding: 9px 10px; border: 1px solid #30363D; border-radius: 10px; color: #9CA3AD; background: #191D22; font-size: 11px; font-weight: 700; cursor: pointer; }
@@ -604,10 +645,14 @@
       .notice.success { border-color: #35D07F; color: #b9f3d3; background: rgba(19, 61, 40, .97); }
       .notice.warning { margin: 0; border-color: #f2a65a; color: #ffd9ad; background: rgba(77, 48, 20, .97); }
       .notice.error { margin: 0; border-color: #ef6464; color: #ffd0d0; background: rgba(86, 27, 31, .97); }
+      .notice.error.is-shaking { animation: notice-in 180ms var(--motion-ease), error-shake 360ms var(--motion-ease); }
       .notice-message { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .notice[hidden], .notice-close[hidden] { display: none; }
       .notice-close { min-width: 24px; min-height: 24px; padding: 0; border-radius: 50%; }
       .save-bar { justify-content: flex-end; padding: 10px 18px; border-top: 1px solid #30363D; background: #111419; pointer-events: auto; }
+      .particle-layer { position: absolute; z-index: 4; inset: 0; overflow: hidden; pointer-events: none; }
+      .success-particle { position: absolute; right: 24px; bottom: 18px; width: 6px; height: 6px; border-radius: 50%; background: #35D07F; opacity: 0; transform: translate(0, 0) scale(.7); animation: success-particle 700ms var(--motion-ease) forwards; }
+      .success-particle:nth-child(2n) { background: #D7DBE0; }
       .preview-overlay { position: absolute; z-index: 10; inset: 0; display: grid; place-items: center; padding: 52px 24px 24px; background: rgba(0, 0, 0, .90); }
       .preview-overlay[hidden] { display: none; }
       .preview-dialog { position: relative; display: flex; max-width: 100%; max-height: 100%; flex-direction: column; align-items: center; gap: 10px; }
@@ -616,8 +661,11 @@
       .preview-info { margin: 0; color: #F1F3F5; font-size: 11px; text-align: center; }
       .preview-fallback { max-width: 320px; margin: 0; padding: 22px; border: 1px solid #ef6464; border-radius: 10px; color: #ffd0d0; background: #191D22; text-align: center; }
       @keyframes notice-in { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translate(-50%, 0); } }
-      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
-      @media (max-width: 760px) { .shell { width: calc(100vw - 8px); } .workspace { grid-template-columns: 1fr; overflow: auto; } .results { overflow: visible; } .filter-panel { border-top: 1px solid rgba(158, 205, 211, .2); border-left: 0; } }
+      @keyframes button-pop { 0% { transform: scale(1); } 45% { transform: scale(1.05); } 100% { transform: scale(1); } }
+      @keyframes error-shake { 0%, 100% { transform: translateX(-50%); } 18% { transform: translateX(calc(-50% - 5px)); } 36% { transform: translateX(calc(-50% + 5px)); } 54% { transform: translateX(calc(-50% - 3px)); } 72% { transform: translateX(calc(-50% + 3px)); } }
+      @keyframes success-particle { 0% { opacity: 0; transform: translate(0, 0) scale(.7); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--particle-x, -18px), var(--particle-y, -42px)) scale(.2); } }
+      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } .success-particle { display: none !important; animation: none !important; } .notice.error.is-shaking { animation: none !important; } .main-accordion.is-many .card:hover, .main-accordion.is-many .card:focus-visible, .main-accordion.is-many .card:focus-within, .main-accordion.is-many .card.is-accordion-active { flex-grow: 1.15; min-width: 88px; } .detail-accordion .card:hover, .detail-accordion .card:focus-visible, .detail-accordion .card:focus-within, .detail-accordion .card.is-accordion-active { max-height: 240px; } }
+      @media (max-width: 760px) { .shell { width: calc(100vw - 8px); } .workspace { grid-template-columns: minmax(0, 1fr) 0px; } .workspace.is-filter-open { grid-template-columns: minmax(0, 1fr) minmax(220px, 260px); } .results { overflow: auto; padding-right: 14px; padding-left: 14px; } .filter-panel { width: 260px; max-width: 260px; border-left: 1px solid #30363D; } .main-accordion.is-many .card { min-width: 58px; } .main-accordion.is-many .card:hover, .main-accordion.is-many .card:focus-visible, .main-accordion.is-many .card:focus-within, .main-accordion.is-many .card.is-accordion-active { min-width: 128px; } }
     `;
 
     const shell = documentRef.createElement("div");
@@ -729,7 +777,13 @@
     toolbar.className = "toolbar";
     ui.selectAll = element("button", "全选当前结果");
     ui.clearAll = element("button", "清空选择");
-    toolbar.append(ui.selectAll, ui.clearAll);
+    ui.filterToggle = element("button", "筛选");
+    ui.filterToggle.className = "filter-toggle";
+    ui.filterToggle.type = "button";
+    ui.filterToggle.setAttribute("aria-controls", "project012-filter-drawer");
+    ui.filterToggle.setAttribute("aria-expanded", "false");
+    ui.filterToggle.setAttribute("aria-label", "打开筛选抽屉");
+    toolbar.append(ui.filterToggle, ui.selectAll, ui.clearAll);
     resultsHeading.appendChild(toolbar);
     ui.warning = element("p");
     ui.warning.className = "warning";
@@ -742,7 +796,20 @@
 
     const filters = element("aside");
     filters.className = "filter-panel";
-    filters.appendChild(element("h3", "筛选"));
+    filters.id = "project012-filter-drawer";
+    filters.setAttribute("id", "project012-filter-drawer");
+    filters.setAttribute("aria-label", "筛选条件");
+    filters.setAttribute("aria-hidden", "true");
+    ui.filterPanel = filters;
+    const filterHeading = element("div");
+    filterHeading.className = "filter-heading";
+    filterHeading.appendChild(element("h3", "筛选"));
+    ui.filterClose = element("button", "关闭");
+    ui.filterClose.className = "filter-close";
+    ui.filterClose.type = "button";
+    ui.filterClose.setAttribute("aria-label", "关闭筛选抽屉");
+    filterHeading.appendChild(ui.filterClose);
+    filters.appendChild(filterHeading);
     const field = (label, control) => {
       const wrapper = element("label");
       wrapper.className = "filter-field";
@@ -786,7 +853,10 @@
     const saveBar = element("div");
     saveBar.className = "toolbar save-bar";
     saveBar.append(ui.save);
-    panel.append(ui.notice, header, workspace, saveBar, previewOverlay);
+    ui.particleLayer = element("div");
+    ui.particleLayer.className = "particle-layer";
+    ui.particleLayer.setAttribute("aria-hidden", "true");
+    panel.append(ui.notice, header, workspace, saveBar, previewOverlay, ui.particleLayer);
 
     function option(selectElement, value, label) {
       const item = element("option", label);
@@ -819,6 +889,37 @@
       ui.minHeight.value = state.filters.minHeight;
     }
 
+    function getFilterControls() {
+      return [
+        ui.categoryFilter,
+        ui.minWidth,
+        ui.minHeight,
+        ui.formatFilter,
+        ui.hostnameFilter,
+        ui.selectionFilter,
+        ui.showSuspicious,
+        ui.reset,
+        ui.filterClose
+      ].filter(Boolean);
+    }
+
+    function refreshFilterDrawerPresentation() {
+      const activeFilterCount = countActiveFilters(state);
+      const open = state.filterDrawerOpen;
+      workspace.classList.toggle("is-filter-open", open);
+      ui.filterPanel.setAttribute("aria-hidden", String(!open));
+      ui.filterToggle.textContent = activeFilterCount > 0 ? "筛选（" + activeFilterCount + "）" : "筛选";
+      ui.filterToggle.classList.toggle("is-active", open);
+      ui.filterToggle.classList.toggle("has-active-filters", activeFilterCount > 0);
+      ui.filterToggle.setAttribute("aria-expanded", String(open));
+      ui.filterToggle.setAttribute("aria-label", open
+        ? "关闭筛选抽屉"
+        : (activeFilterCount > 0 ? "打开筛选抽屉，当前有 " + activeFilterCount + " 个非默认筛选" : "打开筛选抽屉"));
+      getFilterControls().forEach((control) => {
+        control.tabIndex = open ? 0 : -1;
+      });
+    }
+
     function stopNoticeTimer() {
       if (state.noticeTimer !== null) {
         root.clearTimeout?.(state.noticeTimer);
@@ -829,6 +930,79 @@
     function updateStatus(message, type = "") {
       stopNoticeTimer();
       setStatus(state, message, type);
+    }
+
+    function isReducedMotion() {
+      try {
+        return root.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
+      } catch (_error) {
+        return false;
+      }
+    }
+
+    function removeTransientNode(node) {
+      if (!node) {
+        return;
+      }
+      if (typeof node.remove === "function") {
+        node.remove();
+        return;
+      }
+      if (node.parentNode && typeof node.parentNode.removeChild === "function") {
+        node.parentNode.removeChild(node);
+        return;
+      }
+      if (node.parentNode && Array.isArray(node.parentNode.children)) {
+        node.parentNode.children = node.parentNode.children.filter((child) => child !== node);
+        node.parentNode = null;
+      }
+    }
+
+    function playButtonPop(button) {
+      if (!button || isReducedMotion()) {
+        return;
+      }
+      button.classList.remove("is-popping");
+      root.requestAnimationFrame?.(() => button.classList.add("is-popping"));
+      if (typeof root.requestAnimationFrame !== "function") {
+        button.classList.add("is-popping");
+      }
+      root.setTimeout?.(() => button.classList.remove("is-popping"), 260);
+    }
+
+    function emitSuccessParticles() {
+      if (!ui.particleLayer || isReducedMotion()) {
+        return;
+      }
+      const offsets = [
+        [-12, -42],
+        [-28, -30],
+        [-42, -54],
+        [-18, -68],
+        [-52, -34],
+        [-34, -78]
+      ];
+      offsets.forEach(([x, y], index) => {
+        const particle = element("span");
+        state.particleSerial += 1;
+        particle.className = "success-particle";
+        particle.setAttribute("aria-hidden", "true");
+        particle.style.setProperty?.("--particle-x", x + "px");
+        particle.style.setProperty?.("--particle-y", y + "px");
+        particle.style.animationDelay = String(index * 24) + "ms";
+        particle.setAttribute("data-particle-id", String(state.particleSerial));
+        particle.addEventListener("animationend", () => removeTransientNode(particle));
+        ui.particleLayer.appendChild(particle);
+        root.setTimeout?.(() => removeTransientNode(particle), 900);
+      });
+    }
+
+    function setFilterDrawerOpen(open, restoreFocus = false) {
+      state.filterDrawerOpen = Boolean(open);
+      render();
+      if (restoreFocus && ui.filterToggle && typeof ui.filterToggle.focus === "function") {
+        ui.filterToggle.focus();
+      }
     }
 
     function closePreview() {
@@ -864,11 +1038,17 @@
       previewClose.focus?.();
     }
 
-    function handlePreviewKeydown(event) {
+    function handleGlobalKeydown(event) {
       if (state.previewCandidate && event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
         closePreview();
+        return;
+      }
+      if (state.filterDrawerOpen && event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setFilterDrawerOpen(false, true);
       }
     }
 
@@ -896,7 +1076,7 @@
         closePreview();
       }
     });
-    documentRef.addEventListener?.("keydown", handlePreviewKeydown);
+    documentRef.addEventListener?.("keydown", handleGlobalKeydown);
 
     function setOpen(isOpen) {
       state.open = Boolean(isOpen);
@@ -955,7 +1135,7 @@
       });
     }
 
-    function renderCandidate(candidate) {
+    function renderCandidate(candidate, groupCategory = candidate.category || CATEGORY.OTHER) {
       const card = element("article");
       const selected = state.selected.has(candidate.absoluteUrl);
       card.className = "card" + (candidate.suspicious ? " is-low-quality" : "") + (selected ? " is-selected" : "");
@@ -965,6 +1145,14 @@
       card.setAttribute("aria-label", "图片候选：" + (CATEGORY_LABELS[candidate.category] || CATEGORY_LABELS.OTHER) + "，" + getPreviewMetadata(candidate));
       card.setAttribute("aria-keyshortcuts", "Enter Space");
       card.draggable = true;
+      if (groupCategory === CATEGORY.MAIN || groupCategory === CATEGORY.DETAIL) {
+        const activateAccordionItem = () => card.classList.add("is-accordion-active");
+        const deactivateAccordionItem = () => card.classList.remove("is-accordion-active");
+        card.addEventListener("mouseenter", activateAccordionItem);
+        card.addEventListener("focusin", activateAccordionItem);
+        card.addEventListener("mouseleave", deactivateAccordionItem);
+        card.addEventListener("focusout", deactivateAccordionItem);
+      }
       card.addEventListener("pointerdown", (event) => {
         if (event.button !== undefined && event.button !== 0) {
           return;
@@ -1192,9 +1380,19 @@
       ui.groups.appendChild(grid);
     }
 
+    function getAccordionSizeClass(count) {
+      if (count <= 1) {
+        return "is-single";
+      }
+      if (count <= 3) {
+        return "is-few";
+      }
+      return "is-many";
+    }
+
     function renderGroup(category, candidates) {
       const group = element("section");
-      group.className = "group";
+      group.className = "group group-" + String(category).toLowerCase();
       const headingRow = element("div");
       headingRow.className = "group-heading";
       const markDropTarget = (event) => {
@@ -1255,8 +1453,14 @@
         group.appendChild(empty);
       } else {
         const grid = element("div");
-        grid.className = "grid";
-        candidates.forEach((candidate) => grid.appendChild(renderCandidate(candidate)));
+        if (category === CATEGORY.MAIN) {
+          grid.className = "grid accordion-grid main-accordion " + getAccordionSizeClass(candidates.length);
+        } else if (category === CATEGORY.DETAIL) {
+          grid.className = "grid accordion-grid detail-accordion";
+        } else {
+          grid.className = "grid";
+        }
+        candidates.forEach((candidate) => grid.appendChild(renderCandidate(candidate, category)));
         group.appendChild(grid);
       }
       return group;
@@ -1285,7 +1489,7 @@
       ui.pageContext.textContent = state.pageContext ? "当前页面：" + state.pageContext : "尚未连接当前页面";
       ui.warning.textContent = state.warnings.join(" ");
       ui.notice.hidden = !state.status || !state.status.trim();
-      ui.notice.className = "notice" + (state.statusType ? " " + state.statusType : "");
+      ui.notice.className = "notice" + (state.statusType ? " " + state.statusType : "") + (state.statusType === "error" ? " is-shaking" : "");
       ui.noticeText.textContent = state.status;
       ui.noticeClose.hidden = state.statusType !== "error";
       ui.notice.setAttribute("aria-live", state.statusType === "error" ? "assertive" : "polite");
@@ -1298,8 +1502,10 @@
       ui.clearAll.disabled = state.busy || state.selected.size === 0;
       ui.save.disabled = state.busy || state.selected.size === 0;
       ui.exportAnnotations.disabled = state.busy || state.candidates.length === 0;
+      ui.showSuspicious.checked = state.showSuspicious;
       ui.showSuspicious.disabled = state.busy || state.candidates.length === 0;
       ui.reset.disabled = state.busy;
+      refreshFilterDrawerPresentation();
       ui.groups.replaceChildren();
       ui.annotationSummary.hidden = !state.annotationMode;
       if (state.annotationMode) {
@@ -1363,6 +1569,9 @@
         state.selected.clear();
         refreshFilterOptions();
         updateStatus("扫描完成，已整理图片结果。", state.warnings.length > 0 ? "warning" : "success");
+        if (state.statusType === "success" && state.candidates.length > 0) {
+          emitSuccessParticles();
+        }
       } catch (error) {
         state.report = null;
         state.candidates = [];
@@ -1408,6 +1617,9 @@
         }
         const type = response.failedCount > 0 ? "error" : response.unconfirmedCount > 0 ? "warning" : "success";
         updateStatus("保存完成：成功 " + response.successCount + "，失败 " + response.failedCount + "，状态未确认 " + response.unconfirmedCount + "。", type);
+        if (type === "success" && response.successCount > 0) {
+          emitSuccessParticles();
+        }
       } catch (error) {
         updateStatus(error instanceof Error ? error.message : "保存失败。", "error");
       } finally {
@@ -1506,21 +1718,27 @@
         }
       });
     }
-    ui.noticeClose.addEventListener("click", () => { stopNoticeTimer(); setStatus(state, ""); render(); });
-    ui.rescan.addEventListener("click", scan);
-    ui.annotationToggle.addEventListener("click", () => { state.annotationMode = !state.annotationMode; render(); });
-    ui.exportAnnotations.addEventListener("click", () => { exportAnnotationReport(); });
-    ui.selectAll.addEventListener("click", () => { selectAllVisible(state); render(); });
-    ui.clearAll.addEventListener("click", () => { clearSelection(state); render(); });
+    ui.noticeClose.addEventListener("click", () => { playButtonPop(ui.noticeClose); stopNoticeTimer(); setStatus(state, ""); render(); });
+    ui.rescan.addEventListener("click", () => { playButtonPop(ui.rescan); scan(); });
+    ui.annotationToggle.addEventListener("click", () => { playButtonPop(ui.annotationToggle); state.annotationMode = !state.annotationMode; render(); });
+    ui.exportAnnotations.addEventListener("click", () => { playButtonPop(ui.exportAnnotations); exportAnnotationReport(); });
+    ui.filterToggle.addEventListener("click", () => {
+      playButtonPop(ui.filterToggle);
+      const nextOpen = !state.filterDrawerOpen;
+      setFilterDrawerOpen(nextOpen, !nextOpen);
+    });
+    ui.filterClose.addEventListener("click", () => { playButtonPop(ui.filterClose); setFilterDrawerOpen(false, true); });
+    ui.selectAll.addEventListener("click", () => { playButtonPop(ui.selectAll); selectAllVisible(state); render(); });
+    ui.clearAll.addEventListener("click", () => { playButtonPop(ui.clearAll); clearSelection(state); render(); });
     ui.showSuspicious.addEventListener("change", () => { state.showSuspicious = ui.showSuspicious.checked; render(); });
-    ui.reset.addEventListener("click", () => { resetFilters(state); refreshFilterOptions(); render(); });
+    ui.reset.addEventListener("click", () => { playButtonPop(ui.reset); resetFilters(state); refreshFilterOptions(); render(); });
     ui.categoryFilter.addEventListener("change", () => updateFilter("category", ui.categoryFilter.value));
     ui.formatFilter.addEventListener("change", () => updateFilter("format", ui.formatFilter.value));
     ui.hostnameFilter.addEventListener("change", () => updateFilter("hostname", ui.hostnameFilter.value));
     ui.selectionFilter.addEventListener("change", () => updateFilter("selection", ui.selectionFilter.value));
     ui.minWidth.addEventListener("input", () => updateFilter("minWidth", ui.minWidth.value));
     ui.minHeight.addEventListener("input", () => updateFilter("minHeight", ui.minHeight.value));
-    ui.save.addEventListener("click", save);
+    ui.save.addEventListener("click", () => { playButtonPop(ui.save); save(); });
     applyWidth(state.width);
     refreshFilterOptions();
     setOpen(true);
@@ -1562,6 +1780,7 @@
     DRAG_MOVE_THRESHOLD,
     clearManualLabels,
     clearSelection,
+    countActiveFilters,
     createSidebar,
     createSidebarState,
     filterCandidates: getVisibleCandidates,
