@@ -1,16 +1,22 @@
 ---
 type: project-brain-current
 project: "012"
-status: "side-panel-layout-reflow-flip-automated-pass-manual-not-run"
+status: "side-panel-motion-duration-extended-automated-pass-manual-not-run"
 ---
 
 # 当前事实
+
+## KNOWN：Side Panel 动画时长延长（2026-08-08）
+- 用户在 FLIP 重排修复后要求“时间再长一点试试”；本轮仅延长现有 Side Panel 展示层动画时长，不修改最终布局、分类规则、扫描桥、activeTab 授权、下载协议、Manifest 权限或平台适配器。
+- 实际参数：`MAIN` 手风琴 `--motion-gallery: 900ms`；`DETAIL`/`OTHER` 瀑布流 hover `--motion-zoom: 820ms`；筛选抽屉 `--motion-drawer: 1000ms`，内部 opacity 为 `900ms`；画廊重排 FLIP `--motion-layout: 900ms`；分组折叠 `--motion-group: 520ms`。
+- 自动化验证：焦点动画测试 `tests\m3-b-side-panel-animation-interpolation.test.js` -> `10/10 PASS`；工作台交互测试 `tests\m3-b-1-workbench-ux-classification.test.js` -> `37/37 PASS`；完整回归 `node --test tests\*.js` -> `102/102 PASS`。
+- 真实 Chrome 重新加载后的视觉复验：`NOT_RUN`；不得将本轮时长调整记录为人工通过。
 
 ## KNOWN：Side Panel 画廊重排 FLIP 动画修复（2026-08-08）
 - 用户提供真实 Chrome 录屏 `20260808-0601-50.0889183.mp4`；Codex 本轮仅只读分析录屏，没有访问真实电商页面、没有控制用户浏览器、没有读取 Cookie/Token/浏览器 Profile。
 - 录屏取证结论：`MAIN`、`DETAIL`、`OTHER` 的 hover/展开已经能看到部分连续中间帧；但筛选或分类切换导致的画廊内容重排仍存在接近瞬间换版的硬切感，主要发生在同一批候选重新排布时。
 - 根因确认：既有动画测试覆盖了单卡 `flex-grow`、单卡 `transform` 和筛选抽屉宽度插值，但 `render()` 在普通筛选、选择、人工分类等路径中会 `ui.groups.replaceChildren()` 重建分组 DOM，浏览器缺少旧位置到新位置的位移过渡，只能直接显示最终布局。
-- 本轮最小修复：在候选卡片上增加 `data-layout-key`，渲染前记录旧卡片位置，渲染后对仍存在或重新出现的候选卡片执行 FLIP 位移动画；正常模式使用 `--motion-layout: 620ms`，reduced-motion 继续由现有媒体规则压缩。
+- 本轮最小修复：在候选卡片上增加 `data-layout-key`，渲染前记录旧卡片位置，渲染后对仍存在或重新出现的候选卡片执行 FLIP 位移动画；正常模式使用 `--motion-layout: 900ms`，reduced-motion 继续由现有媒体规则压缩。
 - 本轮未修改淘宝/天猫分类规则、图片发现、URL 去重、排序、扫描桥、activeTab 授权、下载协议、Manifest 权限或平台适配器。
 - 自动化验证：新增/扩展 Chrome 隔离动画采样，覆盖画廊重排 FLIP transform 中间帧；`node --test tests\*.js` -> `102/102 PASS`；全部 `extension/*.js` 与 `tests/*.js` 语法检查 PASS。
 - Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`；无 `host_permissions`、无 `optional_host_permissions`。

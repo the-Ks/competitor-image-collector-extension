@@ -2,7 +2,7 @@
 type: project-brain-report
 project: "012"
 milestone: "M3-B Side Panel workbench visible motion interpolation"
-status: "layout-reflow-flip-implemented-automated-pass-real-chrome-not-run"
+status: "motion-duration-extended-automated-pass-real-chrome-not-run"
 date: "2026-08-08"
 ---
 
@@ -110,6 +110,14 @@ date: "2026-08-08"
 - 本轮最终完整测试：`node --test tests\*.js` -> `102/102 PASS`。
 - 本轮重点测试：`node --test tests\m3-b-side-panel-animation-interpolation.test.js` -> `10/10 PASS`；`node --test tests\m3-b-1-workbench-ux-classification.test.js` -> `37/37 PASS`。
 - 本轮真实 Chrome 重新加载后的视觉复验：`NOT_RUN`。
+
+## KNOWN：动画时长延长跟进（2026-08-08）
+
+- 用户在 FLIP 重排修复后要求“时间再长一点试试”；本轮只调整展示层 duration，不修改动画触发条件、最终布局、图片分类、筛选语义、下载协议、扫描桥或 Manifest。
+- 实际时长：`MAIN` 手风琴从 `700ms` 延长至 `900ms`；`DETAIL`/`OTHER` hover 放大从 `600ms` 延长至 `820ms`；筛选抽屉从 `750ms` 延长至 `1000ms`；抽屉内部 opacity 从 `700ms` 延长至 `900ms`；画廊重排 FLIP 从 `620ms` 延长至 `900ms`；分组折叠从 `380ms` 延长至 `520ms`。
+- 本轮保留公共缓动 `cubic-bezier(0.25, 0.1, 0.25, 1)`，按钮和通知等微交互时长不变，避免把整个工作台响应感一起拖慢。
+- 焦点验证：`node --test tests\m3-b-side-panel-animation-interpolation.test.js` -> `10/10 PASS`；`node --test tests\m3-b-1-workbench-ux-classification.test.js` -> `37/37 PASS`。完整回归：`node --test tests\*.js` -> `102/102 PASS`。
+- 真实 Chrome 重新加载后的视觉复验：`NOT_RUN`。
 
 ## UNKNOWN / NOT_RUN：真实人工验收状态
 

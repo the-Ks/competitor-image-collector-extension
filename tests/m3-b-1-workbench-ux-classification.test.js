@@ -917,8 +917,8 @@ test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实�
   assert.match(source, /prefers-reduced-motion/);
   assert.match(source, /--motion-fast/);
   assert.match(source, /--motion-gallery/);
-  assert.match(source, /--motion-drawer: 750ms/);
-  assert.match(source, /--motion-layout: 620ms/);
+  assert.match(source, /--motion-drawer: 1000ms/);
+  assert.match(source, /--motion-layout: 900ms/);
   assert.match(source, /--motion-group/);
   assert.match(source, /\.workspace \{[^}]*display: flex;/);
   const filterPanelRule = source.match(/\.filter-panel \{[^}]*\}/)?.[0] || "";
@@ -946,7 +946,7 @@ test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实�
   assert.match(filterOpenRule, /width: var\(--drawer-width\);/);
   assert.doesNotMatch(filterOpenRule, /max-width|flex-basis/);
   assert.match(filterInnerRule, /opacity: 0;[\s\S]*transform: translateX\(100%\);/);
-  assert.match(filterInnerRule, /opacity 700ms var\(--motion-ease\), transform var\(--motion-drawer\)/);
+  assert.match(filterInnerRule, /opacity 900ms var\(--motion-ease\), transform var\(--motion-drawer\)/);
   assert.match(source, /\.workspace\.is-filter-open \.filter-panel-inner \{[^}]*opacity: 1;[\s\S]*transform: translateX\(0\);/);
   assert.match(galleryRule, /display: grid;/);
   assert.match(galleryRule, /overflow: visible;/);

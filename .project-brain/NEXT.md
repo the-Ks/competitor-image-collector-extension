@@ -1,10 +1,15 @@
 ---
 type: project-brain-next
 project: "012"
-status: "side-panel-layout-reflow-flip-awaiting-real-ui-check"
+status: "side-panel-motion-duration-extended-awaiting-real-ui-check"
 ---
 
 # 下一步
+
+## Side Panel 动画时长延长：自动化焦点验证通过，等待真实界面确认（2026-08-08）
+- 本轮按用户反馈仅延长现有动画时长：MAIN 900ms、DETAIL/OTHER 820ms、筛选抽屉 1000ms、画廊重排 FLIP 900ms、分组折叠 520ms。
+- 焦点验证已覆盖动画时长、连续中间帧、快速反向、reduced-motion 降级和工作台交互回归；真实 Chrome 重新加载后的主观观感确认仍为 `NOT_RUN`。
+- 用户下一步最短检查：重新加载扩展后，重点观察筛选抽屉打开/关闭、分类切换后的图片重排、MAIN 手风琴切换、DETAIL/OTHER hover 放大是否比上一版更容易看清中间过程且不显拖沓。
 
 ## Side Panel 画廊重排 FLIP 动画修复：自动化通过，等待真实界面确认（2026-08-08）
 - 本轮根据用户真实录屏反馈修复了筛选/分类切换时画廊内容重排接近硬切的问题：候选卡片在 `render()` 前后通过稳定 layout key 做 FLIP 位移动画，避免直接跳到最终位置。

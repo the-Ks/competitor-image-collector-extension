@@ -324,8 +324,8 @@ function animationProbeExpression(cssText) {
   mainA.classList.remove("is-gallery-active");
   mainB.classList.add("is-gallery-active");
   row.classList.add("is-row-active");
-  const mainFramesPromise = collectFrameGaps(760);
-  const main = await sampleAt([0, 175, 350, 525, 700], () => ({
+  const mainFramesPromise = collectFrameGaps(980);
+  const main = await sampleAt([0, 225, 450, 675, 980], () => ({
     aWidth: rect(mainA).width,
     bWidth: rect(mainB).width,
     aFlex: Number(getComputedStyle(mainA).flexGrow),
@@ -338,8 +338,8 @@ function animationProbeExpression(cssText) {
   const mainFrames = await mainFramesPromise;
 
   masonry.classList.add("is-masonry-hover");
-  const masonryFramesPromise = collectFrameGaps(660);
-  const masonryForward = await sampleAt([0, 150, 300, 450, 600], () => ({
+  const masonryFramesPromise = collectFrameGaps(900);
+  const masonryForward = await sampleAt([0, 205, 410, 615, 900], () => ({
     scale: scaleOf(masonry),
     rect: rect(masonry),
     neighborRect: rect(masonryNeighbor),
@@ -347,14 +347,14 @@ function animationProbeExpression(cssText) {
   }));
   const masonryFrames = await masonryFramesPromise;
   masonry.classList.remove("is-masonry-hover");
-  const masonryReverse = await sampleAt([0, 150, 300, 450, 600], () => ({
+  const masonryReverse = await sampleAt([0, 205, 410, 615, 900], () => ({
     scale: scaleOf(masonry),
     animations: animationInfo(masonry)
   }));
 
   workspace.classList.add("is-filter-open");
-  const drawerFramesPromise = collectFrameGaps(820);
-  const drawerForward = await sampleAt([0, 187, 375, 562, 750], () => ({
+  const drawerFramesPromise = collectFrameGaps(1080);
+  const drawerForward = await sampleAt([0, 250, 500, 750, 1080], () => ({
     panelWidth: rect(panel).width,
     resultsWidth: rect(results).width,
     innerTranslateX: translateXOf(inner),
@@ -365,7 +365,7 @@ function animationProbeExpression(cssText) {
   const drawerFrames = await drawerFramesPromise;
 
   workspace.classList.remove("is-filter-open");
-  const drawerReverse = await sampleAt([0, 187, 375, 562, 750], () => ({
+  const drawerReverse = await sampleAt([0, 250, 500, 750, 1080], () => ({
     panelWidth: rect(panel).width,
     resultsWidth: rect(results).width,
     innerTranslateX: translateXOf(inner),
@@ -390,7 +390,7 @@ function animationProbeExpression(cssText) {
   reflowFirst.classList.remove("is-layout-shifting");
   reflowThird.classList.add("is-layout-animating");
   reflowFirst.classList.add("is-layout-animating");
-  const reflow = await sampleAt([0, 150, 300, 450, 600], () => ({
+  const reflow = await sampleAt([0, 225, 450, 675, 960], () => ({
     firstTransform: getComputedStyle(reflowFirst).transform,
     thirdTransform: getComputedStyle(reflowThird).transform,
     firstTranslate: translationOf(reflowFirst),
@@ -476,9 +476,9 @@ test("Side Panel animations expose real intermediate frames in isolated local Ch
 
   await t.test("no-preference computed styles keep non-zero durations and balanced easing", () => {
     assert.equal(noPreference.before.reduce, false);
-    assert.deepEqual(parseDurationsMs(noPreference.before.mainA.transitionDuration), [700, 160]);
-    assert.deepEqual(parseDurationsMs(noPreference.before.masonry.transitionDuration), [600, 160]);
-    assert.deepEqual(parseDurationsMs(noPreference.before.drawerPanel.transitionDuration), [750, 750]);
+    assert.deepEqual(parseDurationsMs(noPreference.before.mainA.transitionDuration), [900, 160]);
+    assert.deepEqual(parseDurationsMs(noPreference.before.masonry.transitionDuration), [820, 160]);
+    assert.deepEqual(parseDurationsMs(noPreference.before.drawerPanel.transitionDuration), [1000, 1000]);
     assert.match(noPreference.before.mainA.transitionTimingFunction, /cubic-bezier\(0\.25, 0\.1, 0\.25, 1\)/);
     assert.match(noPreference.before.drawerPanel.transitionTimingFunction, /cubic-bezier\(0\.25, 0\.1, 0\.25, 1\)/);
   });
@@ -486,7 +486,7 @@ test("Side Panel animations expose real intermediate frames in isolated local Ch
   await t.test("MAIN flex-grow animation has monotonic intermediate widths and stable nodes", () => {
     assert.equal(noPreference.nodeStable.mainA, true);
     assert.equal(noPreference.nodeStable.mainB, true);
-    assert.ok(noPreference.main[0].animationsA.some((animation) => animation.property === "flex-grow" && animation.duration === 700));
+    assert.ok(noPreference.main[0].animationsA.some((animation) => animation.property === "flex-grow" && animation.duration === 900));
     assert.ok(noPreference.main[1].animationsB.some((animation) => animation.property === "flex-grow" && animation.playState === "running"));
     assertNonIncreasing(noPreference.main.map((sample) => sample.aWidth), "old MAIN panel width");
     assertNonDecreasing(noPreference.main.map((sample) => sample.bWidth), "new MAIN panel width");
@@ -501,7 +501,7 @@ test("Side Panel animations expose real intermediate frames in isolated local Ch
   await t.test("DETAIL/OTHER transform animation interpolates scale without moving masonry neighbors", () => {
     assert.equal(noPreference.nodeStable.masonry, true);
     assert.equal(noPreference.nodeStable.masonryNeighbor, true);
-    assert.ok(noPreference.masonryForward[0].animations.some((animation) => animation.property === "transform" && animation.duration === 600));
+    assert.ok(noPreference.masonryForward[0].animations.some((animation) => animation.property === "transform" && animation.duration === 820));
     assertNonDecreasing(noPreference.masonryForward.map((sample) => sample.scale), "masonry hover scale");
     assertNonIncreasing(noPreference.masonryReverse.map((sample) => sample.scale), "masonry restore scale");
     assert.ok(noPreference.masonryForward[1].scale > 1 && noPreference.masonryForward[1].scale < 1.32);
@@ -515,8 +515,8 @@ test("Side Panel animations expose real intermediate frames in isolated local Ch
     assert.equal(noPreference.nodeStable.drawerPanel, true);
     assert.equal(noPreference.nodeStable.drawerInner, true);
     assert.equal(noPreference.nodeStable.results, true);
-    assert.ok(noPreference.drawerForward[0].panelAnimations.some((animation) => animation.property === "width" && animation.duration === 750));
-    assert.ok(noPreference.drawerForward[0].innerAnimations.some((animation) => animation.property === "transform" && animation.duration === 750));
+    assert.ok(noPreference.drawerForward[0].panelAnimations.some((animation) => animation.property === "width" && animation.duration === 1000));
+    assert.ok(noPreference.drawerForward[0].innerAnimations.some((animation) => animation.property === "transform" && animation.duration === 1000));
     assertNonDecreasing(noPreference.drawerForward.map((sample) => sample.panelWidth), "drawer opening width");
     assertNonIncreasing(noPreference.drawerForward.map((sample) => sample.resultsWidth), "results width during drawer open");
     assertNonIncreasing(noPreference.drawerForward.map((sample) => sample.innerTranslateX), "drawer inner translateX during open");
@@ -541,8 +541,8 @@ test("Side Panel animations expose real intermediate frames in isolated local Ch
   await t.test("gallery reflow uses FLIP transform classes instead of jumping to the final layout", () => {
     assert.equal(noPreference.nodeStable.reflowFirst, true);
     assert.equal(noPreference.nodeStable.reflowThird, true);
-    assert.ok(noPreference.reflow[0].firstAnimations.some((animation) => animation.property === "transform" && animation.duration >= 600));
-    assert.ok(noPreference.reflow[0].thirdAnimations.some((animation) => animation.property === "transform" && animation.duration >= 600));
+    assert.ok(noPreference.reflow[0].firstAnimations.some((animation) => animation.property === "transform" && animation.duration >= 900));
+    assert.ok(noPreference.reflow[0].thirdAnimations.some((animation) => animation.property === "transform" && animation.duration >= 900));
     assert.match(noPreference.reflow[0].firstTransform, /^matrix\(/);
     assert.match(noPreference.reflow[0].thirdTransform, /^matrix\(/);
     assert.notEqual(noPreference.reflow[0].firstTransform, noPreference.reflow.at(-1).firstTransform);
@@ -573,7 +573,7 @@ test("Side Panel animations expose real intermediate frames in isolated local Ch
     assert.ok(Math.max(...allDurations) <= 1, "reduced motion should cap computed transition durations at <= 1ms");
     assert.equal(reduced.main.at(-1).animationsA.length, 0);
     assert.equal(reduced.masonryForward.at(-1).scale <= 1.04, true);
-    assert.ok(reduced.drawerForward.at(-1).panelWidth > reduced.drawerForward[0].panelWidth);
+    assert.ok(reduced.drawerForward.at(-1).panelWidth > reduced.before.drawerPanelRect.width);
   });
 });
 
