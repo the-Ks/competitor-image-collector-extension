@@ -6,25 +6,29 @@ status: "side-panel-workbench-redesign-automated-pass-manual-not-run"
 
 # 当前事实
 
-## KNOWN：Side Panel 图片工作台交互改版（2026-08-08）
+## KNOWN：Side Panel 图片工作台二次动画校准（2026-08-08）
 
-- 本轮只修改 Side Panel 图片工作台展示与交互：顶部无响应残留元素、筛选抽屉、`MAIN`/`DETAIL` 统一横向画廊、三组折叠和统一动效。
-- 用户真实界面反馈纠正了上一轮状态：筛选抽屉功能存在但视觉上瞬间出现，动画为 `FAIL`；`MAIN` 默认首图主导状态不够明显且切换会突然变大；`DETAIL` 纵向手风琴不符合需求，应与 `MAIN` 一样横向排列；`MAIN`、`DETAIL`、`OTHER` 三组此前未全部实现折叠交互。本轮修复后的真实 Chrome 视觉确认仍为 `NOT_RUN`。
-- 顶部目标记录为“无响应视觉残留”，不是已证实的开关。真实代码来源为旧网页覆盖式工作台残留的 `.resize-handle` 和 `.handle` 控件，以及顶部通知隐藏态缺少明确 `display: none` 的残留风险；原生 Side Panel 模式已改为只挂载 `panel`，不再创建这些网页覆盖层控件。
-- 筛选区已由永久右侧栏改为默认关闭的推入式抽屉：`state.filterDrawerOpen` 默认为 `false`；`.workspace` 改为稳定 flex 布局，`.filter-panel` 在关闭态保持 DOM 存在但 `width/max-width/flex-basis` 为 `0`，打开态过渡到 `--drawer-width` 并推动图片结果区收缩；`.filter-panel-inner` 同步执行 `translateX(100%) -> translateX(0)` 和透明度过渡，抽屉不覆盖图片。
-- “筛选”按钮具有 `aria-expanded` 和 `aria-controls`；存在非默认筛选时显示“筛选（N）”和绿色状态提示。关闭抽屉不会重置筛选值，只有“重置筛选”恢复默认值；“包含低质量图片”继续保留且被纳入重置。
-- `MAIN` 与 `DETAIL` 分组统一使用横向画廊：桌面宽度每行最多 7 张，响应式降级为 6/5/4 张；整个分组第一张默认获得 `is-gallery-default is-gallery-active` 主导状态，主导卡片使用 `flex-grow: 2.6` 和 `flex-basis: clamp(148px, 34%, 280px)`，少量图片场景使用 `flex-grow: 2.4` 和更宽的 basis。
-- hover/focus 其他卡片时只在稳定 DOM 节点上切换 `is-gallery-active`，不重建分组 DOM；鼠标离开整个画廊或键盘焦点离开画廊后，平滑恢复分组第一张为默认主导图；展示切换不改变分类、排序、选中或下载。
-- `MAIN`、`DETAIL`、`OTHER` 三个分组均支持折叠：`MAIN` 与 `DETAIL` 默认展开，`OTHER` 默认折叠；标题按钮包含分组名、数量、箭头、`aria-expanded` 和 `aria-controls`。折叠/展开使用 `scrollHeight` 与像素高度过渡，`transitionend` 后展开态恢复 `height: auto`，不使用 `display:none`、`hidden` 或删除 DOM 来完成分组折叠。
-- 动效新增统一 CSS token；按钮点击使用短暂回弹，错误晃动只用于失败通知，成功粒子只用于扫描成功取得图片或保存完全成功，动画结束后清理 DOM；`prefers-reduced-motion` 下粒子和晃动关闭，画廊、抽屉和分组折叠动效降级但保留最终状态。
-- 本轮自动化验证：修改前完整测试为 `90/90 PASS`；本轮新增/调整 Side Panel 画廊与分组折叠测试，重点测试 `36/36 PASS`，当前完整测试 `91/91 PASS`。
-- 本轮未修改淘宝/天猫分类生产规则、图片发现、去重、排序、下载协议、Manifest 权限或其他平台适配器。
+- 本轮只修改 Side Panel 图片工作台展示层的抽屉与画廊动画机制，以及直接相关测试和第二大脑记录；未修改分类、图片发现、去重、排序、URL、选择、下载协议、Manifest 或平台适配器。
+- 用户基于 `b38ead91c56ceb0b10426b598052787956ecb96c` 版本的真实 Chrome 录屏确认：`MAIN` 主导图片切换平滑度 `MANUAL FAIL`，`DETAIL` 主导图片切换平滑度 `MANUAL FAIL`，筛选抽屉推入/退出动画 `MANUAL FAIL`，`DETAIL` 每行默认主导图片未实现。
+- 画廊失败根因：此前主导状态在整个 gallery 内统一清除与恢复，`DETAIL` 多行没有逐行默认主导；卡片宽度由 `flex` 简写、`flex-grow`、`flex-basis`、`min-width` 混合控制，端点不够单一；图片视觉层只有极轻微 `scale(.985) -> scale(1)`，真实录屏中宽高同步放大不明显。
+- 抽屉失败根因：此前抽屉布局同时改动 `width`、`max-width` 和 `flex-basis`，真实 Side Panel 中表现为跳到最终宽度；本轮改为 `.filter-panel` 只用 `width: 0 -> var(--drawer-width)` 参与布局插值，`.filter-panel-inner` 固定目标宽度并同步 `translateX(100%) -> translateX(0)` 与透明度过渡。
+- 用户最终确认的画廊方案已实现：`MAIN` 与 `DETAIL` 保持密集横向排列；每个 `.gallery-row` 独立拥有默认主导图片；每行第一张默认更宽；hover/focus 只在本行内切换主导；离开本行后只恢复该行第一张。
+- 画廊当前使用单一可插值布局属性 `flex-basis: var(--gallery-card-basis)`，普通端点为 `56px`，主导端点为 `124px`；少量图片场景为 `92px -> 176px`；单张场景保持 `100%`。
+- 图片视觉层通过 `transform: scale(var(--gallery-image-scale))` 实现宽高同步放大，普通端点为 `1`，主导端点为 `1.14`，少量图片场景为 `1.12`，单张场景为 `1.04`；`object-fit: contain` 不在切换中改变。
+- 为避免上下行被推动，画廊没有为最大放大态预留固定大行高；行、卡片和缩略图区允许适度 `overflow: visible`，主导卡片提高 `z-index`，所在行使用 `.is-row-active` 进入前景状态。
+- 边缘图片放大方向按位置处理：每行第一张 `transform-origin: left center`，最后一张 `right center`，中间或单张为 `center center`。
+- 事件边界改为稳定 `.gallery-row`：卡片 `pointerenter`/`mouseenter`/`focusin` 切换本行主导；行 `pointerleave`/`mouseleave`/`focusout` 恢复本行默认主导，避免图片缩放过程中因内部尺寸变化造成抖动。
+- hover/focus 切换只更新本行稳定卡片节点的 class 与 CSS 变量，不调用完整 `render()`、不写 `innerHTML`、不重建图片节点、不改变图片 URL、排序、分类、选中或下载状态；快速跨图移动时同一行只保留一个 `is-gallery-active`。
+- 分组折叠兼容性保持：折叠/展开过程中 `.group-body` 使用高度与 `overflow: hidden` 控制动画，`transitionend` 后展开态恢复 `height: auto` 与 `overflow: visible`，不使用 `display:none` 或删除 DOM。
+- 本轮自动化验证：修改前完整测试为 `91/91 PASS`；重点测试 `node --test tests\m3-b-1-workbench-ux-classification.test.js` 为 `36/36 PASS`；当前完整测试 `node --test tests\*.js` 为 `91/91 PASS`。本轮为调整并增强既有 Side Panel 测试断言，未增加新的测试用例数量。
+- 动画机制：`AUTOMATED PASS`。
+- 真实 Chrome 二次视觉复验：`NOT_RUN`。
 - Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无 `host_permissions` 或 `optional_host_permissions`。
 
-## UNKNOWN / NOT_RUN：Side Panel 图片工作台交互改版
+## UNKNOWN / NOT_RUN：Side Panel 图片工作台二次动画校准
 
-- 新筛选抽屉、手风琴画廊、统一动效和顶部残留清理后的真实 Chrome 界面重新加载确认：`NOT_RUN`。
-- 本地自动化只能证明 DOM 状态、ARIA、事件链和回归边界；不能替代真实 Side Panel 视觉确认。
+- 二次校准后的筛选抽屉连续推入/退出、`MAIN`/`DETAIL` 逐行主导切换平滑度和真实 Side Panel 视觉确认：`NOT_RUN`。
+- 本地自动化只能证明 DOM 状态、ARIA、事件链、CSS 机制和回归边界；不能替代真实 Side Panel 视觉确认。
 
 ## KNOWN：M3-B.2D 淘宝富文本详情图新结构校准（2026-08-07）
 

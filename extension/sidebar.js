@@ -553,7 +553,7 @@
 
     const style = documentRef.createElement("style");
     style.textContent = `
-      :host { all: initial; color-scheme: dark; --motion-fast: 160ms; --motion-base: 220ms; --motion-drawer: 480ms; --motion-gallery: 440ms; --motion-group: 380ms; --motion-ease: cubic-bezier(0.22, 1, 0.36, 1); --motion-pop: cubic-bezier(.18, 1.35, .32, 1); --drawer-width: 280px; }
+      :host { all: initial; color-scheme: dark; --motion-fast: 160ms; --motion-base: 220ms; --motion-drawer: 520ms; --motion-gallery: 520ms; --motion-group: 380ms; --motion-ease: cubic-bezier(0.22, 1, 0.36, 1); --motion-pop: cubic-bezier(.18, 1.35, .32, 1); --drawer-width: 280px; }
       * { box-sizing: border-box; }
       .shell { position: fixed; top: 0; right: 0; display: flex; width: clamp(320px, 48vw, 900px); max-width: 100vw; height: 100vh; min-height: 320px; color: #F1F3F5; font: 13px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; pointer-events: none; }
       .shell.native-side-panel { position: static; width: 100% !important; max-width: none; height: 100%; min-height: 100%; pointer-events: auto; }
@@ -579,7 +579,7 @@
       button:disabled { cursor: not-allowed; opacity: .45; }
       button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid rgba(215, 219, 224, .65); outline-offset: 2px; }
       .workspace { display: flex; min-height: 0; flex: 1; overflow: hidden; }
-      .results { min-width: 0; flex: 1 1 auto; overflow: auto; padding: 18px 20px 24px; background: #090A0C; transition: flex-basis var(--motion-drawer) var(--motion-ease), max-width var(--motion-drawer) var(--motion-ease); }
+      .results { min-width: 0; flex: 1 1 auto; overflow: auto; padding: 18px 20px 24px; background: #090A0C; }
       .results-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
       .results-heading h3, .filter-panel h3 { margin: 0; color: #eaf7f8; font-size: 15px; }
       .filter-toggle { position: relative; }
@@ -622,18 +622,20 @@
       .workbench-groups.is-dragging .group-heading { border-color: rgba(215, 219, 224, .7); }
       .grid { column-width: 150px; column-count: auto; column-gap: 10px; }
       .accordion-grid { column-width: auto; column-count: initial; }
-      .horizontal-gallery { display: grid; gap: 10px; column-width: auto; column-count: initial; }
-      .gallery-row { display: flex; min-width: 0; gap: 10px; align-items: stretch; }
-      .horizontal-gallery .card { display: flex; flex: 1 1 0; min-width: 52px; margin: 0; flex-direction: column; scroll-snap-align: start; transition: flex-grow var(--motion-gallery) var(--motion-ease), flex-basis var(--motion-gallery) var(--motion-ease), min-width var(--motion-gallery) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease), filter var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease); }
-      .horizontal-gallery .card.is-gallery-active { flex-grow: 2.6; flex-basis: clamp(148px, 34%, 280px); min-width: 148px; border-color: rgba(215, 219, 224, .9); box-shadow: 0 10px 26px rgba(0, 0, 0, .28); }
-      .horizontal-gallery.is-single .card { flex-basis: 100%; min-width: 0; }
-      .horizontal-gallery.is-single .card.is-gallery-active { flex-grow: 1; flex-basis: 100%; }
-      .horizontal-gallery.is-few .card { flex-basis: 112px; min-width: 104px; }
-      .horizontal-gallery.is-few .card.is-gallery-active { flex-grow: 2.4; flex-basis: clamp(176px, 44%, 320px); min-width: 168px; }
-      .horizontal-gallery .thumb { min-height: 142px; height: clamp(142px, 24vw, 232px); }
-      .horizontal-gallery .thumb img { height: 100%; object-fit: contain; object-position: center; transition: filter var(--motion-fast) var(--motion-ease), transform var(--motion-gallery) var(--motion-ease); }
-      .horizontal-gallery .card:not(.is-gallery-active) .thumb img { transform: scale(.985); }
-      .horizontal-gallery .card.is-gallery-active .thumb img { transform: scale(1); }
+      .horizontal-gallery { display: grid; gap: 10px; overflow: visible; column-width: auto; column-count: initial; }
+      .gallery-row { position: relative; z-index: 0; display: flex; min-width: 0; gap: 8px; align-items: stretch; overflow: visible; isolation: isolate; }
+      .gallery-row.is-row-active { z-index: 3; }
+      .horizontal-gallery .card { --gallery-card-basis: 56px; --gallery-image-scale: 1; --gallery-transform-origin: center center; --gallery-card-z: 1; position: relative; z-index: var(--gallery-card-z); display: flex; flex-grow: 0; flex-shrink: 1; flex-basis: var(--gallery-card-basis); min-width: 0; margin: 0; overflow: visible; flex-direction: column; scroll-snap-align: start; transition-property: flex-basis, border-color, box-shadow, filter, transform; transition-duration: var(--motion-gallery), var(--motion-fast), var(--motion-fast), var(--motion-fast), var(--motion-fast); transition-timing-function: var(--motion-ease); }
+      .horizontal-gallery .card.is-gallery-active { --gallery-card-basis: 124px; --gallery-image-scale: 1.14; --gallery-card-z: 5; border-color: rgba(215, 219, 224, .9); box-shadow: 0 14px 32px rgba(0, 0, 0, .34); transform: translateY(-1px); }
+      .horizontal-gallery.is-single .card { --gallery-card-basis: 100%; flex-shrink: 0; }
+      .horizontal-gallery.is-single .card.is-gallery-active { --gallery-card-basis: 100%; --gallery-image-scale: 1.04; }
+      .horizontal-gallery.is-few .card { --gallery-card-basis: 92px; }
+      .horizontal-gallery.is-few .card.is-gallery-active { --gallery-card-basis: 176px; --gallery-image-scale: 1.12; }
+      .horizontal-gallery .card.is-row-first { --gallery-transform-origin: left center; }
+      .horizontal-gallery .card.is-row-last { --gallery-transform-origin: right center; }
+      .horizontal-gallery .card.is-row-middle, .horizontal-gallery .card.is-row-single { --gallery-transform-origin: center center; }
+      .horizontal-gallery .thumb { min-height: 124px; height: clamp(124px, 21vw, 198px); overflow: visible; }
+      .horizontal-gallery .thumb img { position: relative; z-index: 1; height: 100%; object-fit: contain; object-position: center; transform: scale(var(--gallery-image-scale)); transform-origin: var(--gallery-transform-origin); transition: filter var(--motion-fast) var(--motion-ease), transform var(--motion-gallery) var(--motion-ease); will-change: transform; }
       .card { position: relative; min-width: 0; margin: 0 0 10px; break-inside: avoid; overflow: hidden; border: 1px solid #30363D; border-radius: 12px; background: #191D22; cursor: pointer; transition: border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease), filter var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease); }
       .card:hover, .card:focus-visible, .card:focus-within { border-color: #D7DBE0; filter: brightness(1.06); }
       .card.is-selected, .card.is-selected:hover, .card.is-selected:focus-visible, .card.is-selected:focus-within { border-color: #35D07F; box-shadow: 0 0 0 1px #35D07F, 0 0 16px rgba(53, 208, 127, .24); filter: none; }
@@ -657,9 +659,9 @@
       .card-meta, .card-reason { margin: 0; color: #9CA3AD; font-size: 10px; line-height: 1.45; }
       .card-reason { color: #f2a65a; }
       .empty { padding: 38px 16px; border: 1px dashed #30363D; border-radius: 12px; color: #9CA3AD; text-align: center; }
-      .filter-panel { width: 0; max-width: 0; min-width: 0; flex: 0 0 0; overflow: hidden; border-left: 1px solid transparent; background: #111419; pointer-events: none; transition: width var(--motion-drawer) var(--motion-ease), max-width var(--motion-drawer) var(--motion-ease), flex-basis var(--motion-drawer) var(--motion-ease), border-color var(--motion-drawer) var(--motion-ease); }
-      .workspace.is-filter-open .filter-panel { width: var(--drawer-width); max-width: var(--drawer-width); flex-basis: var(--drawer-width); border-left-color: #30363D; pointer-events: auto; }
-      .filter-panel-inner { width: var(--drawer-width); max-width: var(--drawer-width); height: 100%; overflow: auto; padding: 18px; opacity: 0; transform: translateX(100%); transition: opacity 400ms var(--motion-ease), transform 440ms var(--motion-ease); }
+      .filter-panel { width: 0; min-width: 0; flex: 0 0 auto; overflow: hidden; border-left: 1px solid transparent; background: #111419; pointer-events: none; transition: width var(--motion-drawer) var(--motion-ease), border-color var(--motion-drawer) var(--motion-ease); }
+      .workspace.is-filter-open .filter-panel { width: var(--drawer-width); border-left-color: #30363D; pointer-events: auto; }
+      .filter-panel-inner { width: var(--drawer-width); height: 100%; overflow: auto; padding: 18px; opacity: 0; transform: translateX(100%); transition: opacity 480ms var(--motion-ease), transform 520ms var(--motion-ease); }
       .workspace.is-filter-open .filter-panel-inner { opacity: 1; transform: translateX(0); }
       .filter-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
       .filter-heading h3 { margin: 0; }
@@ -694,8 +696,8 @@
       @keyframes button-pop { 0% { transform: scale(1); } 45% { transform: scale(1.05); } 100% { transform: scale(1); } }
       @keyframes error-shake { 0%, 100% { transform: translateX(-50%); } 18% { transform: translateX(calc(-50% - 5px)); } 36% { transform: translateX(calc(-50% + 5px)); } 54% { transform: translateX(calc(-50% - 3px)); } 72% { transform: translateX(calc(-50% + 3px)); } }
       @keyframes success-particle { 0% { opacity: 0; transform: translate(0, 0) scale(.7); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--particle-x, -18px), var(--particle-y, -42px)) scale(.2); } }
-      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } .success-particle { display: none !important; animation: none !important; } .notice.error.is-shaking { animation: none !important; } .horizontal-gallery .card.is-gallery-active { flex-grow: 1.35; min-width: 96px; } .group-body, .filter-panel, .filter-panel-inner { transition-duration: .01ms !important; } }
-      @media (max-width: 760px) { :host { --drawer-width: 260px; } .shell { width: calc(100vw - 8px); } .results { overflow: auto; padding-right: 14px; padding-left: 14px; } .horizontal-gallery .card { min-width: 46px; } .horizontal-gallery .card.is-gallery-active { flex-basis: clamp(128px, 38%, 220px); min-width: 128px; } }
+      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } .success-particle { display: none !important; animation: none !important; } .notice.error.is-shaking { animation: none !important; } .horizontal-gallery .card.is-gallery-active { --gallery-card-basis: 104px; --gallery-image-scale: 1.02; } .group-body, .filter-panel, .filter-panel-inner { transition-duration: .01ms !important; } }
+      @media (max-width: 760px) { :host { --drawer-width: 260px; } .shell { width: calc(100vw - 8px); } .results { overflow: auto; padding-right: 14px; padding-left: 14px; } .horizontal-gallery .card { --gallery-card-basis: 48px; } .horizontal-gallery .card.is-gallery-active { --gallery-card-basis: 118px; --gallery-image-scale: 1.1; } }
     `;
 
     const shell = documentRef.createElement("div");
@@ -1043,28 +1045,28 @@
       return { perRow, rows };
     }
 
-    function activateGalleryCard(gallery, card) {
-      if (!gallery || !card) {
+    function activateGalleryCard(row, card) {
+      if (!row || !card) {
         return;
       }
-      Array.from(gallery.querySelectorAll?.(".gallery-card") || []).forEach((item) => {
+      Array.from(row.querySelectorAll?.(".gallery-card") || []).forEach((item) => {
         item.classList.remove("is-gallery-active");
       });
       card.classList.add("is-gallery-active");
-      gallery.classList.add("is-gallery-user-active");
+      row.classList.add("is-row-active");
     }
 
-    function restoreDefaultGalleryCard(gallery) {
-      if (!gallery) {
+    function restoreDefaultGalleryCard(row) {
+      if (!row) {
         return;
       }
-      const cards = Array.from(gallery.querySelectorAll?.(".gallery-card") || []);
+      const cards = Array.from(row.querySelectorAll?.(".gallery-card") || []);
       cards.forEach((item) => item.classList.remove("is-gallery-active"));
       const defaultCard = cards.find((item) => item.className.split(/\s+/).includes("is-gallery-default")) || cards[0];
       if (defaultCard) {
         defaultCard.classList.add("is-gallery-active");
       }
-      gallery.classList.remove("is-gallery-user-active");
+      row.classList.remove("is-row-active");
     }
 
     function isNodeInside(parent, child) {
@@ -1084,13 +1086,25 @@
       return false;
     }
 
-    function wireGalleryCard(gallery, card, isDefault) {
+    function wireGalleryCard(row, card, isDefault, rowIndex, itemIndex, rowSize) {
       card.classList.add("gallery-card");
+      card.setAttribute("data-row-index", String(rowIndex));
+      card.setAttribute("data-row-item-index", String(itemIndex));
+      if (rowSize === 1) {
+        card.classList.add("is-row-single");
+      } else if (itemIndex === 0) {
+        card.classList.add("is-row-first");
+      } else if (itemIndex === rowSize - 1) {
+        card.classList.add("is-row-last");
+      } else {
+        card.classList.add("is-row-middle");
+      }
       if (isDefault) {
         card.classList.add("is-gallery-default", "is-gallery-active");
       }
-      card.addEventListener("mouseenter", () => activateGalleryCard(gallery, card));
-      card.addEventListener("focusin", () => activateGalleryCard(gallery, card));
+      card.addEventListener("pointerenter", () => activateGalleryCard(row, card));
+      card.addEventListener("mouseenter", () => activateGalleryCard(row, card));
+      card.addEventListener("focusin", () => activateGalleryCard(row, card));
     }
 
     function requestFrame(callback) {
@@ -1541,23 +1555,22 @@
         gallery.classList.add("main-accordion");
       }
       gallery.setAttribute("data-items-per-row", String(perRow));
-      gallery.addEventListener("mouseleave", () => restoreDefaultGalleryCard(gallery));
-      gallery.addEventListener("focusout", (event) => {
-        if (!isNodeInside(gallery, event.relatedTarget)) {
-          restoreDefaultGalleryCard(gallery);
-        }
-      });
-      let globalIndex = 0;
       rows.forEach((rowItems, rowIndex) => {
         const row = element("div");
         row.className = "gallery-row";
         row.setAttribute("data-row-index", String(rowIndex));
         row.setAttribute("data-row-size", String(rowItems.length));
-        rowItems.forEach((candidate) => {
+        row.addEventListener("pointerleave", () => restoreDefaultGalleryCard(row));
+        row.addEventListener("mouseleave", () => restoreDefaultGalleryCard(row));
+        row.addEventListener("focusout", (event) => {
+          if (!isNodeInside(row, event.relatedTarget)) {
+            restoreDefaultGalleryCard(row);
+          }
+        });
+        rowItems.forEach((candidate, itemIndex) => {
           const card = renderCandidate(candidate, category);
-          wireGalleryCard(gallery, card, globalIndex === 0);
+          wireGalleryCard(row, card, itemIndex === 0, rowIndex, itemIndex, rowItems.length);
           row.appendChild(card);
-          globalIndex += 1;
         });
         gallery.appendChild(row);
       });

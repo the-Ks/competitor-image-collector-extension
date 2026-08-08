@@ -298,6 +298,12 @@ function hasClass(node, className) {
   return Boolean(node?.className?.split(/\s+/).includes(className));
 }
 
+function onlyActiveGalleryCard(row) {
+  const activeCards = findAllByClass(row, "gallery-card").filter((card) => hasClass(card, "is-gallery-active"));
+  assert.equal(activeCards.length, 1, "每一行同时只能有一个主导卡片");
+  return activeCards[0];
+}
+
 function findFilterControlByLabel(node, label) {
   const fields = findAllByClass(node, "filter-field");
   for (const field of fields) {
@@ -913,13 +919,44 @@ test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实�
   assert.match(source, /--motion-gallery/);
   assert.match(source, /--motion-group/);
   assert.match(source, /\.workspace \{[^}]*display: flex;/);
-  assert.match(source, /\.filter-panel \{[^}]*width: 0;[\s\S]*flex: 0 0 0;[\s\S]*overflow: hidden;/);
-  assert.match(source, /\.workspace\.is-filter-open \.filter-panel \{[^}]*width: var\(--drawer-width\);[\s\S]*flex-basis: var\(--drawer-width\);/);
-  assert.match(source, /\.filter-panel-inner \{[^}]*opacity: 0;[\s\S]*transform: translateX\(100%\);/);
+  const filterPanelRule = source.match(/\.filter-panel \{[^}]*\}/)?.[0] || "";
+  const filterOpenRule = source.match(/\.workspace\.is-filter-open \.filter-panel \{[^}]*\}/)?.[0] || "";
+  const filterInnerRule = source.match(/\.filter-panel-inner \{[^}]*\}/)?.[0] || "";
+  const galleryRule = source.match(/\.horizontal-gallery \{[^}]*\}/)?.[0] || "";
+  const galleryRowRule = source.match(/\.gallery-row \{[^}]*\}/)?.[0] || "";
+  const galleryCardRule = source.match(/\.horizontal-gallery \.card \{[^}]*\}/)?.[0] || "";
+  const galleryActiveRule = source.match(/\.horizontal-gallery \.card\.is-gallery-active \{[^}]*\}/)?.[0] || "";
+  const galleryThumbRule = source.match(/\.horizontal-gallery \.thumb \{[^}]*\}/)?.[0] || "";
+  const galleryImageRule = source.match(/\.horizontal-gallery \.thumb img \{[^}]*\}/)?.[0] || "";
+  assert.match(filterPanelRule, /width: 0;/);
+  assert.match(filterPanelRule, /flex: 0 0 auto;/);
+  assert.match(filterPanelRule, /overflow: hidden;/);
+  assert.match(filterPanelRule, /transition: width var\(--motion-drawer\)/);
+  assert.doesNotMatch(filterPanelRule, /max-width|flex-basis/);
+  assert.match(filterOpenRule, /width: var\(--drawer-width\);/);
+  assert.doesNotMatch(filterOpenRule, /max-width|flex-basis/);
+  assert.match(filterInnerRule, /opacity: 0;[\s\S]*transform: translateX\(100%\);/);
   assert.match(source, /\.workspace\.is-filter-open \.filter-panel-inner \{[^}]*opacity: 1;[\s\S]*transform: translateX\(0\);/);
-  assert.match(source, /\.horizontal-gallery \{[^}]*display: grid;/);
-  assert.match(source, /\.gallery-row \{[^}]*display: flex;/);
-  assert.match(source, /\.horizontal-gallery \.card\.is-gallery-active \{[^}]*flex-grow: 2\.6;[\s\S]*flex-basis: clamp\(148px, 34%, 280px\);/);
+  assert.match(galleryRule, /display: grid;/);
+  assert.match(galleryRule, /overflow: visible;/);
+  assert.match(galleryRowRule, /display: flex;/);
+  assert.match(galleryRowRule, /overflow: visible;/);
+  assert.match(galleryCardRule, /--gallery-card-basis: 56px;/);
+  assert.match(galleryCardRule, /flex-basis: var\(--gallery-card-basis\);/);
+  assert.match(galleryCardRule, /transition-property: flex-basis, border-color, box-shadow, filter, transform;/);
+  assert.match(galleryCardRule, /overflow: visible;/);
+  assert.match(galleryActiveRule, /--gallery-card-basis: 124px;/);
+  assert.match(galleryActiveRule, /--gallery-image-scale: 1\.14;/);
+  assert.match(galleryActiveRule, /--gallery-card-z: 5;/);
+  assert.match(galleryThumbRule, /height: clamp\(124px, 21vw, 198px\);/);
+  assert.match(galleryThumbRule, /overflow: visible;/);
+  assert.match(galleryImageRule, /object-fit: contain;/);
+  assert.match(galleryImageRule, /transform: scale\(var\(--gallery-image-scale\)\);/);
+  assert.match(galleryImageRule, /transform-origin: var\(--gallery-transform-origin\);/);
+  assert.match(source, /\.gallery-row\.is-row-active \{ z-index: 3; \}/);
+  assert.match(source, /\.horizontal-gallery \.card\.is-row-first \{ --gallery-transform-origin: left center; \}/);
+  assert.match(source, /\.horizontal-gallery \.card\.is-row-last \{ --gallery-transform-origin: right center; \}/);
+  assert.match(source, /\.horizontal-gallery \.card\.is-row-middle, \.horizontal-gallery \.card\.is-row-single \{ --gallery-transform-origin: center center; \}/);
   assert.match(source, /\.group-body \{[^}]*transition: height var\(--motion-group\)/);
   assert.match(source, /\.success-particle/);
   assert.match(source, /prefers-reduced-motion[\s\S]*\.success-particle/);
@@ -1041,6 +1078,7 @@ test("MAIN 和 DETAIL 均使用横向画廊，hover 和 focus 只切换稳定节
   assert.equal(findByClass(shadowRoot, "detail-accordion"), null);
   assert.equal(findByClass(shadowRoot, "group-other") !== null, true);
 
+  const mainRows = findAllByClass(mainAccordion, "gallery-row");
   const mainCardsBefore = findAllByClass(mainAccordion, "gallery-card");
   const mainDefault = mainCardsBefore[0];
   const mainTarget = mainCardsBefore[1];
@@ -1048,14 +1086,17 @@ test("MAIN 和 DETAIL 均使用横向画廊，hover 和 focus 只切换稳定节
   assert.equal(hasClass(mainDefault, "is-gallery-active"), true);
   mainTarget.dispatch("mouseenter");
   assert.equal(findAllByClass(mainAccordion, "gallery-card")[1], mainTarget, "hover 不重建图片 DOM");
+  assert.equal(findAllByClass(mainRows[0], "gallery-card")[1], mainTarget, "hover 不重建本行图片 DOM");
   assert.equal(hasClass(mainTarget, "is-gallery-active"), true);
   assert.equal(hasClass(mainDefault, "is-gallery-active"), false);
+  assert.equal(onlyActiveGalleryCard(mainRows[0]), mainTarget);
   assert.equal(items[0].category, "MAIN");
   assert.equal(instance.state.selected.has(items[0].absoluteUrl), true);
-  mainAccordion.dispatch("mouseleave");
+  mainRows[0].dispatch("pointerleave");
   assert.equal(hasClass(mainDefault, "is-gallery-active"), true);
   assert.equal(hasClass(mainTarget, "is-gallery-active"), false);
 
+  const detailRows = findAllByClass(detailGallery, "gallery-row");
   const detailCards = findAllByClass(detailGallery, "gallery-card");
   const detailDefault = detailCards[0];
   const detailCard = detailCards[1];
@@ -1063,6 +1104,7 @@ test("MAIN 和 DETAIL 均使用横向画廊，hover 和 focus 只切换稳定节
   detailCard.dispatch("focusin");
   assert.equal(hasClass(detailCard, "is-gallery-active"), true);
   assert.equal(hasClass(detailDefault, "is-gallery-active"), false);
+  assert.equal(onlyActiveGalleryCard(detailRows[0]), detailCard);
   assert.equal(items[4].category, "DETAIL");
   assert.equal(instance.state.selected.has(items[4].absoluteUrl), false);
   detailCard.dispatch("focusout");
@@ -1097,7 +1139,30 @@ test("横向画廊按数量和宽度确定默认主导与每行上限", () => {
   assert.equal(rows[0].children.length, 7);
   assert.equal(rows[1].children.length, 7);
   assert.equal(rows[2].children.length, 1);
-  assert.equal(hasClass(findAllByClass(many, "gallery-card")[0], "is-gallery-active"), true);
+  rows.forEach((row, rowIndex) => {
+    const cards = findAllByClass(row, "gallery-card");
+    assert.equal(row.getAttribute("data-row-index"), String(rowIndex));
+    assert.equal(cards[0].getAttribute("data-row-item-index"), "0");
+    assert.equal(hasClass(cards[0], "is-gallery-default"), true);
+    assert.equal(onlyActiveGalleryCard(row), cards[0]);
+  });
+  assert.equal(hasClass(findAllByClass(rows[0], "gallery-card")[0], "is-row-first"), true);
+  assert.equal(hasClass(findAllByClass(rows[0], "gallery-card")[6], "is-row-last"), true);
+  assert.equal(hasClass(findAllByClass(rows[0], "gallery-card")[3], "is-row-middle"), true);
+  assert.equal(hasClass(findAllByClass(rows[2], "gallery-card")[0], "is-row-single"), true);
+  const rowOneDefault = onlyActiveGalleryCard(rows[0]);
+  const rowTwoDefault = onlyActiveGalleryCard(rows[1]);
+  const rowThreeDefault = onlyActiveGalleryCard(rows[2]);
+  const rowTwoTarget = findAllByClass(rows[1], "gallery-card")[4];
+  rowTwoTarget.dispatch("pointerenter");
+  assert.equal(onlyActiveGalleryCard(rows[0]), rowOneDefault, "切换第二行不改变第一行主导状态");
+  assert.equal(onlyActiveGalleryCard(rows[1]), rowTwoTarget);
+  assert.equal(onlyActiveGalleryCard(rows[2]), rowThreeDefault, "切换第二行不改变第三行主导状态");
+  assert.equal(findAllByClass(rows[1], "gallery-card")[4], rowTwoTarget, "切换主导图不重建图片 DOM");
+  findAllByClass(rows[1], "gallery-card")[2].dispatch("pointerenter");
+  assert.equal(onlyActiveGalleryCard(rows[1]), findAllByClass(rows[1], "gallery-card")[2], "快速切换只保留当前目标为主导");
+  rows[1].dispatch("pointerleave");
+  assert.equal(onlyActiveGalleryCard(rows[1]), rowTwoDefault, "离开当前行只恢复该行第一张");
   assert.equal(sidebar.getGalleryItemsPerRow(920), 7);
   assert.equal(sidebar.getGalleryItemsPerRow(700), 6);
   assert.equal(sidebar.getGalleryItemsPerRow(540), 5);
