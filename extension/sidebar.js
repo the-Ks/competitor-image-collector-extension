@@ -517,7 +517,6 @@
       * { box-sizing: border-box; }
       .shell { position: fixed; top: 0; right: 0; display: flex; width: clamp(320px, 48vw, 900px); max-width: 100vw; height: 100vh; min-height: 320px; color: #F1F3F5; font: 13px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; pointer-events: none; }
       .shell.native-side-panel { position: static; width: 100% !important; max-width: none; height: 100%; min-height: 100%; pointer-events: auto; }
-      .shell.native-side-panel .resize-handle, .shell.native-side-panel .handle { display: none; }
       .shell.is-collapsed { width: 54px !important; height: auto; min-height: 0; top: 45%; }
       .panel { position: relative; display: flex; min-width: 0; flex: 1; flex-direction: column; overflow: hidden; border: 1px solid #30363D; border-right: 0; border-radius: 16px 0 0 16px; background: rgba(17, 20, 25, .96); box-shadow: -18px 0 54px rgba(0, 0, 0, .52); backdrop-filter: blur(16px); pointer-events: auto; }
       .shell.native-side-panel .panel { border: 0; border-radius: 0; box-shadow: none; }
@@ -606,6 +605,7 @@
       .notice.warning { margin: 0; border-color: #f2a65a; color: #ffd9ad; background: rgba(77, 48, 20, .97); }
       .notice.error { margin: 0; border-color: #ef6464; color: #ffd0d0; background: rgba(86, 27, 31, .97); }
       .notice-message { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .notice[hidden], .notice-close[hidden] { display: none; }
       .notice-close { min-width: 24px; min-height: 24px; padding: 0; border-radius: 50%; }
       .save-bar { justify-content: flex-end; padding: 10px 18px; border-top: 1px solid #30363D; background: #111419; pointer-events: auto; }
       .preview-overlay { position: absolute; z-index: 10; inset: 0; display: grid; place-items: center; padding: 52px 24px 24px; background: rgba(0, 0, 0, .90); }
@@ -636,7 +636,11 @@
     handle.className = "handle";
     handle.type = "button";
     handle.textContent = "展开图片工作台";
-    shell.append(resizeHandle, panel, handle);
+    if (state.nativeSidePanel) {
+      shell.append(panel);
+    } else {
+      shell.append(resizeHandle, panel, handle);
+    }
 
     function element(tag, text) {
       const value = documentRef.createElement(tag);
@@ -897,8 +901,10 @@
     function setOpen(isOpen) {
       state.open = Boolean(isOpen);
       shell.classList.toggle("is-collapsed", !state.open);
-      handle.textContent = state.open ? "" : "展开图片工作台";
-      handle.setAttribute("aria-label", state.open ? "收起图片工作台" : "展开图片工作台");
+      if (!state.nativeSidePanel) {
+        handle.textContent = state.open ? "" : "展开图片工作台";
+        handle.setAttribute("aria-label", state.open ? "收起图片工作台" : "展开图片工作台");
+      }
       panel.setAttribute("aria-hidden", String(!state.open));
     }
 
@@ -1479,25 +1485,27 @@
       render();
     }
 
-    handle.addEventListener("click", () => setOpen(!state.open));
-    ui.collapse.addEventListener("click", () => setOpen(false));
-    resizeHandle.addEventListener("pointerdown", startResize);
-    resizeHandle.addEventListener("keydown", (event) => {
-      const step = event.shiftKey ? 80 : 24;
-      if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        applyWidth(state.width + step);
-      } else if (event.key === "ArrowRight") {
-        event.preventDefault();
-        applyWidth(state.width - step);
-      } else if (event.key === "Home") {
-        event.preventDefault();
-        applyWidth(WORKBENCH_MAX_WIDTH);
-      } else if (event.key === "End") {
-        event.preventDefault();
-        applyWidth(WORKBENCH_MIN_WIDTH);
-      }
-    });
+    if (!state.nativeSidePanel) {
+      handle.addEventListener("click", () => setOpen(!state.open));
+      ui.collapse.addEventListener("click", () => setOpen(false));
+      resizeHandle.addEventListener("pointerdown", startResize);
+      resizeHandle.addEventListener("keydown", (event) => {
+        const step = event.shiftKey ? 80 : 24;
+        if (event.key === "ArrowLeft") {
+          event.preventDefault();
+          applyWidth(state.width + step);
+        } else if (event.key === "ArrowRight") {
+          event.preventDefault();
+          applyWidth(state.width - step);
+        } else if (event.key === "Home") {
+          event.preventDefault();
+          applyWidth(WORKBENCH_MAX_WIDTH);
+        } else if (event.key === "End") {
+          event.preventDefault();
+          applyWidth(WORKBENCH_MIN_WIDTH);
+        }
+      });
+    }
     ui.noticeClose.addEventListener("click", () => { stopNoticeTimer(); setStatus(state, ""); render(); });
     ui.rescan.addEventListener("click", scan);
     ui.annotationToggle.addEventListener("click", () => { state.annotationMode = !state.annotationMode; render(); });

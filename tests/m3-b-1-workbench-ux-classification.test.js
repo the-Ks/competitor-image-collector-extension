@@ -868,7 +868,8 @@ test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实�
   const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
   assert.match(source, /native-side-panel/);
   assert.match(source, /position: static/);
-  assert.match(source, /\.shell\.native-side-panel \.resize-handle, \.shell\.native-side-panel \.handle \{ display: none; \}/);
+  assert.match(source, /state\.nativeSidePanel[\s\S]*shell\.append\(panel\)/);
+  assert.match(source, /\.notice\[hidden\], \.notice-close\[hidden\] \{ display: none; \}/);
   assert.match(source, /dragover/);
   assert.match(source, /notice/);
   assert.match(source, /aria-atomic/);
@@ -890,6 +891,16 @@ test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实�
   assert.doesNotMatch(source, /移入主图|移入详情图|card-actions/);
   assert.doesNotMatch(source, /\.footer\s*\{/);
   assert.doesNotMatch(source, /object-fit:\s*cover/);
+});
+
+test("原生 Side Panel 不创建顶部残留 resize 或 collapse 控件", () => {
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+  const shadowRoot = new UiElement("shadow-root", documentRef);
+  instance.mount(shadowRoot);
+  assert.equal(findByClass(shadowRoot, "resize-handle"), null);
+  assert.equal(findByClass(shadowRoot, "handle"), null);
+  assert.equal(findByClass(shadowRoot, "notice").hidden, true);
 });
 
 test("annotation mode uses masonry columns instead of row-aligned grid", () => {
