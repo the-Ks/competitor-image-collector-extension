@@ -918,6 +918,7 @@ test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实�
   assert.match(source, /--motion-fast/);
   assert.match(source, /--motion-gallery/);
   assert.match(source, /--motion-drawer: 750ms/);
+  assert.match(source, /--motion-layout: 620ms/);
   assert.match(source, /--motion-group/);
   assert.match(source, /\.workspace \{[^}]*display: flex;/);
   const filterPanelRule = source.match(/\.filter-panel \{[^}]*\}/)?.[0] || "";
@@ -934,6 +935,8 @@ test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实�
   const masonryHoverRule = source.match(/\.masonry-grid \.card:hover, \.masonry-grid \.card:focus, \.masonry-grid \.card:focus-within, \.masonry-grid \.card\.is-masonry-hover \{[^}]*\}/)?.[0] || "";
   const masonryImageRule = source.match(/\.masonry-grid \.thumb img \{[^}]*\}/)?.[0] || "";
   const cardRule = source.match(/(?:^|\n)\s*\.card \{[^}]*\}/)?.[0] || "";
+  const layoutShiftRule = source.match(/\.card\.is-layout-shifting \{[^}]*\}/)?.[0] || "";
+  const layoutAnimateRule = source.match(/\.card\.is-layout-animating \{[^}]*\}/)?.[0] || "";
   const selectedRule = source.match(/\.card\.is-selected,[^}]*\}/)?.[0] || "";
   assert.match(filterPanelRule, /width: 0px;/);
   assert.match(filterPanelRule, /flex: 0 0 auto;/);
@@ -975,6 +978,10 @@ test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实�
   assert.match(cardRule, /background: transparent;/);
   assert.match(cardRule, /box-shadow: none;/);
   assert.doesNotMatch(cardRule, /padding:/);
+  assert.match(layoutShiftRule, /translate3d\(var\(--layout-shift-x/);
+  assert.match(layoutShiftRule, /transition: none !important;/);
+  assert.match(layoutAnimateRule, /transform var\(--motion-layout\)/);
+  assert.match(layoutAnimateRule, /opacity var\(--motion-layout\)/);
   assert.match(selectedRule, /outline: 2px solid #35D07F;/);
   assert.ok(source.indexOf(".card:focus-visible { outline: 2px solid #D7DBE0;") < source.indexOf(".card.is-selected"), "选中态绿色描边优先于键盘焦点描边");
   assert.match(source, /\.gallery-row\.is-row-active \{ z-index: 3; \}/);
@@ -1155,6 +1162,8 @@ test("MAIN 使用无框手风琴，DETAIL 和 OTHER 使用无框瀑布流且节�
   const mainCardsBefore = findAllByClass(mainAccordion, "gallery-card");
   const mainDefault = mainCardsBefore[0];
   const mainTarget = mainCardsBefore[1];
+  assert.equal(mainDefault.getAttribute("data-layout-key"), items[0].absoluteUrl);
+  assert.equal(mainTarget.getAttribute("data-layout-key"), items[1].absoluteUrl);
   assert.equal(hasClass(mainDefault, "is-gallery-default"), true);
   assert.equal(hasClass(mainDefault, "is-gallery-active"), true);
   mainTarget.dispatch("pointerenter");
@@ -1172,6 +1181,8 @@ test("MAIN 使用无框手风琴，DETAIL 和 OTHER 使用无框瀑布流且节�
   const detailCards = findAllByClass(detailMasonry, "masonry-card");
   const detailDefault = detailCards[0];
   const detailCard = detailCards[1];
+  assert.equal(detailDefault.getAttribute("data-layout-key"), items[4].absoluteUrl);
+  assert.equal(detailCard.getAttribute("data-layout-key"), items[5].absoluteUrl);
   assert.equal(findAllByClass(detailMasonry, "gallery-card").length, 0);
   assert.equal(hasClass(detailDefault, "is-gallery-active"), false);
   detailCard.dispatch("focusin");

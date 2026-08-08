@@ -2,7 +2,7 @@
 type: project-brain-report
 project: "012"
 milestone: "M3-B Side Panel workbench visible motion interpolation"
-status: "implemented-automated-pass-real-chrome-not-run"
+status: "layout-reflow-flip-implemented-automated-pass-real-chrome-not-run"
 date: "2026-08-08"
 ---
 
@@ -99,6 +99,17 @@ date: "2026-08-08"
 - 此前布局校准完整测试：`node --test tests\*.js` -> `92/92 PASS`。
 - 所有 extension/test JavaScript 语法检查：`PASS`。
 - 此前布局校准代码机制：`AUTOMATED PASS`。
+
+## KNOWN：画廊重排 FLIP 跟进修复（2026-08-08）
+
+- 用户提供的真实录屏显示：hover/手风琴已有部分中间帧，但筛选或分类切换导致图片集合重排时，图片区仍接近硬切到最终位置。
+- 本轮只读诊断确认：`extension/sidebar.js` 的 `render()` 在状态变化时通过 `ui.groups.replaceChildren()` 重建分组 DOM；旧位置到新位置之间没有布局插值，因此浏览器只能直接显示最终重排结果。
+- 本轮实现选择：保留既有渲染与分类结果，增加稳定 `data-layout-key`、渲染前布局快照和渲染后的 FLIP 过渡。已存在卡片从旧坐标 translate 到新坐标，新进入卡片使用轻微下移与透明度淡入，动画结束后清理临时 class 与 CSS 变量。
+- 稳定布局键仅用于 Shadow DOM 内部重排动画，不展示给用户；未修改图片发现、分类、去重、排序、下载选择、扫描桥、activeTab 授权链路或 Manifest 权限。
+- 本轮新增自动化覆盖：真实节点重排时保持同一 DOM 引用、移动卡片产生 transform 过渡、位移逐帧接近 0、新进入卡片 opacity 从低值过渡到可见，以及实际渲染卡片带有稳定布局键。
+- 本轮最终完整测试：`node --test tests\*.js` -> `102/102 PASS`。
+- 本轮重点测试：`node --test tests\m3-b-side-panel-animation-interpolation.test.js` -> `10/10 PASS`；`node --test tests\m3-b-1-workbench-ux-classification.test.js` -> `37/37 PASS`。
+- 本轮真实 Chrome 重新加载后的视觉复验：`NOT_RUN`。
 
 ## UNKNOWN / NOT_RUN：真实人工验收状态
 

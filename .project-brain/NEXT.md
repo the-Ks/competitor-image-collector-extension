@@ -1,10 +1,16 @@
 ---
 type: project-brain-next
 project: "012"
-status: "side-panel-visible-motion-awaiting-real-ui-check"
+status: "side-panel-layout-reflow-flip-awaiting-real-ui-check"
 ---
 
 # 下一步
+
+## Side Panel 画廊重排 FLIP 动画修复：自动化通过，等待真实界面确认（2026-08-08）
+- 本轮根据用户真实录屏反馈修复了筛选/分类切换时画廊内容重排接近硬切的问题：候选卡片在 `render()` 前后通过稳定 layout key 做 FLIP 位移动画，避免直接跳到最终位置。
+- 当前自动化结果为 `102/102 PASS`，Manifest 权限未扩大；真实 Chrome 重新加载后的视觉确认仍为 `NOT_RUN`。
+- 用户下一步最短检查：重新加载扩展，在同一类淘宝/天猫商品页扫描后，依次切换筛选条件、切换分类按钮、hover MAIN/DETAIL/OTHER 图片，确认卡片位置变化是否有连续过渡，筛选抽屉是否仍能正常开合。
+- 若仍出现卡顿，应优先提供包含点击筛选、切换分类、hover 图片三个动作的短录屏；下一轮只按录屏定位剩余动画问题，不修改分类规则。
 
 ## Side Panel 可见动画插值修复：自动化通过，等待真实界面确认（2026-08-08）
 

@@ -553,7 +553,7 @@
 
     const style = documentRef.createElement("style");
     style.textContent = `
-      :host { all: initial; color-scheme: dark; --motion-fast: 160ms; --motion-base: 220ms; --motion-drawer: 750ms; --motion-gallery: 700ms; --motion-zoom: 600ms; --motion-group: 380ms; --motion-ease: cubic-bezier(0.25, 0.1, 0.25, 1); --motion-pop: cubic-bezier(.18, 1.35, .32, 1); --drawer-width: 280px; }
+      :host { all: initial; color-scheme: dark; --motion-fast: 160ms; --motion-base: 220ms; --motion-drawer: 750ms; --motion-gallery: 700ms; --motion-zoom: 600ms; --motion-layout: 620ms; --motion-group: 380ms; --motion-ease: cubic-bezier(0.25, 0.1, 0.25, 1); --motion-pop: cubic-bezier(.18, 1.35, .32, 1); --drawer-width: 280px; }
       * { box-sizing: border-box; }
       .shell { position: fixed; top: 0; right: 0; display: flex; width: clamp(320px, 48vw, 900px); max-width: 100vw; height: 100vh; min-height: 320px; color: #F1F3F5; font: 13px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; pointer-events: none; }
       .shell.native-side-panel { position: static; width: 100% !important; max-width: none; height: 100%; min-height: 100%; pointer-events: auto; }
@@ -639,6 +639,9 @@
       .masonry-grid .card:hover, .masonry-grid .card:focus, .masonry-grid .card:focus-within, .masonry-grid .card.is-masonry-hover { z-index: 6; transform: scale(1.32); }
       .masonry-grid .thumb img { width: 100%; height: auto; object-fit: initial; }
       .card { position: relative; min-width: 0; margin: 0 0 6px; break-inside: avoid; overflow: visible; border: 0; border-radius: 8px; background: transparent; box-shadow: none; cursor: pointer; transition: filter var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease), outline-color var(--motion-fast) var(--motion-ease); }
+      .card.is-layout-shifting { opacity: var(--layout-start-opacity, 1); transform: translate3d(var(--layout-shift-x, 0px), var(--layout-shift-y, 0px), 0) !important; transition: none !important; will-change: transform, opacity; }
+      .card.is-layout-entering { opacity: 0; }
+      .card.is-layout-animating { opacity: 1; transform: translate3d(0, 0, 0) !important; transition: transform var(--motion-layout) var(--motion-ease), opacity var(--motion-layout) var(--motion-ease), filter var(--motion-fast) var(--motion-ease) !important; will-change: transform, opacity; }
       .card:hover, .card:focus-visible, .card:focus-within { filter: brightness(1.06); }
       .card:focus-visible { outline: 2px solid #D7DBE0; outline-offset: 2px; }
       .card.is-selected, .card.is-selected:hover, .card.is-selected:focus-visible, .card.is-selected:focus-within { outline: 2px solid #35D07F; outline-offset: -2px; filter: none; }
@@ -1185,6 +1188,112 @@
       }
     }
 
+    function getLayoutRect(node) {
+      if (!node || typeof node.getBoundingClientRect !== "function") {
+        return null;
+      }
+      const rect = node.getBoundingClientRect();
+      if (!rect || !Number.isFinite(rect.left) || !Number.isFinite(rect.top) || !Number.isFinite(rect.width) || !Number.isFinite(rect.height)) {
+        return null;
+      }
+      return {
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height
+      };
+    }
+
+    function setStyleValue(node, name, value) {
+      if (!node?.style) {
+        return;
+      }
+      if (typeof node.style.setProperty === "function") {
+        node.style.setProperty(name, value);
+      } else {
+        node.style[name] = value;
+      }
+    }
+
+    function removeStyleValue(node, name) {
+      if (!node?.style) {
+        return;
+      }
+      if (typeof node.style.removeProperty === "function") {
+        node.style.removeProperty(name);
+      } else {
+        delete node.style[name];
+      }
+    }
+
+    function collectLayoutSnapshot() {
+      const snapshot = new Map();
+      if (!ui.groups || typeof ui.groups.querySelectorAll !== "function") {
+        return snapshot;
+      }
+      Array.from(ui.groups.querySelectorAll("[data-layout-key]") || []).forEach((card) => {
+        const key = typeof card.getAttribute === "function" ? card.getAttribute("data-layout-key") : "";
+        const rect = getLayoutRect(card);
+        if (key && rect && rect.width > 0 && rect.height > 0) {
+          snapshot.set(key, rect);
+        }
+      });
+      return snapshot;
+    }
+
+    function cleanupLayoutAnimation(card) {
+      card.classList?.remove("is-layout-shifting", "is-layout-animating", "is-layout-entering");
+      removeStyleValue(card, "--layout-shift-x");
+      removeStyleValue(card, "--layout-shift-y");
+      removeStyleValue(card, "--layout-start-opacity");
+    }
+
+    function playLayoutTransition(previousSnapshot) {
+      if (!previousSnapshot || previousSnapshot.size === 0 || !ui.groups || typeof ui.groups.querySelectorAll !== "function") {
+        return;
+      }
+      const animatedCards = [];
+      Array.from(ui.groups.querySelectorAll("[data-layout-key]") || []).forEach((card) => {
+        const key = typeof card.getAttribute === "function" ? card.getAttribute("data-layout-key") : "";
+        const next = getLayoutRect(card);
+        if (!key || !next || next.width <= 0 || next.height <= 0) {
+          return;
+        }
+        const previous = previousSnapshot.get(key);
+        const entering = !previous;
+        const dx = previous ? previous.left - next.left : 0;
+        const dy = previous ? previous.top - next.top : 14;
+        if (!entering && Math.abs(dx) < 1 && Math.abs(dy) < 1) {
+          return;
+        }
+        setStyleValue(card, "--layout-shift-x", Math.round(dx * 10) / 10 + "px");
+        setStyleValue(card, "--layout-shift-y", Math.round(dy * 10) / 10 + "px");
+        if (entering) {
+          setStyleValue(card, "--layout-start-opacity", "0");
+          card.classList?.add("is-layout-entering");
+        }
+        card.classList?.add("is-layout-shifting");
+        animatedCards.push(card);
+      });
+      if (animatedCards.length === 0) {
+        return;
+      }
+      animatedCards.forEach((card) => getLayoutRect(card));
+      requestFrame(() => {
+        animatedCards.forEach((card) => {
+          card.classList?.remove("is-layout-shifting");
+          card.classList?.add("is-layout-animating");
+          const finish = (event) => {
+            if (!event || event.target === card) {
+              cleanupLayoutAnimation(card);
+            }
+          };
+          card.addEventListener?.("transitionend", finish, { once: true });
+          root.setTimeout?.(() => cleanupLayoutAnimation(card), 760);
+        });
+      });
+    }
+
     function getGroupBodyTargetHeight(body) {
       const scrollHeight = Number(body?.scrollHeight);
       if (Number.isFinite(scrollHeight) && scrollHeight > 0) {
@@ -1375,6 +1484,7 @@
       card.className = "card" + (candidate.suspicious ? " is-low-quality" : "") + (selected ? " is-selected" : "");
       card.tabIndex = 0;
       card.setAttribute("role", "button");
+      card.setAttribute("data-layout-key", candidate.absoluteUrl || "");
       card.setAttribute("aria-pressed", String(selected));
       card.setAttribute("aria-label", "图片候选：" + (CATEGORY_LABELS[candidate.category] || CATEGORY_LABELS.OTHER) + "，" + getPreviewMetadata(candidate));
       card.setAttribute("aria-keyshortcuts", "Enter Space");
@@ -1767,6 +1877,7 @@
     }
 
     function render() {
+      const layoutSnapshot = collectLayoutSnapshot();
       if (!state.busy && state.status && !state.noticeTimer && (state.statusType === "success" || state.statusType === "warning")) {
         const message = state.status;
         const duration = state.statusType === "warning" ? 3200 : 1800;
@@ -1821,6 +1932,7 @@
           CATEGORY_ORDER.forEach((category) => ui.groups.appendChild(renderGroup(category, groups.get(category))));
         }
       }
+      playLayoutTransition(layoutSnapshot);
     }
 
     async function scan() {

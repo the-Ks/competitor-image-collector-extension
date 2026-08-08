@@ -47,6 +47,10 @@ function assertNonIncreasing(values, label) {
   }
 }
 
+function distance(value) {
+  return Math.sqrt((Number(value?.x) || 0) ** 2 + (Number(value?.y) || 0) ** 2);
+}
+
 class CdpSession {
   constructor(webSocketUrl) {
     this.nextId = 0;
@@ -178,6 +182,12 @@ function animationProbeExpression(cssText) {
           card("masonry-card is-masonry-right", "detail-c") +
           card("masonry-card is-masonry-left", "detail-d") +
         "</section>" +
+        "<section class='masonry-grid reflow-masonry' style='margin-top:20px; width: 520px;'>" +
+          card("masonry-card", "reflow-a") +
+          card("masonry-card", "reflow-b") +
+          card("masonry-card", "reflow-c") +
+          card("masonry-card", "reflow-d") +
+        "</section>" +
       "</main>" +
       "<aside class='filter-panel'><div class='filter-panel-inner'><h3>筛选</h3><p>本地隔离动画采样</p></div></aside>" +
     "</div>";
@@ -242,6 +252,22 @@ function animationProbeExpression(cssText) {
     return Math.round((values[4] || 0) * 10) / 10;
   }
 
+  function translationOf(element) {
+    const transform = getComputedStyle(element).transform;
+    if (!transform || transform === "none") {
+      return { x: 0, y: 0 };
+    }
+    const matrix = transform.match(/matrix\\(([^)]+)\\)/);
+    if (!matrix) {
+      return { x: 0, y: 0 };
+    }
+    const values = matrix[1].split(",").map((part) => Number(part.trim()));
+    return {
+      x: Math.round((values[4] || 0) * 10) / 10,
+      y: Math.round((values[5] || 0) * 10) / 10
+    };
+  }
+
   async function sampleAt(times, collect) {
     const output = [];
     let previous = 0;
@@ -275,6 +301,9 @@ function animationProbeExpression(cssText) {
   const results = $(".results");
   const panel = $(".filter-panel");
   const inner = $(".filter-panel-inner");
+  const reflowGrid = $(".reflow-masonry");
+  const reflowFirst = $(".reflow-masonry .masonry-card:nth-child(1)");
+  const reflowThird = $(".reflow-masonry .masonry-card:nth-child(3)");
   const before = {
     reduce: matchMedia("(prefers-reduced-motion: reduce)").matches,
     mainA: durationInfo(mainA),
@@ -345,6 +374,32 @@ function animationProbeExpression(cssText) {
     innerAnimations: animationInfo(inner)
   }));
 
+  const reflowBeforeFirst = rect(reflowFirst);
+  const reflowBeforeThird = rect(reflowThird);
+  reflowGrid.insertBefore(reflowThird, reflowFirst);
+  reflowThird.classList.add("is-layout-entering");
+  reflowThird.style.setProperty("--layout-shift-x", (reflowBeforeThird.left - rect(reflowThird).left) + "px");
+  reflowThird.style.setProperty("--layout-shift-y", (reflowBeforeThird.top - rect(reflowThird).top) + "px");
+  reflowFirst.style.setProperty("--layout-shift-x", (reflowBeforeFirst.left - rect(reflowFirst).left) + "px");
+  reflowFirst.style.setProperty("--layout-shift-y", (reflowBeforeFirst.top - rect(reflowFirst).top) + "px");
+  reflowThird.classList.add("is-layout-shifting");
+  reflowFirst.classList.add("is-layout-shifting");
+  reflowThird.getBoundingClientRect();
+  await raf();
+  reflowThird.classList.remove("is-layout-shifting");
+  reflowFirst.classList.remove("is-layout-shifting");
+  reflowThird.classList.add("is-layout-animating");
+  reflowFirst.classList.add("is-layout-animating");
+  const reflow = await sampleAt([0, 150, 300, 450, 600], () => ({
+    firstTransform: getComputedStyle(reflowFirst).transform,
+    thirdTransform: getComputedStyle(reflowThird).transform,
+    firstTranslate: translationOf(reflowFirst),
+    thirdTranslate: translationOf(reflowThird),
+    thirdOpacity: Math.round(Number(getComputedStyle(reflowThird).opacity) * 1000) / 1000,
+    firstAnimations: animationInfo(reflowFirst),
+    thirdAnimations: animationInfo(reflowThird)
+  }));
+
   workspace.classList.add("is-filter-open");
   await sleep(250);
   const quickReverseStart = {
@@ -370,6 +425,7 @@ function animationProbeExpression(cssText) {
     masonryReverse,
     drawerForward,
     drawerReverse,
+    reflow,
     quickReverseStart,
     quickReverse,
     frames: {
@@ -384,7 +440,9 @@ function animationProbeExpression(cssText) {
       masonryNeighbor: masonryNeighbor === $(".masonry-card:nth-child(3)"),
       drawerPanel: panel === $(".filter-panel"),
       drawerInner: inner === $(".filter-panel-inner"),
-      results: results === $(".results")
+      results: results === $(".results"),
+      reflowFirst: reflowFirst === $(".reflow-masonry .masonry-card:nth-child(2)"),
+      reflowThird: reflowThird === $(".reflow-masonry .masonry-card:nth-child(1)")
     }
   };
 })()
@@ -478,6 +536,23 @@ test("Side Panel animations expose real intermediate frames in isolated local Ch
     );
     assert.ok(noPreference.quickReverse[1].panelWidth < noPreference.quickReverse[0].panelWidth);
     assert.ok(noPreference.quickReverse[1].panelAnimations.some((animation) => animation.property === "width" && animation.playState === "running"));
+  });
+
+  await t.test("gallery reflow uses FLIP transform classes instead of jumping to the final layout", () => {
+    assert.equal(noPreference.nodeStable.reflowFirst, true);
+    assert.equal(noPreference.nodeStable.reflowThird, true);
+    assert.ok(noPreference.reflow[0].firstAnimations.some((animation) => animation.property === "transform" && animation.duration >= 600));
+    assert.ok(noPreference.reflow[0].thirdAnimations.some((animation) => animation.property === "transform" && animation.duration >= 600));
+    assert.match(noPreference.reflow[0].firstTransform, /^matrix\(/);
+    assert.match(noPreference.reflow[0].thirdTransform, /^matrix\(/);
+    assert.notEqual(noPreference.reflow[0].firstTransform, noPreference.reflow.at(-1).firstTransform);
+    assert.notEqual(noPreference.reflow[0].thirdTransform, noPreference.reflow.at(-1).thirdTransform);
+    assert.ok(distance(noPreference.reflow[0].firstTranslate) > distance(noPreference.reflow.at(-1).firstTranslate));
+    assert.ok(distance(noPreference.reflow[0].thirdTranslate) > distance(noPreference.reflow.at(-1).thirdTranslate));
+    assert.ok(distance(noPreference.reflow.at(-1).firstTranslate) <= 1);
+    assert.ok(distance(noPreference.reflow.at(-1).thirdTranslate) <= 1);
+    assert.ok(noPreference.reflow[0].thirdOpacity < 1);
+    assert.ok(noPreference.reflow.at(-1).thirdOpacity >= 0.99);
   });
 
   await t.test("animation frame cadence has no long-task evidence in the isolated page", () => {
