@@ -2,7 +2,7 @@
 type: project-brain-report
 project: "012"
 milestone: "M3-B.2D"
-status: "implemented-automated-pass-real-taobao-not-run"
+status: "implemented-automated-pass-real-taobao-manual-pass-ui-reload-not-run"
 date: "2026-08-07"
 ---
 
@@ -45,6 +45,32 @@ date: "2026-08-07"
 - `host_permissions`：无。
 - `optional_host_permissions`：无。
 
+## 收尾：无文字开关处理（2026-08-08）
+
+- 真实用途：Side Panel 普通模式中的 `ui.showSuspicious` 低质量候选显示开关，文案为“包含低质量图片”；它通过 `change` 事件切换 `state.showSuspicious`，用于把默认隐藏的低质量/疑似候选重新纳入普通结果视图。
+- 事件链：`input[type=checkbox]` -> `ui.showSuspicious.addEventListener("change", ...)` -> `state.showSuspicious = ui.showSuspicious.checked` -> `render()` -> `getVisibleCandidates(state)`。
+- 与标注模式关系：它不是“全部候选 / 标注模式”入口，也不是“导出标注报告”入口；标注模式入口仍是顶部 `ui.annotationToggle`，导出入口仍是顶部 `ui.exportAnnotations`。删除该开关会破坏普通模式找回低质量候选的能力。
+- 根因：该控件功能仍有效，但在窄 Side Panel 中 checkbox 与文字排列不够稳健，容易呈现为右侧残留的无文字开关。
+- 最终处理：保留功能，改为左侧可见中文标签、右侧 checkbox 的全宽控件，并为 checkbox 增加 `aria-label="包含低质量图片"`；未修改分类、发现、去重、排序、下载或 Manifest。
+- 新增自动化覆盖：验证该控件有可见标签和可访问名称，切换后只恢复普通模式低质量候选显示，且标注模式仍通过独立按钮显示全部候选。
+
+## 真实淘宝人工复验（2026-08-08）
+
+- 用户已重新加载插件并复验此前两个淘宝 `DETAIL` 失败商品。
+- 用户反馈：两个商品目前均能正常取得详情图，原先 `DETAIL` 全部落入 `OTHER` 的问题未再出现，当前未发现新的图片分类问题。
+- 记录状态：`M3-B.2D真实淘宝复验：MANUAL PASS`。
+- 适用边界：此前两个 `DETAIL` 失败商品的修复回归通过；不声明淘宝全站永久通用，不声明所有淘宝 DOM 结构均已覆盖，不声明所有 `OTHER` 候选都已经逐张人工确认。
+- 用户未重新逐张核对原标注报告中的 `14 DETAIL / 33 NOISE / 3 UNKNOWN` 全部边界；本报告不把这些数量写成已再次逐项验收。
+
+## 收尾自动化验证（2026-08-08）
+
+- 收尾修改前全量测试：`84/84 PASS`。
+- 本轮新增测试数量：1。
+- 收尾后最终全量测试：`node --test tests\*.js` -> `85/85 PASS`。
+- Manifest 权限仍为：`activeTab`、`scripting`、`downloads`、`sidePanel`。
+- `host_permissions`：无。
+- `optional_host_permissions`：无。
+
 ## 安全边界
 
 - 本轮未访问真实淘宝、天猫或其他网站。
@@ -55,7 +81,6 @@ date: "2026-08-07"
 
 ## NOT_RUN / UNKNOWN
 
-- 真实淘宝复验：`NOT_RUN`。
-- 淘宝跨商品通用性：`NOT_VERIFIED / FAILED SAMPLES REQUIRE REVERIFICATION`。
-- 当前只能记录：淘宝跨商品验证发现 2 个 `DETAIL` 失败样本；其中 1 个样本取得标注报告并完成自动化校准，另 1 个失败样本尚无 DOM 标注证据。
-- 不得记录淘宝跨商品通用性 `PASS`、两个失败商品均已修复、真实页面复验 `PASS` 或淘宝全站通用性 `PASS`。
+- 修复后的 Side Panel 无文字开关真实界面重新加载确认：`NOT_RUN`。
+- 淘宝全站永久通用性：`NOT CLAIMED`。
+- 不得记录淘宝全站通用性 `PASS`、所有淘宝 DOM 结构均已覆盖、所有 `OTHER` 候选均已逐项确认，或修复后的无文字开关真实界面已人工通过。

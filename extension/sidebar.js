@@ -596,7 +596,10 @@
       .filter-panel h3 { margin-bottom: 14px; }
       .filter-field { display: grid; gap: 5px; margin-bottom: 12px; color: #9CA3AD; font-size: 11px; font-weight: 700; }
       .filter-field input[type=number], .filter-field select { width: 100%; min-height: 32px; padding: 0 8px; border: 1px solid #30363D; border-radius: 8px; color: #F1F3F5; background: #191D22; }
-      .check-field { display: flex; align-items: center; gap: 7px; margin: 14px 0; color: #9CA3AD; font-size: 11px; }
+      .check-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin: 14px 0; padding: 9px 10px; border: 1px solid #30363D; border-radius: 10px; color: #9CA3AD; background: #191D22; font-size: 11px; font-weight: 700; cursor: pointer; }
+      .check-field:hover, .check-field:focus-within { border-color: #D7DBE0; color: #F1F3F5; }
+      .check-field span { min-width: 0; flex: 1; overflow: visible; white-space: normal; }
+      .check-field input[type=checkbox] { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; accent-color: #35D07F; cursor: pointer; }
       .warning { margin: 0 0 12px; color: #f2a65a; font-size: 11px; }
       .notice { position: absolute; z-index: 3; top: 14px; left: 50%; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 28px); padding: 9px 12px; border: 1px solid #30363D; border-radius: 999px; color: #F1F3F5; background: rgba(25, 29, 34, .97); box-shadow: 0 10px 30px rgba(0, 0, 0, .52); transform: translateX(-50%); pointer-events: auto; animation: notice-in 180ms ease-out; }
       .notice.success { border-color: #35D07F; color: #b9f3d3; background: rgba(19, 61, 40, .97); }
@@ -768,7 +771,8 @@
     ui.showSuspicious = documentRef.createElement("input");
     ui.showSuspicious.type = "checkbox";
     ui.showSuspicious.checked = false;
-    lowQualityLabel.append(ui.showSuspicious, element("span", "包含低质量图片"));
+    ui.showSuspicious.setAttribute("aria-label", "包含低质量图片");
+    lowQualityLabel.append(element("span", "包含低质量图片"), ui.showSuspicious);
     ui.reset = element("button", "重置筛选");
     filters.append(lowQualityLabel, ui.reset);
     workspace.append(results, filters);

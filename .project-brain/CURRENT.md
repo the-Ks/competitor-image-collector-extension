@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m3-b-2d-taobao-rich-detail-implemented-automated-pass-manual-not-run"
+status: "m3-b-2d-taobao-rich-detail-manual-pass-unlabeled-control-implemented"
 ---
 
 # 当前事实
@@ -16,12 +16,15 @@ status: "m3-b-2d-taobao-rich-detail-implemented-automated-pass-manual-not-run"
 - 已新增/调整匿名化结构测试，覆盖富文本详情、动态 `hlg_list_*`、孤立 `richImg`、推荐模块误判保护、淘宝旧主图/详情规则、天猫封板主图/详情/推荐回归和 Manifest 权限边界。
 - 自动化验证结果为 `84/84 PASS`；修改前测试数量为 `82`，本轮新增测试数量为 `2`。Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无 `host_permissions` 或 `optional_host_permissions`。
 - 本轮未访问真实淘宝/天猫页面、未控制 Chrome、未执行真实下载、未读取 Cookie/Token/LocalStorage/SessionStorage/浏览器 Profile。
+- 用户已重新加载插件并复验此前两个淘宝 `DETAIL` 失败商品；两个商品目前均能正常取得详情图，原先 `DETAIL` 全部落入 `OTHER` 的问题未再出现，当前未发现新的图片分类问题。M3-B.2D 真实淘宝复验记录为 `MANUAL PASS`，适用边界仅为此前两个 `DETAIL` 失败商品的修复回归通过。
+- 本次收尾已定位并处理 Side Panel 中的无文字开关：该控件实际用途为普通模式下“包含低质量图片”，通过 `ui.showSuspicious` 的 `change` 事件切换 `state.showSuspicious`，不是标注模式或报告导出的入口。根因是窄 Side Panel 下 checkbox 与文字的排列不够稳健，容易只剩右侧开关可见；最终处理为保留功能，恢复稳定可见中文标签和 `aria-label`，并新增自动化覆盖其可见标签、可访问名称、普通模式低质量显示和标注模式独立入口。
+- 本轮未修改淘宝/天猫分类生产规则、图片发现、去重、排序、下载协议或 Manifest 权限。
 
 ## UNKNOWN / NOT_RUN：M3-B.2D
 
-- 真实淘宝页面复验：`NOT_RUN`。自动化通过不等于真实页面人工验收通过。
-- 淘宝跨商品通用性：`NOT_VERIFIED / FAILED SAMPLES REQUIRE REVERIFICATION`。
-- 当前只能记录：淘宝跨商品验证发现 2 个 `DETAIL` 失败样本，其中 1 个样本取得标注报告并完成本轮自动化校准；另 1 个失败样本尚无 DOM 标注证据，不得声称已修复。
+- Side Panel 无文字开关修复后的真实界面重新加载确认：`NOT_RUN`。自动化可证明 DOM、事件链和可访问名称，不能替代用户在真实 Chrome 中确认视觉显示。
+- 淘宝全站永久通用性：`NOT CLAIMED`。当前 `MANUAL PASS` 不代表所有淘宝店铺、版本、DOM 结构或全部 `OTHER` 候选均已逐张确认。
+- 用户未重新逐张确认 M3-B.2D 标注报告中的 `14 DETAIL / 33 NOISE / 3 UNKNOWN` 全部边界；文档只能记录两个原失败商品均已恢复详情图识别，用户当前未发现误分类。
 
 ## KNOWN：M3-B.2C 天猫分类真实人工验收封板（2026-08-07）
 - 代码实施提交 `8a492efdc4d89a0c62e1a8fb760b9cfa196b0ccf` 已完成：`TMALL_IMAGE_ADAPTER` 保持独立 `TMALL` 身份并复用淘宝系同构结构分类器；本地自动化为 `82/82 PASS`，Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无 `host_permissions` 或 `optional_host_permissions`。

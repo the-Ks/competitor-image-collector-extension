@@ -555,6 +555,38 @@ test("标注模式展示全部唯一候选并忽略普通筛选", () => {
   if (previousLocation === undefined) delete global.location; else global.location = previousLocation;
 });
 
+test("低质量图片开关保留可见标签和可访问名称，且不替代标注模式入口", () => {
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {});
+  const shadowRoot = new UiElement("shadow-root", documentRef);
+  instance.mount(shadowRoot);
+  instance.state.candidates = [
+    candidate({ absoluteUrl: "https://img.example.test/normal.webp", category: "OTHER" }),
+    candidate({ absoluteUrl: "https://img.example.test/noise.webp", category: "OTHER", suspicious: true })
+  ];
+  instance.render();
+
+  const lowQualityControl = findByClass(shadowRoot, "check-field");
+  assert.ok(lowQualityControl, "普通模式必须保留低质量候选显示入口");
+  const labelText = lowQualityControl.children.find((child) => child.tagName === "SPAN");
+  const checkbox = lowQualityControl.children.find((child) => child.tagName === "INPUT");
+  assert.equal(labelText?.textContent, "包含低质量图片");
+  assert.equal(checkbox?.getAttribute("aria-label"), "包含低质量图片");
+  assert.equal(lowQualityControl.children.indexOf(labelText) < lowQualityControl.children.indexOf(checkbox), true);
+  assert.equal(findByClass(shadowRoot, "annotation-toggle").textContent, "全部候选 / 标注模式");
+  assert.equal(findAllByClass(shadowRoot, "card").length, 1, "默认普通模式隐藏低质量候选");
+
+  checkbox.checked = true;
+  checkbox.dispatch("change");
+  assert.equal(instance.state.showSuspicious, true);
+  assert.equal(instance.state.annotationMode, false);
+  assert.equal(findAllByClass(shadowRoot, "card").length, 2, "低质量开关只恢复普通模式候选显示");
+
+  findByClass(shadowRoot, "annotation-toggle").dispatch("click");
+  assert.equal(instance.state.annotationMode, true);
+  assert.equal(findAllByClass(shadowRoot, "annotation-card").length, 2, "标注模式仍通过独立入口显示全部候选");
+});
+
 test("人工标注四选一互斥且不改变下载选择状态", () => {
   const previousLocation = global.location;
   global.location = { href: "https://item.taobao.com/item.htm?id=1" };
