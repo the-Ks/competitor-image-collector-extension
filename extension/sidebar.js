@@ -55,6 +55,18 @@
   const WORKBENCH_DEFAULT_RATIO = 0.48;
   const DRAG_MOVE_THRESHOLD = 6;
   const GALLERY_MAX_ITEMS_PER_ROW = 7;
+  const SIDEBAR_CUSTOM_PROPERTIES = [
+    "--motion-fast: 160ms",
+    "--motion-base: 220ms",
+    "--motion-drawer: 1000ms",
+    "--motion-gallery: 900ms",
+    "--motion-zoom: 820ms",
+    "--motion-layout: 900ms",
+    "--motion-group: 520ms",
+    "--motion-ease: cubic-bezier(0.25, 0.1, 0.25, 1)",
+    "--motion-pop: cubic-bezier(.18, 1.35, .32, 1)",
+    "--drawer-width: 280px"
+  ].join("; ") + ";";
 
   function clampWorkbenchWidth(value, viewportWidth = 1280) {
     const numeric = Number(value);
@@ -553,7 +565,8 @@
 
     const style = documentRef.createElement("style");
     style.textContent = `
-      :host { all: initial; color-scheme: dark; --motion-fast: 160ms; --motion-base: 220ms; --motion-drawer: 1000ms; --motion-gallery: 900ms; --motion-zoom: 820ms; --motion-layout: 900ms; --motion-group: 520ms; --motion-ease: cubic-bezier(0.25, 0.1, 0.25, 1); --motion-pop: cubic-bezier(.18, 1.35, .32, 1); --drawer-width: 280px; }
+      :root { ${SIDEBAR_CUSTOM_PROPERTIES} }
+      :host { all: initial; color-scheme: dark; ${SIDEBAR_CUSTOM_PROPERTIES} }
       * { box-sizing: border-box; }
       .shell { position: fixed; top: 0; right: 0; display: flex; width: clamp(320px, 48vw, 900px); max-width: 100vw; height: 100vh; min-height: 320px; color: #F1F3F5; font: 13px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; pointer-events: none; }
       .shell.native-side-panel { position: static; width: 100% !important; max-width: none; height: 100%; min-height: 100%; pointer-events: auto; }

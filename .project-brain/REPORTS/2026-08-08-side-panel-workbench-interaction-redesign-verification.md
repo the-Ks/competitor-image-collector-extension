@@ -2,7 +2,7 @@
 type: project-brain-report
 project: "012"
 milestone: "M3-B Side Panel workbench visible motion interpolation"
-status: "user-motion-preserved-automated-pass-real-chrome-not-run"
+status: "motion-token-scope-automated-pass-real-chrome-not-run"
 date: "2026-08-08"
 ---
 
@@ -29,6 +29,21 @@ date: "2026-08-08"
 - 共同根因不是“没有 transition”或 reduced-motion 误触发，而是公共缓动 `cubic-bezier(0.22, 1, 0.36, 1)` 过度前冲，加上 `DETAIL`/`OTHER` transform 仅 `380ms`，导致有效视觉变化集中在动画早段，肉眼接近“瞬间跳到终点”。本轮同时移除 Chrome-only Side Panel 中 `pointerenter/pointerleave` 与 `mouseenter/mouseleave` 的重复 hover 监听，避免同一交互二次启动状态切换。
 - 修改前本地采样示例：`MAIN` 在约 25% 时间点已从 `431.5px` 缩到 `188.5px`、新卡从 `134.8px` 增到 `377.8px`；`DETAIL`/`OTHER` 在 `95ms` 已到 `scale(1.234)`，目标为 `1.32`；抽屉在 `187ms` 已从 `1px` 到约 `196.5px`，目标约 `260px`。
 
+## KNOWN：动画 CSS 自定义变量作用域修复（2026-08-08）
+
+- 用户在真实 Chrome Side Panel DevTools 中确认调试对象为 `chrome-extension://.../side-panel...`，不是商品网页。
+- 用户真实环境证据：`matchMedia("(prefers-reduced-motion: reduce)").matches` 为 `false`；MAIN 外层 `ARTICLE.card.gallery-card` 的 `transition-property` 为 `flex-grow, filter`，但 `transition-duration` 为 `0s`，`transition-timing-function` 回退为浏览器默认 `ease`。
+- 用户真实环境证据：`root`、`body` 和 MAIN card 上的 `--motion-fast`、`--motion-gallery`、`--motion-ease`、`--motion-drawer` 全部为空字符串。
+- 决定性根因：`extension/sidebar.js` 使用 `documentRef.createElement("style")` 向普通 Side Panel document 注入样式，但动画 token 只定义在 `:host`；当前普通 Side Panel document 没有 Shadow DOM host，`:host` 不匹配任何元素，导致 `var(--motion-*)` 无法解析，transition duration/easing 声明无效并回退为 `0s/ease`。
+- 本轮修复方式：新增单一 `SIDEBAR_CUSTOM_PROPERTIES` 常量，把同一组 token 同步注入到 `:root` 和原 `:host`；保留 `:host { all: initial; color-scheme: dark; ... }` 中的非动画声明，不把 `all: initial` 施加到普通 document 根节点。
+- `:root` 修复后的普通 document computed value：`--motion-fast: 160ms`、`--motion-base: 220ms`、`--motion-drawer: 1000ms`、`--motion-gallery: 900ms`、`--motion-zoom: 820ms`、`--motion-layout: 900ms`、`--motion-group: 520ms`、`--motion-ease: cubic-bezier(0.25, 0.1, 0.25, 1)`；`body` 和 card 均继承到 `--motion-gallery: 900ms`。
+- 修复后的普通 document computed transition：MAIN 为 `flex-grow, filter / 0.9s, 0.16s / cubic-bezier(0.25, 0.1, 0.25, 1)`；DETAIL/OTHER 为 `transform, filter / 0.82s, 0.16s / cubic-bezier(0.25, 0.1, 0.25, 1)`；筛选抽屉外壳为 `width, border-color / 1s, 1s`；抽屉内容为 `opacity, transform / 0.9s, 1s`。
+- 普通 document `getAnimations()` 取证：MAIN 捕获 `flex-grow` running transition，duration `900ms`；DETAIL/OTHER 捕获 `transform` running transition，duration `820ms`；筛选抽屉捕获 `width` running transition，duration `1000ms`；抽屉内容捕获 `opacity` `900ms` 和 `transform` `1000ms` running transition。
+- 普通 document 中间值取证：MAIN 旧卡宽度 `482.3 -> 327.3 -> 187.2 -> 120.6`，新卡宽度 `120.6 -> 275.5 -> 415.6 -> 482.3`；DETAIL/OTHER scale `1 -> 1.13 -> 1.258 -> 1.32`；抽屉宽度 `1 -> 117 -> 226.9 -> 280`，图片区宽度 `899 -> 783 -> 673.1 -> 620`，抽屉内容 `translateX 279.5 -> 163 -> 53.1 -> 0`，opacity `0.002 -> 0.478 -> 0.86 -> 1`。
+- reduced-motion 覆盖验证：当前源码没有再通过 reduced-motion 改写布局 token；reduce 模式下 `:root` token 仍真实可解析，用户触发布局动画保留完整时长，装饰性粒子/抖动/通知动画仍禁用。
+- 本轮未修改动画时长、缓动曲线、动画属性、最终布局尺寸、hover/focus/pointer 逻辑、分类、排序、去重、选择、筛选、下载、Manifest、Service Worker、scan bridge、content bridge 或平台适配器。
+- 本轮明确修正上一轮归因：隔离测试中的动画与缓动采样不能证明真实 Side Panel 取得了动画变量；真实 Side Panel computed style 证明主要根因不是缓动前冲，而是变量未生效导致 duration 回退为 `0s`。
+- 当前记录仅为 `动画CSS作用域修复：AUTOMATED PASS`、`普通document变量继承：AUTOMATED PASS`、`动画中间值：AUTOMATED PASS`；动画重点测试 `16/16 PASS`，完整回归 `108/108 PASS`；用户真实 Chrome Side Panel 再次视觉复验仍为 `NOT_RUN`。
 ## KNOWN：最终展示机制
 
 - `MAIN`：无框手风琴画廊。

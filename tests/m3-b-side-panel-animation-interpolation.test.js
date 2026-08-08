@@ -9,6 +9,15 @@ const test = require("node:test");
 
 const ROOT = path.join(__dirname, "..");
 const SIDEBAR_SOURCE = path.join(ROOT, "extension", "sidebar.js");
+const EXTENSION_SCRIPT_FILES = [
+  "core.js",
+  "platform.js",
+  "structured-adapter.js",
+  "adapters.js",
+  "taobao-adapter.js",
+  "tmall-adapter.js",
+  "sidebar.js"
+];
 
 function findChromeExecutable() {
   const candidates = [
@@ -22,9 +31,16 @@ function findChromeExecutable() {
 
 function extractSidebarCss() {
   const source = fs.readFileSync(SIDEBAR_SOURCE, "utf8");
+  const customPropertiesMatch = source.match(/const SIDEBAR_CUSTOM_PROPERTIES = \[([\s\S]*?)\]\.join\("; "\) \+ ";";/);
+  assert.ok(customPropertiesMatch, "sidebar custom properties should be extractable from the production source");
+  const customProperties = Array.from(customPropertiesMatch[1].matchAll(/"([^"]+)"/g), (match) => match[1]).join("; ") + ";";
   const match = source.match(/style\.textContent = `([\s\S]*?)`;\s*\n\s*const shell/);
   assert.ok(match, "sidebar style block should be extractable for browser-level animation checks");
-  return match[1];
+  return match[1].replaceAll("${SIDEBAR_CUSTOM_PROPERTIES}", customProperties);
+}
+
+function readExtensionScripts() {
+  return EXTENSION_SCRIPT_FILES.map((file) => fs.readFileSync(path.join(ROOT, "extension", file), "utf8"));
 }
 
 function parseDurationsMs(value) {
@@ -449,12 +465,208 @@ function animationProbeExpression(cssText) {
 `;
 }
 
+function documentScopeProbeExpression(scripts) {
+  return `
+(async () => {
+  const sources = ${JSON.stringify(scripts)};
+  for (const source of sources) {
+    (0, eval)(source);
+  }
+  document.body.innerHTML = "<div id='sidePanelRoot'></div>";
+  document.body.style.margin = "0";
+  document.body.style.background = "#090A0C";
+  const rootElement = document.getElementById("sidePanelRoot");
+  const sidebar = globalThis.Project012Sidebar.createSidebar(document, {
+    runtime: { sendMessage: () => {} }
+  }, {
+    nativeSidePanel: true,
+    scanProvider: async () => ({ mode: "GENERIC_FALLBACK", candidates: [], warnings: [] })
+  });
+  sidebar.mount(rootElement);
+  const groups = document.querySelector(".workbench-groups");
+  const imageUrl = "data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='180' height='240'><rect width='180' height='240' fill='#5f6f89'/><circle cx='90' cy='80' r='42' fill='#cfe2ff'/><rect x='32' y='150' width='116' height='56' fill='#263957'/></svg>");
+  const card = (className, label) => "<article class='card " + className + "'><div class='thumb'><img alt='" + label + "' src='" + imageUrl + "'></div></article>";
+  groups.innerHTML =
+    "<section class='horizontal-gallery main-accordion is-many'><div class='gallery-row'>" +
+      card("gallery-card is-gallery-default is-gallery-active", "main-a") +
+      card("gallery-card", "main-b") +
+      card("gallery-card", "main-c") +
+      card("gallery-card", "main-d") +
+    "</div></section>" +
+    "<section class='masonry-grid detail-masonry' style='margin-top:20px; width: 520px;'>" +
+      card("masonry-card is-masonry-middle", "detail-a") +
+      card("masonry-card is-masonry-right", "detail-b") +
+    "</section>";
+
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const raf = () => new Promise((resolve) => requestAnimationFrame(resolve));
+  await raf();
+  await raf();
+
+  function rect(element) {
+    const value = element.getBoundingClientRect();
+    return {
+      left: Math.round(value.left * 10) / 10,
+      width: Math.round(value.width * 10) / 10
+    };
+  }
+
+  function customProperty(element, name) {
+    return getComputedStyle(element).getPropertyValue(name).trim();
+  }
+
+  function durationInfo(element) {
+    const style = getComputedStyle(element);
+    return {
+      transitionProperty: style.transitionProperty,
+      transitionDuration: style.transitionDuration,
+      transitionTimingFunction: style.transitionTimingFunction,
+      width: style.width,
+      transform: style.transform,
+      opacity: style.opacity,
+      motionGallery: style.getPropertyValue("--motion-gallery").trim(),
+      motionZoom: style.getPropertyValue("--motion-zoom").trim(),
+      motionDrawer: style.getPropertyValue("--motion-drawer").trim(),
+      motionEase: style.getPropertyValue("--motion-ease").trim()
+    };
+  }
+
+  function animationInfo(element) {
+    return element.getAnimations().map((animation) => ({
+      property: animation.transitionProperty || null,
+      playState: animation.playState,
+      currentTime: Math.round(animation.currentTime || 0),
+      duration: Math.round(animation.effect?.getTiming?.().duration || 0),
+      targetClass: animation.effect?.target?.className || ""
+    }));
+  }
+
+  function scaleOf(element) {
+    const transform = getComputedStyle(element).transform;
+    if (!transform || transform === "none") {
+      return 1;
+    }
+    const match = transform.match(/matrix\\(([^,]+)/);
+    return match ? Math.round(Number(match[1]) * 1000) / 1000 : transform;
+  }
+
+  function translateXOf(element) {
+    const transform = getComputedStyle(element).transform;
+    if (!transform || transform === "none") {
+      return 0;
+    }
+    const matrix = transform.match(/matrix\\(([^)]+)\\)/);
+    if (!matrix) {
+      return 0;
+    }
+    const values = matrix[1].split(",").map((part) => Number(part.trim()));
+    return Math.round((values[4] || 0) * 10) / 10;
+  }
+
+  async function sampleAt(times, collect) {
+    const output = [];
+    let previous = 0;
+    for (const time of times) {
+      await sleep(Math.max(0, time - previous));
+      previous = time;
+      output.push({ t: time, ...collect() });
+    }
+    return output;
+  }
+
+  const mainA = document.querySelector(".gallery-card:nth-child(1)");
+  const mainB = document.querySelector(".gallery-card:nth-child(2)");
+  const masonry = document.querySelector(".masonry-card:nth-child(1)");
+  const workspace = document.querySelector(".workspace");
+  const results = document.querySelector(".results");
+  const drawerPanel = document.querySelector(".filter-panel");
+  const drawerInner = document.querySelector(".filter-panel-inner");
+  const before = {
+    reduce: matchMedia("(prefers-reduced-motion: reduce)").matches,
+    rootTokens: {
+      fast: customProperty(document.documentElement, "--motion-fast"),
+      base: customProperty(document.documentElement, "--motion-base"),
+      drawer: customProperty(document.documentElement, "--motion-drawer"),
+      gallery: customProperty(document.documentElement, "--motion-gallery"),
+      zoom: customProperty(document.documentElement, "--motion-zoom"),
+      layout: customProperty(document.documentElement, "--motion-layout"),
+      group: customProperty(document.documentElement, "--motion-group"),
+      ease: customProperty(document.documentElement, "--motion-ease")
+    },
+    bodyGallery: customProperty(document.body, "--motion-gallery"),
+    cardGallery: customProperty(mainA, "--motion-gallery"),
+    mainA: durationInfo(mainA),
+    masonry: durationInfo(masonry),
+    drawerPanel: durationInfo(drawerPanel),
+    drawerInner: durationInfo(drawerInner),
+    resultsRect: rect(results)
+  };
+
+  mainA.classList.remove("is-gallery-active");
+  mainB.classList.add("is-gallery-active");
+  const main = await sampleAt([0, 225, 450, 675, 980], () => ({
+    aWidth: rect(mainA).width,
+    bWidth: rect(mainB).width,
+    animationsA: animationInfo(mainA),
+    animationsB: animationInfo(mainB)
+  }));
+
+  masonry.classList.add("is-masonry-hover");
+  const masonryForward = await sampleAt([0, 205, 410, 615, 900], () => ({
+    scale: scaleOf(masonry),
+    animations: animationInfo(masonry)
+  }));
+
+  workspace.classList.add("is-filter-open");
+  const drawerForward = await sampleAt([0, 250, 500, 750, 1080], () => ({
+    panelWidth: rect(drawerPanel).width,
+    resultsWidth: rect(results).width,
+    innerTranslateX: translateXOf(drawerInner),
+    innerOpacity: Math.round(Number(getComputedStyle(drawerInner).opacity) * 1000) / 1000,
+    panelAnimations: animationInfo(drawerPanel),
+    innerAnimations: animationInfo(drawerInner)
+  }));
+
+  const mainNodeAfter = document.querySelector(".gallery-card:nth-child(1)");
+  const masonryNodeAfter = document.querySelector(".masonry-card:nth-child(1)");
+  const drawerPanelAfter = document.querySelector(".filter-panel");
+  const drawerInnerAfter = document.querySelector(".filter-panel-inner");
+
+  return {
+    before,
+    main,
+    masonryForward,
+    drawerForward,
+    nodeStable: {
+      main: mainA === mainNodeAfter,
+      masonry: masonry === masonryNodeAfter,
+      drawerPanel: drawerPanel === drawerPanelAfter,
+      drawerInner: drawerInner === drawerInnerAfter
+    }
+  };
+})()
+`;
+}
+
 async function runAnimationProbe(cdp, motionPreference) {
   await cdp.send("Emulation.setEmulatedMedia", {
     features: [{ name: "prefers-reduced-motion", value: motionPreference }]
   });
   const result = await cdp.send("Runtime.evaluate", {
     expression: animationProbeExpression(extractSidebarCss()),
+    awaitPromise: true,
+    returnByValue: true
+  });
+  assert.ifError(result.exceptionDetails);
+  return result.result.value;
+}
+
+async function runDocumentScopeProbe(cdp, motionPreference) {
+  await cdp.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: motionPreference }]
+  });
+  const result = await cdp.send("Runtime.evaluate", {
+    expression: documentScopeProbeExpression(readExtensionScripts()),
     awaitPromise: true,
     returnByValue: true
   });
@@ -574,6 +786,95 @@ test("Side Panel animations expose real intermediate frames in isolated local Ch
     assert.ok(reduced.drawerForward[1].panelWidth > reduced.drawerForward[0].panelWidth && reduced.drawerForward[1].panelWidth < reduced.drawerForward.at(-1).panelWidth);
     assert.ok(reduced.masonryForward[1].scale > 1 && reduced.masonryForward[1].scale < 1.32);
     assert.ok(reduced.drawerForward.at(-1).panelWidth > reduced.before.drawerPanelRect.width);
+  });
+});
+
+test("Side Panel document scope exposes motion tokens to real computed styles", { timeout: 30000 }, async (t) => {
+  const run = await withChrome(async (cdp) => ({
+    noPreference: await runDocumentScopeProbe(cdp, "no-preference"),
+    reduced: await runDocumentScopeProbe(cdp, "reduce")
+  }));
+  if (run.skipped) {
+    t.skip(run.reason);
+    return;
+  }
+
+  const { noPreference, reduced } = run.value;
+
+  await t.test("ordinary document root, body, and card inherit production motion tokens", () => {
+    assert.equal(noPreference.before.reduce, false);
+    assert.deepEqual(noPreference.before.rootTokens, {
+      fast: "160ms",
+      base: "220ms",
+      drawer: "1000ms",
+      gallery: "900ms",
+      zoom: "820ms",
+      layout: "900ms",
+      group: "520ms",
+      ease: "cubic-bezier(0.25, 0.1, 0.25, 1)"
+    });
+    assert.equal(noPreference.before.bodyGallery, "900ms");
+    assert.equal(noPreference.before.cardGallery, "900ms");
+    assert.deepEqual(parseDurationsMs(noPreference.before.mainA.transitionDuration), [900, 160]);
+    assert.deepEqual(parseDurationsMs(noPreference.before.masonry.transitionDuration), [820, 160]);
+    assert.deepEqual(parseDurationsMs(noPreference.before.drawerPanel.transitionDuration), [1000, 1000]);
+    assert.deepEqual(parseDurationsMs(noPreference.before.drawerInner.transitionDuration), [900, 1000]);
+    assert.match(noPreference.before.mainA.transitionTimingFunction, /cubic-bezier\(0\.25, 0\.1, 0\.25, 1\)/);
+    assert.match(noPreference.before.masonry.transitionTimingFunction, /cubic-bezier\(0\.25, 0\.1, 0\.25, 1\)/);
+    assert.match(noPreference.before.drawerPanel.transitionTimingFunction, /cubic-bezier\(0\.25, 0\.1, 0\.25, 1\)/);
+  });
+
+  await t.test("ordinary document MAIN, masonry, and drawer transitions create running animations", () => {
+    assert.ok(noPreference.main[0].animationsA.some((animation) => animation.property === "flex-grow" && animation.duration === 900));
+    assert.ok(noPreference.main[1].animationsB.some((animation) => animation.property === "flex-grow" && animation.playState === "running"));
+    assert.ok(noPreference.masonryForward[0].animations.some((animation) => animation.property === "transform" && animation.duration === 820));
+    assert.ok(noPreference.drawerForward[0].panelAnimations.some((animation) => animation.property === "width" && animation.duration === 1000));
+    assert.ok(noPreference.drawerForward[0].innerAnimations.some((animation) => animation.property === "transform" && animation.duration === 1000));
+    assert.ok(noPreference.drawerForward[0].innerAnimations.some((animation) => animation.property === "opacity" && animation.duration === 900));
+  });
+
+  await t.test("ordinary document animations expose non-endpoint intermediate values", () => {
+    assertNonIncreasing(noPreference.main.map((sample) => sample.aWidth), "ordinary document old MAIN width");
+    assertNonDecreasing(noPreference.main.map((sample) => sample.bWidth), "ordinary document new MAIN width");
+    assert.ok(noPreference.main[1].aWidth < noPreference.main[0].aWidth && noPreference.main[1].aWidth > noPreference.main.at(-1).aWidth);
+    assert.ok(noPreference.main[2].bWidth > noPreference.main[0].bWidth && noPreference.main[2].bWidth < noPreference.main.at(-1).bWidth);
+    assertNonDecreasing(noPreference.masonryForward.map((sample) => sample.scale), "ordinary document masonry scale");
+    assert.ok(noPreference.masonryForward[1].scale > 1 && noPreference.masonryForward[1].scale < 1.32);
+    assertNonDecreasing(noPreference.drawerForward.map((sample) => sample.panelWidth), "ordinary document drawer width");
+    assertNonIncreasing(noPreference.drawerForward.map((sample) => sample.resultsWidth), "ordinary document results width");
+    assertNonIncreasing(noPreference.drawerForward.map((sample) => sample.innerTranslateX), "ordinary document drawer translateX");
+    assertNonDecreasing(noPreference.drawerForward.map((sample) => sample.innerOpacity), "ordinary document drawer opacity");
+    assert.ok(noPreference.drawerForward[1].panelWidth > noPreference.drawerForward[0].panelWidth && noPreference.drawerForward[1].panelWidth < noPreference.drawerForward.at(-1).panelWidth);
+    assert.ok(noPreference.drawerForward[2].resultsWidth < noPreference.drawerForward[0].resultsWidth && noPreference.drawerForward[2].resultsWidth > noPreference.drawerForward.at(-1).resultsWidth);
+  });
+
+  await t.test("ordinary document reduced-motion still resolves tokens and reaches correct endpoints", () => {
+    assert.equal(reduced.before.reduce, true);
+    assert.equal(reduced.before.rootTokens.gallery, "900ms");
+    assert.equal(reduced.before.rootTokens.zoom, "820ms");
+    assert.equal(reduced.before.rootTokens.drawer, "1000ms");
+    assert.deepEqual(parseDurationsMs(reduced.before.mainA.transitionDuration), [900, 160]);
+    assert.deepEqual(parseDurationsMs(reduced.before.masonry.transitionDuration), [820, 160]);
+    assert.deepEqual(parseDurationsMs(reduced.before.drawerPanel.transitionDuration), [1000, 1000]);
+    assert.ok(reduced.main[0].animationsA.some((animation) => animation.property === "flex-grow" && animation.duration === 900));
+    assert.ok(reduced.masonryForward[1].scale > 1 && reduced.masonryForward[1].scale < 1.32);
+    assert.ok(reduced.drawerForward.at(-1).panelWidth > reduced.drawerForward[0].panelWidth);
+    assert.ok(reduced.drawerForward.at(-1).innerOpacity >= 0.99);
+  });
+
+  await t.test("ordinary document animation nodes stay stable", () => {
+    assert.deepEqual(noPreference.nodeStable, {
+      main: true,
+      masonry: true,
+      drawerPanel: true,
+      drawerInner: true
+    });
+    assert.deepEqual(reduced.nodeStable, {
+      main: true,
+      masonry: true,
+      drawerPanel: true,
+      drawerInner: true
+    });
   });
 });
 

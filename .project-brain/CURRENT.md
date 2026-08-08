@@ -1,10 +1,20 @@
 ---
 type: project-brain-current
 project: "012"
-status: "side-panel-user-motion-preserved-automated-pass-manual-not-run"
+status: "side-panel-motion-token-scope-automated-pass-manual-not-run"
 ---
 
 # 当前事实
+
+## KNOWN：Side Panel 动画 CSS 自定义变量作用域修复（2026-08-08）
+- 用户已在真实 Chrome Side Panel DevTools 中确认调试对象为 `chrome-extension://.../side-panel...`；`matchMedia("(prefers-reduced-motion: reduce)").matches` 为 `false`，因此本轮不再把瞬时跳变归因于 reduced-motion。
+- 用户真实 DevTools 证据：`ARTICLE.card.gallery-card` 的 `transition-property` 为 `flex-grow, filter`，但 `transition-duration` 为 `0s`、`transition-timing-function` 回退为浏览器默认 `ease`；`root`、`body` 和 card 上的 `--motion-fast`、`--motion-gallery`、`--motion-ease`、`--motion-drawer` 均为空字符串。
+- 共同根因已更新为：`extension/sidebar.js` 通过 `documentRef.createElement("style")` 向普通 Side Panel document 注入样式，但动画 token 只定义在 `:host`；普通 document 没有 Shadow DOM host，`:host` 不匹配任何元素，导致 `var(--motion-*)` 无法解析，相关 transition duration/easing 声明无效并回退到 `0s/ease`。
+- 本轮最小修复：将同一组自定义属性抽为单一 `SIDEBAR_CUSTOM_PROPERTIES`，同时提供给 `:root` 与原 `:host`；保留 `:host { all: initial; color-scheme: dark; ... }` 中的非动画声明，不把 `all: initial` 施加到普通 document 根节点。
+- 本轮没有调整动画时长、缓动曲线、动画属性、最终布局尺寸、hover/focus/pointer 逻辑、分类/排序/去重/选择/筛选/下载逻辑、Manifest、Service Worker 或平台适配器。
+- 自动化验证新增普通 document 真实 `createSidebar().mount()` 样式注入路径；隔离 Chromium computed style 证明 `documentElement`、`body` 和 card 均可取得 `--motion-*`，MAIN、DETAIL/OTHER 和筛选抽屉均产生 running transition 与非端点中间值；动画重点测试 `16/16 PASS`，完整回归 `node --test tests\*.js` -> `108/108 PASS`。
+- 需要修正上一轮归因：隔离测试中的动画与缓动采样不能证明真实 Side Panel 取得了动画变量；真实 Side Panel computed style 证明主要根因不是缓动前冲，而是变量未生效导致 duration 回退为 `0s`。
+- 用户真实 Chrome 重新加载后的视觉复验仍为 `NOT_RUN`；不得将本轮自动化结果写成 `MANUAL PASS`。
 
 ## KNOWN：Side Panel 用户触发布局动效保留（2026-08-08）
 - 用户提供真实 Side Panel 录屏 `20260808-0728-08.5483223.mp4`；本轮仅只读分析录屏，没有访问真实电商页面、没有控制用户浏览器、没有读取 Cookie/Token/浏览器 Profile。

@@ -6,10 +6,10 @@ status: "side-panel-user-motion-preserved-awaiting-real-ui-check"
 
 # 下一步
 
-## Side Panel 用户触发布局动效保留：自动化通过，等待真实界面确认（2026-08-08）
-- 本轮根据真实录屏确认：动画中间帧存在，但视觉变化仍偏弱；最终策略是不再在 reduced-motion 下压缩用户主动触发的布局动画，仅停用粒子、抖动和通知入场等装饰动画。
-- 用户下一步最短检查：重新加载扩展后重复上一轮动作，优先观察筛选抽屉、分类切换后的图片重排、MAIN 切换和 DETAIL/OTHER hover 是否不再一帧秒变。
-- 若仍然秒变，下一轮应优先在真实 Side Panel 内取证 computed transition-duration、`getAnimations()` 状态和录屏关键帧，而不是继续单纯延长时长。
+## Side Panel 动画 CSS token 作用域修复：自动化通过，等待真实界面确认（2026-08-08）
+- 用户真实 Side Panel DevTools 已确认：`prefers-reduced-motion` 未命中，MAIN `transition-property` 存在但 `transition-duration` 为 `0s`，`root/body/card` 上 `--motion-*` 全为空；共同根因为动画变量定义在普通 document 不命中的 `:host`。
+- 本轮已把同一组动画 token 同步提供给普通 document 可命中的 `:root` 和原 `:host`，未调整时长、缓动、动画属性或最终布局；隔离 Chromium 普通 document computed style 和中间值验证已通过。
+- 用户下一步最短检查：重新加载扩展后在真实 Side Panel DevTools 运行本轮提供的 Console 检查命令，确认 `--motion-*` 非空、MAIN duration 非 `0s`，再观察 MAIN、DETAIL/OTHER 和筛选抽屉三类动画是否恢复连续过程。
 
 ## Side Panel 动画时长延长：自动化焦点验证通过，等待真实界面确认（2026-08-08）
 - 本轮按用户反馈仅延长现有动画时长：MAIN 900ms、DETAIL/OTHER 820ms、筛选抽屉 1000ms、画廊重排 FLIP 900ms、分组折叠 520ms。
@@ -63,7 +63,7 @@ M3-B.2D 已根据一份真实淘宝标注报告完成富文本详情图结构校
 - 正式项目名称。
 - 不同版本真实淘宝 DOM 与现有保守选择器的长期稳定性。
 - 淘宝 M3-B.2D 富文本详情校准在更多跨商品页面的长期准确率；当前只记录此前两个失败商品修复回归通过。
-- 可见动画插值修复后的 Side Panel 筛选抽屉连续推入、MAIN 无框手风琴、DETAIL/OTHER 无框瀑布流、分组折叠动效和顶部残留清理在真实 Chrome 重新加载后的视觉显示。
+- 动画 CSS token 作用域修复后的 Side Panel 筛选抽屉连续推入、MAIN 无框手风琴、DETAIL/OTHER 无框瀑布流、分组折叠动效和顶部残留清理在真实 Chrome 重新加载后的视觉显示。
 - 其他平台的首期接入顺序和专属分类规则。
 - 旧 Popup 资产与原生 Side Panel 的长期状态共享方式；当前 Side Panel 页面已成为工作台入口，旧 Popup 不再是工具栏默认入口。
 - 插件端 HTTP 客户端是否实现、接口契约、鉴权方式和交互方式。
