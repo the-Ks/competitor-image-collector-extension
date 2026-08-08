@@ -563,16 +563,16 @@ test("Side Panel animations expose real intermediate frames in isolated local Ch
     }
   });
 
-  await t.test("reduced-motion mode keeps visible but restrained layout transitions", () => {
+  await t.test("reduced-motion mode keeps full user-controlled layout transitions", () => {
     assert.equal(reduced.before.reduce, true);
-    assert.deepEqual(parseDurationsMs(reduced.before.mainA.transitionDuration), [420, 80]);
-    assert.deepEqual(parseDurationsMs(reduced.before.masonry.transitionDuration), [260, 80]);
-    assert.deepEqual(parseDurationsMs(reduced.before.drawerPanel.transitionDuration), [420, 420]);
-    assert.deepEqual(parseDurationsMs(reduced.before.drawerInner.transitionDuration), [360, 420]);
-    assert.ok(reduced.main[0].animationsA.some((animation) => animation.property === "flex-grow" && animation.duration === 420));
-    assert.ok(reduced.drawerForward[0].panelAnimations.some((animation) => animation.property === "width" && animation.duration === 420));
+    assert.deepEqual(parseDurationsMs(reduced.before.mainA.transitionDuration), [900, 160]);
+    assert.deepEqual(parseDurationsMs(reduced.before.masonry.transitionDuration), [820, 160]);
+    assert.deepEqual(parseDurationsMs(reduced.before.drawerPanel.transitionDuration), [1000, 1000]);
+    assert.deepEqual(parseDurationsMs(reduced.before.drawerInner.transitionDuration), [900, 1000]);
+    assert.ok(reduced.main[0].animationsA.some((animation) => animation.property === "flex-grow" && animation.duration === 900));
+    assert.ok(reduced.drawerForward[0].panelAnimations.some((animation) => animation.property === "width" && animation.duration === 1000));
     assert.ok(reduced.drawerForward[1].panelWidth > reduced.drawerForward[0].panelWidth && reduced.drawerForward[1].panelWidth < reduced.drawerForward.at(-1).panelWidth);
-    assert.equal(reduced.masonryForward.at(-1).scale <= 1.04, true);
+    assert.ok(reduced.masonryForward[1].scale > 1 && reduced.masonryForward[1].scale < 1.32);
     assert.ok(reduced.drawerForward.at(-1).panelWidth > reduced.before.drawerPanelRect.width);
   });
 });

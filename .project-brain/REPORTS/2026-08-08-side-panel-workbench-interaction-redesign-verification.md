@@ -2,7 +2,7 @@
 type: project-brain-report
 project: "012"
 milestone: "M3-B Side Panel workbench visible motion interpolation"
-status: "reduced-motion-visible-automated-pass-real-chrome-not-run"
+status: "user-motion-preserved-automated-pass-real-chrome-not-run"
 date: "2026-08-08"
 ---
 

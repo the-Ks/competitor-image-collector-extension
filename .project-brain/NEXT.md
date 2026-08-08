@@ -1,7 +1,7 @@
 ---
 type: project-brain-next
 project: "012"
-status: "side-panel-reduced-motion-visible-awaiting-real-ui-check"
+status: "side-panel-user-motion-preserved-awaiting-real-ui-check"
 ---
 
 # 下一步

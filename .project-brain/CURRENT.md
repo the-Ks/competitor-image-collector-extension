@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "side-panel-reduced-motion-visible-automated-pass-manual-not-run"
+status: "side-panel-user-motion-preserved-automated-pass-manual-not-run"
 ---
 
 # 当前事实
