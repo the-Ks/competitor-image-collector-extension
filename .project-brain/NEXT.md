@@ -1,10 +1,15 @@
 ---
 type: project-brain-next
 project: "012"
-status: "side-panel-motion-duration-extended-awaiting-real-ui-check"
+status: "side-panel-reduced-motion-visible-awaiting-real-ui-check"
 ---
 
 # 下一步
+
+## Side Panel reduced-motion 秒变修复：自动化通过，等待真实界面确认（2026-08-08）
+- 本轮已移除 reduced-motion 下把所有 transition 强制压到 `.01ms` 的规则；如果用户系统或 Chrome 命中“减少动态效果”，Side Panel 现在仍会保留短、低幅度、可见的布局过渡。
+- 用户下一步最短检查：重新加载扩展后重复上一轮动作，优先观察筛选抽屉、分类切换后的图片重排、MAIN 切换是否不再一帧秒变。
+- 若仍然秒变，下一轮应优先确认真实 Side Panel 内 `prefers-reduced-motion`、computed transition-duration 和 `getAnimations()` 状态，而不是继续调整时长。
 
 ## Side Panel 动画时长延长：自动化焦点验证通过，等待真实界面确认（2026-08-08）
 - 本轮按用户反馈仅延长现有动画时长：MAIN 900ms、DETAIL/OTHER 820ms、筛选抽屉 1000ms、画廊重排 FLIP 900ms、分组折叠 520ms。

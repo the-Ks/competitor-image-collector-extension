@@ -1,10 +1,16 @@
 ---
 type: project-brain-current
 project: "012"
-status: "side-panel-motion-duration-extended-automated-pass-manual-not-run"
+status: "side-panel-reduced-motion-visible-automated-pass-manual-not-run"
 ---
 
 # 当前事实
+
+## KNOWN：Side Panel reduced-motion 秒变修复（2026-08-08）
+- 用户在动画时长延长后反馈“没感觉出来，还是一帧秒变”；本轮诊断确认高风险路径为 `prefers-reduced-motion: reduce` 下旧 CSS 使用全局 `transition-duration: .01ms !important`，会覆盖 900ms/1000ms 等自定义时长，导致真实环境命中 reduce 时仍一帧完成。
+- 本轮最小修复：移除 reduced-motion 下全局压缩所有 transition 的规则；保留禁用粒子、通知抖动等非必要动画，同时把布局相关动画降级为可见但克制的短过渡：`--motion-drawer: 420ms`、`--motion-gallery: 420ms`、`--motion-zoom: 260ms`、`--motion-layout: 420ms`、`--motion-group: 260ms`。
+- 自动化验证：reduced-motion 路径现在明确断言 computed duration 非 0，且 MAIN、筛选抽屉和画廊重排仍有可见过渡；焦点动画测试 `10/10 PASS`，工作台交互测试 `37/37 PASS`，完整回归 `node --test tests\*.js` -> `102/102 PASS`。
+- 本轮仍未访问真实电商网站、未控制真实 Chrome、未读取 Cookie/Token/浏览器 Profile；真实 Chrome 重新加载后的视觉复验仍为 `NOT_RUN`。
 
 ## KNOWN：Side Panel 动画时长延长（2026-08-08）
 - 用户在 FLIP 重排修复后要求“时间再长一点试试”；本轮仅延长现有 Side Panel 展示层动画时长，不修改最终布局、分类规则、扫描桥、activeTab 授权、下载协议、Manifest 权限或平台适配器。

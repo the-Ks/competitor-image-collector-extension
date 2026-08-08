@@ -2,7 +2,7 @@
 type: project-brain-report
 project: "012"
 milestone: "M3-B Side Panel workbench visible motion interpolation"
-status: "motion-duration-extended-automated-pass-real-chrome-not-run"
+status: "reduced-motion-visible-automated-pass-real-chrome-not-run"
 date: "2026-08-08"
 ---
 
@@ -117,6 +117,14 @@ date: "2026-08-08"
 - 实际时长：`MAIN` 手风琴从 `700ms` 延长至 `900ms`；`DETAIL`/`OTHER` hover 放大从 `600ms` 延长至 `820ms`；筛选抽屉从 `750ms` 延长至 `1000ms`；抽屉内部 opacity 从 `700ms` 延长至 `900ms`；画廊重排 FLIP 从 `620ms` 延长至 `900ms`；分组折叠从 `380ms` 延长至 `520ms`。
 - 本轮保留公共缓动 `cubic-bezier(0.25, 0.1, 0.25, 1)`，按钮和通知等微交互时长不变，避免把整个工作台响应感一起拖慢。
 - 焦点验证：`node --test tests\m3-b-side-panel-animation-interpolation.test.js` -> `10/10 PASS`；`node --test tests\m3-b-1-workbench-ux-classification.test.js` -> `37/37 PASS`。完整回归：`node --test tests\*.js` -> `102/102 PASS`。
+- 真实 Chrome 重新加载后的视觉复验：`NOT_RUN`。
+
+## KNOWN：reduced-motion 秒变路径修复（2026-08-08）
+
+- 用户在时长延长后反馈“没感觉出来，还是一帧秒变”。继续盲目延长 duration 不足以解释该现象，因为若真实环境触发 `prefers-reduced-motion: reduce`，旧 CSS 会通过全局 `transition-duration: .01ms !important` 把所有布局动画压成近似 0。
+- 本轮修复该真实运行路径：不再全局压缩所有 transition；reduced-motion 下仍禁用成功粒子、错误抖动和通知入场动画，并降低 hover 放大幅度，但保留 MAIN、筛选抽屉、画廊重排和分组折叠的短时可见过渡。
+- reduced-motion 下的实际布局时长：`MAIN` 420ms、`DETAIL`/`OTHER` 260ms、筛选抽屉 420ms、抽屉 opacity 360ms、画廊重排 FLIP 420ms、分组折叠 260ms。
+- 自动化已新增/调整断言：reduce 模式 computed duration 必须非 0，且抽屉 width、MAIN flex-grow 和重排 transform 仍产生可观察动画；`node --test tests\m3-b-side-panel-animation-interpolation.test.js` -> `10/10 PASS`；完整回归 `node --test tests\*.js` -> `102/102 PASS`。
 - 真实 Chrome 重新加载后的视觉复验：`NOT_RUN`。
 
 ## UNKNOWN / NOT_RUN：真实人工验收状态

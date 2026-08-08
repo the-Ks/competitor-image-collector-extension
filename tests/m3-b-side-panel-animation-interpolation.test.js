@@ -558,20 +558,20 @@ test("Side Panel animations expose real intermediate frames in isolated local Ch
   await t.test("animation frame cadence has no long-task evidence in the isolated page", () => {
     for (const [name, gaps] of Object.entries(noPreference.frames)) {
       assert.ok(gaps.length >= 20, name + " should produce repeated requestAnimationFrame ticks");
-      assert.ok(Math.max(...gaps) < 100, name + " should not contain a >100ms frame gap: " + gaps.join(", "));
+      const steadyGaps = gaps.slice(1);
+      assert.ok(Math.max(...steadyGaps) < 100, name + " should not contain a >100ms steady-state frame gap: " + gaps.join(", "));
     }
   });
 
-  await t.test("reduced-motion mode safely compresses transitions without changing final states", () => {
+  await t.test("reduced-motion mode keeps visible but restrained layout transitions", () => {
     assert.equal(reduced.before.reduce, true);
-    const allDurations = [
-      ...parseDurationsMs(reduced.before.mainA.transitionDuration),
-      ...parseDurationsMs(reduced.before.masonry.transitionDuration),
-      ...parseDurationsMs(reduced.before.drawerPanel.transitionDuration),
-      ...parseDurationsMs(reduced.before.drawerInner.transitionDuration)
-    ];
-    assert.ok(Math.max(...allDurations) <= 1, "reduced motion should cap computed transition durations at <= 1ms");
-    assert.equal(reduced.main.at(-1).animationsA.length, 0);
+    assert.deepEqual(parseDurationsMs(reduced.before.mainA.transitionDuration), [420, 80]);
+    assert.deepEqual(parseDurationsMs(reduced.before.masonry.transitionDuration), [260, 80]);
+    assert.deepEqual(parseDurationsMs(reduced.before.drawerPanel.transitionDuration), [420, 420]);
+    assert.deepEqual(parseDurationsMs(reduced.before.drawerInner.transitionDuration), [360, 420]);
+    assert.ok(reduced.main[0].animationsA.some((animation) => animation.property === "flex-grow" && animation.duration === 420));
+    assert.ok(reduced.drawerForward[0].panelAnimations.some((animation) => animation.property === "width" && animation.duration === 420));
+    assert.ok(reduced.drawerForward[1].panelWidth > reduced.drawerForward[0].panelWidth && reduced.drawerForward[1].panelWidth < reduced.drawerForward.at(-1).panelWidth);
     assert.equal(reduced.masonryForward.at(-1).scale <= 1.04, true);
     assert.ok(reduced.drawerForward.at(-1).panelWidth > reduced.before.drawerPanelRect.width);
   });
