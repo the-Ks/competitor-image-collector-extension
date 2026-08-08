@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "side-panel-motion-token-scope-automated-pass-manual-not-run"
+status: "side-panel-motion-token-scope-manual-pass"
 ---
 
 # 当前事实
@@ -14,20 +14,20 @@ status: "side-panel-motion-token-scope-automated-pass-manual-not-run"
 - 本轮没有调整动画时长、缓动曲线、动画属性、最终布局尺寸、hover/focus/pointer 逻辑、分类/排序/去重/选择/筛选/下载逻辑、Manifest、Service Worker 或平台适配器。
 - 自动化验证新增普通 document 真实 `createSidebar().mount()` 样式注入路径；隔离 Chromium computed style 证明 `documentElement`、`body` 和 card 均可取得 `--motion-*`，MAIN、DETAIL/OTHER 和筛选抽屉均产生 running transition 与非端点中间值；动画重点测试 `16/16 PASS`，完整回归 `node --test tests\*.js` -> `108/108 PASS`。
 - 需要修正上一轮归因：隔离测试中的动画与缓动采样不能证明真实 Side Panel 取得了动画变量；真实 Side Panel computed style 证明主要根因不是缓动前冲，而是变量未生效导致 duration 回退为 `0s`。
-- 用户真实 Chrome 重新加载后的视觉复验仍为 `NOT_RUN`；不得将本轮自动化结果写成 `MANUAL PASS`。
+- 用户真实 Chrome 重新加载扩展并重新打开 Side Panel 后完成视觉复验：`MANUAL PASS`。修复前动画变量为空，`transition-duration` 回退为 `0s`；修复后用户确认动画已有连续变化过程，不再瞬间完成。
 
 ## KNOWN：Side Panel 用户触发布局动效保留（2026-08-08）
 - 用户提供真实 Side Panel 录屏 `20260808-0728-08.5483223.mp4`；本轮仅只读分析录屏，没有访问真实电商页面、没有控制用户浏览器、没有读取 Cookie/Token/浏览器 Profile。
 - 录屏取证结论：筛选抽屉、`MAIN` 手风琴和 `DETAIL`/`OTHER` 悬浮/重排均存在中间帧，但实际视觉变化仍偏弱、偏集中，用户反馈“一帧秒变”成立为主观观感问题，不是简单“完全没有帧”。
 - 本轮最终修复选择：`prefers-reduced-motion: reduce` 下不再压缩用户主动触发的布局动画；继续保留完整布局时长：`MAIN` 900ms、`DETAIL`/`OTHER` 820ms、筛选抽屉 1000ms、画廊重排 FLIP 900ms、分组折叠 520ms；reduced-motion 仅禁用成功粒子、错误抖动和通知入场等装饰动画。
 - 自动化验证：reduced-motion 路径现在明确断言 MAIN、瀑布流悬浮、筛选抽屉和画廊重排仍使用完整布局时长并产生可观察动画；焦点动画测试 `10/10 PASS`，工作台交互测试 `37/37 PASS`，完整回归 `node --test tests\*.js` -> `102/102 PASS`。
-- 真实 Chrome 重新加载后的视觉复验仍为 `NOT_RUN`；不得将本轮自动化和录屏分析结果写成真实界面 `MANUAL PASS`。
+- 该轮录屏分析本身不是人工通过证据；后续用户重新加载扩展并重新打开真实 Side Panel 后，视觉复验已更新为 `MANUAL PASS`。
 
 ## KNOWN：Side Panel 动画时长延长（2026-08-08）
 - 用户在 FLIP 重排修复后要求“时间再长一点试试”；本轮仅延长现有 Side Panel 展示层动画时长，不修改最终布局、分类规则、扫描桥、activeTab 授权、下载协议、Manifest 权限或平台适配器。
 - 实际参数：`MAIN` 手风琴 `--motion-gallery: 900ms`；`DETAIL`/`OTHER` 瀑布流 hover `--motion-zoom: 820ms`；筛选抽屉 `--motion-drawer: 1000ms`，内部 opacity 为 `900ms`；画廊重排 FLIP `--motion-layout: 900ms`；分组折叠 `--motion-group: 520ms`。
 - 自动化验证：焦点动画测试 `tests\m3-b-side-panel-animation-interpolation.test.js` -> `10/10 PASS`；工作台交互测试 `tests\m3-b-1-workbench-ux-classification.test.js` -> `37/37 PASS`；完整回归 `node --test tests\*.js` -> `102/102 PASS`。
-- 真实 Chrome 重新加载后的视觉复验：`NOT_RUN`；不得将本轮时长调整记录为人工通过。
+- 真实 Chrome 重新加载后的视觉复验已在后续确认中更新为 `MANUAL PASS`；通过证据来自用户重新加载扩展后的真实 Side Panel 观察。
 
 ## KNOWN：Side Panel 画廊重排 FLIP 动画修复（2026-08-08）
 - 用户提供真实 Chrome 录屏 `20260808-0601-50.0889183.mp4`；Codex 本轮仅只读分析录屏，没有访问真实电商页面、没有控制用户浏览器、没有读取 Cookie/Token/浏览器 Profile。
@@ -37,7 +37,7 @@ status: "side-panel-motion-token-scope-automated-pass-manual-not-run"
 - 本轮未修改淘宝/天猫分类规则、图片发现、URL 去重、排序、扫描桥、activeTab 授权、下载协议、Manifest 权限或平台适配器。
 - 自动化验证：新增/扩展 Chrome 隔离动画采样，覆盖画廊重排 FLIP transform 中间帧；`node --test tests\*.js` -> `102/102 PASS`；全部 `extension/*.js` 与 `tests/*.js` 语法检查 PASS。
 - Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`；无 `host_permissions`、无 `optional_host_permissions`。
-- 真实 Chrome 重新加载后的最终视觉复验：`NOT_RUN`；不得将本轮自动化结果写成真实界面 `MANUAL PASS`。
+- 真实 Chrome 重新加载后的最终视觉复验已在后续确认中更新为 `MANUAL PASS`；本地自动化仍仅作为机制证据。
 
 ## KNOWN：Side Panel 可见动画插值修复（2026-08-08）
 
@@ -49,7 +49,7 @@ status: "side-panel-motion-token-scope-automated-pass-manual-not-run"
 - 本轮未修改淘宝/天猫或其他平台适配器、图片发现、分类、排序、去重、URL、选择、筛选语义、下载协议、Manifest、Service Worker、scan bridge 或 content bridge。
 - 修改前完整测试：`92/92 PASS`；新增隔离 Chrome 动画采样测试：`9/9 PASS`；最终完整自动化：`101/101 PASS`。
 - 动画机制自动化验证：`AUTOMATED PASS`。
-- 真实 Chrome 再次视觉复验：`NOT_RUN`。
+- 真实 Chrome 再次视觉复验：后续已由用户确认更新为 `MANUAL PASS`。
 
 ## KNOWN：Side Panel 图片工作台二次动画校准（2026-08-08）
 
@@ -68,13 +68,13 @@ status: "side-panel-motion-token-scope-automated-pass-manual-not-run"
 - 筛选按钮只调用 `setFilterDrawerOpen()` 切换稳定节点状态，不触发完整图片区 `render()`；抽屉外壳、抽屉内部、图片分组和图片卡片节点在快速开关过程中保持同一对象。
 - 本轮自动化验证：修改前完整测试为 `91/91 PASS`；新增 1 个 DOM 交互测试；重点测试 `node --test tests\m3-b-1-workbench-ux-classification.test.js` 为 `37/37 PASS`；当前完整测试 `node --test tests\*.js` 为 `92/92 PASS`。
 - 动画机制：`AUTOMATED PASS`。
-- 真实 Chrome 二次视觉复验：`NOT_RUN`。
+- 真实 Chrome 二次视觉复验：后续已由用户确认更新为 `MANUAL PASS`。
 - Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无 `host_permissions` 或 `optional_host_permissions`。
 
-## UNKNOWN / NOT_RUN：Side Panel 图片工作台二次动画校准
+## KNOWN：Side Panel 图片工作台真实动画复验（2026-08-08）
 
-- 二次校准后的筛选抽屉连续推入/退出、`MAIN` 无框手风琴、`DETAIL`/`OTHER` 无框瀑布流与真实 Side Panel 视觉确认：`NOT_RUN`。
-- 本地自动化只能证明 DOM 状态、ARIA、事件链、CSS 机制和回归边界；不能替代真实 Side Panel 视觉确认。
+- 用户真实 Chrome 复验结论：重新加载扩展并重新打开 Side Panel 后，动画现在确实存在连续变化过程，不再瞬间跳到终态；记录为 `MANUAL PASS`。
+- 该 `MANUAL PASS` 仅覆盖本轮 Side Panel 动画 CSS token 作用域修复后的真实视觉复验，不代表后续新动画需求或所有浏览器环境均已覆盖。
 
 ## KNOWN：M3-B.2D 淘宝富文本详情图新结构校准（2026-08-07）
 

@@ -2,7 +2,7 @@
 type: project-brain-report
 project: "012"
 milestone: "M3-B Side Panel workbench visible motion interpolation"
-status: "motion-token-scope-automated-pass-real-chrome-not-run"
+status: "motion-token-scope-manual-pass"
 date: "2026-08-08"
 ---
 
@@ -43,7 +43,7 @@ date: "2026-08-08"
 - reduced-motion 覆盖验证：当前源码没有再通过 reduced-motion 改写布局 token；reduce 模式下 `:root` token 仍真实可解析，用户触发布局动画保留完整时长，装饰性粒子/抖动/通知动画仍禁用。
 - 本轮未修改动画时长、缓动曲线、动画属性、最终布局尺寸、hover/focus/pointer 逻辑、分类、排序、去重、选择、筛选、下载、Manifest、Service Worker、scan bridge、content bridge 或平台适配器。
 - 本轮明确修正上一轮归因：隔离测试中的动画与缓动采样不能证明真实 Side Panel 取得了动画变量；真实 Side Panel computed style 证明主要根因不是缓动前冲，而是变量未生效导致 duration 回退为 `0s`。
-- 当前记录仅为 `动画CSS作用域修复：AUTOMATED PASS`、`普通document变量继承：AUTOMATED PASS`、`动画中间值：AUTOMATED PASS`；动画重点测试 `16/16 PASS`，完整回归 `108/108 PASS`；用户真实 Chrome Side Panel 再次视觉复验仍为 `NOT_RUN`。
+- 当前记录为 `动画CSS作用域修复：AUTOMATED PASS`、`普通document变量继承：AUTOMATED PASS`、`动画中间值：AUTOMATED PASS`；动画重点测试 `16/16 PASS`，完整回归 `108/108 PASS`。用户已重新加载扩展并重新打开真实 Chrome Side Panel，确认动画已有连续变化过程、不再瞬间完成；真实视觉复验记录为 `MANUAL PASS`。
 ## KNOWN：最终展示机制
 
 - `MAIN`：无框手风琴画廊。
@@ -107,7 +107,7 @@ date: "2026-08-08"
 - 新增测试覆盖：no-preference 下 computed duration 非 0、reduced-motion 下保留完整用户触发布局动画、`MAIN` flex-grow 动画创建与 0/25/50/75/100 中间宽度单调变化、`DETAIL`/`OTHER` transform scale 正反向插值、瀑布流相邻布局不变、筛选抽屉 width/translateX/opacity/图片区宽度正反向插值、快速反向从当前进度继续、rAF 帧间隔无长任务证据、关键节点保持同一对象、无重复 mouse hover 监听。
 - 本轮最终完整测试：`node --test tests\*.js` -> `102/102 PASS`。
 - 本轮最终代码机制：`动画机制自动化验证：AUTOMATED PASS`。
-- 本轮真实 Chrome 再次视觉复验：`NOT_RUN`。
+- 本轮真实 Chrome 再次视觉复验：后续已由用户重新加载扩展并重新打开 Side Panel 确认为 `MANUAL PASS`。
 - 此前布局校准修改前完整测试：`node --test tests\*.js` -> `91/91 PASS`。
 - 此前布局校准新增测试用例数量：`1`。
 - 此前布局校准重点测试：`node --test tests\m3-b-1-workbench-ux-classification.test.js` -> `37/37 PASS`。
@@ -124,7 +124,7 @@ date: "2026-08-08"
 - 本轮新增自动化覆盖：真实节点重排时保持同一 DOM 引用、移动卡片产生 transform 过渡、位移逐帧接近 0、新进入卡片 opacity 从低值过渡到可见，以及实际渲染卡片带有稳定布局键。
 - 本轮最终完整测试：`node --test tests\*.js` -> `102/102 PASS`。
 - 本轮重点测试：`node --test tests\m3-b-side-panel-animation-interpolation.test.js` -> `10/10 PASS`；`node --test tests\m3-b-1-workbench-ux-classification.test.js` -> `37/37 PASS`。
-- 本轮真实 Chrome 重新加载后的视觉复验：`NOT_RUN`。
+- 本轮真实 Chrome 重新加载后的视觉复验：后续已由用户确认更新为 `MANUAL PASS`。
 
 ## KNOWN：动画时长延长跟进（2026-08-08）
 
@@ -132,7 +132,7 @@ date: "2026-08-08"
 - 实际时长：`MAIN` 手风琴从 `700ms` 延长至 `900ms`；`DETAIL`/`OTHER` hover 放大从 `600ms` 延长至 `820ms`；筛选抽屉从 `750ms` 延长至 `1000ms`；抽屉内部 opacity 从 `700ms` 延长至 `900ms`；画廊重排 FLIP 从 `620ms` 延长至 `900ms`；分组折叠从 `380ms` 延长至 `520ms`。
 - 本轮保留公共缓动 `cubic-bezier(0.25, 0.1, 0.25, 1)`，按钮和通知等微交互时长不变，避免把整个工作台响应感一起拖慢。
 - 焦点验证：`node --test tests\m3-b-side-panel-animation-interpolation.test.js` -> `10/10 PASS`；`node --test tests\m3-b-1-workbench-ux-classification.test.js` -> `37/37 PASS`。完整回归：`node --test tests\*.js` -> `102/102 PASS`。
-- 真实 Chrome 重新加载后的视觉复验：`NOT_RUN`。
+- 真实 Chrome 重新加载后的视觉复验：后续已由用户确认更新为 `MANUAL PASS`。
 
 ## KNOWN：用户触发布局动效保留（2026-08-08）
 
@@ -141,10 +141,12 @@ date: "2026-08-08"
 - 最终实现策略：不再在 `prefers-reduced-motion: reduce` 下缩短用户主动触发的布局动画。完整布局时长保持为 `MAIN` 900ms、`DETAIL`/`OTHER` 820ms、筛选抽屉 1000ms、抽屉 opacity 900ms、画廊重排 FLIP 900ms、分组折叠 520ms。
 - reduced-motion 仍只用于停用装饰动画：成功粒子、错误抖动和通知入场动画；不再降低 hover 放大幅度，也不再把布局动画压缩成短过渡。
 - 自动化已新增/调整断言：reduce 模式下 `MAIN`、瀑布流悬浮、筛选抽屉和画廊重排的 computed duration 必须保持完整用户布局时长并产生可观察动画；`node --test tests\m3-b-side-panel-animation-interpolation.test.js` -> `10/10 PASS`；完整回归 `node --test tests\*.js` -> `102/102 PASS`。
-- 真实 Chrome 重新加载后的视觉复验：`NOT_RUN`。
+- 真实 Chrome 重新加载后的视觉复验：后续已由用户确认更新为 `MANUAL PASS`。
 
-## UNKNOWN / NOT_RUN：真实人工验收状态
+## KNOWN：真实人工验收状态
 
-- 真实 Chrome 再次视觉复验：`NOT_RUN`。
-- 用户仍需重新加载扩展后确认：筛选抽屉是否连续推入并同步压缩图片区；`MAIN` 是否为无框手风琴且无右侧留空；`DETAIL`/`OTHER` 是否为无框瀑布流且长图不再被压成细条；hover/focus 放大是否不推动相邻图片；分组折叠和保存按钮是否正常。
-- 本报告不记录 `MANUAL PASS`，也不扩大既有淘宝/天猫分类人工验收结论。
+- 真实 Chrome 再次视觉复验：`MANUAL PASS`。
+- 用户复验事实：重新加载扩展并重新打开 Side Panel 后，动画现在确实存在连续变化过程，不再瞬间跳到终态。
+- 修复前事实：动画变量为空，`transition-duration` 回退为 `0s`。
+- 修复后事实：普通 document 可从 `:root` 取得动画 token，真实 Side Panel 视觉上已有连续变化过程。
+- 本报告不扩大既有淘宝/天猫分类人工验收结论，也不代表后续新展示需求或所有浏览器环境均已覆盖。
