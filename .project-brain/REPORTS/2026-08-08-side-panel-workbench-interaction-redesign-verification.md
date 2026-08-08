@@ -1,12 +1,12 @@
 ---
 type: project-brain-report
 project: "012"
-milestone: "M3-B Side Panel workbench image-first gallery layouts"
-status: "implemented-automated-pass-manual-not-run"
+milestone: "M3-B Side Panel workbench visible motion interpolation"
+status: "implemented-automated-pass-real-chrome-not-run"
 date: "2026-08-08"
 ---
 
-# Side Panel 图片工作台布局与筛选抽屉动画校准验证
+# Side Panel 图片工作台布局与动画校准验证
 
 ## KNOWN：任务边界
 
@@ -23,6 +23,11 @@ date: "2026-08-08"
 - `DETAIL` 长图变成细条的真实代码原因：此前 `DETAIL` 也走横向画廊，长图被放进固定高度预览框并使用 `object-fit: contain`，整张长图被压缩到短横向区域内。
 - 卡片感残留的真实代码原因：普通图片单元仍有可见背景、边框、阴影和图片外留白，视觉单位不是图片本身。
 - 筛选抽屉瞬间出现的真实代码原因：此前抽屉布局存在多尺寸属性竞争或终态过早生效风险。只延长 duration 不能保证真实布局参与插值；需要稳定 DOM 节点和单一布局插值属性。
+- 后续实现提交 `3df9074fa2b282df56f04ddce9de5602b50cbacc` 经用户真实 Chrome 复验确认：最终静态布局正确；动画过程为 `MANUAL FAIL`；本轮总体视觉复验为 `MANUAL FAIL`。
+- `3df9074` 的失败表现为：`MAIN` 最终能切换大小但缺少可见连续宽度变化；`DETAIL`/`OTHER` 最终能放大但缺少可见连续浮层缩放；筛选抽屉最终能打开但缺少约 750ms 右侧推入过程；三类交互主要呈现起点和终点，观感卡顿、跳帧。
+- 本轮在本地隔离 Chrome `151.0.7922.76`、临时 profile 和本地测试页面中诊断：`prefers-reduced-motion: no-preference` 下 `matchMedia("(prefers-reduced-motion: reduce)").matches === false`；三类动画均真实创建，`getAnimations()` 返回 running transition，duration 未被压缩为 0。
+- 共同根因不是“没有 transition”或 reduced-motion 误触发，而是公共缓动 `cubic-bezier(0.22, 1, 0.36, 1)` 过度前冲，加上 `DETAIL`/`OTHER` transform 仅 `380ms`，导致有效视觉变化集中在动画早段，肉眼接近“瞬间跳到终点”。本轮同时移除 Chrome-only Side Panel 中 `pointerenter/pointerleave` 与 `mouseenter/mouseleave` 的重复 hover 监听，避免同一交互二次启动状态切换。
+- 修改前本地采样示例：`MAIN` 在约 25% 时间点已从 `431.5px` 缩到 `188.5px`、新卡从 `134.8px` 增到 `377.8px`；`DETAIL`/`OTHER` 在 `95ms` 已到 `scale(1.234)`，目标为 `1.32`；抽屉在 `187ms` 已从 `1px` 到约 `196.5px`，目标约 `260px`。
 
 ## KNOWN：最终展示机制
 
@@ -37,7 +42,7 @@ date: "2026-08-08"
 - `.horizontal-gallery .card` 使用 `flex-grow: var(--gallery-flex-grow)`、`flex-basis: 0`、`min-width: 0` 参与空间分配。
 - 普通端点：`--gallery-flex-grow: 1`。
 - 展开端点：`--gallery-flex-grow: 4`；少量图片场景为 `3.4`；单张场景保持 `1`。
-- 主要动画属性只使用 `flex-grow` 与 `filter`，时长为 `--motion-gallery: 620ms`，缓动为 `cubic-bezier(0.22, 1, 0.36, 1)`；未使用 `transition: all`。
+- 主要动画属性只使用 `flex-grow` 与 `filter`，时长为 `--motion-gallery: 700ms`，缓动为 `cubic-bezier(0.25, 0.1, 0.25, 1)`；未使用 `transition: all`。
 - 内部图片使用 `width: 100%`、`height: 100%`、`object-fit: cover`，不再使用内部 `scale()` 制造展开效果。
 - 每行第一张默认展开；hover/focus 只切换当前行；离开当前行后只恢复该行第一张。
 - 切换只更新稳定节点 class，不调用完整 `render()`、不写 `innerHTML`、不重建图片节点。
@@ -49,6 +54,7 @@ date: "2026-08-08"
 - `.masonry-grid` 使用 `column-width: 132px`、`column-gap: 6px`、`overflow: visible`。
 - 瀑布流图片使用 `width: 100%`、`height: auto`，保持自然比例；不再用固定高度 `object-fit: contain` 压缩长图。
 - hover/focus 时只对当前透明图片单元应用 `transform: scale(1.32)`，不改变真实布局尺寸，不推动或挤压其他图片。
+- transform 插值时长为 `--motion-zoom: 600ms`，缓动为 `cubic-bezier(0.25, 0.1, 0.25, 1)`。
 - 同一网格切换 hover/focus 时清理旧 `is-masonry-hover`，避免多个浮层状态残留。
 - 边缘图片放大方向：真实布局矩形可用时用 `getBoundingClientRect()` 判断图片中心在网格左/中/右；无布局矩形时回退到稳定索引与列数近似，分别设置 `is-masonry-left`、`is-masonry-middle`、`is-masonry-right`。
 
@@ -64,7 +70,7 @@ date: "2026-08-08"
 - 关闭端点：`width: 0px`。
 - 打开端点：`width: var(--drawer-width)`。
 - 布局插值属性只使用 `width`；不使用 `auto` 端点，不同时动画 `width/max-width/flex-basis`。
-- 正常模式 duration 为 `--motion-drawer: 750ms`；reduced-motion 下安全降级。
+- 正常模式 duration 为 `--motion-drawer: 750ms`，缓动为 `cubic-bezier(0.25, 0.1, 0.25, 1)`；reduced-motion 下安全降级。
 - 内部 `.filter-panel-inner` 固定目标宽度，使用 `transform: translateX(100%) -> translateX(0)` 和 `opacity: 0 -> 1` 协同过渡；transform 时长同为 750ms，opacity 为 700ms。
 - 筛选按钮只调用 `setFilterDrawerOpen()` 更新稳定节点状态，不触发完整图片区 `render()`。
 - 因为 `.workspace` 是 flex 布局、`.results` 为 `flex: 1 1 auto`，抽屉宽度增加时左侧图片区域会同步压缩。
@@ -74,18 +80,25 @@ date: "2026-08-08"
 - 自动化已验证：MAIN 切换、DETAIL/OTHER hover/focus、筛选抽屉快速开关均保持原图片节点和抽屉节点引用稳定。
 - 自动化已验证：分类、排序、去重、下载选择、普通筛选值、人工分类和下载协议未因展示层交互而改变。
 - 自动化已验证：选中态绿色描边不会被键盘焦点描边覆盖。
+- 自动化已验证：当前 Chrome-only hover 事件链只保留 `pointerenter`/`pointerleave` 与键盘 `focusin`/`focusout`，不再重复注册 `mouseenter`/`mouseleave` 备用链。
 - Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`。
 - `host_permissions`：无。
 - `optional_host_permissions`：无。
 
 ## KNOWN：自动化验证
 
-- 修改前完整测试：`node --test tests\*.js` -> `91/91 PASS`。
-- 本轮新增测试用例数量：`1`。
-- 重点测试：`node --test tests\m3-b-1-workbench-ux-classification.test.js` -> `37/37 PASS`。
-- 完整测试：`node --test tests\*.js` -> `92/92 PASS`。
+- 本轮动画插值修复修改前完整测试：`node --test tests\*.js` -> `92/92 PASS`。
+- 本轮新增隔离 Chrome 动画采样测试：`tests/m3-b-side-panel-animation-interpolation.test.js`，`node --test tests\m3-b-side-panel-animation-interpolation.test.js` -> `9/9 PASS`。
+- 新增测试覆盖：no-preference 下 computed duration 非 0、reduced-motion 安全降级、`MAIN` flex-grow 动画创建与 0/25/50/75/100 中间宽度单调变化、`DETAIL`/`OTHER` transform scale 正反向插值、瀑布流相邻布局不变、筛选抽屉 width/translateX/opacity/图片区宽度正反向插值、快速反向从当前进度继续、rAF 帧间隔无长任务证据、关键节点保持同一对象、无重复 mouse hover 监听。
+- 本轮最终完整测试：`node --test tests\*.js` -> `101/101 PASS`。
+- 本轮最终代码机制：`动画机制自动化验证：AUTOMATED PASS`。
+- 本轮真实 Chrome 再次视觉复验：`NOT_RUN`。
+- 此前布局校准修改前完整测试：`node --test tests\*.js` -> `91/91 PASS`。
+- 此前布局校准新增测试用例数量：`1`。
+- 此前布局校准重点测试：`node --test tests\m3-b-1-workbench-ux-classification.test.js` -> `37/37 PASS`。
+- 此前布局校准完整测试：`node --test tests\*.js` -> `92/92 PASS`。
 - 所有 extension/test JavaScript 语法检查：`PASS`。
-- 代码机制：`AUTOMATED PASS`。
+- 此前布局校准代码机制：`AUTOMATED PASS`。
 
 ## UNKNOWN / NOT_RUN：真实人工验收状态
 

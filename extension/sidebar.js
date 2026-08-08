@@ -553,7 +553,7 @@
 
     const style = documentRef.createElement("style");
     style.textContent = `
-      :host { all: initial; color-scheme: dark; --motion-fast: 160ms; --motion-base: 220ms; --motion-drawer: 750ms; --motion-gallery: 620ms; --motion-zoom: 380ms; --motion-group: 380ms; --motion-ease: cubic-bezier(0.22, 1, 0.36, 1); --motion-pop: cubic-bezier(.18, 1.35, .32, 1); --drawer-width: 280px; }
+      :host { all: initial; color-scheme: dark; --motion-fast: 160ms; --motion-base: 220ms; --motion-drawer: 750ms; --motion-gallery: 700ms; --motion-zoom: 600ms; --motion-group: 380ms; --motion-ease: cubic-bezier(0.25, 0.1, 0.25, 1); --motion-pop: cubic-bezier(.18, 1.35, .32, 1); --drawer-width: 280px; }
       * { box-sizing: border-box; }
       .shell { position: fixed; top: 0; right: 0; display: flex; width: clamp(320px, 48vw, 900px); max-width: 100vw; height: 100vh; min-height: 320px; color: #F1F3F5; font: 13px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; pointer-events: none; }
       .shell.native-side-panel { position: static; width: 100% !important; max-width: none; height: 100%; min-height: 100%; pointer-events: auto; }
@@ -1105,7 +1105,6 @@
         card.classList.add("is-gallery-default", "is-gallery-active");
       }
       card.addEventListener("pointerenter", () => activateGalleryCard(row, card));
-      card.addEventListener("mouseenter", () => activateGalleryCard(row, card));
       card.addEventListener("focusin", () => activateGalleryCard(row, card));
     }
 
@@ -1169,10 +1168,8 @@
         card.classList.remove("is-masonry-hover");
       };
       card.addEventListener("pointerenter", activate);
-      card.addEventListener("mouseenter", activate);
       card.addEventListener("focusin", activate);
       card.addEventListener("pointerleave", restore);
-      card.addEventListener("mouseleave", restore);
       card.addEventListener("focusout", (event) => {
         if (!isNodeInside(card, event.relatedTarget)) {
           restore();
@@ -1634,7 +1631,6 @@
         row.setAttribute("data-row-index", String(rowIndex));
         row.setAttribute("data-row-size", String(rowItems.length));
         row.addEventListener("pointerleave", () => restoreDefaultGalleryCard(row));
-        row.addEventListener("mouseleave", () => restoreDefaultGalleryCard(row));
         row.addEventListener("focusout", (event) => {
           if (!isNodeInside(row, event.relatedTarget)) {
             restoreDefaultGalleryCard(row);

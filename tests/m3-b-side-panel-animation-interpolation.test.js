@@ -1,0 +1,511 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { spawn } = require("node:child_process");
+const test = require("node:test");
+
+const ROOT = path.join(__dirname, "..");
+const SIDEBAR_SOURCE = path.join(ROOT, "extension", "sidebar.js");
+
+function findChromeExecutable() {
+  const candidates = [
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
+  ];
+  return candidates.find((candidate) => fs.existsSync(candidate)) || null;
+}
+
+function extractSidebarCss() {
+  const source = fs.readFileSync(SIDEBAR_SOURCE, "utf8");
+  const match = source.match(/style\.textContent = `([\s\S]*?)`;\s*\n\s*const shell/);
+  assert.ok(match, "sidebar style block should be extractable for browser-level animation checks");
+  return match[1];
+}
+
+function parseDurationsMs(value) {
+  const matches = String(value).matchAll(/(-?\d+(?:\.\d+)?(?:e[-+]?\d+)?)(ms|s)/gi);
+  return Array.from(matches, (match) => {
+    const amount = Number(match[1]);
+    return match[2].toLowerCase() === "s" ? amount * 1000 : amount;
+  });
+}
+
+function assertNonDecreasing(values, label) {
+  for (let index = 1; index < values.length; index += 1) {
+    assert.ok(values[index] >= values[index - 1] - 1, label + " should be non-decreasing: " + values.join(", "));
+  }
+}
+
+function assertNonIncreasing(values, label) {
+  for (let index = 1; index < values.length; index += 1) {
+    assert.ok(values[index] <= values[index - 1] + 1, label + " should be non-increasing: " + values.join(", "));
+  }
+}
+
+class CdpSession {
+  constructor(webSocketUrl) {
+    this.nextId = 0;
+    this.pending = new Map();
+    this.ws = new WebSocket(webSocketUrl);
+    this.ws.addEventListener("message", (event) => {
+      const message = JSON.parse(event.data);
+      if (!message.id || !this.pending.has(message.id)) {
+        return;
+      }
+      const handlers = this.pending.get(message.id);
+      this.pending.delete(message.id);
+      if (message.error) {
+        handlers.reject(new Error(JSON.stringify(message.error)));
+      } else {
+        handlers.resolve(message.result);
+      }
+    });
+  }
+
+  async open() {
+    await new Promise((resolve, reject) => {
+      this.ws.addEventListener("open", resolve, { once: true });
+      this.ws.addEventListener("error", reject, { once: true });
+    });
+  }
+
+  send(method, params = {}) {
+    const id = ++this.nextId;
+    const promise = new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+    });
+    this.ws.send(JSON.stringify({ id, method, params }));
+    return promise;
+  }
+
+  close() {
+    this.ws.close();
+  }
+}
+
+async function waitForChrome(port) {
+  const started = Date.now();
+  while (Date.now() - started < 10000) {
+    try {
+      const response = await fetch("http://127.0.0.1:" + port + "/json/version");
+      if (response.ok) {
+        return response.json();
+      }
+    } catch (_error) {
+      // Chrome is still starting.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error("Timed out waiting for local Chrome DevTools endpoint");
+}
+
+async function withChrome(callback) {
+  const executable = findChromeExecutable();
+  if (!executable) {
+    return { skipped: true, reason: "Chrome/Edge executable not found" };
+  }
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "project012-animation-"));
+  const port = 9400 + Math.floor(Math.random() * 500);
+  const chrome = spawn(executable, [
+    "--headless=new",
+    "--remote-debugging-port=" + port,
+    "--remote-allow-origins=*",
+    "--user-data-dir=" + userDataDir,
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--disable-background-networking",
+    "--disable-sync",
+    "--disable-extensions",
+    "about:blank"
+  ], { stdio: ["ignore", "ignore", "ignore"] });
+
+  try {
+    await waitForChrome(port);
+    const target = await (await fetch("http://127.0.0.1:" + port + "/json/new?about:blank", { method: "PUT" })).json();
+    const cdp = new CdpSession(target.webSocketDebuggerUrl);
+    await cdp.open();
+    try {
+      await cdp.send("Runtime.enable");
+      await cdp.send("Page.enable");
+      await cdp.send("Emulation.setDeviceMetricsOverride", {
+        width: 900,
+        height: 820,
+        deviceScaleFactor: 1,
+        mobile: false
+      });
+      return { skipped: false, value: await callback(cdp) };
+    } finally {
+      cdp.close();
+    }
+  } finally {
+    chrome.kill();
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    } catch (_error) {
+      // Temporary diagnostic profile cleanup failure should not hide test results.
+    }
+  }
+}
+
+function animationProbeExpression(cssText) {
+  return `
+(async () => {
+  const css = ${JSON.stringify(cssText)};
+  document.body.style.margin = "0";
+  document.body.style.background = "#090A0C";
+  const host = document.createElement("div");
+  document.body.append(host);
+  const shadow = host.attachShadow({ mode: "open" });
+  const imageUrl = "data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='180' height='240'><rect width='180' height='240' fill='#5f6f89'/><circle cx='90' cy='80' r='42' fill='#cfe2ff'/><rect x='32' y='150' width='116' height='56' fill='#263957'/></svg>");
+  const card = (className, label) => "<article class='card " + className + "'><div class='thumb'><img alt='" + label + "' src='" + imageUrl + "'></div></article>";
+  shadow.innerHTML = "<style>" + css + "</style>" +
+    "<div class='workspace' style='width: 880px; height: 720px;'>" +
+      "<main class='results'>" +
+        "<section class='horizontal-gallery main-accordion is-many'><div class='gallery-row'>" +
+          card("gallery-card is-gallery-default is-gallery-active", "main-a") +
+          card("gallery-card", "main-b") +
+          card("gallery-card", "main-c") +
+          card("gallery-card", "main-d") +
+        "</div></section>" +
+        "<section class='masonry-grid detail-masonry' style='margin-top:20px; width: 520px;'>" +
+          card("masonry-card is-masonry-left", "detail-a") +
+          card("masonry-card is-masonry-middle", "detail-b") +
+          card("masonry-card is-masonry-right", "detail-c") +
+          card("masonry-card is-masonry-left", "detail-d") +
+        "</section>" +
+      "</main>" +
+      "<aside class='filter-panel'><div class='filter-panel-inner'><h3>筛选</h3><p>本地隔离动画采样</p></div></aside>" +
+    "</div>";
+
+  const $ = (selector) => shadow.querySelector(selector);
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const raf = () => new Promise((resolve) => requestAnimationFrame(resolve));
+  await raf();
+  await raf();
+
+  function rect(element) {
+    const value = element.getBoundingClientRect();
+    return {
+      left: Math.round(value.left * 10) / 10,
+      top: Math.round(value.top * 10) / 10,
+      width: Math.round(value.width * 10) / 10,
+      height: Math.round(value.height * 10) / 10
+    };
+  }
+
+  function durationInfo(element) {
+    const style = getComputedStyle(element);
+    return {
+      transitionProperty: style.transitionProperty,
+      transitionDuration: style.transitionDuration,
+      transitionTimingFunction: style.transitionTimingFunction,
+      flexGrow: style.flexGrow,
+      transform: style.transform,
+      width: style.width,
+      opacity: style.opacity
+    };
+  }
+
+  function animationInfo(element) {
+    return element.getAnimations().map((animation) => ({
+      property: animation.transitionProperty || null,
+      playState: animation.playState,
+      currentTime: Math.round(animation.currentTime || 0),
+      duration: Math.round(animation.effect?.getTiming?.().duration || 0)
+    }));
+  }
+
+  function scaleOf(element) {
+    const transform = getComputedStyle(element).transform;
+    if (!transform || transform === "none") {
+      return 1;
+    }
+    const match = transform.match(/matrix\\(([^,]+)/);
+    return match ? Math.round(Number(match[1]) * 1000) / 1000 : transform;
+  }
+
+  function translateXOf(element) {
+    const transform = getComputedStyle(element).transform;
+    if (!transform || transform === "none") {
+      return 0;
+    }
+    const matrix = transform.match(/matrix\\(([^)]+)\\)/);
+    if (!matrix) {
+      return 0;
+    }
+    const values = matrix[1].split(",").map((part) => Number(part.trim()));
+    return Math.round((values[4] || 0) * 10) / 10;
+  }
+
+  async function sampleAt(times, collect) {
+    const output = [];
+    let previous = 0;
+    for (const time of times) {
+      await sleep(Math.max(0, time - previous));
+      previous = time;
+      output.push({ t: time, ...collect() });
+    }
+    return output;
+  }
+
+  async function collectFrameGaps(totalMs) {
+    const gaps = [];
+    let previous = performance.now();
+    const endAt = previous + totalMs;
+    while (performance.now() < endAt) {
+      await raf();
+      const now = performance.now();
+      gaps.push(Math.round((now - previous) * 10) / 10);
+      previous = now;
+    }
+    return gaps;
+  }
+
+  const mainA = $(".gallery-card:nth-child(1)");
+  const mainB = $(".gallery-card:nth-child(2)");
+  const row = $(".gallery-row");
+  const masonry = $(".masonry-card:nth-child(2)");
+  const masonryNeighbor = $(".masonry-card:nth-child(3)");
+  const workspace = $(".workspace");
+  const results = $(".results");
+  const panel = $(".filter-panel");
+  const inner = $(".filter-panel-inner");
+  const before = {
+    reduce: matchMedia("(prefers-reduced-motion: reduce)").matches,
+    mainA: durationInfo(mainA),
+    mainB: durationInfo(mainB),
+    masonry: durationInfo(masonry),
+    drawerPanel: durationInfo(panel),
+    drawerInner: durationInfo(inner),
+    mainRow: rect(row),
+    mainArect: rect(mainA),
+    mainBrect: rect(mainB),
+    masonryRect: rect(masonry),
+    masonryNeighborRect: rect(masonryNeighbor),
+    drawerPanelRect: rect(panel),
+    resultsRect: rect(results),
+    innerTranslateX: translateXOf(inner)
+  };
+
+  mainA.classList.remove("is-gallery-active");
+  mainB.classList.add("is-gallery-active");
+  row.classList.add("is-row-active");
+  const mainFramesPromise = collectFrameGaps(760);
+  const main = await sampleAt([0, 175, 350, 525, 700], () => ({
+    aWidth: rect(mainA).width,
+    bWidth: rect(mainB).width,
+    aFlex: Number(getComputedStyle(mainA).flexGrow),
+    bFlex: Number(getComputedStyle(mainB).flexGrow),
+    rowWidth: rect(row).width,
+    summedCardWidth: Math.round(Array.from(row.children).reduce((sum, child) => sum + child.getBoundingClientRect().width, 0) * 10) / 10,
+    animationsA: animationInfo(mainA),
+    animationsB: animationInfo(mainB)
+  }));
+  const mainFrames = await mainFramesPromise;
+
+  masonry.classList.add("is-masonry-hover");
+  const masonryFramesPromise = collectFrameGaps(660);
+  const masonryForward = await sampleAt([0, 150, 300, 450, 600], () => ({
+    scale: scaleOf(masonry),
+    rect: rect(masonry),
+    neighborRect: rect(masonryNeighbor),
+    animations: animationInfo(masonry)
+  }));
+  const masonryFrames = await masonryFramesPromise;
+  masonry.classList.remove("is-masonry-hover");
+  const masonryReverse = await sampleAt([0, 150, 300, 450, 600], () => ({
+    scale: scaleOf(masonry),
+    animations: animationInfo(masonry)
+  }));
+
+  workspace.classList.add("is-filter-open");
+  const drawerFramesPromise = collectFrameGaps(820);
+  const drawerForward = await sampleAt([0, 187, 375, 562, 750], () => ({
+    panelWidth: rect(panel).width,
+    resultsWidth: rect(results).width,
+    innerTranslateX: translateXOf(inner),
+    innerOpacity: Math.round(Number(getComputedStyle(inner).opacity) * 1000) / 1000,
+    panelAnimations: animationInfo(panel),
+    innerAnimations: animationInfo(inner)
+  }));
+  const drawerFrames = await drawerFramesPromise;
+
+  workspace.classList.remove("is-filter-open");
+  const drawerReverse = await sampleAt([0, 187, 375, 562, 750], () => ({
+    panelWidth: rect(panel).width,
+    resultsWidth: rect(results).width,
+    innerTranslateX: translateXOf(inner),
+    innerOpacity: Math.round(Number(getComputedStyle(inner).opacity) * 1000) / 1000,
+    panelAnimations: animationInfo(panel),
+    innerAnimations: animationInfo(inner)
+  }));
+
+  workspace.classList.add("is-filter-open");
+  await sleep(250);
+  const quickReverseStart = {
+    panelWidth: rect(panel).width,
+    resultsWidth: rect(results).width,
+    innerTranslateX: translateXOf(inner),
+    innerOpacity: Math.round(Number(getComputedStyle(inner).opacity) * 1000) / 1000
+  };
+  workspace.classList.remove("is-filter-open");
+  const quickReverse = await sampleAt([0, 187, 375], () => ({
+    panelWidth: rect(panel).width,
+    resultsWidth: rect(results).width,
+    innerTranslateX: translateXOf(inner),
+    innerOpacity: Math.round(Number(getComputedStyle(inner).opacity) * 1000) / 1000,
+    panelAnimations: animationInfo(panel),
+    innerAnimations: animationInfo(inner)
+  }));
+
+  return {
+    before,
+    main,
+    masonryForward,
+    masonryReverse,
+    drawerForward,
+    drawerReverse,
+    quickReverseStart,
+    quickReverse,
+    frames: {
+      main: mainFrames,
+      masonry: masonryFrames,
+      drawer: drawerFrames
+    },
+    nodeStable: {
+      mainA: mainA === $(".gallery-card:nth-child(1)"),
+      mainB: mainB === $(".gallery-card:nth-child(2)"),
+      masonry: masonry === $(".masonry-card:nth-child(2)"),
+      masonryNeighbor: masonryNeighbor === $(".masonry-card:nth-child(3)"),
+      drawerPanel: panel === $(".filter-panel"),
+      drawerInner: inner === $(".filter-panel-inner"),
+      results: results === $(".results")
+    }
+  };
+})()
+`;
+}
+
+async function runAnimationProbe(cdp, motionPreference) {
+  await cdp.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: motionPreference }]
+  });
+  const result = await cdp.send("Runtime.evaluate", {
+    expression: animationProbeExpression(extractSidebarCss()),
+    awaitPromise: true,
+    returnByValue: true
+  });
+  assert.ifError(result.exceptionDetails);
+  return result.result.value;
+}
+
+test("Side Panel animations expose real intermediate frames in isolated local Chrome", { timeout: 30000 }, async (t) => {
+  const run = await withChrome(async (cdp) => ({
+    noPreference: await runAnimationProbe(cdp, "no-preference"),
+    reduced: await runAnimationProbe(cdp, "reduce")
+  }));
+  if (run.skipped) {
+    t.skip(run.reason);
+    return;
+  }
+
+  const { noPreference, reduced } = run.value;
+
+  await t.test("no-preference computed styles keep non-zero durations and balanced easing", () => {
+    assert.equal(noPreference.before.reduce, false);
+    assert.deepEqual(parseDurationsMs(noPreference.before.mainA.transitionDuration), [700, 160]);
+    assert.deepEqual(parseDurationsMs(noPreference.before.masonry.transitionDuration), [600, 160]);
+    assert.deepEqual(parseDurationsMs(noPreference.before.drawerPanel.transitionDuration), [750, 750]);
+    assert.match(noPreference.before.mainA.transitionTimingFunction, /cubic-bezier\(0\.25, 0\.1, 0\.25, 1\)/);
+    assert.match(noPreference.before.drawerPanel.transitionTimingFunction, /cubic-bezier\(0\.25, 0\.1, 0\.25, 1\)/);
+  });
+
+  await t.test("MAIN flex-grow animation has monotonic intermediate widths and stable nodes", () => {
+    assert.equal(noPreference.nodeStable.mainA, true);
+    assert.equal(noPreference.nodeStable.mainB, true);
+    assert.ok(noPreference.main[0].animationsA.some((animation) => animation.property === "flex-grow" && animation.duration === 700));
+    assert.ok(noPreference.main[1].animationsB.some((animation) => animation.property === "flex-grow" && animation.playState === "running"));
+    assertNonIncreasing(noPreference.main.map((sample) => sample.aWidth), "old MAIN panel width");
+    assertNonDecreasing(noPreference.main.map((sample) => sample.bWidth), "new MAIN panel width");
+    assert.ok(noPreference.main[1].aWidth < noPreference.main[0].aWidth && noPreference.main[1].aWidth > noPreference.main.at(-1).aWidth);
+    assert.ok(noPreference.main[2].bWidth > noPreference.main[0].bWidth && noPreference.main[2].bWidth < noPreference.main.at(-1).bWidth);
+    noPreference.main.forEach((sample) => {
+      const rowGap = 15;
+      assert.ok(Math.abs((sample.summedCardWidth + rowGap) - sample.rowWidth) <= 1.5, "MAIN row should stay filled during animation");
+    });
+  });
+
+  await t.test("DETAIL/OTHER transform animation interpolates scale without moving masonry neighbors", () => {
+    assert.equal(noPreference.nodeStable.masonry, true);
+    assert.equal(noPreference.nodeStable.masonryNeighbor, true);
+    assert.ok(noPreference.masonryForward[0].animations.some((animation) => animation.property === "transform" && animation.duration === 600));
+    assertNonDecreasing(noPreference.masonryForward.map((sample) => sample.scale), "masonry hover scale");
+    assertNonIncreasing(noPreference.masonryReverse.map((sample) => sample.scale), "masonry restore scale");
+    assert.ok(noPreference.masonryForward[1].scale > 1 && noPreference.masonryForward[1].scale < 1.32);
+    assert.ok(noPreference.masonryForward[2].scale > noPreference.masonryForward[1].scale && noPreference.masonryForward[2].scale < 1.32);
+    noPreference.masonryForward.forEach((sample) => {
+      assert.deepEqual(sample.neighborRect, noPreference.before.masonryNeighborRect);
+    });
+  });
+
+  await t.test("filter drawer interpolates width, content transform, opacity, result width, and reverse motion", () => {
+    assert.equal(noPreference.nodeStable.drawerPanel, true);
+    assert.equal(noPreference.nodeStable.drawerInner, true);
+    assert.equal(noPreference.nodeStable.results, true);
+    assert.ok(noPreference.drawerForward[0].panelAnimations.some((animation) => animation.property === "width" && animation.duration === 750));
+    assert.ok(noPreference.drawerForward[0].innerAnimations.some((animation) => animation.property === "transform" && animation.duration === 750));
+    assertNonDecreasing(noPreference.drawerForward.map((sample) => sample.panelWidth), "drawer opening width");
+    assertNonIncreasing(noPreference.drawerForward.map((sample) => sample.resultsWidth), "results width during drawer open");
+    assertNonIncreasing(noPreference.drawerForward.map((sample) => sample.innerTranslateX), "drawer inner translateX during open");
+    assertNonDecreasing(noPreference.drawerForward.map((sample) => sample.innerOpacity), "drawer inner opacity during open");
+    assertNonIncreasing(noPreference.drawerReverse.map((sample) => sample.panelWidth), "drawer closing width");
+    assertNonDecreasing(noPreference.drawerReverse.map((sample) => sample.resultsWidth), "results width during drawer close");
+    assert.ok(noPreference.drawerForward[1].panelWidth > noPreference.drawerForward[0].panelWidth && noPreference.drawerForward[1].panelWidth < noPreference.drawerForward.at(-1).panelWidth);
+    assert.ok(noPreference.drawerForward[2].resultsWidth < noPreference.drawerForward[0].resultsWidth && noPreference.drawerForward[2].resultsWidth > noPreference.drawerForward.at(-1).resultsWidth);
+  });
+
+  await t.test("quick drawer reversal continues from current progress instead of jumping to endpoints", () => {
+    assert.ok(noPreference.quickReverseStart.panelWidth > 1 && noPreference.quickReverseStart.panelWidth < noPreference.drawerForward.at(-1).panelWidth);
+    assert.ok(noPreference.quickReverse[0].panelWidth > 1 && noPreference.quickReverse[0].panelWidth < noPreference.drawerForward.at(-1).panelWidth);
+    assert.ok(
+      Math.abs(noPreference.quickReverse[0].panelWidth - noPreference.quickReverseStart.panelWidth) <= 20,
+      "quick reverse should begin near current progress, not at an endpoint"
+    );
+    assert.ok(noPreference.quickReverse[1].panelWidth < noPreference.quickReverse[0].panelWidth);
+    assert.ok(noPreference.quickReverse[1].panelAnimations.some((animation) => animation.property === "width" && animation.playState === "running"));
+  });
+
+  await t.test("animation frame cadence has no long-task evidence in the isolated page", () => {
+    for (const [name, gaps] of Object.entries(noPreference.frames)) {
+      assert.ok(gaps.length >= 20, name + " should produce repeated requestAnimationFrame ticks");
+      assert.ok(Math.max(...gaps) < 100, name + " should not contain a >100ms frame gap: " + gaps.join(", "));
+    }
+  });
+
+  await t.test("reduced-motion mode safely compresses transitions without changing final states", () => {
+    assert.equal(reduced.before.reduce, true);
+    const allDurations = [
+      ...parseDurationsMs(reduced.before.mainA.transitionDuration),
+      ...parseDurationsMs(reduced.before.masonry.transitionDuration),
+      ...parseDurationsMs(reduced.before.drawerPanel.transitionDuration),
+      ...parseDurationsMs(reduced.before.drawerInner.transitionDuration)
+    ];
+    assert.ok(Math.max(...allDurations) <= 1, "reduced motion should cap computed transition durations at <= 1ms");
+    assert.equal(reduced.main.at(-1).animationsA.length, 0);
+    assert.equal(reduced.masonryForward.at(-1).scale <= 1.04, true);
+    assert.ok(reduced.drawerForward.at(-1).panelWidth > reduced.drawerForward[0].panelWidth);
+  });
+});
+
+test("gallery and masonry hover listeners do not register duplicate mouse fallback handlers in Chrome-only Side Panel", () => {
+  const source = fs.readFileSync(SIDEBAR_SOURCE, "utf8");
+  assert.match(source, /addEventListener\("pointerenter"/);
+  assert.match(source, /addEventListener\("pointerleave"/);
+  assert.doesNotMatch(source, /addEventListener\("mouseenter"/);
+  assert.doesNotMatch(source, /addEventListener\("mouseleave"/);
+});

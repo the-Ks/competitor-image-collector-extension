@@ -1157,7 +1157,7 @@ test("MAIN 使用无框手风琴，DETAIL 和 OTHER 使用无框瀑布流且节�
   const mainTarget = mainCardsBefore[1];
   assert.equal(hasClass(mainDefault, "is-gallery-default"), true);
   assert.equal(hasClass(mainDefault, "is-gallery-active"), true);
-  mainTarget.dispatch("mouseenter");
+  mainTarget.dispatch("pointerenter");
   assert.equal(findAllByClass(mainAccordion, "gallery-card")[1], mainTarget, "hover 不重建图片 DOM");
   assert.equal(findAllByClass(mainRows[0], "gallery-card")[1], mainTarget, "hover 不重建本行图片 DOM");
   assert.equal(hasClass(mainTarget, "is-gallery-active"), true);

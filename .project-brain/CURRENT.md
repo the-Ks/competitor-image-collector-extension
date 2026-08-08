@@ -1,10 +1,22 @@
 ---
 type: project-brain-current
 project: "012"
-status: "side-panel-workbench-redesign-automated-pass-manual-not-run"
+status: "side-panel-visible-motion-interpolation-automated-pass-manual-not-run"
 ---
 
 # 当前事实
+
+## KNOWN：Side Panel 可见动画插值修复（2026-08-08）
+
+- 用户基于 `3df9074fa2b282df56f04ddce9de5602b50cbacc` 版本完成真实 Chrome 复验：最终静态布局正确；动画过程 `MANUAL FAIL`；总体视觉复验 `MANUAL FAIL`。
+- 失败表现为：`MAIN` 缺少可见连续宽度变化；`DETAIL`/`OTHER` 缺少可见连续浮层缩放；筛选抽屉缺少约 750ms 右侧推入过程；三类交互主要呈现起点和终点，观感卡顿、跳状态。
+- 本轮本地隔离 Chrome `151.0.7922.76` 诊断确认：no-preference 下 `prefers-reduced-motion` 未触发，三类 transition 均真实创建，duration 未被压缩为 0；共同问题是公共缓动 `cubic-bezier(0.22, 1, 0.36, 1)` 过度前冲，且 `DETAIL`/`OTHER` transform 仅 `380ms`，有效视觉变化过度集中在动画早段。
+- 本轮最小修复：`MAIN` 继续使用无框 `flex-grow` 手风琴，但 `--motion-gallery` 调整为 `700ms`；`DETAIL`/`OTHER` 继续使用无框瀑布流与 `transform: scale(1.32)`，但 `--motion-zoom` 调整为 `600ms`；公共缓动调整为 `cubic-bezier(0.25, 0.1, 0.25, 1)`；筛选抽屉保持 `width: 0px -> var(--drawer-width)`、内部 `translateX/opacity` 机制不变但使用同一更均匀缓动。
+- 本轮移除 Chrome-only Side Panel 中 `pointerenter/pointerleave` 与 `mouseenter/mouseleave` 的重复 hover 监听，只保留 pointer 与键盘 focus 路径，避免同一交互二次启动状态切换。
+- 本轮未修改淘宝/天猫或其他平台适配器、图片发现、分类、排序、去重、URL、选择、筛选语义、下载协议、Manifest、Service Worker、scan bridge 或 content bridge。
+- 修改前完整测试：`92/92 PASS`；新增隔离 Chrome 动画采样测试：`9/9 PASS`；最终完整自动化：`101/101 PASS`。
+- 动画机制自动化验证：`AUTOMATED PASS`。
+- 真实 Chrome 再次视觉复验：`NOT_RUN`。
 
 ## KNOWN：Side Panel 图片工作台二次动画校准（2026-08-08）
 
