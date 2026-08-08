@@ -553,7 +553,7 @@
 
     const style = documentRef.createElement("style");
     style.textContent = `
-      :host { all: initial; color-scheme: dark; --motion-fast: 160ms; --motion-base: 220ms; --motion-drawer: 520ms; --motion-gallery: 520ms; --motion-group: 380ms; --motion-ease: cubic-bezier(0.22, 1, 0.36, 1); --motion-pop: cubic-bezier(.18, 1.35, .32, 1); --drawer-width: 280px; }
+      :host { all: initial; color-scheme: dark; --motion-fast: 160ms; --motion-base: 220ms; --motion-drawer: 750ms; --motion-gallery: 620ms; --motion-zoom: 380ms; --motion-group: 380ms; --motion-ease: cubic-bezier(0.22, 1, 0.36, 1); --motion-pop: cubic-bezier(.18, 1.35, .32, 1); --drawer-width: 280px; }
       * { box-sizing: border-box; }
       .shell { position: fixed; top: 0; right: 0; display: flex; width: clamp(320px, 48vw, 900px); max-width: 100vw; height: 100vh; min-height: 320px; color: #F1F3F5; font: 13px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; pointer-events: none; }
       .shell.native-side-panel { position: static; width: 100% !important; max-width: none; height: 100%; min-height: 100%; pointer-events: auto; }
@@ -620,28 +620,30 @@
       .drop-hint { display: none; margin: 0 0 8px; color: #9CA3AD; font-size: 10px; }
       .workbench-groups.is-dragging .drop-hint { display: block; }
       .workbench-groups.is-dragging .group-heading { border-color: rgba(215, 219, 224, .7); }
-      .grid { column-width: 150px; column-count: auto; column-gap: 10px; }
+      .grid { column-width: 132px; column-count: auto; column-gap: 6px; overflow: visible; }
       .accordion-grid { column-width: auto; column-count: initial; }
-      .horizontal-gallery { display: grid; gap: 10px; overflow: visible; column-width: auto; column-count: initial; }
-      .gallery-row { position: relative; z-index: 0; display: flex; min-width: 0; gap: 8px; align-items: stretch; overflow: visible; isolation: isolate; }
+      .horizontal-gallery { display: grid; width: 100%; gap: 6px; overflow: visible; column-width: auto; column-count: initial; }
+      .gallery-row { position: relative; z-index: 0; display: flex; width: 100%; min-width: 0; gap: 5px; align-items: stretch; overflow: hidden; isolation: isolate; }
       .gallery-row.is-row-active { z-index: 3; }
-      .horizontal-gallery .card { --gallery-card-basis: 56px; --gallery-image-scale: 1; --gallery-transform-origin: center center; --gallery-card-z: 1; position: relative; z-index: var(--gallery-card-z); display: flex; flex-grow: 0; flex-shrink: 1; flex-basis: var(--gallery-card-basis); min-width: 0; margin: 0; overflow: visible; flex-direction: column; scroll-snap-align: start; transition-property: flex-basis, border-color, box-shadow, filter, transform; transition-duration: var(--motion-gallery), var(--motion-fast), var(--motion-fast), var(--motion-fast), var(--motion-fast); transition-timing-function: var(--motion-ease); }
-      .horizontal-gallery .card.is-gallery-active { --gallery-card-basis: 124px; --gallery-image-scale: 1.14; --gallery-card-z: 5; border-color: rgba(215, 219, 224, .9); box-shadow: 0 14px 32px rgba(0, 0, 0, .34); transform: translateY(-1px); }
-      .horizontal-gallery.is-single .card { --gallery-card-basis: 100%; flex-shrink: 0; }
-      .horizontal-gallery.is-single .card.is-gallery-active { --gallery-card-basis: 100%; --gallery-image-scale: 1.04; }
-      .horizontal-gallery.is-few .card { --gallery-card-basis: 92px; }
-      .horizontal-gallery.is-few .card.is-gallery-active { --gallery-card-basis: 176px; --gallery-image-scale: 1.12; }
-      .horizontal-gallery .card.is-row-first { --gallery-transform-origin: left center; }
-      .horizontal-gallery .card.is-row-last { --gallery-transform-origin: right center; }
-      .horizontal-gallery .card.is-row-middle, .horizontal-gallery .card.is-row-single { --gallery-transform-origin: center center; }
-      .horizontal-gallery .thumb { min-height: 124px; height: clamp(124px, 21vw, 198px); overflow: visible; }
-      .horizontal-gallery .thumb img { position: relative; z-index: 1; height: 100%; object-fit: contain; object-position: center; transform: scale(var(--gallery-image-scale)); transform-origin: var(--gallery-transform-origin); transition: filter var(--motion-fast) var(--motion-ease), transform var(--motion-gallery) var(--motion-ease); will-change: transform; }
-      .card { position: relative; min-width: 0; margin: 0 0 10px; break-inside: avoid; overflow: hidden; border: 1px solid #30363D; border-radius: 12px; background: #191D22; cursor: pointer; transition: border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease), filter var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease); }
-      .card:hover, .card:focus-visible, .card:focus-within { border-color: #D7DBE0; filter: brightness(1.06); }
-      .card.is-selected, .card.is-selected:hover, .card.is-selected:focus-visible, .card.is-selected:focus-within { border-color: #35D07F; box-shadow: 0 0 0 1px #35D07F, 0 0 16px rgba(53, 208, 127, .24); filter: none; }
-      .card.is-low-quality:not(.is-selected) { border-color: #9a6b34; }
-      .card.is-dragging { opacity: .55; transform: scale(.98); }
+      .horizontal-gallery .card { --gallery-flex-grow: 1; --gallery-card-z: 1; position: relative; z-index: var(--gallery-card-z); display: flex; flex-grow: var(--gallery-flex-grow); flex-shrink: 1; flex-basis: 0; min-width: 0; margin: 0; overflow: hidden; flex-direction: column; scroll-snap-align: start; transition-property: flex-grow, filter; transition-duration: var(--motion-gallery), var(--motion-fast); transition-timing-function: var(--motion-ease); }
+      .horizontal-gallery .card.is-gallery-active { --gallery-flex-grow: 4; --gallery-card-z: 2; }
+      .horizontal-gallery.is-single .card, .horizontal-gallery.is-single .card.is-gallery-active { --gallery-flex-grow: 1; }
+      .horizontal-gallery.is-few .card.is-gallery-active { --gallery-flex-grow: 3.4; }
+      .horizontal-gallery .thumb { height: clamp(132px, 24vw, 216px); overflow: hidden; }
+      .horizontal-gallery .thumb img { width: 100%; height: 100%; object-fit: cover; object-position: center; transition: filter var(--motion-fast) var(--motion-ease); }
+      .masonry-grid { column-width: 132px; column-count: auto; column-gap: 6px; overflow: visible; }
+      .masonry-grid .card { --masonry-transform-origin: center center; display: inline-block; width: 100%; margin: 0 0 6px; transform-origin: var(--masonry-transform-origin); transition-property: transform, filter; transition-duration: var(--motion-zoom), var(--motion-fast); transition-timing-function: var(--motion-ease); }
+      .masonry-grid .card.is-masonry-left { --masonry-transform-origin: left top; }
+      .masonry-grid .card.is-masonry-right { --masonry-transform-origin: right top; }
+      .masonry-grid .card.is-masonry-middle { --masonry-transform-origin: center top; }
+      .masonry-grid .card:hover, .masonry-grid .card:focus, .masonry-grid .card:focus-within, .masonry-grid .card.is-masonry-hover { z-index: 6; transform: scale(1.32); }
+      .masonry-grid .thumb img { width: 100%; height: auto; object-fit: initial; }
+      .card { position: relative; min-width: 0; margin: 0 0 6px; break-inside: avoid; overflow: visible; border: 0; border-radius: 8px; background: transparent; box-shadow: none; cursor: pointer; transition: filter var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease), outline-color var(--motion-fast) var(--motion-ease); }
+      .card:hover, .card:focus-visible, .card:focus-within { filter: brightness(1.06); }
       .card:focus-visible { outline: 2px solid #D7DBE0; outline-offset: 2px; }
+      .card.is-selected, .card.is-selected:hover, .card.is-selected:focus-visible, .card.is-selected:focus-within { outline: 2px solid #35D07F; outline-offset: -2px; filter: none; }
+      .card.is-low-quality:not(.is-selected) { filter: saturate(.72) brightness(.82); }
+      .card.is-dragging { opacity: .55; transform: scale(.98); }
       .card-head { position: absolute; z-index: 2; top: 8px; right: 8px; left: 8px; display: flex; align-items: center; justify-content: space-between; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 140ms ease, visibility 140ms ease; }
       .card:hover .card-head, .card:focus .card-head, .card:focus-within .card-head { opacity: 1; visibility: visible; }
       .card-checkbox { width: 20px; height: 20px; margin: 0; accent-color: #35D07F; pointer-events: auto; cursor: pointer; }
@@ -649,8 +651,8 @@
       .card.is-selected .selection-indicator { opacity: 1; }
       .preview-button { display: grid; width: 30px; min-width: 30px; height: 30px; min-height: 30px; padding: 0; place-items: center; border-color: rgba(241, 243, 245, .55); border-radius: 50%; color: #F1F3F5; background: rgba(9, 10, 12, .72); font-size: 18px; line-height: 1; pointer-events: auto; }
       .preview-button:hover:not(:disabled) { border-color: #D7DBE0; background: rgba(48, 54, 61, .92); }
-      .thumb { display: grid; min-height: 80px; place-items: center; overflow: hidden; background: #191D22; }
-      .thumb img { display: block; width: 100%; height: auto; max-height: none; object-fit: contain; transition: filter 140ms ease; }
+      .thumb { display: block; min-height: 0; overflow: visible; background: transparent; }
+      .thumb img { display: block; width: 100%; height: auto; max-height: none; transition: filter 140ms ease; }
       .card:hover .thumb img, .card:focus-within .thumb img { filter: brightness(1.06); }
       .thumb-fallback { padding: 12px 8px; color: #9CA3AD; font-size: 10px; text-align: center; }
       .card-info { position: absolute; z-index: 1; right: 0; bottom: 0; left: 0; display: grid; gap: 3px; padding: 28px 9px 9px; color: #F1F3F5; background: linear-gradient(180deg, transparent, rgba(9, 10, 12, .92) 42%); pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 140ms ease, visibility 140ms ease; }
@@ -659,9 +661,9 @@
       .card-meta, .card-reason { margin: 0; color: #9CA3AD; font-size: 10px; line-height: 1.45; }
       .card-reason { color: #f2a65a; }
       .empty { padding: 38px 16px; border: 1px dashed #30363D; border-radius: 12px; color: #9CA3AD; text-align: center; }
-      .filter-panel { width: 0; min-width: 0; flex: 0 0 auto; overflow: hidden; border-left: 1px solid transparent; background: #111419; pointer-events: none; transition: width var(--motion-drawer) var(--motion-ease), border-color var(--motion-drawer) var(--motion-ease); }
+      .filter-panel { width: 0px; min-width: 0; flex: 0 0 auto; overflow: hidden; border-left: 1px solid transparent; background: #111419; pointer-events: none; transition: width var(--motion-drawer) var(--motion-ease), border-color var(--motion-drawer) var(--motion-ease); }
       .workspace.is-filter-open .filter-panel { width: var(--drawer-width); border-left-color: #30363D; pointer-events: auto; }
-      .filter-panel-inner { width: var(--drawer-width); height: 100%; overflow: auto; padding: 18px; opacity: 0; transform: translateX(100%); transition: opacity 480ms var(--motion-ease), transform 520ms var(--motion-ease); }
+      .filter-panel-inner { width: var(--drawer-width); height: 100%; overflow: auto; padding: 18px; opacity: 0; transform: translateX(100%); transition: opacity 700ms var(--motion-ease), transform var(--motion-drawer) var(--motion-ease); }
       .workspace.is-filter-open .filter-panel-inner { opacity: 1; transform: translateX(0); }
       .filter-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
       .filter-heading h3 { margin: 0; }
@@ -696,8 +698,8 @@
       @keyframes button-pop { 0% { transform: scale(1); } 45% { transform: scale(1.05); } 100% { transform: scale(1); } }
       @keyframes error-shake { 0%, 100% { transform: translateX(-50%); } 18% { transform: translateX(calc(-50% - 5px)); } 36% { transform: translateX(calc(-50% + 5px)); } 54% { transform: translateX(calc(-50% - 3px)); } 72% { transform: translateX(calc(-50% + 3px)); } }
       @keyframes success-particle { 0% { opacity: 0; transform: translate(0, 0) scale(.7); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--particle-x, -18px), var(--particle-y, -42px)) scale(.2); } }
-      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } .success-particle { display: none !important; animation: none !important; } .notice.error.is-shaking { animation: none !important; } .horizontal-gallery .card.is-gallery-active { --gallery-card-basis: 104px; --gallery-image-scale: 1.02; } .group-body, .filter-panel, .filter-panel-inner { transition-duration: .01ms !important; } }
-      @media (max-width: 760px) { :host { --drawer-width: 260px; } .shell { width: calc(100vw - 8px); } .results { overflow: auto; padding-right: 14px; padding-left: 14px; } .horizontal-gallery .card { --gallery-card-basis: 48px; } .horizontal-gallery .card.is-gallery-active { --gallery-card-basis: 118px; --gallery-image-scale: 1.1; } }
+      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } .success-particle { display: none !important; animation: none !important; } .notice.error.is-shaking { animation: none !important; } .horizontal-gallery .card.is-gallery-active { --gallery-flex-grow: 2.4; } .masonry-grid .card:hover, .masonry-grid .card:focus, .masonry-grid .card:focus-within, .masonry-grid .card.is-masonry-hover { transform: scale(1.04); } .group-body, .filter-panel, .filter-panel-inner { transition-duration: .01ms !important; } }
+      @media (max-width: 760px) { :host { --drawer-width: 260px; } .shell { width: calc(100vw - 8px); } .results { overflow: auto; padding-right: 14px; padding-left: 14px; } .horizontal-gallery .card.is-gallery-active { --gallery-flex-grow: 3.2; } .masonry-grid { column-width: 118px; } }
     `;
 
     const shell = documentRef.createElement("div");
@@ -1105,6 +1107,77 @@
       card.addEventListener("pointerenter", () => activateGalleryCard(row, card));
       card.addEventListener("mouseenter", () => activateGalleryCard(row, card));
       card.addEventListener("focusin", () => activateGalleryCard(row, card));
+    }
+
+    function getMasonryColumnCount(width) {
+      if (width >= 760) {
+        return 4;
+      }
+      if (width >= 560) {
+        return 3;
+      }
+      if (width >= 380) {
+        return 2;
+      }
+      return 1;
+    }
+
+    function clearMasonryHover(grid) {
+      Array.from(grid?.querySelectorAll?.(".masonry-card") || []).forEach((card) => {
+        card.classList.remove("is-masonry-hover");
+      });
+    }
+
+    function setMasonryEdgeClass(grid, card, index, columnCount) {
+      card.classList.remove("is-masonry-left", "is-masonry-right", "is-masonry-middle");
+      const gridRect = typeof grid?.getBoundingClientRect === "function" ? grid.getBoundingClientRect() : null;
+      const cardRect = typeof card?.getBoundingClientRect === "function" ? card.getBoundingClientRect() : null;
+      if (gridRect && cardRect && Number.isFinite(gridRect.width) && gridRect.width > 0 && Number.isFinite(gridRect.left) && Number.isFinite(cardRect.left) && Number.isFinite(cardRect.width) && cardRect.width > 0) {
+        const center = cardRect.left + (cardRect.width / 2) - gridRect.left;
+        const ratio = center / gridRect.width;
+        if (ratio <= 0.34) {
+          card.classList.add("is-masonry-left");
+          return;
+        }
+        if (ratio >= 0.66) {
+          card.classList.add("is-masonry-right");
+          return;
+        }
+        card.classList.add("is-masonry-middle");
+        return;
+      }
+      const columnIndex = columnCount <= 1 ? 0 : index % columnCount;
+      if (columnIndex === 0) {
+        card.classList.add("is-masonry-left");
+      } else if (columnIndex === columnCount - 1) {
+        card.classList.add("is-masonry-right");
+      } else {
+        card.classList.add("is-masonry-middle");
+      }
+    }
+
+    function wireMasonryCard(grid, card, index, columnCount) {
+      card.classList.add("masonry-card");
+      card.setAttribute("data-masonry-index", String(index));
+      setMasonryEdgeClass(grid, card, index, columnCount);
+      const activate = () => {
+        clearMasonryHover(grid);
+        setMasonryEdgeClass(grid, card, index, columnCount);
+        card.classList.add("is-masonry-hover");
+      };
+      const restore = () => {
+        card.classList.remove("is-masonry-hover");
+      };
+      card.addEventListener("pointerenter", activate);
+      card.addEventListener("mouseenter", activate);
+      card.addEventListener("focusin", activate);
+      card.addEventListener("pointerleave", restore);
+      card.addEventListener("mouseleave", restore);
+      card.addEventListener("focusout", (event) => {
+        if (!isNodeInside(card, event.relatedTarget)) {
+          restore();
+        }
+      });
     }
 
     function requestFrame(callback) {
@@ -1577,6 +1650,20 @@
       return gallery;
     }
 
+    function renderMasonryGrid(category, candidates) {
+      const grid = element("div");
+      const lowerCategory = String(category).toLowerCase();
+      const columnCount = getMasonryColumnCount(getViewportWidth());
+      grid.className = "grid masonry-grid " + lowerCategory + "-masonry";
+      grid.setAttribute("data-masonry-columns", String(columnCount));
+      candidates.forEach((candidate, index) => {
+        const card = renderCandidate(candidate, category);
+        wireMasonryCard(grid, card, index, columnCount);
+        grid.appendChild(card);
+      });
+      return grid;
+    }
+
     function renderGroup(category, candidates) {
       const group = element("section");
       group.className = "group group-" + String(category).toLowerCase();
@@ -1672,13 +1759,10 @@
         empty.className = "empty";
         body.appendChild(empty);
       } else {
-        if (category === CATEGORY.MAIN || category === CATEGORY.DETAIL) {
+        if (category === CATEGORY.MAIN) {
           body.appendChild(renderHorizontalGallery(category, candidates));
         } else {
-          const grid = element("div");
-          grid.className = "grid";
-          candidates.forEach((candidate) => grid.appendChild(renderCandidate(candidate, category)));
-          body.appendChild(grid);
+          body.appendChild(renderMasonryGrid(category, candidates));
         }
       }
       group.appendChild(body);

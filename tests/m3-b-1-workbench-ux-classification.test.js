@@ -917,6 +917,7 @@ test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实�
   assert.match(source, /prefers-reduced-motion/);
   assert.match(source, /--motion-fast/);
   assert.match(source, /--motion-gallery/);
+  assert.match(source, /--motion-drawer: 750ms/);
   assert.match(source, /--motion-group/);
   assert.match(source, /\.workspace \{[^}]*display: flex;/);
   const filterPanelRule = source.match(/\.filter-panel \{[^}]*\}/)?.[0] || "";
@@ -928,7 +929,13 @@ test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实�
   const galleryActiveRule = source.match(/\.horizontal-gallery \.card\.is-gallery-active \{[^}]*\}/)?.[0] || "";
   const galleryThumbRule = source.match(/\.horizontal-gallery \.thumb \{[^}]*\}/)?.[0] || "";
   const galleryImageRule = source.match(/\.horizontal-gallery \.thumb img \{[^}]*\}/)?.[0] || "";
-  assert.match(filterPanelRule, /width: 0;/);
+  const masonryRule = source.match(/\.masonry-grid \{[^}]*\}/)?.[0] || "";
+  const masonryCardRule = source.match(/\.masonry-grid \.card \{[^}]*\}/)?.[0] || "";
+  const masonryHoverRule = source.match(/\.masonry-grid \.card:hover, \.masonry-grid \.card:focus, \.masonry-grid \.card:focus-within, \.masonry-grid \.card\.is-masonry-hover \{[^}]*\}/)?.[0] || "";
+  const masonryImageRule = source.match(/\.masonry-grid \.thumb img \{[^}]*\}/)?.[0] || "";
+  const cardRule = source.match(/(?:^|\n)\s*\.card \{[^}]*\}/)?.[0] || "";
+  const selectedRule = source.match(/\.card\.is-selected,[^}]*\}/)?.[0] || "";
+  assert.match(filterPanelRule, /width: 0px;/);
   assert.match(filterPanelRule, /flex: 0 0 auto;/);
   assert.match(filterPanelRule, /overflow: hidden;/);
   assert.match(filterPanelRule, /transition: width var\(--motion-drawer\)/);
@@ -936,27 +943,44 @@ test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实�
   assert.match(filterOpenRule, /width: var\(--drawer-width\);/);
   assert.doesNotMatch(filterOpenRule, /max-width|flex-basis/);
   assert.match(filterInnerRule, /opacity: 0;[\s\S]*transform: translateX\(100%\);/);
+  assert.match(filterInnerRule, /opacity 700ms var\(--motion-ease\), transform var\(--motion-drawer\)/);
   assert.match(source, /\.workspace\.is-filter-open \.filter-panel-inner \{[^}]*opacity: 1;[\s\S]*transform: translateX\(0\);/);
   assert.match(galleryRule, /display: grid;/);
   assert.match(galleryRule, /overflow: visible;/);
   assert.match(galleryRowRule, /display: flex;/);
-  assert.match(galleryRowRule, /overflow: visible;/);
-  assert.match(galleryCardRule, /--gallery-card-basis: 56px;/);
-  assert.match(galleryCardRule, /flex-basis: var\(--gallery-card-basis\);/);
-  assert.match(galleryCardRule, /transition-property: flex-basis, border-color, box-shadow, filter, transform;/);
-  assert.match(galleryCardRule, /overflow: visible;/);
-  assert.match(galleryActiveRule, /--gallery-card-basis: 124px;/);
-  assert.match(galleryActiveRule, /--gallery-image-scale: 1\.14;/);
-  assert.match(galleryActiveRule, /--gallery-card-z: 5;/);
-  assert.match(galleryThumbRule, /height: clamp\(124px, 21vw, 198px\);/);
-  assert.match(galleryThumbRule, /overflow: visible;/);
-  assert.match(galleryImageRule, /object-fit: contain;/);
-  assert.match(galleryImageRule, /transform: scale\(var\(--gallery-image-scale\)\);/);
-  assert.match(galleryImageRule, /transform-origin: var\(--gallery-transform-origin\);/);
+  assert.match(galleryRowRule, /width: 100%;/);
+  assert.match(galleryRowRule, /overflow: hidden;/);
+  assert.match(galleryCardRule, /--gallery-flex-grow: 1;/);
+  assert.match(galleryCardRule, /flex-grow: var\(--gallery-flex-grow\);/);
+  assert.match(galleryCardRule, /flex-basis: 0;/);
+  assert.match(galleryCardRule, /transition-property: flex-grow, filter;/);
+  assert.match(galleryCardRule, /overflow: hidden;/);
+  assert.match(galleryActiveRule, /--gallery-flex-grow: 4;/);
+  assert.doesNotMatch(galleryCardRule + galleryActiveRule, /56px|124px|92px|176px|--gallery-card-basis|--gallery-image-scale/);
+  assert.match(galleryThumbRule, /height: clamp\(132px, 24vw, 216px\);/);
+  assert.match(galleryThumbRule, /overflow: hidden;/);
+  assert.match(galleryImageRule, /height: 100%;/);
+  assert.match(galleryImageRule, /object-fit: cover;/);
+  assert.doesNotMatch(galleryImageRule, /scale\(/);
+  assert.match(masonryRule, /column-width: 132px;/);
+  assert.match(masonryRule, /column-gap: 6px;/);
+  assert.match(masonryRule, /overflow: visible;/);
+  assert.match(masonryCardRule, /display: inline-block;/);
+  assert.match(masonryCardRule, /width: 100%;/);
+  assert.match(masonryCardRule, /transition-property: transform, filter;/);
+  assert.match(masonryHoverRule, /transform: scale\(1\.32\);/);
+  assert.match(masonryImageRule, /width: 100%;[\s\S]*height: auto;/);
+  assert.doesNotMatch(masonryImageRule, /object-fit:\s*contain|height:\s*100%/);
+  assert.match(cardRule, /border: 0;/);
+  assert.match(cardRule, /background: transparent;/);
+  assert.match(cardRule, /box-shadow: none;/);
+  assert.doesNotMatch(cardRule, /padding:/);
+  assert.match(selectedRule, /outline: 2px solid #35D07F;/);
+  assert.ok(source.indexOf(".card:focus-visible { outline: 2px solid #D7DBE0;") < source.indexOf(".card.is-selected"), "选中态绿色描边优先于键盘焦点描边");
   assert.match(source, /\.gallery-row\.is-row-active \{ z-index: 3; \}/);
-  assert.match(source, /\.horizontal-gallery \.card\.is-row-first \{ --gallery-transform-origin: left center; \}/);
-  assert.match(source, /\.horizontal-gallery \.card\.is-row-last \{ --gallery-transform-origin: right center; \}/);
-  assert.match(source, /\.horizontal-gallery \.card\.is-row-middle, \.horizontal-gallery \.card\.is-row-single \{ --gallery-transform-origin: center center; \}/);
+  assert.match(source, /\.masonry-grid \.card\.is-masonry-left \{ --masonry-transform-origin: left top; \}/);
+  assert.match(source, /\.masonry-grid \.card\.is-masonry-right \{ --masonry-transform-origin: right top; \}/);
+  assert.match(source, /\.masonry-grid \.card\.is-masonry-middle \{ --masonry-transform-origin: center top; \}/);
   assert.match(source, /\.group-body \{[^}]*transition: height var\(--motion-group\)/);
   assert.match(source, /\.success-particle/);
   assert.match(source, /prefers-reduced-motion[\s\S]*\.success-particle/);
@@ -973,7 +997,7 @@ test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实�
   assert.match(source, /#35D07F/);
   assert.match(source, /#090A0C/);
   assert.match(source, /category: candidate\.category/);
-  assert.match(source, /height: auto; max-height: none; object-fit: contain/);
+  assert.match(source, /height: auto; max-height: none; transition: filter 140ms ease/);
   assert.doesNotMatch(source, /transition:\s*all/);
   assert.doesNotMatch(source, /\.detail-accordion/);
   assert.doesNotMatch(source, /移入主图|移入详情图|card-actions/);
@@ -1007,6 +1031,7 @@ test("筛选抽屉默认关闭、不占布局宽度，打开关闭不会重置�
   const filterPanel = findByClass(shadowRoot, "filter-panel");
   const filterInner = findByClass(shadowRoot, "filter-panel-inner");
   const filterToggle = findByClass(shadowRoot, "filter-toggle");
+  const groupBeforeToggle = findByClass(shadowRoot, "group-other");
   assert.equal(instance.state.filterDrawerOpen, false);
   assert.equal(hasClass(workspace, "is-filter-open"), false);
   assert.equal(filterPanel.getAttribute("aria-hidden"), "true");
@@ -1019,6 +1044,8 @@ test("筛选抽屉默认关闭、不占布局宽度，打开关闭不会重置�
   assert.equal(hasClass(workspace, "is-filter-open"), true);
   assert.equal(filterPanel.getAttribute("aria-hidden"), "false");
   assert.equal(findByClass(shadowRoot, "filter-panel"), filterPanel, "打开抽屉不重建抽屉节点");
+  assert.equal(findByClass(shadowRoot, "filter-panel-inner"), filterInner, "打开抽屉不重建抽屉内部节点");
+  assert.equal(findByClass(shadowRoot, "group-other"), groupBeforeToggle, "打开抽屉不触发图片分组完整 render");
   assert.equal(filterToggle.getAttribute("aria-expanded"), "true");
   assert.equal(hasClass(filterToggle, "is-popping"), true);
 
@@ -1034,6 +1061,7 @@ test("筛选抽屉默认关闭、不占布局宽度，打开关闭不会重置�
   assert.equal(instance.state.filterDrawerOpen, false);
   assert.equal(filterPanel.getAttribute("aria-hidden"), "true");
   assert.equal(findByClass(shadowRoot, "filter-panel"), filterPanel, "关闭抽屉不删除抽屉节点");
+  assert.equal(findByClass(shadowRoot, "filter-panel-inner"), filterInner, "关闭抽屉不删除抽屉内部节点");
   assert.equal(documentRef.activeElement, filterToggle);
   assert.equal(instance.state.filters.minWidth, "700");
 
@@ -1049,7 +1077,48 @@ test("筛选抽屉默认关闭、不占布局宽度，打开关闭不会重置�
   assert.equal(sidebar.countActiveFilters(instance.state), 0);
 });
 
-test("MAIN 和 DETAIL 均使用横向画廊，hover 和 focus 只切换稳定节点状态", () => {
+test("filter drawer rapid toggles keep drawer and image nodes stable", () => {
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+  const shadowRoot = new UiElement("shadow-root", documentRef);
+  instance.mount(shadowRoot);
+  const items = [
+    candidate({ absoluteUrl: "https://img.example.test/other-stable-1.webp", category: "OTHER" }),
+    candidate({ absoluteUrl: "https://img.example.test/other-stable-2.webp", category: "OTHER" })
+  ];
+  instance.state.candidates = items;
+  instance.state.report = { candidates: items };
+  instance.state.selected.add(items[0].absoluteUrl);
+  instance.render();
+
+  const workspace = findByClass(shadowRoot, "workspace");
+  const filterPanel = findByClass(shadowRoot, "filter-panel");
+  const filterInner = findByClass(shadowRoot, "filter-panel-inner");
+  const filterToggle = findByClass(shadowRoot, "filter-toggle");
+  const groupOther = findByClass(shadowRoot, "group-other");
+  const firstCard = findAllByClass(groupOther, "card")[0];
+
+  filterToggle.dispatch("click");
+  filterToggle.dispatch("click");
+  filterToggle.dispatch("click");
+  assert.equal(findByClass(shadowRoot, "filter-panel"), filterPanel);
+  assert.equal(findByClass(shadowRoot, "filter-panel-inner"), filterInner);
+  assert.equal(findByClass(shadowRoot, "group-other"), groupOther);
+  assert.equal(findAllByClass(groupOther, "card")[0], firstCard);
+  assert.equal(hasClass(workspace, "is-filter-open"), true);
+  assert.equal(filterPanel.getAttribute("aria-hidden"), "false");
+  assert.equal(instance.state.selected.has(items[0].absoluteUrl), true);
+
+  filterToggle.dispatch("click");
+  assert.equal(findByClass(shadowRoot, "filter-panel"), filterPanel);
+  assert.equal(findByClass(shadowRoot, "filter-panel-inner"), filterInner);
+  assert.equal(findByClass(shadowRoot, "group-other"), groupOther);
+  assert.equal(findAllByClass(groupOther, "card")[0], firstCard);
+  assert.equal(hasClass(workspace, "is-filter-open"), false);
+  assert.equal(filterPanel.getAttribute("aria-hidden"), "true");
+});
+
+test("MAIN 使用无框手风琴，DETAIL 和 OTHER 使用无框瀑布流且节点稳定", () => {
   const documentRef = new UiDocument();
   const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
   const shadowRoot = new UiElement("shadow-root", documentRef);
@@ -1069,12 +1138,16 @@ test("MAIN 和 DETAIL 均使用横向画廊，hover 和 focus 只切换稳定节
   instance.render();
 
   const mainAccordion = findByClass(shadowRoot, "main-accordion");
-  const detailGallery = findByClass(shadowRoot, "detail-gallery");
+  const detailMasonry = findByClass(shadowRoot, "detail-masonry");
+  const otherMasonry = findByClass(shadowRoot, "other-masonry");
   assert.ok(mainAccordion);
-  assert.ok(detailGallery);
+  assert.ok(detailMasonry);
+  assert.ok(otherMasonry);
   assert.equal(hasClass(mainAccordion, "is-many"), true);
   assert.equal(hasClass(mainAccordion, "horizontal-gallery"), true);
-  assert.equal(hasClass(detailGallery, "horizontal-gallery"), true);
+  assert.equal(hasClass(detailMasonry, "masonry-grid"), true);
+  assert.equal(hasClass(otherMasonry, "masonry-grid"), true);
+  assert.equal(hasClass(detailMasonry, "horizontal-gallery"), false);
   assert.equal(findByClass(shadowRoot, "detail-accordion"), null);
   assert.equal(findByClass(shadowRoot, "group-other") !== null, true);
 
@@ -1096,20 +1169,38 @@ test("MAIN 和 DETAIL 均使用横向画廊，hover 和 focus 只切换稳定节
   assert.equal(hasClass(mainDefault, "is-gallery-active"), true);
   assert.equal(hasClass(mainTarget, "is-gallery-active"), false);
 
-  const detailRows = findAllByClass(detailGallery, "gallery-row");
-  const detailCards = findAllByClass(detailGallery, "gallery-card");
+  const detailCards = findAllByClass(detailMasonry, "masonry-card");
   const detailDefault = detailCards[0];
   const detailCard = detailCards[1];
-  assert.equal(hasClass(detailDefault, "is-gallery-active"), true);
-  detailCard.dispatch("focusin");
-  assert.equal(hasClass(detailCard, "is-gallery-active"), true);
+  assert.equal(findAllByClass(detailMasonry, "gallery-card").length, 0);
   assert.equal(hasClass(detailDefault, "is-gallery-active"), false);
-  assert.equal(onlyActiveGalleryCard(detailRows[0]), detailCard);
+  detailCard.dispatch("focusin");
+  assert.equal(findAllByClass(detailMasonry, "masonry-card")[1], detailCard, "DETAIL hover/focus 不重建图片 DOM");
+  assert.equal(hasClass(detailCard, "is-masonry-hover"), true);
+  assert.equal(hasClass(detailDefault, "is-masonry-hover"), false);
   assert.equal(items[4].category, "DETAIL");
   assert.equal(instance.state.selected.has(items[4].absoluteUrl), false);
   detailCard.dispatch("focusout");
-  assert.equal(hasClass(detailDefault, "is-gallery-active"), true);
-  assert.equal(hasClass(detailCard, "is-gallery-active"), false);
+  assert.equal(hasClass(detailDefault, "is-masonry-hover"), false);
+  assert.equal(hasClass(detailCard, "is-masonry-hover"), false);
+  detailMasonry.getBoundingClientRect = () => ({ left: 0, width: 300 });
+  detailDefault.getBoundingClientRect = () => ({ left: 4, width: 80 });
+  detailCard.getBoundingClientRect = () => ({ left: 218, width: 72 });
+  detailDefault.dispatch("pointerenter");
+  assert.equal(hasClass(detailDefault, "is-masonry-left"), true, "靠左图片向右侧展开");
+  detailCard.dispatch("pointerenter");
+  assert.equal(hasClass(detailDefault, "is-masonry-hover"), false, "切换 hover 时不会残留多个浮层状态");
+  assert.equal(hasClass(detailCard, "is-masonry-right"), true, "靠右图片向左侧展开");
+  assert.equal(hasClass(detailCard, "is-masonry-hover"), true);
+  detailCard.dispatch("pointerleave");
+  assert.equal(hasClass(detailCard, "is-masonry-hover"), false);
+
+  const otherCards = findAllByClass(otherMasonry, "masonry-card");
+  assert.equal(otherCards.length, 1);
+  otherCards[0].dispatch("pointerenter");
+  assert.equal(hasClass(otherCards[0], "is-masonry-hover"), true);
+  otherCards[0].dispatch("pointerleave");
+  assert.equal(hasClass(otherCards[0], "is-masonry-hover"), false);
 });
 
 test("横向画廊按数量和宽度确定默认主导与每行上限", () => {
