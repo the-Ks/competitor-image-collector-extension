@@ -6,14 +6,14 @@ status: "side-panel-user-motion-preserved-awaiting-real-ui-check"
 
 # 下一步
 
-## Side Panel reduced-motion 秒变修复：自动化通过，等待真实界面确认（2026-08-08）
-- 本轮已移除 reduced-motion 下把所有 transition 强制压到 `.01ms` 的规则；如果用户系统或 Chrome 命中“减少动态效果”，Side Panel 现在仍会保留短、低幅度、可见的布局过渡。
-- 用户下一步最短检查：重新加载扩展后重复上一轮动作，优先观察筛选抽屉、分类切换后的图片重排、MAIN 切换是否不再一帧秒变。
-- 若仍然秒变，下一轮应优先确认真实 Side Panel 内 `prefers-reduced-motion`、computed transition-duration 和 `getAnimations()` 状态，而不是继续调整时长。
+## Side Panel 用户触发布局动效保留：自动化通过，等待真实界面确认（2026-08-08）
+- 本轮根据真实录屏确认：动画中间帧存在，但视觉变化仍偏弱；最终策略是不再在 reduced-motion 下压缩用户主动触发的布局动画，仅停用粒子、抖动和通知入场等装饰动画。
+- 用户下一步最短检查：重新加载扩展后重复上一轮动作，优先观察筛选抽屉、分类切换后的图片重排、MAIN 切换和 DETAIL/OTHER hover 是否不再一帧秒变。
+- 若仍然秒变，下一轮应优先在真实 Side Panel 内取证 computed transition-duration、`getAnimations()` 状态和录屏关键帧，而不是继续单纯延长时长。
 
 ## Side Panel 动画时长延长：自动化焦点验证通过，等待真实界面确认（2026-08-08）
 - 本轮按用户反馈仅延长现有动画时长：MAIN 900ms、DETAIL/OTHER 820ms、筛选抽屉 1000ms、画廊重排 FLIP 900ms、分组折叠 520ms。
-- 焦点验证已覆盖动画时长、连续中间帧、快速反向、reduced-motion 降级和工作台交互回归；真实 Chrome 重新加载后的主观观感确认仍为 `NOT_RUN`。
+- 焦点验证已覆盖动画时长、连续中间帧、快速反向、reduced-motion 下保留用户触发布局动画和工作台交互回归；真实 Chrome 重新加载后的主观观感确认仍为 `NOT_RUN`。
 - 用户下一步最短检查：重新加载扩展后，重点观察筛选抽屉打开/关闭、分类切换后的图片重排、MAIN 手风琴切换、DETAIL/OTHER hover 放大是否比上一版更容易看清中间过程且不显拖沓。
 
 ## Side Panel 画廊重排 FLIP 动画修复：自动化通过，等待真实界面确认（2026-08-08）

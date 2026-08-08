@@ -34,7 +34,7 @@ date: "2026-08-08"
 - `MAIN`：无框手风琴画廊。
 - `DETAIL`：无框紧凑瀑布流。
 - `OTHER`：无框紧凑瀑布流。
-- 筛选抽屉：约 750ms 从右侧推入，同时逐渐压缩图片结果区。
+- 筛选抽屉：约 1000ms 从右侧推入，同时逐渐压缩图片结果区。
 
 ### MAIN 无框手风琴
 
@@ -42,7 +42,7 @@ date: "2026-08-08"
 - `.horizontal-gallery .card` 使用 `flex-grow: var(--gallery-flex-grow)`、`flex-basis: 0`、`min-width: 0` 参与空间分配。
 - 普通端点：`--gallery-flex-grow: 1`。
 - 展开端点：`--gallery-flex-grow: 4`；少量图片场景为 `3.4`；单张场景保持 `1`。
-- 主要动画属性只使用 `flex-grow` 与 `filter`，时长为 `--motion-gallery: 700ms`，缓动为 `cubic-bezier(0.25, 0.1, 0.25, 1)`；未使用 `transition: all`。
+- 主要动画属性只使用 `flex-grow` 与 `filter`，时长为 `--motion-gallery: 900ms`，缓动为 `cubic-bezier(0.25, 0.1, 0.25, 1)`；未使用 `transition: all`。
 - 内部图片使用 `width: 100%`、`height: 100%`、`object-fit: cover`，不再使用内部 `scale()` 制造展开效果。
 - 每行第一张默认展开；hover/focus 只切换当前行；离开当前行后只恢复该行第一张。
 - 切换只更新稳定节点 class，不调用完整 `render()`、不写 `innerHTML`、不重建图片节点。
@@ -54,7 +54,7 @@ date: "2026-08-08"
 - `.masonry-grid` 使用 `column-width: 132px`、`column-gap: 6px`、`overflow: visible`。
 - 瀑布流图片使用 `width: 100%`、`height: auto`，保持自然比例；不再用固定高度 `object-fit: contain` 压缩长图。
 - hover/focus 时只对当前透明图片单元应用 `transform: scale(1.32)`，不改变真实布局尺寸，不推动或挤压其他图片。
-- transform 插值时长为 `--motion-zoom: 600ms`，缓动为 `cubic-bezier(0.25, 0.1, 0.25, 1)`。
+- transform 插值时长为 `--motion-zoom: 820ms`，缓动为 `cubic-bezier(0.25, 0.1, 0.25, 1)`。
 - 同一网格切换 hover/focus 时清理旧 `is-masonry-hover`，避免多个浮层状态残留。
 - 边缘图片放大方向：真实布局矩形可用时用 `getBoundingClientRect()` 判断图片中心在网格左/中/右；无布局矩形时回退到稳定索引与列数近似，分别设置 `is-masonry-left`、`is-masonry-middle`、`is-masonry-right`。
 
@@ -70,8 +70,8 @@ date: "2026-08-08"
 - 关闭端点：`width: 0px`。
 - 打开端点：`width: var(--drawer-width)`。
 - 布局插值属性只使用 `width`；不使用 `auto` 端点，不同时动画 `width/max-width/flex-basis`。
-- 正常模式 duration 为 `--motion-drawer: 750ms`，缓动为 `cubic-bezier(0.25, 0.1, 0.25, 1)`；reduced-motion 下安全降级。
-- 内部 `.filter-panel-inner` 固定目标宽度，使用 `transform: translateX(100%) -> translateX(0)` 和 `opacity: 0 -> 1` 协同过渡；transform 时长同为 750ms，opacity 为 700ms。
+- 正常模式 duration 为 `--motion-drawer: 1000ms`，缓动为 `cubic-bezier(0.25, 0.1, 0.25, 1)`；reduced-motion 下不再压缩用户触发的布局动画。
+- 内部 `.filter-panel-inner` 固定目标宽度，使用 `transform: translateX(100%) -> translateX(0)` 和 `opacity: 0 -> 1` 协同过渡；transform 时长同为 1000ms，opacity 为 900ms。
 - 筛选按钮只调用 `setFilterDrawerOpen()` 更新稳定节点状态，不触发完整图片区 `render()`。
 - 因为 `.workspace` 是 flex 布局、`.results` 为 `flex: 1 1 auto`，抽屉宽度增加时左侧图片区域会同步压缩。
 
@@ -88,9 +88,9 @@ date: "2026-08-08"
 ## KNOWN：自动化验证
 
 - 本轮动画插值修复修改前完整测试：`node --test tests\*.js` -> `92/92 PASS`。
-- 本轮新增隔离 Chrome 动画采样测试：`tests/m3-b-side-panel-animation-interpolation.test.js`，`node --test tests\m3-b-side-panel-animation-interpolation.test.js` -> `9/9 PASS`。
-- 新增测试覆盖：no-preference 下 computed duration 非 0、reduced-motion 安全降级、`MAIN` flex-grow 动画创建与 0/25/50/75/100 中间宽度单调变化、`DETAIL`/`OTHER` transform scale 正反向插值、瀑布流相邻布局不变、筛选抽屉 width/translateX/opacity/图片区宽度正反向插值、快速反向从当前进度继续、rAF 帧间隔无长任务证据、关键节点保持同一对象、无重复 mouse hover 监听。
-- 本轮最终完整测试：`node --test tests\*.js` -> `101/101 PASS`。
+- 本轮新增隔离 Chrome 动画采样测试：`tests/m3-b-side-panel-animation-interpolation.test.js`，当前 `node --test tests\m3-b-side-panel-animation-interpolation.test.js` -> `10/10 PASS`。
+- 新增测试覆盖：no-preference 下 computed duration 非 0、reduced-motion 下保留完整用户触发布局动画、`MAIN` flex-grow 动画创建与 0/25/50/75/100 中间宽度单调变化、`DETAIL`/`OTHER` transform scale 正反向插值、瀑布流相邻布局不变、筛选抽屉 width/translateX/opacity/图片区宽度正反向插值、快速反向从当前进度继续、rAF 帧间隔无长任务证据、关键节点保持同一对象、无重复 mouse hover 监听。
+- 本轮最终完整测试：`node --test tests\*.js` -> `102/102 PASS`。
 - 本轮最终代码机制：`动画机制自动化验证：AUTOMATED PASS`。
 - 本轮真实 Chrome 再次视觉复验：`NOT_RUN`。
 - 此前布局校准修改前完整测试：`node --test tests\*.js` -> `91/91 PASS`。
@@ -119,12 +119,13 @@ date: "2026-08-08"
 - 焦点验证：`node --test tests\m3-b-side-panel-animation-interpolation.test.js` -> `10/10 PASS`；`node --test tests\m3-b-1-workbench-ux-classification.test.js` -> `37/37 PASS`。完整回归：`node --test tests\*.js` -> `102/102 PASS`。
 - 真实 Chrome 重新加载后的视觉复验：`NOT_RUN`。
 
-## KNOWN：reduced-motion 秒变路径修复（2026-08-08）
+## KNOWN：用户触发布局动效保留（2026-08-08）
 
-- 用户在时长延长后反馈“没感觉出来，还是一帧秒变”。继续盲目延长 duration 不足以解释该现象，因为若真实环境触发 `prefers-reduced-motion: reduce`，旧 CSS 会通过全局 `transition-duration: .01ms !important` 把所有布局动画压成近似 0。
-- 本轮修复该真实运行路径：不再全局压缩所有 transition；reduced-motion 下仍禁用成功粒子、错误抖动和通知入场动画，并降低 hover 放大幅度，但保留 MAIN、筛选抽屉、画廊重排和分组折叠的短时可见过渡。
-- reduced-motion 下的实际布局时长：`MAIN` 420ms、`DETAIL`/`OTHER` 260ms、筛选抽屉 420ms、抽屉 opacity 360ms、画廊重排 FLIP 420ms、分组折叠 260ms。
-- 自动化已新增/调整断言：reduce 模式 computed duration 必须非 0，且抽屉 width、MAIN flex-grow 和重排 transform 仍产生可观察动画；`node --test tests\m3-b-side-panel-animation-interpolation.test.js` -> `10/10 PASS`；完整回归 `node --test tests\*.js` -> `102/102 PASS`。
+- 用户提供真实 Side Panel 录屏 `20260808-0728-08.5483223.mp4`；本轮只读分析录屏，未访问真实电商网站、未控制真实 Chrome、未读取 Cookie/Token/浏览器 Profile。
+- OpenCV 取证显示录屏为 30fps、约 449 帧；筛选抽屉、`MAIN` 手风琴和 `DETAIL`/`OTHER` hover/重排均有中间帧，但视觉变化低对比、低幅度且集中，用户感知为“一帧秒变”的反馈成立。
+- 最终实现策略：不再在 `prefers-reduced-motion: reduce` 下缩短用户主动触发的布局动画。完整布局时长保持为 `MAIN` 900ms、`DETAIL`/`OTHER` 820ms、筛选抽屉 1000ms、抽屉 opacity 900ms、画廊重排 FLIP 900ms、分组折叠 520ms。
+- reduced-motion 仍只用于停用装饰动画：成功粒子、错误抖动和通知入场动画；不再降低 hover 放大幅度，也不再把布局动画压缩成短过渡。
+- 自动化已新增/调整断言：reduce 模式下 `MAIN`、瀑布流悬浮、筛选抽屉和画廊重排的 computed duration 必须保持完整用户布局时长并产生可观察动画；`node --test tests\m3-b-side-panel-animation-interpolation.test.js` -> `10/10 PASS`；完整回归 `node --test tests\*.js` -> `102/102 PASS`。
 - 真实 Chrome 重新加载后的视觉复验：`NOT_RUN`。
 
 ## UNKNOWN / NOT_RUN：真实人工验收状态

@@ -6,11 +6,12 @@ status: "side-panel-user-motion-preserved-automated-pass-manual-not-run"
 
 # 当前事实
 
-## KNOWN：Side Panel reduced-motion 秒变修复（2026-08-08）
-- 用户在动画时长延长后反馈“没感觉出来，还是一帧秒变”；本轮诊断确认高风险路径为 `prefers-reduced-motion: reduce` 下旧 CSS 使用全局 `transition-duration: .01ms !important`，会覆盖 900ms/1000ms 等自定义时长，导致真实环境命中 reduce 时仍一帧完成。
-- 本轮最小修复：移除 reduced-motion 下全局压缩所有 transition 的规则；保留禁用粒子、通知抖动等非必要动画，同时把布局相关动画降级为可见但克制的短过渡：`--motion-drawer: 420ms`、`--motion-gallery: 420ms`、`--motion-zoom: 260ms`、`--motion-layout: 420ms`、`--motion-group: 260ms`。
-- 自动化验证：reduced-motion 路径现在明确断言 computed duration 非 0，且 MAIN、筛选抽屉和画廊重排仍有可见过渡；焦点动画测试 `10/10 PASS`，工作台交互测试 `37/37 PASS`，完整回归 `node --test tests\*.js` -> `102/102 PASS`。
-- 本轮仍未访问真实电商网站、未控制真实 Chrome、未读取 Cookie/Token/浏览器 Profile；真实 Chrome 重新加载后的视觉复验仍为 `NOT_RUN`。
+## KNOWN：Side Panel 用户触发布局动效保留（2026-08-08）
+- 用户提供真实 Side Panel 录屏 `20260808-0728-08.5483223.mp4`；本轮仅只读分析录屏，没有访问真实电商页面、没有控制用户浏览器、没有读取 Cookie/Token/浏览器 Profile。
+- 录屏取证结论：筛选抽屉、`MAIN` 手风琴和 `DETAIL`/`OTHER` 悬浮/重排均存在中间帧，但实际视觉变化仍偏弱、偏集中，用户反馈“一帧秒变”成立为主观观感问题，不是简单“完全没有帧”。
+- 本轮最终修复选择：`prefers-reduced-motion: reduce` 下不再压缩用户主动触发的布局动画；继续保留完整布局时长：`MAIN` 900ms、`DETAIL`/`OTHER` 820ms、筛选抽屉 1000ms、画廊重排 FLIP 900ms、分组折叠 520ms；reduced-motion 仅禁用成功粒子、错误抖动和通知入场等装饰动画。
+- 自动化验证：reduced-motion 路径现在明确断言 MAIN、瀑布流悬浮、筛选抽屉和画廊重排仍使用完整布局时长并产生可观察动画；焦点动画测试 `10/10 PASS`，工作台交互测试 `37/37 PASS`，完整回归 `node --test tests\*.js` -> `102/102 PASS`。
+- 真实 Chrome 重新加载后的视觉复验仍为 `NOT_RUN`；不得将本轮自动化和录屏分析结果写成真实界面 `MANUAL PASS`。
 
 ## KNOWN：Side Panel 动画时长延长（2026-08-08）
 - 用户在 FLIP 重排修复后要求“时间再长一点试试”；本轮仅延长现有 Side Panel 展示层动画时长，不修改最终布局、分类规则、扫描桥、activeTab 授权、下载协议、Manifest 权限或平台适配器。
@@ -22,7 +23,7 @@ status: "side-panel-user-motion-preserved-automated-pass-manual-not-run"
 - 用户提供真实 Chrome 录屏 `20260808-0601-50.0889183.mp4`；Codex 本轮仅只读分析录屏，没有访问真实电商页面、没有控制用户浏览器、没有读取 Cookie/Token/浏览器 Profile。
 - 录屏取证结论：`MAIN`、`DETAIL`、`OTHER` 的 hover/展开已经能看到部分连续中间帧；但筛选或分类切换导致的画廊内容重排仍存在接近瞬间换版的硬切感，主要发生在同一批候选重新排布时。
 - 根因确认：既有动画测试覆盖了单卡 `flex-grow`、单卡 `transform` 和筛选抽屉宽度插值，但 `render()` 在普通筛选、选择、人工分类等路径中会 `ui.groups.replaceChildren()` 重建分组 DOM，浏览器缺少旧位置到新位置的位移过渡，只能直接显示最终布局。
-- 本轮最小修复：在候选卡片上增加 `data-layout-key`，渲染前记录旧卡片位置，渲染后对仍存在或重新出现的候选卡片执行 FLIP 位移动画；正常模式使用 `--motion-layout: 900ms`，reduced-motion 继续由现有媒体规则压缩。
+- 本轮最小修复：在候选卡片上增加 `data-layout-key`，渲染前记录旧卡片位置，渲染后对仍存在或重新出现的候选卡片执行 FLIP 位移动画；正常模式使用 `--motion-layout: 900ms`，当前 reduced-motion 策略不再压缩用户触发的布局动画，仅禁用装饰动画。
 - 本轮未修改淘宝/天猫分类规则、图片发现、URL 去重、排序、扫描桥、activeTab 授权、下载协议、Manifest 权限或平台适配器。
 - 自动化验证：新增/扩展 Chrome 隔离动画采样，覆盖画廊重排 FLIP transform 中间帧；`node --test tests\*.js` -> `102/102 PASS`；全部 `extension/*.js` 与 `tests/*.js` 语法检查 PASS。
 - Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`；无 `host_permissions`、无 `optional_host_permissions`。
