@@ -6,6 +6,15 @@ status: "side-panel-motion-manual-pass"
 
 # 下一步
 
+## Side Panel 淘宝/天猫可选主机授权与自动扫描：等待真实 Chrome 复验（2026-08-10）
+
+- 本轮已新增淘宝/天猫 `optional_host_permissions`：`*://*.taobao.com/*`、`*://*.tmall.com/*`；`permissions` 仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，仍无 `host_permissions`。
+- 工具栏点击仍绑定准确 `tab.id` 建立 activeTab 授权上下文，并在淘宝/天猫页面发起首次可选主机权限请求；Side Panel 后续初始化、标签切换和页面刷新完成后会自动向 Service Worker 请求扫描。
+- “重新扫描”在 activeTab 上下文失效但用户已授予淘宝/天猫可选主机权限时不再停留在未授权状态；无 activeTab 且无可选主机权限时仍返回 `ACTIVE_TAB_ACCESS_MISSING`。
+- 旧标签页或旧 URL 的迟到扫描结果已通过 Side Panel generation 和 Service Worker tab/window/page identity 复核隔离。
+- 当前本地自动化为 `112/112 PASS`；真实 Chrome 对本轮新增授权提示、自动扫描、标签切换和页面刷新自动扫描的复验仍为 `NOT_RUN`。
+- 下一步建议：用户重新加载扩展，在淘宝/天猫商品页点击工具栏图标，按 Chrome 提示授予站点权限后，验证 Side Panel 首次扫描、重新扫描、切换标签页和刷新页面后的自动扫描。
+
 ## Side Panel 动画 CSS token 作用域修复：人工复验通过（2026-08-08）
 - 用户真实 Side Panel DevTools 已确认：`prefers-reduced-motion` 未命中，MAIN `transition-property` 存在但 `transition-duration` 为 `0s`，`root/body/card` 上 `--motion-*` 全为空；共同根因为动画变量定义在普通 document 不命中的 `:host`。
 - 本轮已把同一组动画 token 同步提供给普通 document 可命中的 `:root` 和原 `:host`，未调整时长、缓动、动画属性或最终布局；隔离 Chromium 普通 document computed style 和中间值验证已通过。
@@ -90,4 +99,4 @@ M3-B.2D 已根据一份真实淘宝标注报告完成富文本详情图结构校
 - 不进入后端、数据库、服务端存储/分析、AI 服务、服务器部署或运维。
 - 不实现云端上传、评论下载、AI 评论分析、页面整改建议或商品监控。
 - 不实现淘宝之外的平台专属适配器，不访问真实电商页面，不操作用户浏览器，不读取敏感登录信息。
-- 不再扩大 Manifest 权限；当前权限仅为 `activeTab`、`scripting`、`downloads`、`sidePanel`，不读取或上传 Cookie、Token、LocalStorage、SessionStorage 或浏览器 Profile。
+- Manifest 权限当前为 `activeTab`、`scripting`、`downloads`、`sidePanel`，并仅新增淘宝/天猫 `optional_host_permissions`；仍无 `host_permissions`，不读取或上传 Cookie、Token、LocalStorage、SessionStorage 或浏览器 Profile。

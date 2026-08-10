@@ -26,8 +26,13 @@
   const MESSAGE_TYPE = core.DOWNLOAD_MESSAGE_TYPE;
   const ANNOTATION_EXPORT_MESSAGE_TYPE = core.ANNOTATION_EXPORT_MESSAGE_TYPE;
   const SCAN_AUTHORIZED_TAB_MESSAGE_TYPE = "PROJECT_012_SCAN_AUTHORIZED_TAB";
+  const OPTIONAL_HOST_PERMISSIONS = Object.freeze([
+    "*://*.taobao.com/*",
+    "*://*.tmall.com/*"
+  ]);
   const GRANT_TIMEOUT_MS = 5 * 60 * 1000;
   let authorizedScanContext = null;
+  const pendingHostPermissionRequests = new Map();
 
   function invokeChromeMethod(method, args, runtime) {
     return new Promise((resolve, reject) => {
@@ -82,6 +87,67 @@
     }
   }
 
+  function getPageIdentity(url) {
+    if (!url || typeof url !== "string") {
+      return "";
+    }
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        return parsed.origin + parsed.pathname + parsed.search;
+      }
+      if (parsed.protocol === "file:") {
+        return "file://" + parsed.pathname;
+      }
+      return parsed.protocol;
+    } catch (_error) {
+      return "";
+    }
+  }
+
+  function getOptionalHostPermissionPattern(url) {
+    if (!url || typeof url !== "string") {
+      return "";
+    }
+    try {
+      const hostname = new URL(url).hostname.toLowerCase();
+      if (hostname === "taobao.com" || hostname.endsWith(".taobao.com")) {
+        return "*://*.taobao.com/*";
+      }
+      if (hostname === "tmall.com" || hostname.endsWith(".tmall.com")) {
+        return "*://*.tmall.com/*";
+      }
+    } catch (_error) {
+      return "";
+    }
+    return "";
+  }
+
+  async function containsOptionalHostPermission(chromeApi, url) {
+    const origin = getOptionalHostPermissionPattern(url);
+    if (!origin || !chromeApi?.permissions || typeof chromeApi.permissions.contains !== "function") {
+      return false;
+    }
+    return invokeChromeMethod(
+      chromeApi.permissions.contains.bind(chromeApi.permissions),
+      [{ origins: [origin] }],
+      chromeApi.runtime
+    ).then(Boolean, () => false);
+  }
+
+  async function requestOptionalHostPermissionForTab(chromeApi, tab) {
+    const origin = getOptionalHostPermissionPattern(tab?.url);
+    if (!origin || !chromeApi?.permissions || typeof chromeApi.permissions.request !== "function") {
+      return { origin, granted: false };
+    }
+    const granted = await invokeChromeMethod(
+      chromeApi.permissions.request.bind(chromeApi.permissions),
+      [{ origins: [origin] }],
+      chromeApi.runtime
+    );
+    return { origin, granted: granted === true };
+  }
+
   function createActiveTabAccessMissingError(diagnostic) {
     return scanBridge.createScanBridgeError(
       "ACTIVE_TAB_ACCESS_MISSING",
@@ -111,6 +177,9 @@
       tabId: tab.id,
       windowId: Number.isInteger(tab.windowId) ? tab.windowId : null,
       origin: getSafeOrigin(tab.url),
+      pageIdentity: getPageIdentity(tab.url),
+      optionalHostPermission: getOptionalHostPermissionPattern(tab.url),
+      optionalHostPermissionGranted: false,
       restricted: scanBridge.isRestrictedPage(tab.url),
       grantedAt: now
     };
@@ -121,70 +190,175 @@
     return Boolean(context && Number.isInteger(context.grantedAt) && now - context.grantedAt <= GRANT_TIMEOUT_MS);
   }
 
-  async function resolveAuthorizedTab(chromeApi, now = Date.now()) {
-    const context = cloneAuthorizedScanContext();
-    if (!isGrantFresh(context, now)) {
-      authorizedScanContext = null;
-      throw createActiveTabAccessMissingError("No fresh toolbar action grant is available in the service worker.");
+  function rememberPendingHostPermission(tabId, promise) {
+    if (!Number.isInteger(tabId) || !promise || typeof promise.then !== "function") {
+      return null;
     }
-    if (context.restricted) {
+    const tracked = promise
+      .then((result) => {
+        const context = cloneAuthorizedScanContext();
+        if (context && context.tabId === tabId && result?.granted === true) {
+          authorizedScanContext = {
+            ...context,
+            optionalHostPermissionGranted: true,
+            optionalHostPermission: result.origin || context.optionalHostPermission
+          };
+        }
+        return result;
+      })
+      .catch((error) => ({ granted: false, error: error instanceof Error ? error.message : String(error) }))
+      .finally(() => {
+        if (pendingHostPermissionRequests.get(tabId) === tracked) {
+          pendingHostPermissionRequests.delete(tabId);
+        }
+      });
+    pendingHostPermissionRequests.set(tabId, tracked);
+    return tracked;
+  }
+
+  async function waitForPendingHostPermission(tabId) {
+    const pending = pendingHostPermissionRequests.get(tabId);
+    if (!pending) {
+      return null;
+    }
+    return pending;
+  }
+
+  async function getCurrentActiveTab(chromeApi) {
+    if (!chromeApi?.tabs || typeof chromeApi.tabs.query !== "function") {
+      throw createActiveTabAccessMissingError("No authorized toolbar click context and chrome.tabs.query is unavailable.");
+    }
+    const tabs = await invokeChromeMethod(
+      chromeApi.tabs.query.bind(chromeApi.tabs),
+      [{ active: true, lastFocusedWindow: true }],
+      chromeApi.runtime
+    );
+    const tab = Array.isArray(tabs) && tabs.length > 0 ? tabs[0] : null;
+    if (!tab || !Number.isInteger(tab.id)) {
+      throw scanBridge.createScanBridgeError("TAB_NOT_FOUND", "没有可扫描的当前活动页面。");
+    }
+    return tab;
+  }
+
+  function toScanTarget(tab, authorization, context = null) {
+    return {
+      tab: {
+        id: tab.id,
+        title: typeof tab.title === "string" ? tab.title : "",
+        url: tab.url || context?.origin || ""
+      },
+      authorization,
+      pageIdentity: getPageIdentity(tab.url || context?.pageIdentity || context?.origin || ""),
+      windowId: Number.isInteger(tab.windowId) ? tab.windowId : context?.windowId ?? null
+    };
+  }
+
+  async function resolveAuthorizedScanTarget(chromeApi, now = Date.now()) {
+    const context = cloneAuthorizedScanContext();
+    if (isGrantFresh(context, now)) {
+      if (context.restricted) {
+        throw scanBridge.createScanBridgeError("RESTRICTED_URL", "当前页面不支持扫描。");
+      }
+
+      const fallbackTab = {
+        id: context.tabId,
+        windowId: context.windowId,
+        title: "",
+        url: context.origin || ""
+      };
+
+      if (!chromeApi?.tabs || typeof chromeApi.tabs.get !== "function") {
+        return toScanTarget(fallbackTab, "activeTab", context);
+      }
+
+      let tab;
+      try {
+        tab = await invokeChromeMethod(
+          chromeApi.tabs.get.bind(chromeApi.tabs),
+          [context.tabId],
+          chromeApi.runtime
+        );
+      } catch (error) {
+        clearAuthorizedScanContext(context.tabId);
+        throw createActiveTabAccessMissingError(error);
+      }
+
+      if (!tab || tab.id !== context.tabId) {
+        clearAuthorizedScanContext(context.tabId);
+        throw createActiveTabAccessMissingError("Authorized tab no longer exists.");
+      }
+      if (context.windowId !== null && Number.isInteger(tab.windowId) && tab.windowId !== context.windowId) {
+        clearAuthorizedScanContext(context.tabId);
+        throw createActiveTabAccessMissingError("Authorized tab moved to a different window.");
+      }
+      if (scanBridge.isRestrictedPage(tab.url)) {
+        clearAuthorizedScanContext(context.tabId);
+        throw scanBridge.createScanBridgeError("RESTRICTED_URL", "当前页面不支持扫描。");
+      }
+      const liveOrigin = getSafeOrigin(tab.url);
+      if (context.origin && liveOrigin && liveOrigin !== context.origin) {
+        clearAuthorizedScanContext(context.tabId);
+        throw createActiveTabAccessMissingError("Authorized tab navigated to a different origin.");
+      }
+      if (context.pageIdentity && tab.url && getPageIdentity(tab.url) !== context.pageIdentity) {
+        clearAuthorizedScanContext(context.tabId);
+        throw createActiveTabAccessMissingError("Authorized tab URL changed.");
+      }
+
+      return toScanTarget(tab, "activeTab", context);
+    }
+
+    authorizedScanContext = null;
+    const tab = await getCurrentActiveTab(chromeApi);
+    if (scanBridge.isRestrictedPage(tab.url)) {
       throw scanBridge.createScanBridgeError("RESTRICTED_URL", "当前页面不支持扫描。");
     }
-
-    const fallbackTab = {
-      id: context.tabId,
-      title: "",
-      url: context.origin || ""
-    };
-
-    if (!chromeApi?.tabs || typeof chromeApi.tabs.get !== "function") {
-      return fallbackTab;
+    await waitForPendingHostPermission(tab.id);
+    if (await containsOptionalHostPermission(chromeApi, tab.url)) {
+      return toScanTarget(tab, "optional_host_permission");
     }
+    throw createActiveTabAccessMissingError("No fresh toolbar action grant or Taobao/Tmall optional host permission is available.");
+  }
 
+  async function resolveAuthorizedTab(chromeApi, now = Date.now()) {
+    return (await resolveAuthorizedScanTarget(chromeApi, now)).tab;
+  }
+
+  async function assertScanTargetStillCurrent(chromeApi, target) {
+    if (!target || !chromeApi?.tabs || typeof chromeApi.tabs.get !== "function") {
+      return true;
+    }
     let tab;
     try {
       tab = await invokeChromeMethod(
         chromeApi.tabs.get.bind(chromeApi.tabs),
-        [context.tabId],
+        [target.tab.id],
         chromeApi.runtime
       );
     } catch (error) {
-      clearAuthorizedScanContext(context.tabId);
-      throw createActiveTabAccessMissingError(error);
+      throw scanBridge.createScanBridgeError("STALE_SCAN_RESULT", "页面已切换或刷新，已忽略旧扫描结果。", error);
     }
-
-    if (!tab || tab.id !== context.tabId) {
-      clearAuthorizedScanContext(context.tabId);
-      throw createActiveTabAccessMissingError("Authorized tab no longer exists.");
+    if (!tab || tab.id !== target.tab.id) {
+      throw scanBridge.createScanBridgeError("STALE_SCAN_RESULT", "页面已切换或刷新，已忽略旧扫描结果。");
     }
-    if (context.windowId !== null && Number.isInteger(tab.windowId) && tab.windowId !== context.windowId) {
-      clearAuthorizedScanContext(context.tabId);
-      throw createActiveTabAccessMissingError("Authorized tab moved to a different window.");
+    if (target.windowId !== null && Number.isInteger(tab.windowId) && tab.windowId !== target.windowId) {
+      throw scanBridge.createScanBridgeError("STALE_SCAN_RESULT", "页面已切换或刷新，已忽略旧扫描结果。");
     }
-    if (scanBridge.isRestrictedPage(tab.url)) {
-      clearAuthorizedScanContext(context.tabId);
-      throw scanBridge.createScanBridgeError("RESTRICTED_URL", "当前页面不支持扫描。");
+    if (target.pageIdentity && tab.url && getPageIdentity(tab.url) !== target.pageIdentity) {
+      throw scanBridge.createScanBridgeError("STALE_SCAN_RESULT", "页面已切换或刷新，已忽略旧扫描结果。");
     }
-    const liveOrigin = getSafeOrigin(tab.url);
-    if (context.origin && liveOrigin && liveOrigin !== context.origin) {
-      clearAuthorizedScanContext(context.tabId);
-      throw createActiveTabAccessMissingError("Authorized tab navigated to a different origin.");
-    }
-
-    return {
-      id: context.tabId,
-      title: typeof tab.title === "string" ? tab.title : "",
-      url: tab.url || context.origin || ""
-    };
+    return true;
   }
 
   async function scanAuthorizedTab(chromeApi, options = {}) {
-    const tab = await resolveAuthorizedTab(chromeApi, options.now);
+    const target = await resolveAuthorizedScanTarget(chromeApi, options.now);
     try {
-      return await scanBridge.scanTab(chromeApi, tab);
+      const collection = await scanBridge.scanTab(chromeApi, target.tab);
+      await assertScanTargetStillCurrent(chromeApi, target);
+      return collection;
     } catch (error) {
       if (error?.code === "ACTIVE_TAB_ACCESS_MISSING") {
-        clearAuthorizedScanContext(tab.id);
+        clearAuthorizedScanContext(target.tab.id);
       }
       throw error;
     }
@@ -363,6 +537,10 @@
       if (!context) {
         return;
       }
+      rememberPendingHostPermission(
+        context.tabId,
+        requestOptionalHostPermissionForTab(chromeApi, tab)
+      );
       try {
         const result = chromeApi.sidePanel.open({ tabId: context.tabId });
         if (result && typeof result.catch === "function") {
@@ -450,14 +628,21 @@
     downloadAnnotationReport,
     downloadSelected,
     getSafeOrigin,
+    getPageIdentity,
+    getOptionalHostPermissionPattern,
     cloneAuthorizedScanContext,
+    containsOptionalHostPermission,
     invokeChromeMethod,
     isValidDownloadCandidate,
+    OPTIONAL_HOST_PERMISSIONS,
+    requestOptionalHostPermissionForTab,
     registerActionClick,
     registerSidePanelBehavior,
     registerTabLifecycleListeners,
     rememberActionGrant,
+    waitForPendingHostPermission,
     registerMessageListener,
+    resolveAuthorizedScanTarget,
     resolveAuthorizedTab,
     scanAuthorizedTab,
     waitForDownload

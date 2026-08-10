@@ -141,6 +141,7 @@
       open: true,
       nativeSidePanel: false,
       activeTabId: null,
+      scanGeneration: 0,
       annotationMode: false,
       pageContext: "",
       platform: { platform: platformApi.UNKNOWN_PLATFORM, hostname: "" },
@@ -1950,6 +1951,9 @@
 
     async function scan() {
       stopNoticeTimer();
+      const scanGeneration = state.scanGeneration + 1;
+      state.scanGeneration = scanGeneration;
+      const isCurrentScan = () => state.scanGeneration === scanGeneration;
       state.busy = true;
       state.warnings = [];
       state.report = null;
@@ -1977,6 +1981,9 @@
             () => Promise.resolve(core.discoverPageImages()),
             { enrich: true }
           );
+        if (!isCurrentScan()) {
+          return { ignored: true };
+        }
         if (!collection || !collection.report || !Array.isArray(collection.report.candidates)) {
           throw new Error("扫描结果格式无效。");
         }
@@ -1999,6 +2006,9 @@
           emitSuccessParticles();
         }
       } catch (error) {
+        if (!isCurrentScan()) {
+          return { ignored: true };
+        }
         state.report = null;
         state.candidates = [];
         state.selected.clear();
@@ -2006,9 +2016,12 @@
         state.pageContext = "";
         updateStatus(error instanceof Error ? error.message : "扫描失败。", "error");
       } finally {
-        state.busy = false;
-        render();
+        if (isCurrentScan()) {
+          state.busy = false;
+          render();
+        }
       }
+      return { ignored: false };
     }
 
     async function save() {
@@ -2101,6 +2114,8 @@
 
     function clearResults() {
       stopNoticeTimer();
+      state.scanGeneration += 1;
+      state.busy = false;
       state.report = null;
       state.candidates = [];
       state.selected.clear();
@@ -2178,11 +2193,11 @@
       mount: (hostRoot) => hostRoot.append(style, shell),
       open: () => setOpen(true),
       requestScan: () => {
-        Promise.resolve().then(scan).catch((error) => {
+        const promise = Promise.resolve().then(scan).catch((error) => {
           updateStatus(error instanceof Error ? error.message : "扫描失败。", "error");
           render();
         });
-        return { accepted: true };
+        return { accepted: true, promise };
       },
       setWidth: applyWidth,
       render,

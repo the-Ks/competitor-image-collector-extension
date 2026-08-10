@@ -905,6 +905,83 @@ test("Side Panel 扫描通信失败后 busy 状态结束，空通知完全隐藏
   sidePanel.state.instance = previousInstance;
 });
 
+test("旧标签页或旧 URL 的迟到扫描结果不会覆盖当前 Side Panel 状态", async () => {
+  let resolveFirstScan;
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: () => new Promise((resolve) => {
+      resolveFirstScan = resolve;
+    })
+  });
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  instance.mount(rootElement);
+  const firstScan = instance.scan();
+  assert.equal(instance.state.busy, true);
+  instance.clearResults();
+  assert.equal(instance.state.busy, false);
+  resolveFirstScan({
+    mode: "generic-fallback",
+    warnings: [],
+    report: { candidates: [candidate({ absoluteUrl: "https://cdn.example.test/old.webp" })] },
+    tabId: 44,
+    pageTitle: "旧页面"
+  });
+  await firstScan;
+  assert.equal(instance.state.candidates.length, 0);
+  assert.equal(instance.state.activeTabId, null);
+  assert.equal(instance.state.status, "");
+});
+
+test("Service Worker 在扫描返回后发现 tab URL 已变化时丢弃旧结果", async () => {
+  serviceWorker.clearAuthorizedScanContext();
+  let getCount = 0;
+  const chromeApi = {
+    runtime: { lastError: null },
+    permissions: {
+      contains(_options, callback) {
+        callback(true);
+      }
+    },
+    tabs: {
+      query(_options, callback) {
+        callback([{ id: 55, windowId: 2, title: "淘宝商品页", url: "https://item.taobao.com/item.htm?id=old" }]);
+      },
+      get(tabId, callback) {
+        getCount += 1;
+        callback({ id: tabId, windowId: 2, title: "淘宝商品页", url: "https://item.taobao.com/item.htm?id=new" });
+      },
+      sendMessage(_tabId, message, callback) {
+        if (message.type === scanBridge.PING_MESSAGE_TYPE) {
+          callback({ ok: true, bridge: scanBridge.BRIDGE_NAME, version: "test" });
+          return;
+        }
+        callback({
+          ok: true,
+          collection: {
+            mode: "taobao-adapter",
+            warnings: [],
+            report: { candidates: [candidate({ absoluteUrl: "https://cdn.example.test/stale.webp" })] },
+            pageTitle: "旧淘宝商品页",
+            pageUrl: "https://item.taobao.com/item.htm?id=old"
+          }
+        });
+      }
+    },
+    scripting: {
+      executeScript() {
+        throw new Error("已有内容桥时不应注入");
+      }
+    }
+  };
+
+  await assert.rejects(
+    () => serviceWorker.scanAuthorizedTab(chromeApi),
+    (error) => error.code === "STALE_SCAN_RESULT" && /已忽略旧扫描结果/.test(error.message)
+  );
+  assert.equal(getCount, 1);
+});
+
 test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实现", () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
   assert.match(source, /native-side-panel/);
@@ -1435,6 +1512,7 @@ test("新适配器和工作台脚本不扩展 Manifest 权限、不加载远程�
   assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "downloads", "sidePanel"]);
   assert.equal(manifest.side_panel.default_path, "side-panel.html");
   assert.equal(Object.prototype.hasOwnProperty.call(manifest, "host_permissions"), false);
+  assert.deepEqual(manifest.optional_host_permissions, ["*://*.taobao.com/*", "*://*.tmall.com/*"]);
   const source = [
     "extension/sidebar.js",
     "extension/side-panel.js",
@@ -1500,6 +1578,7 @@ test("工具栏点击直接使用事件 tab.id 授权并立即打开该 tab 的 
   const calls = [];
   let clickListener;
   const chromeApi = {
+    runtime: { lastError: null },
     action: {
       onClicked: {
         addListener(listener) {
@@ -1517,6 +1596,12 @@ test("工具栏点击直接使用事件 tab.id 授权并立即打开该 tab 的 
         return Promise.resolve();
       }
     },
+    permissions: {
+      request(options, callback) {
+        calls.push({ request: options });
+        callback(true);
+      }
+    },
     tabs: {
       query() {
         throw new Error("action.onClicked 入口不得重新查询活动标签页");
@@ -1531,18 +1616,22 @@ test("工具栏点击直接使用事件 tab.id 授权并立即打开该 tab 的 
   assert.deepEqual(calls, [
     { behavior: { openPanelOnActionClick: false } },
     "register-action-click",
+    { request: { origins: ["*://*.taobao.com/*"] } },
     {
       open: { tabId: 41 },
       grant: {
         tabId: 41,
         windowId: 3,
         origin: "https://item.taobao.com",
+        pageIdentity: "https://item.taobao.com/item.htm?id=1",
+        optionalHostPermission: "*://*.taobao.com/*",
+        optionalHostPermissionGranted: false,
         restricted: false,
-        grantedAt: calls[2].grant.grantedAt
+        grantedAt: calls[3].grant.grantedAt
       }
     }
   ]);
-  assert.equal(Number.isInteger(calls[2].grant.grantedAt), true);
+  assert.equal(Number.isInteger(calls[3].grant.grantedAt), true);
   serviceWorker.clearAuthorizedScanContext();
 });
 
@@ -1604,9 +1693,67 @@ test("Service Worker 使用授权 tabId 调用 scan-bridge，首次无接收端�
     { tabId: 9, type: scanBridge.PING_MESSAGE_TYPE },
     { files: scanBridge.CONTENT_BRIDGE_FILES, target: { tabId: 9 } },
     { tabId: 9, type: scanBridge.PING_MESSAGE_TYPE },
-    { tabId: 9, type: scanBridge.SCAN_MESSAGE_TYPE }
+    { tabId: 9, type: scanBridge.SCAN_MESSAGE_TYPE },
+    { get: 9 }
   ]);
   serviceWorker.clearAuthorizedScanContext();
+});
+
+test("已授予淘宝天猫 optional host permission 时，Side Panel 重新扫描不依赖 activeTab 上下文", async () => {
+  serviceWorker.clearAuthorizedScanContext();
+  const calls = [];
+  const chromeApi = {
+    runtime: { lastError: null },
+    permissions: {
+      contains(options, callback) {
+        calls.push({ contains: options });
+        callback(true);
+      }
+    },
+    tabs: {
+      query(options, callback) {
+        calls.push({ query: options });
+        callback([{ id: 21, windowId: 8, title: "天猫商品页", url: "https://detail.tmall.com/item.htm?id=permission" }]);
+      },
+      get(tabId, callback) {
+        calls.push({ get: tabId });
+        callback({ id: tabId, windowId: 8, title: "天猫商品页", url: "https://detail.tmall.com/item.htm?id=permission" });
+      },
+      sendMessage(tabId, message, callback) {
+        calls.push({ tabId, type: message.type });
+        if (message.type === scanBridge.PING_MESSAGE_TYPE) {
+          callback({ ok: true, bridge: scanBridge.BRIDGE_NAME, version: "test" });
+          return;
+        }
+        callback({
+          ok: true,
+          collection: {
+            mode: "tmall-adapter",
+            warnings: [],
+            report: { candidates: [candidate({ absoluteUrl: "https://cdn.example.test/tmall.webp" })] },
+            pageTitle: "天猫商品页",
+            pageUrl: "https://detail.tmall.com/item.htm?id=permission"
+          }
+        });
+      }
+    },
+    scripting: {
+      executeScript() {
+        throw new Error("已有内容桥时不应注入");
+      }
+    }
+  };
+
+  const result = await serviceWorker.scanAuthorizedTab(chromeApi);
+  assert.equal(result.tabId, 21);
+  assert.equal(result.report.candidates.length, 1);
+  assert.deepEqual(calls, [
+    { query: { active: true, lastFocusedWindow: true } },
+    { contains: { origins: ["*://*.tmall.com/*"] } },
+    { tabId: 21, type: scanBridge.PING_MESSAGE_TYPE },
+    { tabId: 21, type: scanBridge.SCAN_MESSAGE_TYPE },
+    { get: 21 }
+  ]);
 });
 
 test("Side Panel 扫描请求经 runtime 消息进入 Service Worker，不直接 tabs.sendMessage 或 executeScript", async () => {
@@ -1642,6 +1789,65 @@ test("Side Panel 扫描请求经 runtime 消息进入 Service Worker，不直接
   const result = await sidePanel.requestAuthorizedScan(chromeApi);
   assert.equal(result.tabId, 12);
   assert.deepEqual(calls, [{ type: serviceWorker.SCAN_AUTHORIZED_TAB_MESSAGE_TYPE }]);
+});
+
+test("Side Panel 初始化、标签切换和当前页刷新后自动发起后台扫描请求", async () => {
+  const documentRef = new UiDocument();
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  documentRef.getElementById = (id) => id === "sidePanelRoot" ? rootElement : null;
+  const runtimeCalls = [];
+  const chromeApi = {
+    runtime: {
+      lastError: null,
+      sendMessage(message, callback) {
+        runtimeCalls.push(message);
+        callback({
+          ok: true,
+          collection: {
+            mode: "generic-fallback",
+            warnings: [],
+            report: { candidates: [candidate({ absoluteUrl: "https://cdn.example.test/auto.webp" })] },
+            tabId: 31,
+            pageTitle: "自动扫描页"
+          }
+        });
+      }
+    },
+    tabs: {}
+  };
+  const previousInstance = sidePanel.state.instance;
+  const instance = sidePanel.init(documentRef, chromeApi);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(instance.state.activeTabId, 31);
+  assert.deepEqual(runtimeCalls, [{ type: serviceWorker.SCAN_AUTHORIZED_TAB_MESSAGE_TYPE }]);
+
+  const listeners = {};
+  sidePanel.state.instance = {
+    state: { activeTabId: 31, busy: false },
+    clearResults() {
+      this.state.activeTabId = null;
+    },
+    requestScan(options) {
+      runtimeCalls.push({ autoReason: options.reason });
+      return { accepted: true };
+    }
+  };
+  sidePanel.registerTabListeners({
+    tabs: {
+      onActivated: { addListener(listener) { listeners.activated = listener; } },
+      onUpdated: { addListener(listener) { listeners.updated = listener; } }
+    }
+  });
+  listeners.activated({ tabId: 32 });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  listeners.updated(32, { url: "https://item.taobao.com/item.htm?id=refresh" });
+  listeners.updated(32, { status: "complete" });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(runtimeCalls.slice(1), [
+    { autoReason: "tab-activated" },
+    { autoReason: "tab-updated" }
+  ]);
+  sidePanel.state.instance = previousInstance;
 });
 
 test("Side Panel 直接打开且无授权时不注入，并提示点击扩展图标授权", async () => {
@@ -1808,7 +2014,7 @@ test("Service Worker 加载 scan-bridge，Manifest 权限不变且 Side Panel �
   assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "downloads", "sidePanel"]);
   assert.equal(Object.prototype.hasOwnProperty.call(manifest.action, "default_popup"), false);
   assert.equal(Object.prototype.hasOwnProperty.call(manifest, "host_permissions"), false);
-  assert.equal(Object.prototype.hasOwnProperty.call(manifest, "optional_host_permissions"), false);
+  assert.deepEqual(manifest.optional_host_permissions, ["*://*.taobao.com/*", "*://*.tmall.com/*"]);
   const serviceWorkerSource = fs.readFileSync(path.join(__dirname, "..", "extension", "service-worker.js"), "utf8");
   const sidePanelSource = fs.readFileSync(path.join(__dirname, "..", "extension", "side-panel.js"), "utf8");
   assert.match(serviceWorkerSource, /importScripts\("scan-bridge\.js"\)/);

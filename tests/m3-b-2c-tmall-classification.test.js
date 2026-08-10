@@ -214,5 +214,5 @@ test("Taobao classification and manifest permission boundaries do not regress", 
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "extension", "manifest.json"), "utf8"));
   assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "downloads", "sidePanel"]);
   assert.equal(Object.prototype.hasOwnProperty.call(manifest, "host_permissions"), false);
-  assert.equal(Object.prototype.hasOwnProperty.call(manifest, "optional_host_permissions"), false);
+  assert.deepEqual(manifest.optional_host_permissions, ["*://*.taobao.com/*", "*://*.tmall.com/*"]);
 });

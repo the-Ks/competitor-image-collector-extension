@@ -6,6 +6,18 @@ status: "side-panel-motion-token-scope-manual-pass"
 
 # 当前事实
 
+## KNOWN：Side Panel 淘宝/天猫可选主机授权与自动扫描（2026-08-10）
+
+- 用户已授权本轮从 `a070b39eabe823d29b7287bf6806b8db64d3ce68` 继续实施：增加淘宝/天猫 `optional_host_permissions`、完成首次用户授权入口、完成 Side Panel 初始化/标签切换/页面刷新后的自动扫描、修复“重新扫描”未授权状态、隔离旧标签页和旧 URL 的迟到结果。
+- 本轮 Manifest 权限边界更新为：`permissions` 仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`；新增且仅新增 `optional_host_permissions` 为 `*://*.taobao.com/*` 和 `*://*.tmall.com/*`；仍无 `host_permissions`。
+- 首次用户授权入口由工具栏点击触发：`chrome.action.onClicked(tab)` 继续使用点击事件提供的准确 `tab.id` 建立短生命周期 activeTab 扫描上下文，并同时为淘宝/天猫页面发起可选主机权限请求；打开原生 Side Panel 不等待无关异步操作。
+- Side Panel 的扫描、重新扫描、初始化自动扫描、标签切换自动扫描和页面刷新完成后的自动扫描均通过 runtime 消息进入 Service Worker；页面注入和 PING → 注入 → PING → SCAN 桥接流程仍由 Service Worker/scan-bridge 统一执行。
+- “重新扫描”在 activeTab 上下文过期但用户已授予淘宝/天猫可选主机权限时，可通过当前活动标签页和可选主机权限继续扫描；无 activeTab 上下文且无可选主机权限时仍安全返回 `ACTIVE_TAB_ACCESS_MISSING`。
+- 旧标签页或旧 URL 的迟到扫描结果通过两层机制隔离：Side Panel 使用扫描 generation 丢弃已被清空或新扫描替代的结果；Service Worker 在扫描返回后复核 tab/window/page identity，若页面已切换或 URL 已变化则返回 `STALE_SCAN_RESULT`。
+- 本轮没有修改淘宝/天猫分类规则、图片发现规则、去重规则、排序、下载协议、Side Panel 视觉高度任务、平台适配器或 PING → 注入 → PING → SCAN 顺序。
+- 自动化验证记录为 `112/112 PASS`；新增/调整测试覆盖可选主机权限、首次授权入口、初始化/标签切换/刷新自动扫描、重新扫描授权回退、迟到结果隔离、Manifest 权限边界和既有天猫分类回归。
+- 真实 Chrome 对本轮可选主机权限自动扫描链路的重新复验仍为 `NOT_RUN`；不得把自动化通过写成真实 Chrome 通过。
+
 ## KNOWN：Side Panel 动画 CSS 自定义变量作用域修复（2026-08-08）
 - 用户已在真实 Chrome Side Panel DevTools 中确认调试对象为 `chrome-extension://.../side-panel...`；`matchMedia("(prefers-reduced-motion: reduce)").matches` 为 `false`，因此本轮不再把瞬时跳变归因于 reduced-motion。
 - 用户真实 DevTools 证据：`ARTICLE.card.gallery-card` 的 `transition-property` 为 `flex-grow, filter`，但 `transition-duration` 为 `0s`、`transition-timing-function` 回退为浏览器默认 `ease`；`root`、`body` 和 card 上的 `--motion-fast`、`--motion-gallery`、`--motion-ease`、`--motion-drawer` 均为空字符串。

@@ -9,6 +9,10 @@
     "downloads",
     "sidePanel"
   ],
+  "optional_host_permissions": [
+    "*://*.taobao.com/*",
+    "*://*.tmall.com/*"
+  ],
   "action": {
     "default_title": "发现网页图片",
     "default_icon": {

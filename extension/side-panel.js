@@ -6,7 +6,9 @@
   const SCAN_AUTHORIZED_TAB_MESSAGE_TYPE = "PROJECT_012_SCAN_AUTHORIZED_TAB";
   const state = {
     instance: null,
-    chromeApi: root.chrome
+    chromeApi: root.chrome,
+    autoScanTimer: null,
+    pendingRefreshTabId: null
   };
 
   function getErrorMessage(error) {
@@ -83,21 +85,62 @@
 
   function clearIfActiveTabChanged(tabId, force = false) {
     if (!state.instance || state.instance.state.activeTabId === null) {
-      return;
+      return false;
     }
     if ((force || state.instance.state.activeTabId !== tabId) && typeof state.instance.clearResults === "function") {
       state.instance.clearResults();
+      return true;
     }
+    return false;
+  }
+
+  function triggerPanelScan(reason = "auto") {
+    if (!state.instance || typeof state.instance.requestScan !== "function") {
+      return false;
+    }
+    if (state.instance.state?.busy) {
+      return false;
+    }
+    state.instance.requestScan({ reason });
+    return true;
+  }
+
+  function schedulePanelScan(reason = "auto") {
+    const scheduler = typeof root.setTimeout === "function"
+      ? root.setTimeout.bind(root)
+      : setTimeout;
+    const clearer = typeof root.clearTimeout === "function"
+      ? root.clearTimeout.bind(root)
+      : clearTimeout;
+    if (state.autoScanTimer !== null) {
+      clearer(state.autoScanTimer);
+      state.autoScanTimer = null;
+    }
+    state.autoScanTimer = scheduler(() => {
+      state.autoScanTimer = null;
+      triggerPanelScan(reason);
+    }, 0);
+    return true;
   }
 
   function registerTabListeners(chromeApi) {
     if (!chromeApi?.tabs) {
       return;
     }
-    chromeApi.tabs.onActivated?.addListener?.(({ tabId }) => clearIfActiveTabChanged(tabId));
+    chromeApi.tabs.onActivated?.addListener?.(({ tabId }) => {
+      clearIfActiveTabChanged(tabId);
+      state.pendingRefreshTabId = tabId;
+      schedulePanelScan("tab-activated");
+    });
     chromeApi.tabs.onUpdated?.addListener?.((tabId, changeInfo) => {
       if (changeInfo?.url) {
-        clearIfActiveTabChanged(tabId, true);
+        if (clearIfActiveTabChanged(tabId, true)) {
+          state.pendingRefreshTabId = tabId;
+        }
+      }
+      if (changeInfo?.status === "complete" && (state.pendingRefreshTabId === tabId || state.instance?.state?.activeTabId === tabId)) {
+        state.pendingRefreshTabId = null;
+        schedulePanelScan("tab-updated");
       }
     });
   }
@@ -117,6 +160,7 @@
     });
     state.instance.mount(rootElement);
     registerTabListeners(chromeApi);
+    schedulePanelScan("init");
     return state.instance;
   }
 
@@ -130,6 +174,7 @@
     invokeChromeMethod,
     registerTabListeners,
     requestAuthorizedScan,
+    schedulePanelScan,
     state
   };
 

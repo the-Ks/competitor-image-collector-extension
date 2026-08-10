@@ -1,4 +1,4 @@
-﻿---
+---
 type: project-brain-report
 project: "012"
 status: "m3-b-2c-manual-pass"
