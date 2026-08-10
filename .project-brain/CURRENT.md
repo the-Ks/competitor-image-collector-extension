@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "autoscan-regression-remediation-automated-pass"
+status: "m3-b-real-chrome-manual-pass"
 ---
 
 # 当前事实
@@ -18,7 +18,9 @@ status: "autoscan-regression-remediation-automated-pass"
 - KNOWN：MAIN 主图复位根因是 `gallery-row` 的 `pointerleave`/`focusout` 事件调用 `restoreDefaultGalleryCard(row)`；本轮移除该离开复位事件，行内当前激活卡片保持到用户 hover/focus 另一张，或新扫描/重新渲染后重新初始化。
 - KNOWN：本轮未修改淘宝/天猫分类规则、图片发现、去重、排序、下载协议、平台适配器、PING → 注入 → PING → SCAN 顺序，也未进入“超宽图片缩小时保持足够可视高度”视觉任务。
 - KNOWN：自动化验证：聚焦工作台测试 `44/44 PASS`，完整 `node --test tests\*.js` 为 `115/115 PASS`；全部 `extension/*.js` 与 `tests/*.js` 语法检查通过；Manifest 权限检查、生产敏感 API 扫描与 `git diff --check` 均通过。
-- UNKNOWN：本轮回归修复后的真实 Chrome 首次授权、跨新页面自动扫描、普通网页提示和 MAIN 最后悬停保持仍为 `REAL CHROME MANUAL TEST = NOT_RUN`；整体真实 Chrome 验收不得升级为 `MANUAL PASS`，等待用户重新加载扩展复验。
+- KNOWN：用户已在真实 Chrome 中完成本轮回归复验并确认“全部通过”：淘宝/天猫只授权一次即可自动跟随扫描，新商品页无需再次点击扩展图标，刷新、标签页切换和重新打开 Side Panel 后仍可扫描，普通网页不再显示技术码，浏览器内部页提示正确，MAIN 保持最后一次悬停图片，快速页面切换没有旧结果覆盖。
+- KNOWN：M3-B 历史状态更新为 `M3-B IMPLEMENTED`、`M3-B AUTOMATED TEST = 115/115 PASS`、`M3-B REAL CHROME MANUAL TEST = PASS`、`M3-B PUSH = SUCCESS`、`REMOTE SYNC = 0a7dd78a3812d7d13edc22d1f99fa23571cb899c`。
+- KNOWN：本次真实 Chrome PASS 仅覆盖用户明确确认的 Side Panel 可选主机授权、自动扫描、普通页面提示、MAIN 预览保持和迟到结果隔离回归；不自动声明淘宝/天猫全站所有页面结构、所有下载场景或后续新分支回归均已通过。
 
 ## KNOWN：Side Panel 淘宝/天猫可选主机授权与自动扫描（2026-08-10）
 
@@ -30,7 +32,7 @@ status: "autoscan-regression-remediation-automated-pass"
 - 旧标签页或旧 URL 的迟到扫描结果通过两层机制隔离：Side Panel 使用扫描 generation 丢弃已被清空或新扫描替代的结果；Service Worker 在扫描返回后复核 tab/window/page identity，若页面已切换或 URL 已变化则返回 `STALE_SCAN_RESULT`。
 - 本轮没有修改淘宝/天猫分类规则、图片发现规则、去重规则、排序、下载协议、Side Panel 视觉高度任务、平台适配器或 PING → 注入 → PING → SCAN 顺序。
 - 自动化验证记录为 `112/112 PASS`；新增/调整测试覆盖可选主机权限、首次授权入口、初始化/标签切换/刷新自动扫描、重新扫描授权回退、迟到结果隔离、Manifest 权限边界和既有天猫分类回归。
-- 真实 Chrome 对本轮可选主机权限自动扫描链路的重新复验仍为 `NOT_RUN`；不得把自动化通过写成真实 Chrome 通过。
+- 真实 Chrome 对本轮可选主机权限自动扫描链路的重新复验已由用户确认 `MANUAL PASS`；不得将该历史 PASS 自动继承为后续新分支的真实 Chrome 回归通过。
 
 ## KNOWN：Side Panel 动画 CSS 自定义变量作用域修复（2026-08-08）
 - 用户已在真实 Chrome Side Panel DevTools 中确认调试对象为 `chrome-extension://.../side-panel...`；`matchMedia("(prefers-reduced-motion: reduce)").matches` 为 `false`，因此本轮不再把瞬时跳变归因于 reduced-motion。

@@ -1,16 +1,16 @@
 ---
 type: project-brain-next
 project: "012"
-status: "autoscan-regression-remediation-awaiting-manual"
+status: "m3-c1-jd-calibration-next"
 ---
 
 # 下一步
 
-## Side Panel 可选主机授权自动扫描回归修复：等待真实 Chrome 复验（2026-08-10）
+## Side Panel 可选主机授权自动扫描回归修复：真实 Chrome 复验通过（2026-08-10）
 
 - 本轮已修复 `83f44e4...` 后真实 Chrome 发现的三项回归：淘宝/天猫 optional host permission 未完整跨页面生效、普通 HTTPS 页面误报受限并暴露技术码、MAIN 主图移出后回到第一张。
 - 当前实现要求用户首次主动点击“允许淘宝/天猫自动扫描”，一次请求并验证淘宝、天猫两个 optional origin；授权完整后当前页立即扫描，后续新淘宝/天猫商品页应由 Side Panel 初始化、标签切换或页面刷新事件自动扫描。
-- 真实 Chrome 复验仍为 `NOT_RUN`。下一步最短复验：重新加载扩展；在淘宝或天猫商品页点击“允许淘宝/天猫自动扫描”并授权；确认当前页立即扫描；新开淘宝和天猫商品页不再点击扩展图标也能自动扫描；Google 显示普通“不支持扫描”中文提示且无技术码；MAIN hover 第 3 张后移出仍保持第 3 张。
+- 用户已完成真实 Chrome 复验并确认通过：淘宝/天猫授权一次后可自动跟随扫描，新商品页无需再次点击扩展图标，刷新、标签切换、重新打开 Side Panel 后仍可扫描；普通网页不再显示技术码，浏览器内部页提示正确，MAIN 保持最后悬停图片，快速页面切换没有旧结果覆盖。
 - 本轮没有进入“超宽图片缩小时保持足够可视高度”任务；如仍需处理，应作为独立视觉任务开始。
 
 ## Side Panel 淘宝/天猫可选主机授权与自动扫描：等待真实 Chrome 复验（2026-08-10）
@@ -19,8 +19,8 @@ status: "autoscan-regression-remediation-awaiting-manual"
 - 工具栏点击仍绑定准确 `tab.id` 建立 activeTab 授权上下文，并在淘宝/天猫页面发起首次可选主机权限请求；Side Panel 后续初始化、标签切换和页面刷新完成后会自动向 Service Worker 请求扫描。
 - “重新扫描”在 activeTab 上下文失效但用户已授予淘宝/天猫可选主机权限时不再停留在未授权状态；无 activeTab 且无可选主机权限时仍返回 `ACTIVE_TAB_ACCESS_MISSING`。
 - 旧标签页或旧 URL 的迟到扫描结果已通过 Side Panel generation 和 Service Worker tab/window/page identity 复核隔离。
-- 当前本地自动化为 `112/112 PASS`；真实 Chrome 对本轮新增授权提示、自动扫描、标签切换和页面刷新自动扫描的复验仍为 `NOT_RUN`。
-- 下一步建议：用户重新加载扩展，在淘宝/天猫商品页点击工具栏图标，按 Chrome 提示授予站点权限后，验证 Side Panel 首次扫描、重新扫描、切换标签页和刷新页面后的自动扫描。
+- 当前本地自动化最终回归为 `115/115 PASS`；真实 Chrome 对本轮新增授权提示、自动扫描、标签切换和页面刷新自动扫描的复验已由用户确认 `MANUAL PASS`。
+- 历史状态记录为 `M3-B IMPLEMENTED`、`M3-B AUTOMATED TEST = 115/115 PASS`、`M3-B REAL CHROME MANUAL TEST = PASS`、`M3-B PUSH = SUCCESS`、`REMOTE SYNC = 0a7dd78a3812d7d13edc22d1f99fa23571cb899c`。
 
 ## Side Panel 动画 CSS token 作用域修复：人工复验通过（2026-08-08）
 - 用户真实 Side Panel DevTools 已确认：`prefers-reduced-motion` 未命中，MAIN `transition-property` 存在但 `transition-duration` 为 `0s`，`root/body/card` 上 `--motion-*` 全为空；共同根因为动画变量定义在普通 document 不命中的 `:host`。
@@ -67,11 +67,11 @@ M3-B.2D 已根据一份真实淘宝标注报告完成富文本详情图结构校
 
 ## 下一阶段优先级
 
-1. Side Panel 动画 CSS token 作用域修复已完成真实 Chrome 复验：用户重新加载扩展并重新打开 Side Panel 后确认动画存在连续变化过程，不再瞬间跳到终态，记录为 `MANUAL PASS`。
-2. 本轮不开始新的展示任务；如需处理新的图片可视高度或其他布局需求，应按独立任务重新定界。
-3. M3-B.2D 分类代码暂不继续修改；如后续淘宝商品出现新 DOM 结构或误判，按独立标注校准任务处理。
-4. 进入下一阶段前，先依据当前路线图确认下一个未完成里程碑；不得在本轮自动扩展到新平台、云端上传、评论、AI、监控或后端。
-5. 用户单独授权前，不关闭 M2、M3-A、M3-B 或 M3-B.1。
+1. M3-B 当前记录为 `IMPLEMENTED / AUTOMATED PASS / REAL CHROME MANUAL PASS / PUSH SUCCESS`；后续共享代码改动不得自动继承该真实 Chrome PASS，需按新分支重新记录回归状态。
+2. 下一未完成里程碑：`M3-C.1A_JD_READONLY_DOM_CALIBRATION`，目标仅为京东桌面商品页 `https://item.jd.com/*` 的只读 DOM 校准准备。
+3. 京东正式图片分类适配器、MAIN/DETAIL/OTHER 规则和 selector 冻结属于后续 `M3-C.1B`，必须等待用户导出真实京东校准样本后再开始。
+4. 本轮不开始新的展示任务；如需处理新的图片可视高度或其他布局需求，应按独立任务重新定界。
+5. 用户单独授权前，不关闭 M2、M3-A 或其他未满足冻结验收的旧阶段。
 
 ## 当前仍为 UNKNOWN
 

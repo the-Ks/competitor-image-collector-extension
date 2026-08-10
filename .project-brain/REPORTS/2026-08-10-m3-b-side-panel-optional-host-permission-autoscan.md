@@ -1,7 +1,7 @@
 ---
 type: project-brain-report
 project: "012"
-status: "regression-remediation-automated-pass-manual-not-run"
+status: "regression-remediation-real-chrome-manual-pass"
 ---
 
 # M3-B Side Panel 淘宝/天猫可选主机授权与自动扫描验证
@@ -33,12 +33,13 @@ status: "regression-remediation-automated-pass-manual-not-run"
 - KNOWN：`extension/*.js` 和 `tests/*.js` 的 `node --check` 语法检查通过。
 - KNOWN：Manifest JSON 合法；权限边界为 `activeTab`、`scripting`、`downloads`、`sidePanel` 加淘宝/天猫 `optional_host_permissions`；无 `host_permissions`。
 - KNOWN：本轮未访问真实淘宝/天猫页面，未控制真实 Chrome，未执行真实下载，未读取 Cookie、Token、LocalStorage、SessionStorage 或浏览器 Profile。
-- UNKNOWN：真实 Chrome 中首次可选主机授权提示、授权后自动扫描、标签切换和刷新自动扫描的最终人工体验仍需用户重新加载扩展后复验。
+- KNOWN：用户已在真实 Chrome 中完成复验并确认本轮回归修复全部通过。
 
 ## 状态
 
-- KNOWN：可选主机权限与自动扫描链路：`AUTOMATED PASS / MANUAL NOT_RUN`。
-- KNOWN：activeTab 授权入口既有真实 Chrome 状态保持 `MANUAL PASS`，但本轮新增的可选主机授权自动扫描链路尚未人工复验。
+- KNOWN：可选主机权限与自动扫描链路：`AUTOMATED PASS / MANUAL PASS`。
+- KNOWN：activeTab 授权入口既有真实 Chrome 状态保持 `MANUAL PASS`；本轮新增的可选主机授权自动扫描链路也已由用户完成真实 Chrome 复验并确认通过。
+- KNOWN：推送状态为 `PUSH = SUCCESS`，远程开发分支同步到 `0a7dd78a3812d7d13edc22d1f99fa23571cb899c`。
 - KNOWN：淘宝/天猫分类规则状态不因本轮改变；不得据此宣布淘宝或天猫全站分类通过。
 
 ## 真实 Chrome 回归事实（2026-08-10 二次）
@@ -66,4 +67,6 @@ status: "regression-remediation-automated-pass-manual-not-run"
 - KNOWN：Manifest JSON 合法；最终权限为 `activeTab`、`scripting`、`downloads`、`sidePanel`，`optional_host_permissions` 为淘宝/天猫两个 origin；仍无 `host_permissions`、`tabs`、`cookies`、`storage`、`webRequest`、`webNavigation`、`history`、`identity`、`<all_urls>`。
 - KNOWN：生产敏感 API 扫描通过：未发现 Cookie、Token、LocalStorage、SessionStorage、浏览器 Profile、远程 AI 或遥测读取路径。
 - KNOWN：`git diff --check` 通过。
-- UNKNOWN：本轮修复后的真实 Chrome 复验为 `NOT_RUN`；需要用户重新加载扩展后验证首次授权、跨新商品页自动扫描、普通页面友好提示和 MAIN 最后悬停保持。
+- KNOWN：本轮修复后的真实 Chrome 复验为 `MANUAL PASS`。用户确认：淘宝/天猫只授权一次即可自动跟随扫描，新商品页无需再次点击扩展图标；刷新、标签页切换、重新打开 Side Panel 后仍可扫描；普通网页不再显示技术码；浏览器内部页提示正确；MAIN 保持最后一次悬停图片；快速页面切换没有旧结果覆盖。
+- KNOWN：本轮历史状态记录为 `M3-B IMPLEMENTED`、`M3-B AUTOMATED TEST = 115/115 PASS`、`M3-B REAL CHROME MANUAL TEST = PASS`、`M3-B PUSH = SUCCESS`、`REMOTE SYNC = 0a7dd78a3812d7d13edc22d1f99fa23571cb899c`。
+- KNOWN：该 `MANUAL PASS` 只代表用户本次真实 Chrome 回归复验范围，不代表淘宝/天猫全站所有店铺、版本和页面结构永久覆盖，也不代表后续新分支的真实 Chrome 回归已执行。
