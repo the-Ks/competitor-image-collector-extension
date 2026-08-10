@@ -1,10 +1,24 @@
 ---
 type: project-brain-current
 project: "012"
-status: "side-panel-motion-token-scope-manual-pass"
+status: "autoscan-regression-remediation-automated-pass"
 ---
 
 # 当前事实
+
+## KNOWN：Side Panel 可选主机授权自动扫描回归修复（2026-08-10）
+
+- KNOWN：基于 `83f44e4fcbee277b3e7f99a65cb97b69fe2475a4` 的真实 Chrome 复验事实：淘宝商品页点击扩展图标并授权后可扫描，天猫商品页点击扩展图标并授权后也可扫描；因此淘宝/天猫适配器与图片提取能力不是本轮根因。
+- KNOWN：同一真实复验同时确认三项回归：一次授权后新淘宝/天猫商品页仍需再次点击扩展图标；Google 等普通 HTTPS 页面被误归类为 `RESTRICTED_URL` 且主状态暴露技术码；MAIN 主图 hover 到第 3 张后鼠标移出会回到第 1 张。
+- KNOWN：持久授权根因是旧实现只按当前页面请求单个 optional origin，且未在 `permissions.request()` 成功后用 `permissions.contains()` 验证淘宝和天猫两个 origin 是否均已授予；`activeTab` 临时授权掩盖了持久授权未完整生效的问题。
+- KNOWN：本轮把淘宝/天猫 optional origin 收敛到 `platform.js` 的 `AUTOSCAN_OPTIONAL_HOST_PERMISSIONS`，工具栏入口和 Side Panel 授权按钮均一次请求 `*://*.taobao.com/*` 与 `*://*.tmall.com/*`，并用 `contains()` 区分 `GRANTED`、`PARTIAL`、`DENIED`、`NONE`。
+- KNOWN：Side Panel 新增“允许淘宝/天猫自动扫描”入口；该按钮的点击处理链直接调用 `chrome.permissions.request()`，成功且两个 origin 均经 `contains()` 验证后立即触发当前页扫描；拒绝或部分授权不会扫描、不会循环弹窗。
+- KNOWN：Service Worker 重建后不依赖内存布尔值恢复持久权限状态，而是在扫描当前淘宝/天猫商品页时重新通过 Chrome permissions API 检查当前 origin；普通 HTTPS 非商品页先返回 `UNSUPPORTED_PAGE` 且不注入，浏览器内部页才返回 `RESTRICTED_URL`。
+- KNOWN：Side Panel 用户主状态只显示中文用户文案，`RESTRICTED_URL`、`UNSUPPORTED_PAGE`、`ACTIVE_TAB_ACCESS_MISSING` 等技术码与诊断信息保留在错误对象字段中，不拼进主界面 `message`。
+- KNOWN：MAIN 主图复位根因是 `gallery-row` 的 `pointerleave`/`focusout` 事件调用 `restoreDefaultGalleryCard(row)`；本轮移除该离开复位事件，行内当前激活卡片保持到用户 hover/focus 另一张，或新扫描/重新渲染后重新初始化。
+- KNOWN：本轮未修改淘宝/天猫分类规则、图片发现、去重、排序、下载协议、平台适配器、PING → 注入 → PING → SCAN 顺序，也未进入“超宽图片缩小时保持足够可视高度”视觉任务。
+- KNOWN：自动化验证：聚焦工作台测试 `44/44 PASS`，完整 `node --test tests\*.js` 为 `115/115 PASS`；全部 `extension/*.js` 与 `tests/*.js` 语法检查通过；Manifest 权限检查、生产敏感 API 扫描与 `git diff --check` 均通过。
+- UNKNOWN：本轮回归修复后的真实 Chrome 首次授权、跨新页面自动扫描、普通网页提示和 MAIN 最后悬停保持仍为 `REAL CHROME MANUAL TEST = NOT_RUN`；整体真实 Chrome 验收不得升级为 `MANUAL PASS`，等待用户重新加载扩展复验。
 
 ## KNOWN：Side Panel 淘宝/天猫可选主机授权与自动扫描（2026-08-10）
 

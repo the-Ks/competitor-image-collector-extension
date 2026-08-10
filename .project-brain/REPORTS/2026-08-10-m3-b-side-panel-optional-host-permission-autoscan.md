@@ -1,7 +1,7 @@
 ---
 type: project-brain-report
 project: "012"
-status: "automated-pass-manual-not-run"
+status: "regression-remediation-automated-pass-manual-not-run"
 ---
 
 # M3-B Side Panel 淘宝/天猫可选主机授权与自动扫描验证
@@ -40,3 +40,30 @@ status: "automated-pass-manual-not-run"
 - KNOWN：可选主机权限与自动扫描链路：`AUTOMATED PASS / MANUAL NOT_RUN`。
 - KNOWN：activeTab 授权入口既有真实 Chrome 状态保持 `MANUAL PASS`，但本轮新增的可选主机授权自动扫描链路尚未人工复验。
 - KNOWN：淘宝/天猫分类规则状态不因本轮改变；不得据此宣布淘宝或天猫全站分类通过。
+
+## 真实 Chrome 回归事实（2026-08-10 二次）
+
+- KNOWN：用户在真实 Chrome 复验 `83f44e4fcbee277b3e7f99a65cb97b69fe2475a4` 后确认：淘宝商品页点击扩展图标并授权后可扫描，天猫商品页点击扩展图标并授权后也可扫描。
+- KNOWN：同一复验确认一次授权后新淘宝/天猫商品页仍需再次点击扩展图标，说明 optional host permission 没有真正跨页面生效。
+- KNOWN：Google 等普通 HTTPS 页面被归类为 `RESTRICTED_URL`，且用户界面主状态暴露技术码和诊断信息。
+- KNOWN：MAIN 主图默认第 1 张，hover 第 3 张后可切到第 3 张，但鼠标移出主图区域后又恢复第 1 张。
+- KNOWN：上述状态记录为 `REAL CHROME MANUAL FAILED`，不得改写为整体 `MANUAL PASS`。
+
+## 回归根因与修复
+
+- KNOWN：持久授权失败根因是旧实现仅按当前页请求单个 origin，并且没有在 `permissions.request()` 后用 Chrome permissions API 验证淘宝与天猫两个可选 origin 均已授予；`activeTab` 临时授权让当前页可扫，但不能证明后续页面已有持久权限。
+- KNOWN：本轮将 `*://*.taobao.com/*` 与 `*://*.tmall.com/*` 统一收敛到 `platform.js`，工具栏入口和 Side Panel 授权按钮都复用这组 origin；请求成功后逐个调用 `permissions.contains()`，内部状态区分 `GRANTED`、`PARTIAL`、`DENIED`、`NONE`。
+- KNOWN：Side Panel 新增“允许淘宝/天猫自动扫描”按钮；按钮点击链直接触发 `chrome.permissions.request()`，不在请求前执行会丢失用户手势的异步等待；完整授权后立即走既有 Service Worker 扫描链路。
+- KNOWN：普通 HTTPS 非淘宝/天猫商品页先返回 `UNSUPPORTED_PAGE` 且不执行脚本注入；只有 `chrome://` 等浏览器内部/受限页面返回 `RESTRICTED_URL`。
+- KNOWN：Side Panel 错误对象仍保留 `code` 与 `diagnosticMessage`，但用户主状态 `message` 不再拼接技术码或诊断详情。
+- KNOWN：MAIN 主图复位根因是 `gallery-row` 的 `pointerleave`/`focusout` 事件调用 `restoreDefaultGalleryCard(row)`；本轮移除离开复位监听，每个 row 的最后 hover/focus 卡片保持到下一次用户切换或新扫描重建。
+
+## 回归验证补充
+
+- KNOWN：聚焦测试 `node --test tests\m3-b-1-workbench-ux-classification.test.js` 结果为 `44/44 PASS`。
+- KNOWN：完整自动化 `node --test tests\*.js` 结果为 `115/115 PASS`。
+- KNOWN：全部 `extension/*.js` 与 `tests/*.js` 的 `node --check` 语法检查通过。
+- KNOWN：Manifest JSON 合法；最终权限为 `activeTab`、`scripting`、`downloads`、`sidePanel`，`optional_host_permissions` 为淘宝/天猫两个 origin；仍无 `host_permissions`、`tabs`、`cookies`、`storage`、`webRequest`、`webNavigation`、`history`、`identity`、`<all_urls>`。
+- KNOWN：生产敏感 API 扫描通过：未发现 Cookie、Token、LocalStorage、SessionStorage、浏览器 Profile、远程 AI 或遥测读取路径。
+- KNOWN：`git diff --check` 通过。
+- UNKNOWN：本轮修复后的真实 Chrome 复验为 `NOT_RUN`；需要用户重新加载扩展后验证首次授权、跨新商品页自动扫描、普通页面友好提示和 MAIN 最后悬停保持。

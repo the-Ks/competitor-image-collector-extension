@@ -1,10 +1,17 @@
 ---
 type: project-brain-next
 project: "012"
-status: "side-panel-motion-manual-pass"
+status: "autoscan-regression-remediation-awaiting-manual"
 ---
 
 # 下一步
+
+## Side Panel 可选主机授权自动扫描回归修复：等待真实 Chrome 复验（2026-08-10）
+
+- 本轮已修复 `83f44e4...` 后真实 Chrome 发现的三项回归：淘宝/天猫 optional host permission 未完整跨页面生效、普通 HTTPS 页面误报受限并暴露技术码、MAIN 主图移出后回到第一张。
+- 当前实现要求用户首次主动点击“允许淘宝/天猫自动扫描”，一次请求并验证淘宝、天猫两个 optional origin；授权完整后当前页立即扫描，后续新淘宝/天猫商品页应由 Side Panel 初始化、标签切换或页面刷新事件自动扫描。
+- 真实 Chrome 复验仍为 `NOT_RUN`。下一步最短复验：重新加载扩展；在淘宝或天猫商品页点击“允许淘宝/天猫自动扫描”并授权；确认当前页立即扫描；新开淘宝和天猫商品页不再点击扩展图标也能自动扫描；Google 显示普通“不支持扫描”中文提示且无技术码；MAIN hover 第 3 张后移出仍保持第 3 张。
+- 本轮没有进入“超宽图片缩小时保持足够可视高度”任务；如仍需处理，应作为独立视觉任务开始。
 
 ## Side Panel 淘宝/天猫可选主机授权与自动扫描：等待真实 Chrome 复验（2026-08-10）
 
