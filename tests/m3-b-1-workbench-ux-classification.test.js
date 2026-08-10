@@ -1252,8 +1252,8 @@ test("MAIN 使用无框手风琴，DETAIL 和 OTHER 使用无框瀑布流且节�
   assert.equal(items[0].category, "MAIN");
   assert.equal(instance.state.selected.has(items[0].absoluteUrl), true);
   mainRows[0].dispatch("pointerleave");
-  assert.equal(hasClass(mainDefault, "is-gallery-active"), true);
-  assert.equal(hasClass(mainTarget, "is-gallery-active"), false);
+  assert.equal(hasClass(mainDefault, "is-gallery-active"), false);
+  assert.equal(hasClass(mainTarget, "is-gallery-active"), true, "离开主图区域后保留最后悬停项");
 
   const detailCards = findAllByClass(detailMasonry, "masonry-card");
   const detailDefault = detailCards[0];
@@ -1341,7 +1341,9 @@ test("横向画廊按数量和宽度确定默认主导与每行上限", () => {
   findAllByClass(rows[1], "gallery-card")[2].dispatch("pointerenter");
   assert.equal(onlyActiveGalleryCard(rows[1]), findAllByClass(rows[1], "gallery-card")[2], "快速切换只保留当前目标为主导");
   rows[1].dispatch("pointerleave");
-  const rowTwoDefault = onlyActiveGalleryCard(rows[1]);
+  assert.equal(onlyActiveGalleryCard(rows[1]), findAllByClass(rows[1], "gallery-card")[2], "离开当前行保留最后悬停项");
+  assert.equal(onlyActiveGalleryCard(rows[0]), rowOneDefault, "第二行离开不改变第一行主导状态");
+  assert.equal(onlyActiveGalleryCard(rows[2]), rowThreeDefault, "第二行离开不改变第三行主导状态");
   assert.equal(sidebar.getGalleryItemsPerRow(920), 7);
   assert.equal(sidebar.getGalleryItemsPerRow(700), 6);
   assert.equal(sidebar.getGalleryItemsPerRow(540), 5);

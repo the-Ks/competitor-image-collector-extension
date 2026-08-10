@@ -1758,12 +1758,6 @@
         row.className = "gallery-row";
         row.setAttribute("data-row-index", String(rowIndex));
         row.setAttribute("data-row-size", String(rowItems.length));
-        row.addEventListener("pointerleave", () => restoreDefaultGalleryCard(row));
-        row.addEventListener("focusout", (event) => {
-          if (!isNodeInside(row, event.relatedTarget)) {
-            restoreDefaultGalleryCard(row);
-          }
-        });
         rowItems.forEach((candidate, itemIndex) => {
           const card = renderCandidate(candidate, category);
           wireGalleryCard(row, card, itemIndex === 0, rowIndex, itemIndex, rowItems.length);
