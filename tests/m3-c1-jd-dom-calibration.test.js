@@ -96,6 +96,9 @@ class FakeElement {
     this.naturalHeight = dimensions.naturalHeight || 0;
     this.parentElement = dimensions.parentElement || null;
     this.ownerDocument = dimensions.ownerDocument || null;
+    this.style = dimensions.style || {};
+    this.textContent = dimensions.textContent || "";
+    this.innerText = dimensions.innerText || this.textContent;
     this._rect = dimensions.rect || { width: dimensions.renderedWidth || dimensions.naturalWidth || 0, height: dimensions.renderedHeight || dimensions.naturalHeight || 0, top: 0, left: 0 };
   }
 
@@ -119,9 +122,26 @@ class FakeDocument {
   querySelectorAll(selector) {
     if (selector === "img, source") return this._images;
     if (selector === "iframe") return [];
-    if (selector === "form, input, iframe, div, section") return this._riskElements;
+    if (
+      selector === "form, input, iframe, div, section" ||
+      selector.includes("dialog") ||
+      selector.includes("h1") ||
+      selector.includes("article")
+    ) return this._riskElements;
     return [];
   }
+}
+
+function normalJdProductDocument(extraElements = []) {
+  const productImage = new FakeElement("img", {
+    class: "preview-img main-jd-image",
+    src: "https://img14.360buyimg.com/n1/jfs/t1/111/product.jpg"
+  }, { naturalWidth: 800, naturalHeight: 800, renderedWidth: 360, renderedHeight: 360 });
+  const title = new FakeElement("div", { class: "sku-name itemInfo-wrap" }, { renderedWidth: 620, renderedHeight: 44 });
+  const price = new FakeElement("div", { class: "summary-price price" }, { renderedWidth: 280, renderedHeight: 32 });
+  const sku = new FakeElement("div", { class: "choose-attrs sku" }, { renderedWidth: 320, renderedHeight: 88 });
+  const buy = new FakeElement("button", { class: "btn-append cart buy" }, { renderedWidth: 160, renderedHeight: 42 });
+  return new FakeDocument([productImage], [title, price, sku, buy].concat(extraElements));
 }
 
 test("JD optional host permission is isolated from Taobao/Tmall autoscan group", () => {
@@ -234,13 +254,108 @@ test("JD calibration report is privacy-safe and does not export full URLs or tok
   assert.equal(report.image_candidates[0].urlEvidence[0].url.queryParamNames.includes("access_token"), false);
 });
 
-test("JD calibration blocks login, captcha or risk pages", () => {
-  const riskElement = new FakeElement("div", { class: "passport-login captcha-box" });
-  const documentRef = new FakeDocument([], [riskElement]);
+test("JD calibration does not block normal product pages with ordinary login entry", () => {
+  const loginEntry = new FakeElement("div", { class: "shortcut-login user-login" }, { renderedWidth: 84, renderedHeight: 24, textContent: "登录" });
+  const report = jdCalibration.buildCalibrationReport(
+    normalJdProductDocument([loginEntry]),
+    { hostname: "item.jd.com", pathname: "/100012043978.html" }
+  );
+  assert.equal(report.page.risk_state, "NONE_DETECTED");
+  assert.equal(report.image_candidate_counts.sampled_count, 1);
+  assert.equal(report.image_candidate_counts.visible_count, 1);
+});
+
+test("JD calibration does not block normal product pages with non-blocking verify text", () => {
+  const verifyHint = new FakeElement("div", { class: "service-verify-hint" }, { renderedWidth: 120, renderedHeight: 24, textContent: "正品验证说明" });
+  const report = jdCalibration.buildCalibrationReport(
+    normalJdProductDocument([verifyHint]),
+    { hostname: "item.jd.com", pathname: "/100012043978.html" }
+  );
+  assert.equal(report.page.risk_state, "NONE_DETECTED");
+  assert.equal(report.page.risk_signal_counts.visibleChallengeSignalCount, 1);
+});
+
+test("JD calibration ignores hidden captcha or risk template nodes", () => {
+  const hiddenCaptcha = new FakeElement("div", { class: "captcha-box risk-control" }, { renderedWidth: 0, renderedHeight: 0 });
+  const report = jdCalibration.buildCalibrationReport(
+    normalJdProductDocument([hiddenCaptcha]),
+    { hostname: "item.jd.com", pathname: "/100012043978.html" }
+  );
+  assert.equal(report.page.risk_state, "NONE_DETECTED");
+  assert.equal(report.page.risk_signal_counts.hiddenChallengeSignalCount, 1);
+});
+
+test("JD calibration blocks explicit login takeover pages", () => {
+  const loginForm = new FakeElement("form", { class: "passport-login login-form" }, { renderedWidth: 420, renderedHeight: 300 });
+  const documentRef = new FakeDocument([], [loginForm]);
+  assert.throws(
+    () => jdCalibration.buildCalibrationReport(documentRef, { hostname: "passport.jd.com", pathname: "/new/login.aspx" }),
+    (error) => error.code === "JD_RISK_CONTROL_DETECTED" && /LOGIN_TAKEOVER_PAGE/.test(error.diagnosticMessage)
+  );
+});
+
+test("JD calibration blocks visible captcha challenge body", () => {
+  const captchaBody = new FakeElement("section", { class: "captcha-box slider-verify" }, { renderedWidth: 360, renderedHeight: 200 });
+  const documentRef = new FakeDocument([], [captchaBody]);
   assert.throws(
     () => jdCalibration.buildCalibrationReport(documentRef, { hostname: "item.jd.com", pathname: "/100012043978.html" }),
-    (error) => error.code === "JD_RISK_CONTROL_DETECTED"
+    (error) => error.code === "JD_RISK_CONTROL_DETECTED" && /VISIBLE_CHALLENGE_BODY/.test(error.diagnosticMessage)
   );
+});
+
+test("JD calibration blocks visible risk control overlays", () => {
+  const riskOverlay = new FakeElement("div", { class: "risk-control challenge-layer" }, {
+    renderedWidth: 1024,
+    renderedHeight: 640,
+    rect: { width: 1024, height: 640, top: 0, left: 0 },
+    style: { position: "fixed" }
+  });
+  assert.throws(
+    () => jdCalibration.buildCalibrationReport(normalJdProductDocument([riskOverlay]), { hostname: "item.jd.com", pathname: "/100012043978.html" }),
+    (error) => error.code === "JD_RISK_CONTROL_DETECTED" && /BLOCKING_CHALLENGE_OVERLAY/.test(error.diagnosticMessage)
+  );
+});
+
+test("JD calibration blocks captcha overlay even when product DOM remains in background", () => {
+  const captchaOverlay = new FakeElement("div", { class: "security-verification captcha-mask" }, {
+    renderedWidth: 900,
+    renderedHeight: 520,
+    rect: { width: 900, height: 520, top: 20, left: 0 },
+    style: { position: "fixed" },
+    textContent: "安全验证"
+  });
+  assert.throws(
+    () => jdCalibration.buildCalibrationReport(normalJdProductDocument([captchaOverlay]), { hostname: "item.jd.com", pathname: "/100012043978.html" }),
+    (error) => error.code === "JD_RISK_CONTROL_DETECTED" && /BLOCKING_CHALLENGE_OVERLAY/.test(error.diagnosticMessage)
+  );
+});
+
+test("JD calibration collect remains read-only and does not emit formal image categories", () => {
+  const loginEntry = new FakeElement("div", { class: "shortcut-login user-login" }, { renderedWidth: 84, renderedHeight: 24 });
+  const report = jdCalibration.buildCalibrationReport(
+    normalJdProductDocument([loginEntry]),
+    { hostname: "item.jd.com", pathname: "/100012043978.html" }
+  );
+  const json = JSON.stringify(report);
+  assert.equal(report.page.calibration_state, "READY_FOR_EXPORT");
+  assert.equal(report.calibration.real_selector_frozen, false);
+  assert.equal(report.calibration.valid_sample_count, 0);
+  assert.equal(/\b(MAIN|DETAIL|OTHER)\b/.test(json), false);
+  assert.equal(report.image_candidates[0].visible, true);
+  assert.ok(report.image_candidates[0].urlEvidence.length > 0);
+  assert.equal(json.includes("完整商品标题"), false);
+});
+
+test("JD risk assessment exposes anonymous signal counts without storing matched text", () => {
+  const verifyHint = new FakeElement("div", { class: "service-verify-hint" }, { renderedWidth: 120, renderedHeight: 24, textContent: "正品验证说明" });
+  const report = jdCalibration.buildCalibrationReport(
+    normalJdProductDocument([verifyHint]),
+    { hostname: "item.jd.com", pathname: "/100012043978.html" }
+  );
+  const json = JSON.stringify(report);
+  assert.equal(report.page.risk_reason_codes.length, 0);
+  assert.equal(typeof report.page.risk_signal_counts.visibleChallengeSignalCount, "number");
+  assert.equal(json.includes("正品验证说明"), false);
 });
 
 test("JD content bridge registration is idempotent", () => {

@@ -1,10 +1,20 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m3-c1a-jd-readonly-calibration-ready"
+status: "m3-c1a-jd-risk-false-positive-hotfixed"
 ---
 
 # 当前事实
+
+## KNOWN：M3-C.1A 京东风控误报热修复（2026-08-10）
+
+- KNOWN：用户首次真实京东校准发现阻塞缺陷：正常 `https://item.jd.com/*` 商品页中主图、缩略图、商品标题、价格、SKU、店铺和加入购物车均正常显示；Side Panel 显示 `JD`、`京东只读 DOM 校准`、权限 `GRANTED`、校准状态 `READY`、有效样本 `0/3`、Selector 冻结 `否`。
+- KNOWN：点击扫描后返回“当前京东页面可能处于登录、验证或风控状态，已停止只读校准。”，采样元素和可见元素均为 `0`；该真实样本不得计入有效样本。
+- KNOWN：该真实发现记录为 `M3-C.1A REAL JD DOM CALIBRATION = BLOCKED_BY_FALSE_POSITIVE_RISK_DETECTION`、`valid_sample_count = 0`、`real_selector_frozen = false`、`REAL CHROME REGRESSION = NOT_RUN`。
+- KNOWN：根因是旧 `jd-calibration.js` 风控检测对前 300 个结构节点的 `id/class/name/type/role` 中任一 `login/passport/captcha/verify/slider/risk/auth` token 直接拦截，未结合可见性、覆盖层、URL 接管状态或正常商品内容证据，导致正常页头/通用登录入口等 token 可误判为风控页。
+- KNOWN：本轮热修复后，风控判断改为多信号评估：明确登录接管 URL、可见验证码/安全验证主体、可见风险覆盖层、以及商品核心内容缺失或被覆盖才拦截；正常商品页存在可见商品图片和标题/价格/SKU/购买等结构证据时，不因普通登录入口、非阻断验证文本或隐藏模板关键词拦截。
+- KNOWN：本轮仍不实现京东正式图片适配器，不冻结 selector，不进入 `M3-C.1B`，不生成正式 `MAIN` / `DETAIL` / `OTHER` 图片结果，不访问真实网站或真实 Chrome。
+- KNOWN：自动化验证已更新为 `136/136 PASS`，新增覆盖正常登录入口不拦截、非阻断验证文本不拦截、隐藏风险节点不拦截、登录接管页/可见验证码/可见风险覆盖层继续拦截、商品 DOM 被验证码覆盖时继续拦截、COLLECT 仍只产出匿名校准证据且不产生正式分类结果。
 
 ## KNOWN：M3-C.1A 京东只读 DOM 校准准备（2026-08-10）
 

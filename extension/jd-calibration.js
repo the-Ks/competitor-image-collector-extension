@@ -215,12 +215,7 @@
 
   function visibilityEvidence(element) {
     const rect = getRect(element);
-    let style = null;
-    try {
-      style = root.getComputedStyle ? root.getComputedStyle(element) : null;
-    } catch (_error) {
-      style = null;
-    }
+    const style = getElementStyle(element);
     const hiddenByStyle = Boolean(style && (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0));
     const visibleByRect = Boolean(rect.width && rect.height);
     return {
@@ -230,6 +225,17 @@
       renderedHeight: rect.height,
       pagePosition: rect.top === null ? "unknown" : rect.top < 800 ? "above_fold" : rect.top < 2400 ? "middle" : "lower"
     };
+  }
+
+  function getElementStyle(element) {
+    try {
+      if (root.getComputedStyle) {
+        return root.getComputedStyle(element);
+      }
+    } catch (_error) {
+      // Fall through to inline style for deterministic tests and constrained DOMs.
+    }
+    return element?.style || null;
   }
 
   function elementSummary(element) {
@@ -295,29 +301,158 @@
     };
   }
 
-  function detectRiskState(documentRef = root.document, locationRef = root.location) {
-    const pathname = String(locationRef?.pathname || "").toLowerCase();
-    if (/login|passport|captcha|verify|risk/.test(pathname)) {
-      return "LOGIN_OR_RISK_LIMITED";
-    }
-    const evidence = [];
+  function queryAll(documentRef, selector) {
     try {
-      Array.from(documentRef.querySelectorAll("form, input, iframe, div, section")).slice(0, 300).forEach((element) => {
-        const tokens = [
-          getAttribute(element, "id"),
-          getAttribute(element, "class"),
-          getAttribute(element, "name"),
-          getAttribute(element, "type"),
-          getAttribute(element, "role")
-        ].filter(Boolean).join(" ");
-        if (/(login|passport|captcha|verify|slider|risk|auth)/i.test(tokens)) {
-          evidence.push(tokens);
+      return typeof documentRef?.querySelectorAll === "function" ? Array.from(documentRef.querySelectorAll(selector)).filter(Boolean) : [];
+    } catch (_error) {
+      return [];
+    }
+  }
+
+  function rawElementTokens(element) {
+    return [
+      element?.tagName || "",
+      getAttribute(element, "id"),
+      getAttribute(element, "class"),
+      getAttribute(element, "name"),
+      getAttribute(element, "type"),
+      getAttribute(element, "role"),
+      getAttribute(element, "aria-label")
+    ].filter(Boolean).join(" ").toLowerCase();
+  }
+
+  function limitedVisibleText(element, visibility) {
+    if (!visibility.visibleByRect || visibility.hiddenByStyle) {
+      return "";
+    }
+    try {
+      const text = String(element?.textContent || element?.innerText || "");
+      return text.length > 240 ? "" : text.toLowerCase();
+    } catch (_error) {
+      return "";
+    }
+  }
+
+  function isVisibleElement(element) {
+    const visibility = visibilityEvidence(element);
+    return visibility.visibleByRect && !visibility.hiddenByStyle;
+  }
+
+  function hasMeaningfulImageSize(element) {
+    const visibility = visibilityEvidence(element);
+    const width = visibility.renderedWidth || getPositiveNumber(element?.naturalWidth) || 0;
+    const height = visibility.renderedHeight || getPositiveNumber(element?.naturalHeight) || 0;
+    return isVisibleElement(element) && width >= 80 && height >= 80;
+  }
+
+  function isOverlayLike(element, visibility) {
+    const style = getElementStyle(element);
+    const position = String(style?.position || "").toLowerCase();
+    const width = visibility.renderedWidth || 0;
+    const height = visibility.renderedHeight || 0;
+    const area = width * height;
+    const viewportWidth = getPositiveNumber(root.innerWidth) || 1280;
+    const viewportHeight = getPositiveNumber(root.innerHeight) || 720;
+    const viewportArea = viewportWidth * viewportHeight;
+    const top = getRect(element).top;
+    const nearViewportTop = top === null || top <= 220;
+    return Boolean(
+      visibility.visibleByRect &&
+      !visibility.hiddenByStyle &&
+      nearViewportTop &&
+      (
+        (/fixed|sticky/.test(position) && width >= 240 && height >= 120) ||
+        (area >= viewportArea * 0.22) ||
+        (width >= 480 && height >= 260)
+      )
+    );
+  }
+
+  function collectProductEvidence(documentRef) {
+    const imageElements = queryAll(documentRef, "img, source");
+    const structureElements = queryAll(documentRef, "h1, h2, h3, span, div, section, article, button, input, a").slice(0, 500);
+    const productStructurePattern = /(sku|price|summary|choose|buy|cart|title|name|iteminfo|item-info|product|preview|gallery|spec|crumb|shop)/i;
+    const visibleProductImageCount = imageElements.filter((element) => hasMeaningfulImageSize(element)).length;
+    const visibleProductStructureCount = structureElements.filter((element) => (
+      isVisibleElement(element) && productStructurePattern.test(rawElementTokens(element))
+    )).length;
+    return {
+      hasCoreProductEvidence: visibleProductImageCount >= 1 && visibleProductStructureCount >= 2,
+      visibleProductImageCount,
+      visibleProductStructureCount
+    };
+  }
+
+  function assessRiskState(documentRef = root.document, locationRef = root.location) {
+    const host = String(locationRef?.hostname || "").toLowerCase();
+    const pathname = String(locationRef?.pathname || "").toLowerCase();
+    const reasonCodes = [];
+    const productEvidence = collectProductEvidence(documentRef);
+    const signalCounts = {
+      visibleProductImageCount: productEvidence.visibleProductImageCount,
+      visibleProductStructureCount: productEvidence.visibleProductStructureCount,
+      visibleChallengeSignalCount: 0,
+      hiddenChallengeSignalCount: 0,
+      visibleLoginTakeoverSignalCount: 0,
+      blockingOverlaySignalCount: 0
+    };
+    const loginTakeoverUrl = (
+      /(^|\.)passport\.jd\.com$/.test(host) ||
+      /\/(login|passport)(\/|\.|$)/i.test(pathname)
+    );
+    const challengeUrl = /\/(captcha|verify|risk)(\/|\.|$)/i.test(pathname);
+    if (loginTakeoverUrl || challengeUrl) {
+      return {
+        state: "LOGIN_OR_RISK_LIMITED",
+        reasonCodes: [loginTakeoverUrl ? "LOGIN_TAKEOVER_PAGE" : "CHALLENGE_PAGE_URL"],
+        signalCounts
+      };
+    }
+
+    const riskElements = queryAll(documentRef, "form, input, iframe, div, section, dialog, article, main, aside").slice(0, 500);
+    const challengeTokenPattern = /(captcha|verify|verification|validator|slider|risk|challenge|safe-?verify)/i;
+    const challengeTextPattern = /(验证码|安全验证|滑块验证|拖动滑块|访问频繁|风险验证|安全校验|人机验证)/i;
+    const loginTakeoverTokenPattern = /(passport|login-form|loginbox|login-box|qr-login|account-login|pwd-login|password-login)/i;
+    riskElements.forEach((element) => {
+      const visibility = visibilityEvidence(element);
+      const visible = visibility.visibleByRect && !visibility.hiddenByStyle;
+      const tokens = rawElementTokens(element);
+      const text = limitedVisibleText(element, visibility);
+      const hasChallengeSignal = challengeTokenPattern.test(tokens) || challengeTextPattern.test(text);
+      const hasLoginTakeoverSignal = loginTakeoverTokenPattern.test(tokens) || (element?.tagName === "INPUT" && /password/i.test(getAttribute(element, "type")));
+      if (hasChallengeSignal && visible) {
+        signalCounts.visibleChallengeSignalCount += 1;
+        const overlayLike = isOverlayLike(element, visibility);
+        const visibleChallengeBody = (visibility.renderedWidth || 0) >= 180 && (visibility.renderedHeight || 0) >= 80;
+        if (overlayLike) {
+          signalCounts.blockingOverlaySignalCount += 1;
+          reasonCodes.push("BLOCKING_CHALLENGE_OVERLAY");
+        } else if (!productEvidence.hasCoreProductEvidence && visibleChallengeBody) {
+          reasonCodes.push("VISIBLE_CHALLENGE_BODY");
         }
-      });
+      } else if (hasChallengeSignal && !visible) {
+        signalCounts.hiddenChallengeSignalCount += 1;
+      }
+      if (hasLoginTakeoverSignal && visible) {
+        signalCounts.visibleLoginTakeoverSignalCount += 1;
+        if (!productEvidence.hasCoreProductEvidence && (visibility.renderedWidth || 0) >= 180 && (visibility.renderedHeight || 0) >= 80) {
+          reasonCodes.push("VISIBLE_LOGIN_TAKEOVER");
+        }
+      }
+    });
+    return {
+      state: reasonCodes.length ? "LOGIN_OR_RISK_LIMITED" : "NONE_DETECTED",
+      reasonCodes: Array.from(new Set(reasonCodes)),
+      signalCounts
+    };
+  }
+
+  function detectRiskState(documentRef = root.document, locationRef = root.location) {
+    try {
+      return assessRiskState(documentRef, locationRef).state;
     } catch (_error) {
       return "UNKNOWN";
     }
-    return evidence.length > 0 ? "LOGIN_OR_RISK_LIMITED" : "NONE_DETECTED";
   }
 
   function getPathnamePattern(locationRef = root.location) {
@@ -374,12 +509,13 @@
     if (!documentRef || typeof documentRef.querySelectorAll !== "function") {
       throw createJdCalibrationError("INSUFFICIENT_STRUCTURE_EVIDENCE", "当前京东页面结构证据不足，请更换正常商品页后重试。");
     }
-    const riskState = detectRiskState(documentRef, locationRef);
+    const riskAssessment = assessRiskState(documentRef, locationRef);
+    const riskState = riskAssessment.state;
     if (riskState === "LOGIN_OR_RISK_LIMITED") {
       throw createJdCalibrationError(
         "JD_RISK_CONTROL_DETECTED",
         "当前京东页面可能处于登录、验证或风控状态，已停止只读校准。",
-        "risk_state=" + riskState
+        "risk_state=" + riskState + "; reason_codes=" + riskAssessment.reasonCodes.join("|") + "; signal_counts=" + JSON.stringify(riskAssessment.signalCounts)
       );
     }
     const images = Array.from(documentRef.querySelectorAll("img, source")).filter(Boolean);
@@ -398,7 +534,9 @@
         pathname_pattern: getPathnamePattern(locationRef),
         permission_state: options.permissionState || "GRANTED",
         calibration_state: "READY_FOR_EXPORT",
-        risk_state: riskState
+        risk_state: riskState,
+        risk_reason_codes: riskAssessment.reasonCodes,
+        risk_signal_counts: riskAssessment.signalCounts
       },
       calibration: {
         target_valid_sample_count: 3,
@@ -544,6 +682,8 @@
     buildCalibrationReport,
     calibrateTab,
     createJdCalibrationError,
+    assessRiskState,
+    detectRiskState,
     generalizePathname,
     hashExactValue,
     isStableToken,

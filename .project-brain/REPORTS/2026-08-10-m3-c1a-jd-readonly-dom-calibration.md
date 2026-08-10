@@ -31,7 +31,7 @@ status: "jd-readonly-dom-calibration-ready"
 - KNOWN：Service Worker 对京东只读校准执行 `PING → 注入 jd-calibration.js → PING → COLLECT`；该流程与淘宝/天猫正式扫描的 `PING → 注入依赖 → PING → SCAN` 分离。
 - KNOWN：`jd-calibration.js` 只读取当前 document 的图片元素、有限 class/id token、有限祖先摘要、可见性、尺寸、发现属性和路径模式；不点击、不滚动、不输入、不修改 DOM、不发起网络请求。
 - KNOWN：校准报告会移除完整 URL、query、fragment 和敏感 query 参数名，仅保留 host、路径泛化、属性名、结构摘要、计数和哈希；报告隐私校验失败时拒绝导出。
-- KNOWN：登录、验证、验证码或风控页面会返回 `JD_RISK_CONTROL_DETECTED` 并停止校准。
+- KNOWN：明确登录接管页、可见验证码或安全验证主体、可见风控阻断层会返回 `JD_RISK_CONTROL_DETECTED` 并停止校准；普通商品页中的通用登录入口、隐藏模板或非阻断验证文本不应构成拦截证据。
 
 ## 状态
 
@@ -41,6 +41,7 @@ status: "jd-readonly-dom-calibration-ready"
 - KNOWN：`REAL_CHROME_REGRESSION = NOT_RUN`。
 - KNOWN：`REAL_JD_SELECTOR_FROZEN = false`。
 - KNOWN：`target_valid_sample_count = 3`，`valid_sample_count = 0`。
+- KNOWN：首次真实京东校准在正常商品页被误报为登录、验证或风控页面，已在后续热修复报告中记录为 `BLOCKED_BY_FALSE_POSITIVE_RISK_DETECTION`；该次样本仍不计入有效样本。
 - UNKNOWN：真实京东商品页 MAIN/DETAIL/OTHER 结构、图片候选噪声边界、推荐区排除规则和跨商品通用性仍需用户导出至少 3 份真实校准样本后判断。
 
 ## 自动化验证
@@ -48,6 +49,7 @@ status: "jd-readonly-dom-calibration-ready"
 - KNOWN：新增 `tests/m3-c1-jd-dom-calibration.test.js`，覆盖京东权限组隔离、Manifest 权限边界、Side Panel 用户点击授权、缺权不注入、JD 校准桥 PING/注入/PING/COLLECT 顺序、二次 PING 失败、迟到结果隔离、隐私报告、风险阻断、内容桥幂等和导出隐私校验。
 - KNOWN：扩展 `tests/m3-b-1-workbench-ux-classification.test.js`，覆盖京东校准模式不进入正式图片分组、不调用正式扫描 provider、无下载候选。
 - KNOWN：完整自动化 `node --test tests\*.js` 结果为 `128/128 PASS`。
+- KNOWN：后续风控误报热修复完成后，完整自动化更新为 `136/136 PASS`；详见 [[2026-08-10-m3-c1a-jd-risk-detection-hotfix|M3-C.1A 京东风控误报热修复验证]]。
 - KNOWN：全部 `extension/*.js` 与 `tests/*.js` 的 `node --check` 语法检查通过。
 - KNOWN：Manifest JSON 与权限检查通过；生产敏感 API 扫描未发现 Cookie、浏览器存储、Profile、远程 AI、遥测或真实网站访问路径。
 

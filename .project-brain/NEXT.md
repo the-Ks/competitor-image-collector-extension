@@ -1,17 +1,18 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m3-c1a-waiting-for-real-jd-calibration-samples"
+status: "m3-c1a-waiting-for-jd-risk-hotfix-retest"
 ---
 
 # 下一步
 
-## M3-C.1A 京东只读 DOM 校准：等待真实样本导出（2026-08-10）
+## M3-C.1A 京东只读 DOM 校准：等待风控误报热修复复测（2026-08-10）
 
-- 当前状态：`M3-C.1A_JD_READONLY_DOM_CALIBRATION = IMPLEMENTED / AUTOMATED PASS`。
-- 当前代码只完成京东只读 DOM 校准准备，不实现京东正式图片适配器，不冻结 selector，不宣称京东分类通过。
-- 用户下一步：重新加载当前分支扩展，打开 3 个不同的真实 `https://item.jd.com/*` 京东桌面商品页；在 Side Panel 中点击“允许京东只读校准”→“扫描当前京东页面结构”→“导出京东校准样本”。
-- 收集目标：`target_valid_sample_count = 3`，当前 `valid_sample_count = 0`，`REAL_JD_DOM_CALIBRATION = NOT_RUN`，`REAL_JD_SELECTOR_FROZEN = false`。
+- 当前状态：`M3-C.1A_JD_READONLY_DOM_CALIBRATION = IMPLEMENTED / AUTOMATED PASS`，且 `JD_RISK_FALSE_POSITIVE_HOTFIX = AUTOMATED PASS`。
+- 真实发现：用户首次在正常 `https://item.jd.com/*` 商品页扫描时被误报为登录、验证或风控页面；该次 `M3-C.1A REAL JD DOM CALIBRATION = BLOCKED_BY_FALSE_POSITIVE_RISK_DETECTION`，`valid_sample_count = 0`，`real_selector_frozen = false`。
+- 当前代码只完成京东只读 DOM 校准和误报热修复，不实现京东正式图片适配器，不冻结 selector，不宣称京东分类通过。
+- 用户下一步：重新加载当前热修复分支扩展，在同一个真实京东商品页重新打开 Side Panel，确认权限为 `GRANTED` 后点击“扫描当前京东页面结构”；若能生成报告，再导出隐私安全 JSON 校准样本。
+- 收集目标仍为 `target_valid_sample_count = 3`；在用户完成真实复测前，当前 `valid_sample_count = 0`，`REAL_CHROME_REGRESSION = NOT_RUN`，`REAL_JD_SELECTOR_FROZEN = false`。
 - 下一未完成阶段：`M3-C.1B_JD_IMAGE_CLASSIFICATION_CALIBRATION`，但必须等待真实京东校准 JSON 样本后再开始。
 - 本轮不得顺带开始 1688、拼多多、Amazon 或其他平台；也不得回写京东 selector 猜测。
 
