@@ -2,8 +2,12 @@
   const sidebar = typeof module !== "undefined" && module.exports
     ? require("./sidebar.js")
     : root.Project012Sidebar;
+  const platformApi = typeof module !== "undefined" && module.exports
+    ? require("./platform.js")
+    : root.Project012Platform;
 
   const SCAN_AUTHORIZED_TAB_MESSAGE_TYPE = "PROJECT_012_SCAN_AUTHORIZED_TAB";
+  const AUTOSCAN_OPTIONAL_HOST_PERMISSIONS = platformApi.AUTOSCAN_OPTIONAL_HOST_PERMISSIONS || [];
   const state = {
     instance: null,
     chromeApi: root.chrome,
@@ -23,8 +27,7 @@
 
   function createScanRequestError(code, userMessage, diagnostic) {
     const detail = getErrorMessage(diagnostic).trim();
-    const message = userMessage + "（" + code + "）" + (detail ? " 诊断：" + detail : "");
-    const error = new Error(message);
+    const error = new Error(userMessage);
     error.code = code;
     error.userMessage = userMessage;
     error.diagnosticMessage = detail;
@@ -81,6 +84,57 @@
       return response.collection;
     }
     throw errorFromScanResponse(response);
+  }
+
+  async function containsOriginPermission(chromeApi, origin) {
+    if (!origin || !chromeApi?.permissions || typeof chromeApi.permissions.contains !== "function") {
+      return false;
+    }
+    return (await invokeChromeMethod(
+      chromeApi.permissions.contains.bind(chromeApi.permissions),
+      [{ origins: [origin] }],
+      chromeApi.runtime
+    )) === true;
+  }
+
+  async function getAutoscanPermissionState(chromeApi = state.chromeApi) {
+    const requestedOrigins = Array.from(AUTOSCAN_OPTIONAL_HOST_PERMISSIONS);
+    const grantedOrigins = [];
+    for (const origin of requestedOrigins) {
+      if (await containsOriginPermission(chromeApi, origin)) {
+        grantedOrigins.push(origin);
+      }
+    }
+    const missingOrigins = requestedOrigins.filter((origin) => !grantedOrigins.includes(origin));
+    return {
+      status: missingOrigins.length === 0 ? "GRANTED" : grantedOrigins.length > 0 ? "PARTIAL" : "NONE",
+      granted: missingOrigins.length === 0,
+      requestedOrigins,
+      grantedOrigins,
+      missingOrigins
+    };
+  }
+
+  async function requestAutoscanPermission(chromeApi = state.chromeApi) {
+    const requestedOrigins = Array.from(AUTOSCAN_OPTIONAL_HOST_PERMISSIONS);
+    if (!chromeApi?.permissions || typeof chromeApi.permissions.request !== "function") {
+      throw createScanRequestError("BRIDGE_UNREACHABLE", "当前扩展上下文不支持请求淘宝/天猫自动扫描权限。");
+    }
+    const requested = await invokeChromeMethod(
+      chromeApi.permissions.request.bind(chromeApi.permissions),
+      [{ origins: requestedOrigins }],
+      chromeApi.runtime
+    );
+    if (requested !== true) {
+      return {
+        status: "DENIED",
+        granted: false,
+        requestedOrigins,
+        grantedOrigins: [],
+        missingOrigins: requestedOrigins
+      };
+    }
+    return getAutoscanPermissionState(chromeApi);
   }
 
   function clearIfActiveTabChanged(tabId, force = false) {
@@ -156,6 +210,7 @@
     }
     state.instance = sidebar.createSidebar(documentRef, chromeApi, {
       nativeSidePanel: true,
+      autoScanPermissionProvider: () => requestAutoscanPermission(chromeApi),
       scanProvider: () => requestAuthorizedScan(chromeApi)
     });
     state.instance.mount(rootElement);
@@ -167,13 +222,16 @@
   const api = {
     SCAN_AUTHORIZED_TAB_MESSAGE_TYPE,
     clearIfActiveTabChanged,
+    containsOriginPermission,
     createScanRequestError,
     errorFromScanResponse,
+    getAutoscanPermissionState,
     getErrorMessage,
     init,
     invokeChromeMethod,
     registerTabListeners,
     requestAuthorizedScan,
+    requestAutoscanPermission,
     schedulePanelScan,
     state
   };

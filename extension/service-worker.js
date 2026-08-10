@@ -3,6 +3,9 @@
     if (!root.Project012Core) {
       importScripts("core.js");
     }
+    if (!root.Project012Platform) {
+      importScripts("platform.js");
+    }
     if (!root.Project012ScanBridge) {
       importScripts("scan-bridge.js");
     }
@@ -20,16 +23,16 @@
   const core = typeof module !== "undefined" && module.exports
     ? require("./core.js")
     : globalThis.Project012Core;
+  const platformApi = typeof module !== "undefined" && module.exports
+    ? require("./platform.js")
+    : globalThis.Project012Platform;
   const scanBridge = typeof module !== "undefined" && module.exports
     ? require("./scan-bridge.js")
     : globalThis.Project012ScanBridge;
   const MESSAGE_TYPE = core.DOWNLOAD_MESSAGE_TYPE;
   const ANNOTATION_EXPORT_MESSAGE_TYPE = core.ANNOTATION_EXPORT_MESSAGE_TYPE;
   const SCAN_AUTHORIZED_TAB_MESSAGE_TYPE = "PROJECT_012_SCAN_AUTHORIZED_TAB";
-  const OPTIONAL_HOST_PERMISSIONS = Object.freeze([
-    "*://*.taobao.com/*",
-    "*://*.tmall.com/*"
-  ]);
+  const OPTIONAL_HOST_PERMISSIONS = platformApi.AUTOSCAN_OPTIONAL_HOST_PERMISSIONS;
   const GRANT_TIMEOUT_MS = 5 * 60 * 1000;
   let authorizedScanContext = null;
   const pendingHostPermissionRequests = new Map();
@@ -106,25 +109,10 @@
   }
 
   function getOptionalHostPermissionPattern(url) {
-    if (!url || typeof url !== "string") {
-      return "";
-    }
-    try {
-      const hostname = new URL(url).hostname.toLowerCase();
-      if (hostname === "taobao.com" || hostname.endsWith(".taobao.com")) {
-        return "*://*.taobao.com/*";
-      }
-      if (hostname === "tmall.com" || hostname.endsWith(".tmall.com")) {
-        return "*://*.tmall.com/*";
-      }
-    } catch (_error) {
-      return "";
-    }
-    return "";
+    return platformApi.getAutoscanOptionalHostPermission(url);
   }
 
-  async function containsOptionalHostPermission(chromeApi, url) {
-    const origin = getOptionalHostPermissionPattern(url);
+  async function containsOriginPermission(chromeApi, origin) {
     if (!origin || !chromeApi?.permissions || typeof chromeApi.permissions.contains !== "function") {
       return false;
     }
@@ -135,23 +123,90 @@
     ).then(Boolean, () => false);
   }
 
+  async function containsOptionalHostPermission(chromeApi, url) {
+    const origin = getOptionalHostPermissionPattern(url);
+    return containsOriginPermission(chromeApi, origin);
+  }
+
+  async function getAutoscanPermissionState(chromeApi) {
+    const grantedOrigins = [];
+    if (!chromeApi?.permissions) {
+      return {
+        status: "NONE",
+        granted: false,
+        requestedOrigins: Array.from(OPTIONAL_HOST_PERMISSIONS),
+        grantedOrigins,
+        missingOrigins: Array.from(OPTIONAL_HOST_PERMISSIONS)
+      };
+    }
+    for (const origin of OPTIONAL_HOST_PERMISSIONS) {
+      if (await containsOriginPermission(chromeApi, origin)) {
+        grantedOrigins.push(origin);
+      }
+    }
+    const missingOrigins = OPTIONAL_HOST_PERMISSIONS.filter((origin) => !grantedOrigins.includes(origin));
+    return {
+      status: missingOrigins.length === 0 ? "GRANTED" : grantedOrigins.length > 0 ? "PARTIAL" : "NONE",
+      granted: missingOrigins.length === 0,
+      requestedOrigins: Array.from(OPTIONAL_HOST_PERMISSIONS),
+      grantedOrigins,
+      missingOrigins
+    };
+  }
+
   async function requestOptionalHostPermissionForTab(chromeApi, tab) {
     const origin = getOptionalHostPermissionPattern(tab?.url);
     if (!origin || !chromeApi?.permissions || typeof chromeApi.permissions.request !== "function") {
-      return { origin, granted: false };
+      return {
+        origin,
+        status: "NONE",
+        granted: false,
+        requestedOrigins: Array.from(OPTIONAL_HOST_PERMISSIONS),
+        grantedOrigins: [],
+        missingOrigins: Array.from(OPTIONAL_HOST_PERMISSIONS)
+      };
     }
-    const granted = await invokeChromeMethod(
+    const requested = await invokeChromeMethod(
       chromeApi.permissions.request.bind(chromeApi.permissions),
-      [{ origins: [origin] }],
+      [{ origins: Array.from(OPTIONAL_HOST_PERMISSIONS) }],
       chromeApi.runtime
     );
-    return { origin, granted: granted === true };
+    if (requested !== true) {
+      return {
+        origin,
+        status: "DENIED",
+        granted: false,
+        requestedOrigins: Array.from(OPTIONAL_HOST_PERMISSIONS),
+        grantedOrigins: [],
+        missingOrigins: Array.from(OPTIONAL_HOST_PERMISSIONS)
+      };
+    }
+    return {
+      origin,
+      ...(await getAutoscanPermissionState(chromeApi))
+    };
   }
 
   function createActiveTabAccessMissingError(diagnostic) {
     return scanBridge.createScanBridgeError(
       "ACTIVE_TAB_ACCESS_MISSING",
       "当前页面暂未获得按需扫描授权。请点击扩展工具栏图标授权当前页面后再扫描。",
+      diagnostic
+    );
+  }
+
+  function createUnsupportedPageError(diagnostic) {
+    return scanBridge.createScanBridgeError(
+      "UNSUPPORTED_PAGE",
+      "当前页面暂不支持扫描，请打开淘宝或天猫商品页。",
+      diagnostic
+    );
+  }
+
+  function createRestrictedUrlError(diagnostic) {
+    return scanBridge.createScanBridgeError(
+      "RESTRICTED_URL",
+      "浏览器内部页面无法扫描。",
       diagnostic
     );
   }
@@ -188,6 +243,16 @@
 
   function isGrantFresh(context, now = Date.now()) {
     return Boolean(context && Number.isInteger(context.grantedAt) && now - context.grantedAt <= GRANT_TIMEOUT_MS);
+  }
+
+  function assertSupportedScanPage(tab) {
+    if (scanBridge.isRestrictedPage(tab?.url)) {
+      throw createRestrictedUrlError(tab?.url);
+    }
+    if (!platformApi.isSupportedAutoscanProductUrl(tab?.url || "")) {
+      throw createUnsupportedPageError(tab?.url || "");
+    }
+    return true;
   }
 
   function rememberPendingHostPermission(tabId, promise) {
@@ -257,7 +322,7 @@
     const context = cloneAuthorizedScanContext();
     if (isGrantFresh(context, now)) {
       if (context.restricted) {
-        throw scanBridge.createScanBridgeError("RESTRICTED_URL", "当前页面不支持扫描。");
+        throw createRestrictedUrlError(context.origin || context.pageIdentity);
       }
 
       const fallbackTab = {
@@ -291,10 +356,7 @@
         clearAuthorizedScanContext(context.tabId);
         throw createActiveTabAccessMissingError("Authorized tab moved to a different window.");
       }
-      if (scanBridge.isRestrictedPage(tab.url)) {
-        clearAuthorizedScanContext(context.tabId);
-        throw scanBridge.createScanBridgeError("RESTRICTED_URL", "当前页面不支持扫描。");
-      }
+      assertSupportedScanPage(tab);
       const liveOrigin = getSafeOrigin(tab.url);
       if (context.origin && liveOrigin && liveOrigin !== context.origin) {
         clearAuthorizedScanContext(context.tabId);
@@ -310,9 +372,7 @@
 
     authorizedScanContext = null;
     const tab = await getCurrentActiveTab(chromeApi);
-    if (scanBridge.isRestrictedPage(tab.url)) {
-      throw scanBridge.createScanBridgeError("RESTRICTED_URL", "当前页面不支持扫描。");
-    }
+    assertSupportedScanPage(tab);
     await waitForPendingHostPermission(tab.id);
     if (await containsOptionalHostPermission(chromeApi, tab.url)) {
       return toScanTarget(tab, "optional_host_permission");

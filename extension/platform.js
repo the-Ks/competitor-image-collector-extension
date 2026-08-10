@@ -7,6 +7,10 @@
   }
 })(typeof globalThis !== "undefined" ? globalThis : this, () => {
   const UNKNOWN_PLATFORM = "UNKNOWN";
+  const AUTOSCAN_OPTIONAL_HOST_PERMISSIONS = Object.freeze([
+    "*://*.taobao.com/*",
+    "*://*.tmall.com/*"
+  ]);
 
   const PLATFORM_DOMAINS = Object.freeze([
     { platform: "TAOBAO", domains: ["taobao.com"] },
@@ -82,10 +86,47 @@
     };
   }
 
+  function getAutoscanOptionalHostPermission(input) {
+    const hostname = normalizeHostname(input);
+    if (matchesDomain(hostname, "taobao.com")) {
+      return "*://*.taobao.com/*";
+    }
+    if (matchesDomain(hostname, "tmall.com")) {
+      return "*://*.tmall.com/*";
+    }
+    return "";
+  }
+
+  function isSupportedAutoscanProductUrl(input) {
+    if (!input || typeof input !== "string") {
+      return false;
+    }
+    try {
+      const parsed = new URL(input);
+      if (!["http:", "https:"].includes(parsed.protocol)) {
+        return false;
+      }
+      const hostname = parsed.hostname.toLowerCase();
+      const pathname = parsed.pathname.toLowerCase();
+      if (hostname === "item.taobao.com" && (pathname === "/item.htm" || pathname === "/item")) {
+        return true;
+      }
+      if (hostname === "detail.tmall.com" && (pathname === "/item.htm" || pathname === "/item")) {
+        return true;
+      }
+    } catch (_error) {
+      return false;
+    }
+    return false;
+  }
+
   return {
+    AUTOSCAN_OPTIONAL_HOST_PERMISSIONS,
     PLATFORM_DOMAINS,
     UNKNOWN_PLATFORM,
+    getAutoscanOptionalHostPermission,
     identifyPlatform,
+    isSupportedAutoscanProductUrl,
     matchesDomain,
     normalizeHostname
   };

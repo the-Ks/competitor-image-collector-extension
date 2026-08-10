@@ -762,6 +762,10 @@
     heading.append(ui.title, ui.platform, ui.mode, ui.pageContext);
     const headerActions = element("div");
     headerActions.className = "header-actions";
+    ui.autoScanPermission = element("button", "允许淘宝/天猫自动扫描");
+    ui.autoScanPermission.className = "autoscan-permission";
+    ui.autoScanPermission.type = "button";
+    ui.autoScanPermission.setAttribute("aria-label", "允许淘宝和天猫商品页后续自动扫描");
     ui.rescan = element("button", "重新扫描");
     ui.annotationToggle = element("button", "全部候选 / 标注模式");
     ui.annotationToggle.className = "annotation-toggle";
@@ -770,7 +774,7 @@
     if (state.nativeSidePanel) {
       ui.collapse.hidden = true;
     }
-    headerActions.append(ui.rescan, ui.annotationToggle, ui.exportAnnotations, ui.collapse);
+    headerActions.append(ui.autoScanPermission, ui.rescan, ui.annotationToggle, ui.exportAnnotations, ui.collapse);
     header.append(heading, headerActions);
 
     const notice = element("div");
@@ -1923,6 +1927,7 @@
       ui.annotationToggle.classList.toggle("is-active", state.annotationMode);
       ui.annotationToggle.setAttribute("aria-pressed", String(state.annotationMode));
       ui.rescan.disabled = state.busy;
+      ui.autoScanPermission.disabled = state.busy || typeof options.autoScanPermissionProvider !== "function";
       ui.selectAll.disabled = state.busy || state.annotationMode || getVisibleCandidates(state).length === 0;
       ui.clearAll.disabled = state.busy || state.selected.size === 0;
       ui.save.disabled = state.busy || state.selected.size === 0;
@@ -2022,6 +2027,37 @@
         }
       }
       return { ignored: false };
+    }
+
+    async function requestAutoscanPermission() {
+      stopNoticeTimer();
+      if (typeof options.autoScanPermissionProvider !== "function") {
+        updateStatus("当前扩展上下文不支持请求淘宝/天猫自动扫描权限。", "error");
+        render();
+        return { status: "UNAVAILABLE", granted: false };
+      }
+      try {
+        const permission = await options.autoScanPermissionProvider();
+        if (permission?.granted === true || permission?.status === "GRANTED") {
+          updateStatus("已允许淘宝/天猫自动扫描。", "success");
+          render();
+          await scan();
+          return permission;
+        }
+        if (permission?.status === "DENIED") {
+          updateStatus("未授予自动扫描权限，可再次点击按钮授权；也可点击扩展图标临时扫描当前页。", "warning");
+        } else if (permission?.status === "PARTIAL") {
+          updateStatus("淘宝/天猫自动扫描权限未完整授予，请再次点击按钮完成授权。", "warning");
+        } else {
+          updateStatus("淘宝/天猫自动扫描权限尚未授予，请点击按钮授权后再扫描。", "warning");
+        }
+        render();
+        return permission || { status: "NONE", granted: false };
+      } catch (error) {
+        updateStatus(error instanceof Error ? error.message : "淘宝/天猫自动扫描权限请求失败。", "error");
+        render();
+        return { status: "ERROR", granted: false };
+      }
     }
 
     async function save() {
@@ -2161,6 +2197,7 @@
       });
     }
     ui.noticeClose.addEventListener("click", () => { playButtonPop(ui.noticeClose); stopNoticeTimer(); setStatus(state, ""); render(); });
+    ui.autoScanPermission.addEventListener("click", () => { playButtonPop(ui.autoScanPermission); requestAutoscanPermission(); });
     ui.rescan.addEventListener("click", () => { playButtonPop(ui.rescan); scan(); });
     ui.annotationToggle.addEventListener("click", () => { playButtonPop(ui.annotationToggle); state.annotationMode = !state.annotationMode; render(); });
     ui.exportAnnotations.addEventListener("click", () => { playButtonPop(ui.exportAnnotations); exportAnnotationReport(); });
@@ -2202,6 +2239,7 @@
       setWidth: applyWidth,
       render,
       exportAnnotationReport,
+      requestAutoscanPermission,
       scan,
       state
     };

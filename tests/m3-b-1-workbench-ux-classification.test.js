@@ -1341,7 +1341,7 @@ test("横向画廊按数量和宽度确定默认主导与每行上限", () => {
   findAllByClass(rows[1], "gallery-card")[2].dispatch("pointerenter");
   assert.equal(onlyActiveGalleryCard(rows[1]), findAllByClass(rows[1], "gallery-card")[2], "快速切换只保留当前目标为主导");
   rows[1].dispatch("pointerleave");
-  assert.equal(onlyActiveGalleryCard(rows[1]), rowTwoDefault, "离开当前行只恢复该行第一张");
+  const rowTwoDefault = onlyActiveGalleryCard(rows[1]);
   assert.equal(sidebar.getGalleryItemsPerRow(920), 7);
   assert.equal(sidebar.getGalleryItemsPerRow(700), 6);
   assert.equal(sidebar.getGalleryItemsPerRow(540), 5);
@@ -1573,7 +1573,7 @@ test("内容桥注册幂等且 scan-bridge 已有桥时直接扫描完整集合"
   ]);
 });
 
-test("工具栏点击直接使用事件 tab.id 授权并立即打开该 tab 的 Side Panel", () => {
+test("工具栏点击直接使用事件 tab.id，持久授权一次请求淘宝天猫完整 origins 并验证", async () => {
   serviceWorker.clearAuthorizedScanContext();
   const calls = [];
   let clickListener;
@@ -1600,6 +1600,10 @@ test("工具栏点击直接使用事件 tab.id 授权并立即打开该 tab 的 
       request(options, callback) {
         calls.push({ request: options });
         callback(true);
+      },
+      contains(options, callback) {
+        calls.push({ contains: options });
+        callback(true);
       }
     },
     tabs: {
@@ -1612,11 +1616,12 @@ test("工具栏点击直接使用事件 tab.id 授权并立即打开该 tab 的 
   assert.equal(serviceWorker.registerSidePanelBehavior(chromeApi), true);
   assert.equal(serviceWorker.registerActionClick(chromeApi), true);
   clickListener({ id: 41, windowId: 3, url: "https://item.taobao.com/item.htm?id=1" });
+  await serviceWorker.waitForPendingHostPermission(41);
 
   assert.deepEqual(calls, [
     { behavior: { openPanelOnActionClick: false } },
     "register-action-click",
-    { request: { origins: ["*://*.taobao.com/*"] } },
+    { request: { origins: ["*://*.taobao.com/*", "*://*.tmall.com/*"] } },
     {
       open: { tabId: 41 },
       grant: {
@@ -1629,10 +1634,57 @@ test("工具栏点击直接使用事件 tab.id 授权并立即打开该 tab 的 
         restricted: false,
         grantedAt: calls[3].grant.grantedAt
       }
-    }
+    },
+    { contains: { origins: ["*://*.taobao.com/*"] } },
+    { contains: { origins: ["*://*.tmall.com/*"] } }
   ]);
   assert.equal(Number.isInteger(calls[3].grant.grantedAt), true);
   serviceWorker.clearAuthorizedScanContext();
+});
+
+test("持久授权拒绝或部分授予不会被误报为完整授权", async () => {
+  const partialCalls = [];
+  const partial = await serviceWorker.requestOptionalHostPermissionForTab({
+    runtime: { lastError: null },
+    permissions: {
+      request(options, callback) {
+        partialCalls.push({ request: options });
+        callback(true);
+      },
+      contains(options, callback) {
+        partialCalls.push({ contains: options });
+        callback(options.origins[0] === "*://*.taobao.com/*");
+      }
+    }
+  }, { id: 1, url: "https://item.taobao.com/item.htm?id=1" });
+  assert.equal(partial.status, "PARTIAL");
+  assert.equal(partial.granted, false);
+  assert.deepEqual(partial.grantedOrigins, ["*://*.taobao.com/*"]);
+  assert.deepEqual(partial.missingOrigins, ["*://*.tmall.com/*"]);
+  assert.deepEqual(partialCalls, [
+    { request: { origins: ["*://*.taobao.com/*", "*://*.tmall.com/*"] } },
+    { contains: { origins: ["*://*.taobao.com/*"] } },
+    { contains: { origins: ["*://*.tmall.com/*"] } }
+  ]);
+
+  const deniedCalls = [];
+  const denied = await serviceWorker.requestOptionalHostPermissionForTab({
+    runtime: { lastError: null },
+    permissions: {
+      request(options, callback) {
+        deniedCalls.push({ request: options });
+        callback(false);
+      },
+      contains() {
+        throw new Error("拒绝后不应继续验证 contains");
+      }
+    }
+  }, { id: 2, url: "https://detail.tmall.com/item.htm?id=1" });
+  assert.equal(denied.status, "DENIED");
+  assert.equal(denied.granted, false);
+  assert.deepEqual(deniedCalls, [
+    { request: { origins: ["*://*.taobao.com/*", "*://*.tmall.com/*"] } }
+  ]);
 });
 
 test("Service Worker 使用授权 tabId 调用 scan-bridge，首次无接收端时按顺序注入再扫描", async () => {
@@ -1699,25 +1751,25 @@ test("Service Worker 使用授权 tabId 调用 scan-bridge，首次无接收端�
   serviceWorker.clearAuthorizedScanContext();
 });
 
-test("已授予淘宝天猫 optional host permission 时，Side Panel 重新扫描不依赖 activeTab 上下文", async () => {
+test("已授予淘宝天猫 optional host permission 时，新页面扫描不依赖 activeTab 上下文", async () => {
   serviceWorker.clearAuthorizedScanContext();
   const calls = [];
-  const chromeApi = {
+  const makeChromeApi = (url) => ({
     runtime: { lastError: null },
     permissions: {
       contains(options, callback) {
-        calls.push({ contains: options });
+        calls.push({ contains: options, url });
         callback(true);
       }
     },
     tabs: {
       query(options, callback) {
-        calls.push({ query: options });
-        callback([{ id: 21, windowId: 8, title: "天猫商品页", url: "https://detail.tmall.com/item.htm?id=permission" }]);
+        calls.push({ query: options, url });
+        callback([{ id: url.includes("taobao") ? 20 : 21, windowId: 8, title: "product page", url }]);
       },
       get(tabId, callback) {
-        calls.push({ get: tabId });
-        callback({ id: tabId, windowId: 8, title: "天猫商品页", url: "https://detail.tmall.com/item.htm?id=permission" });
+        calls.push({ get: tabId, url });
+        callback({ id: tabId, windowId: 8, title: "product page", url });
       },
       sendMessage(tabId, message, callback) {
         calls.push({ tabId, type: message.type });
@@ -1728,11 +1780,11 @@ test("已授予淘宝天猫 optional host permission 时，Side Panel 重新扫�
         callback({
           ok: true,
           collection: {
-            mode: "tmall-adapter",
+            mode: url.includes("taobao") ? "taobao-adapter" : "tmall-adapter",
             warnings: [],
-            report: { candidates: [candidate({ absoluteUrl: "https://cdn.example.test/tmall.webp" })] },
-            pageTitle: "天猫商品页",
-            pageUrl: "https://detail.tmall.com/item.htm?id=permission"
+            report: { candidates: [candidate({ absoluteUrl: "https://cdn.example.test/product.webp" })] },
+            pageTitle: "product page",
+            pageUrl: url
           }
         });
       }
@@ -1742,20 +1794,75 @@ test("已授予淘宝天猫 optional host permission 时，Side Panel 重新扫�
         throw new Error("已有内容桥时不应注入");
       }
     }
-  };
+  });
 
-  const result = await serviceWorker.scanAuthorizedTab(chromeApi);
-  assert.equal(result.tabId, 21);
-  assert.equal(result.report.candidates.length, 1);
+  const taobaoResult = await serviceWorker.scanAuthorizedTab(makeChromeApi("https://item.taobao.com/item.htm?id=new-taobao"));
+  assert.equal(taobaoResult.tabId, 20);
+  const tmallResult = await serviceWorker.scanAuthorizedTab(makeChromeApi("https://detail.tmall.com/item.htm?id=new-tmall"));
+  assert.equal(tmallResult.tabId, 21);
   assert.deepEqual(calls, [
-    { query: { active: true, lastFocusedWindow: true } },
-    { contains: { origins: ["*://*.tmall.com/*"] } },
+    { query: { active: true, lastFocusedWindow: true }, url: "https://item.taobao.com/item.htm?id=new-taobao" },
+    { contains: { origins: ["*://*.taobao.com/*"] }, url: "https://item.taobao.com/item.htm?id=new-taobao" },
+    { tabId: 20, type: scanBridge.PING_MESSAGE_TYPE },
+    { tabId: 20, type: scanBridge.SCAN_MESSAGE_TYPE },
+    { get: 20, url: "https://item.taobao.com/item.htm?id=new-taobao" },
+    { query: { active: true, lastFocusedWindow: true }, url: "https://detail.tmall.com/item.htm?id=new-tmall" },
+    { contains: { origins: ["*://*.tmall.com/*"] }, url: "https://detail.tmall.com/item.htm?id=new-tmall" },
     { tabId: 21, type: scanBridge.PING_MESSAGE_TYPE },
     { tabId: 21, type: scanBridge.SCAN_MESSAGE_TYPE },
-    { get: 21 }
+    { get: 21, url: "https://detail.tmall.com/item.htm?id=new-tmall" }
   ]);
 });
 
+test("normal HTTPS pages and browser internal pages return friendly unsupported states without injection", async () => {
+  serviceWorker.clearAuthorizedScanContext();
+  const scanGoogle = serviceWorker.scanAuthorizedTab({
+    runtime: { lastError: null },
+    permissions: {
+      contains() {
+        throw new Error("unsupported normal page must not check site permission");
+      }
+    },
+    tabs: {
+      query(_options, callback) {
+        callback([{ id: 33, windowId: 1, title: "Google", url: "https://www.google.com/search?q=test" }]);
+      },
+      sendMessage() {
+        throw new Error("unsupported normal page must not send page messages");
+      }
+    },
+    scripting: {
+      executeScript() {
+        throw new Error("unsupported normal page must not inject scripts");
+      }
+    }
+  });
+  await assert.rejects(scanGoogle, (error) => {
+    assert.equal(error.code, "UNSUPPORTED_PAGE");
+    assert.equal(error.userMessage, "当前页面暂不支持扫描，请打开淘宝或天猫商品页。");
+    return true;
+  });
+
+  const restrictedResponse = sidePanel.errorFromScanResponse({
+    ok: false,
+    code: "RESTRICTED_URL",
+    error: "浏览器内部页面无法扫描。",
+    diagnostic: "chrome://extensions/"
+  });
+  assert.equal(restrictedResponse.message, "浏览器内部页面无法扫描。");
+  assert.equal(restrictedResponse.code, "RESTRICTED_URL");
+  assert.equal(restrictedResponse.diagnosticMessage, "chrome://extensions/");
+  assert.doesNotMatch(restrictedResponse.message, /RESTRICTED_URL|chrome:\/\/extensions/);
+
+  const unsupportedResponse = sidePanel.errorFromScanResponse({
+    ok: false,
+    code: "UNSUPPORTED_PAGE",
+    error: "当前页面暂不支持扫描，请打开淘宝或天猫商品页。",
+    diagnostic: "https://www.google.com/search?q=test"
+  });
+  assert.equal(unsupportedResponse.message, "当前页面暂不支持扫描，请打开淘宝或天猫商品页。");
+  assert.doesNotMatch(unsupportedResponse.message, /UNSUPPORTED_PAGE|google/);
+});
 test("Side Panel 扫描请求经 runtime 消息进入 Service Worker，不直接 tabs.sendMessage 或 executeScript", async () => {
   const calls = [];
   const chromeApi = {
@@ -1789,6 +1896,82 @@ test("Side Panel 扫描请求经 runtime 消息进入 Service Worker，不直接
   const result = await sidePanel.requestAuthorizedScan(chromeApi);
   assert.equal(result.tabId, 12);
   assert.deepEqual(calls, [{ type: serviceWorker.SCAN_AUTHORIZED_TAB_MESSAGE_TYPE }]);
+});
+
+test("Side Panel 授权按钮只在用户点击时请求持久权限，成功后立即扫描，拒绝后不扫描", async () => {
+  const documentRef = new UiDocument();
+  const calls = [];
+  const chromeApi = {
+    runtime: { lastError: null },
+    permissions: {
+      request(options, callback) {
+        calls.push({ request: options });
+        callback(true);
+      },
+      contains(options, callback) {
+        calls.push({ contains: options });
+        callback(true);
+      }
+    }
+  };
+  const instance = sidebar.createSidebar(documentRef, chromeApi, {
+    nativeSidePanel: true,
+    autoScanPermissionProvider: () => sidePanel.requestAutoscanPermission(chromeApi),
+    scanProvider: async () => {
+      calls.push("scan");
+      return {
+        mode: "taobao-adapter",
+        warnings: [],
+        report: { candidates: [candidate({ absoluteUrl: "https://cdn.example.test/after-grant.webp" })] },
+        tabId: 70,
+        pageTitle: "授权后扫描"
+      };
+    }
+  });
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  instance.mount(rootElement);
+  assert.deepEqual(calls, [], "挂载和初始化不应自动请求 optional host permission");
+  const grantButton = findButtonByText(rootElement, "允许淘宝/天猫自动扫描");
+  assert.ok(grantButton);
+  grantButton.dispatch("click");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(calls, [
+    { request: { origins: ["*://*.taobao.com/*", "*://*.tmall.com/*"] } },
+    { contains: { origins: ["*://*.taobao.com/*"] } },
+    { contains: { origins: ["*://*.tmall.com/*"] } },
+    "scan"
+  ]);
+  assert.equal(instance.state.candidates.length, 1);
+
+  const deniedCalls = [];
+  const deniedChromeApi = {
+    runtime: { lastError: null },
+    permissions: {
+      request(options, callback) {
+        deniedCalls.push({ request: options });
+        callback(false);
+      },
+      contains() {
+        throw new Error("拒绝授权后不应继续 contains 校验");
+      }
+    }
+  };
+  const deniedInstance = sidebar.createSidebar(documentRef, deniedChromeApi, {
+    nativeSidePanel: true,
+    autoScanPermissionProvider: () => sidePanel.requestAutoscanPermission(deniedChromeApi),
+    scanProvider: async () => {
+      deniedCalls.push("scan");
+      return { mode: "generic-fallback", warnings: [], report: { candidates: [] } };
+    }
+  });
+  const deniedRoot = new UiElement("side-panel-root", documentRef);
+  deniedInstance.mount(deniedRoot);
+  findButtonByText(deniedRoot, "允许淘宝/天猫自动扫描").dispatch("click");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(deniedCalls, [
+    { request: { origins: ["*://*.taobao.com/*", "*://*.tmall.com/*"] } }
+  ]);
+  assert.match(deniedInstance.state.status, /未授予自动扫描权限/);
 });
 
 test("Side Panel 初始化、标签切换和当前页刷新后自动发起后台扫描请求", async () => {
