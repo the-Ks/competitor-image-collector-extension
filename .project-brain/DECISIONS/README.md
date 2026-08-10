@@ -19,4 +19,6 @@ status: "active"
 - [[009-m3-b-1-workbench-ux-classification|DEC-009：M3-B.1 真实商品分类与图片工作台交互修正]]：冻结淘宝/天猫适配范围、DOM 证据分类、右侧工作台、人工分类、通知和 Popup 启动确认边界；M3-B.1 尚未关闭。
 - [[010-native-side-panel-migration|DEC-010：M3-B.1 迁移到 Chrome 原生 Side Panel]]：记录网页覆盖层移除、原生 Side Panel 入口、按需内容桥、六方向分类和旧 Popup 资产保留边界；M3-B.1 仍待人工验收。
 
+- [[011-m3-c1-jd-readonly-calibration|DEC-011：M3-C.1A 京东只读 DOM 校准与权限组隔离]]：记录京东接入前先做只读 DOM 校准、京东 optional host permission 最小化、淘宝/天猫与京东权限组隔离和真实 selector 未冻结边界。
+
 决策记录不得引入其他项目的知识或扩大用户授权范围。

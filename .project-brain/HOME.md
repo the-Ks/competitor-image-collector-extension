@@ -35,6 +35,7 @@ status: "m3-b-1-implemented-awaiting-manual-frontend-only"
 - [[DECISIONS/004-image-quality-hardening|DEC-004：M2 通用图片候选质量加固]]
 - [[DECISIONS/005-ecommerce-platform-product-direction|DEC-005：电商平台运营侧边栏产品方向]]
 - [[DECISIONS/009-m3-b-1-workbench-ux-classification|DEC-009：M3-B.1 真实商品分类与图片工作台交互修正]]
+- [[DECISIONS/011-m3-c1-jd-readonly-calibration|DEC-011：M3-C.1A 京东只读 DOM 校准与权限组隔离]]
 - [[REPORTS/README|报告]]
 - [[SOURCES/README|来源]]
 - [[ARCHIVE/README|归档]]

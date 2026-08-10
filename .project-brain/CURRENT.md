@@ -1,10 +1,23 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m3-b-real-chrome-manual-pass"
+status: "m3-c1a-jd-readonly-calibration-ready"
 ---
 
 # 当前事实
+
+## KNOWN：M3-C.1A 京东只读 DOM 校准准备（2026-08-10）
+
+- KNOWN：本轮从 `a3821297a3f7942ef0f174d0d90ac05e9b69128a` 新建 `codex/m3-c1-jd-dom-calibration` 分支后实施；M3-B 文档收口提交已由用户手动推送成功，本轮未重复提交该文档收口。
+- KNOWN：Manifest 当前权限为 `activeTab`、`scripting`、`downloads`、`sidePanel`；`optional_host_permissions` 为 `*://*.taobao.com/*`、`*://*.tmall.com/*`、`https://item.jd.com/*`；仍无 `host_permissions`。
+- KNOWN：平台权限组已拆分为 `TAOBAO_TMALL` 与 `JD`；京东组仅服务 `https://item.jd.com/*` 的只读 DOM 校准，不影响淘宝/天猫自动扫描授权状态。
+- KNOWN：京东商品页在 Side Panel 中进入 `JD_READONLY_DOM_CALIBRATION`，不进入正式 `MAIN`、`DETAIL`、`OTHER` 图片结果，不调用正式图片扫描 provider，不启用下载候选。
+- KNOWN：京东只读校准由 Service Worker 注入独立 `jd-calibration.js`，执行 `PING → 注入 jd-calibration.js → PING → COLLECT`；淘宝/天猫正式扫描链路和 `scan-bridge.js` 的 PING → 注入 → PING → SCAN 顺序未改动。
+- KNOWN：Side Panel 直接在用户点击“允许京东只读校准”时请求 JD optional host permission；初始化、标签切换和页面刷新只查询状态，不自动弹权限框。
+- KNOWN：京东校准报告只保留匿名化 DOM 结构证据、尺寸、可见性、属性名、host、路径模式、计数和哈希；不保存完整 URL、完整 HTML、完整页面文本、Cookie、Token、LocalStorage、SessionStorage 或浏览器 Profile。
+- KNOWN：自动化验证结果为 `128/128 PASS`；全部扩展和测试 JavaScript 语法检查通过；Manifest 权限检查和生产敏感 API 扫描通过。
+- KNOWN：状态记录为 `M3-C.1A_JD_READONLY_DOM_CALIBRATION = IMPLEMENTED / AUTOMATED PASS`、`JD_CALIBRATION_WORKFLOW_READY`、`REAL_JD_DOM_CALIBRATION = NOT_RUN`、`REAL_CHROME_REGRESSION = NOT_RUN`、`REAL_JD_SELECTOR_FROZEN = false`、`target_valid_sample_count = 3`、`valid_sample_count = 0`。
+- UNKNOWN：真实京东 MAIN/DETAIL/OTHER selector、推荐区排除规则、跨商品通用性和京东正式适配器规则仍需等待用户导出至少 3 份真实校准样本后再判断。
 
 ## KNOWN：Side Panel 可选主机授权自动扫描回归修复（2026-08-10）
 
