@@ -9,6 +9,9 @@
     if (!root.Project012ScanBridge) {
       importScripts("scan-bridge.js");
     }
+    if (!root.Project012JdCalibration) {
+      importScripts("jd-calibration.js");
+    }
   }
   const api = factory();
   if (typeof module !== "undefined" && module.exports) {
@@ -29,10 +32,17 @@
   const scanBridge = typeof module !== "undefined" && module.exports
     ? require("./scan-bridge.js")
     : globalThis.Project012ScanBridge;
+  const jdCalibration = typeof module !== "undefined" && module.exports
+    ? require("./jd-calibration.js")
+    : globalThis.Project012JdCalibration;
   const MESSAGE_TYPE = core.DOWNLOAD_MESSAGE_TYPE;
   const ANNOTATION_EXPORT_MESSAGE_TYPE = core.ANNOTATION_EXPORT_MESSAGE_TYPE;
   const SCAN_AUTHORIZED_TAB_MESSAGE_TYPE = "PROJECT_012_SCAN_AUTHORIZED_TAB";
+  const JD_CALIBRATION_MESSAGE_TYPE = jdCalibration.REQUEST_MESSAGE_TYPE;
+  const JD_CALIBRATION_EXPORT_MESSAGE_TYPE = jdCalibration.EXPORT_MESSAGE_TYPE;
+  const PAGE_STATUS_MESSAGE_TYPE = jdCalibration.PAGE_STATUS_MESSAGE_TYPE;
   const OPTIONAL_HOST_PERMISSIONS = platformApi.AUTOSCAN_OPTIONAL_HOST_PERMISSIONS;
+  const JD_OPTIONAL_HOST_PERMISSIONS = platformApi.JD_CALIBRATION_OPTIONAL_HOST_PERMISSIONS;
   const GRANT_TIMEOUT_MS = 5 * 60 * 1000;
   let authorizedScanContext = null;
   const pendingHostPermissionRequests = new Map();
@@ -128,6 +138,36 @@
     return containsOriginPermission(chromeApi, origin);
   }
 
+  function getJdOptionalHostPermissionPattern(url) {
+    return platformApi.getJdCalibrationOptionalHostPermission(url);
+  }
+
+  async function containsJdCalibrationPermission(chromeApi, url) {
+    const origin = getJdOptionalHostPermissionPattern(url);
+    return containsOriginPermission(chromeApi, origin);
+  }
+
+  async function getJdCalibrationPermissionState(chromeApi, url) {
+    const requestedOrigins = Array.from(JD_OPTIONAL_HOST_PERMISSIONS || []);
+    if (!platformApi.isJdProductUrl(url || "")) {
+      return {
+        status: "UNSUPPORTED",
+        granted: false,
+        requestedOrigins,
+        grantedOrigins: [],
+        missingOrigins: requestedOrigins
+      };
+    }
+    const granted = await containsJdCalibrationPermission(chromeApi, url);
+    return {
+      status: granted ? "GRANTED" : "NONE",
+      granted,
+      requestedOrigins,
+      grantedOrigins: granted ? requestedOrigins : [],
+      missingOrigins: granted ? [] : requestedOrigins
+    };
+  }
+
   async function getAutoscanPermissionState(chromeApi) {
     const grantedOrigins = [];
     if (!chromeApi?.permissions) {
@@ -211,6 +251,14 @@
     );
   }
 
+  function createJdCalibrationRequiredError(diagnostic) {
+    return scanBridge.createScanBridgeError(
+      "CALIBRATION_REQUIRED",
+      "当前为京东商品页，尚未完成只读 DOM 校准；请使用京东校准入口导出样本。",
+      diagnostic
+    );
+  }
+
   function cloneAuthorizedScanContext() {
     return authorizedScanContext ? { ...authorizedScanContext } : null;
   }
@@ -248,6 +296,9 @@
   function assertSupportedScanPage(tab) {
     if (scanBridge.isRestrictedPage(tab?.url)) {
       throw createRestrictedUrlError(tab?.url);
+    }
+    if (platformApi.isJdProductUrl(tab?.url || "")) {
+      throw createJdCalibrationRequiredError(tab?.url);
     }
     if (!platformApi.isSupportedAutoscanProductUrl(tab?.url || "")) {
       throw createUnsupportedPageError(tab?.url || "");
@@ -424,6 +475,113 @@
     }
   }
 
+  function getUserFacingPageStatus(tab, jdPermissionState = null) {
+    const url = tab?.url || "";
+    if (scanBridge.isRestrictedPage(url)) {
+      return {
+        ok: true,
+        pageType: "RESTRICTED_URL",
+        platform: platformApi.UNKNOWN_PLATFORM,
+        permissionState: "UNSUPPORTED",
+        calibrationState: "BLOCKED",
+        userMessage: "浏览器内部页面无法扫描。"
+      };
+    }
+    const platform = platformApi.identifyPlatform(url);
+    if (platformApi.isJdProductUrl(url)) {
+      const granted = jdPermissionState?.granted === true;
+      return {
+        ok: true,
+        pageType: "JD_PRODUCT",
+        platform: "JD",
+        permissionGroup: platformApi.PERMISSION_GROUPS.JD,
+        permissionState: granted ? "GRANTED" : "NONE",
+        calibrationState: granted ? "READY" : "PERMISSION_REQUIRED",
+        userMessage: granted
+          ? "京东只读校准已就绪，请导出校准样本。"
+          : "当前为京东商品页，需要先授权只读校准。",
+        requestedOrigins: Array.from(JD_OPTIONAL_HOST_PERMISSIONS || [])
+      };
+    }
+    if (platform.platform === "JD") {
+      return {
+        ok: true,
+        pageType: "JD_NON_PRODUCT",
+        platform: "JD",
+        permissionState: "UNSUPPORTED",
+        calibrationState: "BLOCKED",
+        userMessage: "当前为京东页面，但不是本轮支持的京东商品页。"
+      };
+    }
+    if (platformApi.isSupportedAutoscanProductUrl(url)) {
+      return {
+        ok: true,
+        pageType: "AUTOSCAN_PRODUCT",
+        platform: platform.platform,
+        permissionGroup: platformApi.PERMISSION_GROUPS.TAOBAO_TMALL,
+        calibrationState: "NOT_APPLICABLE",
+        userMessage: "当前为淘宝/天猫商品页，可使用图片扫描。"
+      };
+    }
+    return {
+      ok: true,
+      pageType: "UNSUPPORTED_URL",
+      platform: platform.platform || platformApi.UNKNOWN_PLATFORM,
+      permissionState: "UNSUPPORTED",
+      calibrationState: "BLOCKED",
+      userMessage: "当前页面暂不支持扫描。"
+    };
+  }
+
+  async function getCurrentPageStatus(chromeApi) {
+    const tab = await getCurrentActiveTab(chromeApi);
+    const jdPermissionState = platformApi.isJdProductUrl(tab.url || "")
+      ? await getJdCalibrationPermissionState(chromeApi, tab.url)
+      : null;
+    return {
+      ...getUserFacingPageStatus(tab, jdPermissionState),
+      tabId: tab.id,
+      pageTitle: typeof tab.title === "string" ? tab.title : "",
+      diagnostic: {
+        host: (() => {
+          try {
+            return new URL(tab.url || "").hostname.toLowerCase();
+          } catch (_error) {
+            return "";
+          }
+        })(),
+        code: getUserFacingPageStatus(tab, jdPermissionState).pageType
+      }
+    };
+  }
+
+  async function calibrateCurrentJdTab(chromeApi) {
+    const tab = await getCurrentActiveTab(chromeApi);
+    if (!platformApi.isJdProductUrl(tab.url || "")) {
+      throw jdCalibration.createJdCalibrationError(
+        "UNSUPPORTED_URL",
+        "当前不是本轮支持的京东商品页。",
+        tab.url || ""
+      );
+    }
+    if (!(await containsJdCalibrationPermission(chromeApi, tab.url))) {
+      throw jdCalibration.createJdCalibrationError(
+        "JD_PERMISSION_MISSING",
+        "当前为京东商品页，需要先授权只读校准。",
+        "Missing optional host permission: " + (JD_OPTIONAL_HOST_PERMISSIONS || []).join(", ")
+      );
+    }
+    const target = toScanTarget(tab, "jd_optional_host_permission");
+    const report = await jdCalibration.calibrateTab(chromeApi, tab);
+    await assertScanTargetStillCurrent(chromeApi, target);
+    return {
+      ok: true,
+      report,
+      tabId: tab.id,
+      pageTitle: typeof tab.title === "string" ? tab.title : ""
+    };
+  }
+
   async function waitForDownload(chromeApi, downloadId, options = {}) {
     const maxAttempts = Number.isInteger(options.maxAttempts) ? options.maxAttempts : 80;
     const delayMs = Number.isInteger(options.delayMs) ? options.delayMs : 250;
@@ -570,6 +728,56 @@
     };
   }
 
+  function buildJdCalibrationReportFilename(now = new Date()) {
+    const timestamp = now.toISOString().replace(/[-:.TZ]/g, "").slice(0, 14);
+    return "competitor-images/" + core.getLocalDatePath(now) + "/jd_dom_calibration_report.v1." + timestamp + ".json";
+  }
+
+  function isValidJdCalibrationExportMessage(message) {
+    return Boolean(
+      message &&
+      message.type === JD_CALIBRATION_EXPORT_MESSAGE_TYPE &&
+      message.report &&
+      message.report.reportType === jdCalibration.REPORT_TYPE &&
+      message.report.privacy?.validation?.ok === true &&
+      core.isSafeRelativeFilename(message.filename || buildJdCalibrationReportFilename()) &&
+      /\.json$/i.test(message.filename || ".json")
+    );
+  }
+
+  async function downloadJdCalibrationReport(message, chromeApi) {
+    const filename = message?.filename || buildJdCalibrationReportFilename();
+    const checkedMessage = { ...message, filename };
+    if (!isValidJdCalibrationExportMessage(checkedMessage)) {
+      return { ok: false, error: "京东校准报告导出请求格式无效或隐私校验未通过。" };
+    }
+    const privacy = jdCalibration.validateReportPrivacy(checkedMessage.report);
+    if (!privacy.ok) {
+      return { ok: false, error: "京东校准报告隐私校验未通过。", violations: privacy.violations };
+    }
+    if (!chromeApi?.downloads || typeof chromeApi.downloads.download !== "function") {
+      return { ok: false, error: "当前扩展上下文不支持本地下载京东校准报告。" };
+    }
+    const reportJson = JSON.stringify(checkedMessage.report, null, 2);
+    if (!reportJson || reportJson.length > 5 * 1024 * 1024) {
+      return { ok: false, error: "京东校准报告内容为空或过大。" };
+    }
+    const downloadId = await invokeChromeMethod(
+      chromeApi.downloads.download.bind(chromeApi.downloads),
+      [{
+        url: "data:application/json;charset=utf-8," + encodeURIComponent(reportJson),
+        filename,
+        conflictAction: "uniquify",
+        saveAs: false
+      }],
+      chromeApi.runtime
+    );
+    if (!Number.isInteger(downloadId)) {
+      throw new Error("浏览器未返回有效的京东校准报告下载编号。");
+    }
+    return { ok: true, downloadId, filename };
+  }
+
   function registerSidePanelBehavior(chromeApi) {
     if (!chromeApi?.sidePanel || typeof chromeApi.sidePanel.setPanelBehavior !== "function") {
       return false;
@@ -654,13 +862,44 @@
       return false;
     }
     chromeApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
-      if (!message || (message.type !== MESSAGE_TYPE && message.type !== SCAN_AUTHORIZED_TAB_MESSAGE_TYPE && message.type !== ANNOTATION_EXPORT_MESSAGE_TYPE)) {
+      const knownMessageTypes = [
+        MESSAGE_TYPE,
+        SCAN_AUTHORIZED_TAB_MESSAGE_TYPE,
+        ANNOTATION_EXPORT_MESSAGE_TYPE,
+        PAGE_STATUS_MESSAGE_TYPE,
+        JD_CALIBRATION_MESSAGE_TYPE,
+        JD_CALIBRATION_EXPORT_MESSAGE_TYPE
+      ];
+      if (!message || !knownMessageTypes.includes(message.type)) {
         return false;
+      }
+      if (message.type === PAGE_STATUS_MESSAGE_TYPE) {
+        getCurrentPageStatus(chromeApi)
+          .then(sendResponse)
+          .catch((error) => sendResponse({
+            ok: false,
+            code: error?.code || "PAGE_STATUS_FAILED",
+            error: error?.userMessage || "无法识别当前页面状态。",
+            diagnostic: error?.diagnosticMessage || (error instanceof Error ? error.message : String(error || ""))
+          }));
+        return true;
       }
       if (message.type === SCAN_AUTHORIZED_TAB_MESSAGE_TYPE) {
         scanAuthorizedTab(chromeApi)
           .then((collection) => sendResponse({ ok: true, collection }))
           .catch((error) => sendResponse(scanBridge.toErrorResponse(error)));
+        return true;
+      }
+      if (message.type === JD_CALIBRATION_MESSAGE_TYPE) {
+        calibrateCurrentJdTab(chromeApi)
+          .then(sendResponse)
+          .catch((error) => sendResponse(jdCalibration.toErrorResponse(error)));
+        return true;
+      }
+      if (message.type === JD_CALIBRATION_EXPORT_MESSAGE_TYPE) {
+        downloadJdCalibrationReport(message, chromeApi)
+          .then(sendResponse)
+          .catch((error) => sendResponse({ ok: false, error: error.message }));
         return true;
       }
       if (message.type === ANNOTATION_EXPORT_MESSAGE_TYPE) {
@@ -683,17 +922,29 @@
 
   return {
     GRANT_TIMEOUT_MS,
+    JD_CALIBRATION_EXPORT_MESSAGE_TYPE,
+    JD_CALIBRATION_MESSAGE_TYPE,
+    PAGE_STATUS_MESSAGE_TYPE,
     SCAN_AUTHORIZED_TAB_MESSAGE_TYPE,
+    buildJdCalibrationReportFilename,
+    calibrateCurrentJdTab,
     clearAuthorizedScanContext,
+    containsJdCalibrationPermission,
     downloadAnnotationReport,
+    downloadJdCalibrationReport,
     downloadSelected,
+    getCurrentPageStatus,
+    getJdCalibrationPermissionState,
     getSafeOrigin,
     getPageIdentity,
+    getJdOptionalHostPermissionPattern,
     getOptionalHostPermissionPattern,
     cloneAuthorizedScanContext,
     containsOptionalHostPermission,
     invokeChromeMethod,
+    isValidJdCalibrationExportMessage,
     isValidDownloadCandidate,
+    JD_OPTIONAL_HOST_PERMISSIONS,
     OPTIONAL_HOST_PERMISSIONS,
     requestOptionalHostPermissionForTab,
     registerActionClick,

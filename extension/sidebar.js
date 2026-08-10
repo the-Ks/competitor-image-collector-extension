@@ -55,6 +55,7 @@
   const WORKBENCH_DEFAULT_RATIO = 0.48;
   const DRAG_MOVE_THRESHOLD = 6;
   const GALLERY_MAX_ITEMS_PER_ROW = 7;
+  const JD_CALIBRATION_MODE = "JD_READONLY_DOM_CALIBRATION";
   const SIDEBAR_CUSTOM_PROPERTIES = [
     "--motion-fast: 160ms",
     "--motion-base: 220ms",
@@ -143,6 +144,13 @@
       activeTabId: null,
       scanGeneration: 0,
       annotationMode: false,
+      jdCalibration: {
+        pageStatus: null,
+        permissionState: "UNKNOWN",
+        calibrationState: "UNKNOWN",
+        report: null,
+        lastReportTabId: null
+      },
       pageContext: "",
       platform: { platform: platformApi.UNKNOWN_PLATFORM, hostname: "" },
       report: null,
@@ -529,6 +537,39 @@
     state.statusType = state.status ? type : "";
   }
 
+  function isJdCalibrationPageStatus(status) {
+    return status && (status.pageType === "JD_PRODUCT" || status.pageType === "JD_NON_PRODUCT");
+  }
+
+  function resetJdCalibrationState(state) {
+    state.jdCalibration = {
+      pageStatus: null,
+      permissionState: "UNKNOWN",
+      calibrationState: "UNKNOWN",
+      report: null,
+      lastReportTabId: null
+    };
+  }
+
+  function applyJdCalibrationStatus(state, status) {
+    if (!isJdCalibrationPageStatus(status)) {
+      resetJdCalibrationState(state);
+      return false;
+    }
+    const host = status.diagnostic?.host || "";
+    state.jdCalibration.pageStatus = status;
+    state.jdCalibration.permissionState = status.permissionState || "UNKNOWN";
+    state.jdCalibration.calibrationState = status.calibrationState || "UNKNOWN";
+    state.jdCalibration.report = null;
+    state.jdCalibration.lastReportTabId = null;
+    state.platform = { platform: "JD", hostname: host };
+    state.mode = JD_CALIBRATION_MODE;
+    state.activeTabId = Number.isInteger(status.tabId) ? status.tabId : null;
+    state.pageContext = status.pageTitle || host || "当前京东页面";
+    state.filterDrawerOpen = false;
+    return true;
+  }
+
   function getPageUrl() {
     return typeof location !== "undefined" && location.href ? location.href : "";
   }
@@ -617,6 +658,15 @@
       .annotation-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px 10px 10px; }
       .annotation-label { min-height: 30px; padding: 0 6px; color: #9CA3AD; background: #111419; font-size: 10px; }
       .annotation-label.is-active { border-color: #35D07F; color: #b9f3d3; background: rgba(19, 61, 40, .86); }
+      .jd-calibration-panel { display: grid; gap: 12px; padding: 16px; border: 1px solid #30363D; border-radius: 14px; background: #111419; }
+      .jd-calibration-panel h4 { margin: 0; color: #F1F3F5; font-size: 15px; }
+      .jd-calibration-panel p { margin: 0; color: #9CA3AD; font-size: 12px; line-height: 1.55; }
+      .jd-calibration-panel strong { color: #F1F3F5; }
+      .jd-calibration-panel .jd-warning { color: #f2a65a; }
+      .jd-calibration-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .jd-calibration-stat { padding: 9px 10px; border: 1px solid #30363D; border-radius: 10px; background: #191D22; }
+      .jd-calibration-stat span { display: block; color: #9CA3AD; font-size: 10px; }
+      .jd-calibration-stat strong { display: block; margin-top: 2px; font-size: 13px; }
       .group { position: relative; margin-bottom: 20px; }
       .group.is-drop-target { outline: 2px dashed #D7DBE0; outline-offset: 4px; border-radius: 12px; }
       .group-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; padding: 8px 10px; border: 1px solid #30363D; border-radius: 10px; background: #111419; }
@@ -766,6 +816,18 @@
     ui.autoScanPermission.className = "autoscan-permission";
     ui.autoScanPermission.type = "button";
     ui.autoScanPermission.setAttribute("aria-label", "允许淘宝和天猫商品页后续自动扫描");
+    ui.jdPermission = element("button", "允许京东只读校准");
+    ui.jdPermission.className = "jd-calibration-permission";
+    ui.jdPermission.type = "button";
+    ui.jdPermission.setAttribute("aria-label", "允许当前京东商品页只读 DOM 校准");
+    ui.jdCalibrate = element("button", "扫描当前京东页面结构");
+    ui.jdCalibrate.className = "jd-calibration-run";
+    ui.jdCalibrate.type = "button";
+    ui.jdCalibrate.setAttribute("aria-label", "只读扫描当前京东页面结构并生成校准样本");
+    ui.jdExport = element("button", "导出京东校准样本");
+    ui.jdExport.className = "jd-calibration-export";
+    ui.jdExport.type = "button";
+    ui.jdExport.setAttribute("aria-label", "导出隐私安全的京东 DOM 校准 JSON 样本");
     ui.rescan = element("button", "重新扫描");
     ui.annotationToggle = element("button", "全部候选 / 标注模式");
     ui.annotationToggle.className = "annotation-toggle";
@@ -774,7 +836,7 @@
     if (state.nativeSidePanel) {
       ui.collapse.hidden = true;
     }
-    headerActions.append(ui.autoScanPermission, ui.rescan, ui.annotationToggle, ui.exportAnnotations, ui.collapse);
+    headerActions.append(ui.autoScanPermission, ui.jdPermission, ui.jdCalibrate, ui.jdExport, ui.rescan, ui.annotationToggle, ui.exportAnnotations, ui.collapse);
     header.append(heading, headerActions);
 
     const notice = element("div");
@@ -1734,6 +1796,48 @@
       ui.groups.appendChild(grid);
     }
 
+    function renderJdCalibrationPanel() {
+      ui.groups.classList.remove("is-annotation-mode");
+      const status = state.jdCalibration.pageStatus || {};
+      const report = state.jdCalibration.report;
+      const counts = report?.image_candidate_counts || {};
+      const calibration = report?.calibration || {};
+      const panel = element("section");
+      panel.className = "jd-calibration-panel";
+      panel.setAttribute("aria-label", "京东只读 DOM 校准");
+      panel.appendChild(element("h4", "京东只读 DOM 校准"));
+      panel.appendChild(element("p", status.userMessage || "当前京东页面等待校准。"));
+      const boundary = element("p", "本模式只读取当前页面 DOM 结构证据并导出匿名化样本；不会执行 MAIN / DETAIL / OTHER 正式分类。");
+      boundary.className = "jd-warning";
+      panel.appendChild(boundary);
+
+      const stats = element("div");
+      stats.className = "jd-calibration-stats";
+      const stat = (label, value) => {
+        const item = element("div");
+        item.className = "jd-calibration-stat";
+        item.append(element("span", label), element("strong", value));
+        return item;
+      };
+      stats.append(
+        stat("权限状态", state.jdCalibration.permissionState || "UNKNOWN"),
+        stat("校准状态", state.jdCalibration.calibrationState || "UNKNOWN"),
+        stat("有效样本", String(calibration.valid_sample_count || 0) + " / " + String(calibration.target_valid_sample_count || 3)),
+        stat("Selector 冻结", calibration.real_selector_frozen === true ? "是" : "否"),
+        stat("采样元素", String(counts.sampled_count ?? 0)),
+        stat("可见元素", String(counts.visible_count ?? 0))
+      );
+      panel.appendChild(stats);
+      if (report) {
+        panel.appendChild(element("p", "报告已生成，可点击“导出京东校准样本”保存 JSON。"));
+      } else if (state.jdCalibration.permissionState === "GRANTED") {
+        panel.appendChild(element("p", "权限已就绪，请点击“扫描当前京东页面结构”。"));
+      } else {
+        panel.appendChild(element("p", "请先点击“允许京东只读校准”。"));
+      }
+      ui.groups.appendChild(panel);
+    }
+
     function getGallerySizeClass(count) {
       if (count <= 1) {
         return "is-single";
@@ -1890,6 +1994,8 @@
 
     function render() {
       const layoutSnapshot = collectLayoutSnapshot();
+      const isJdMode = state.mode === JD_CALIBRATION_MODE && isJdCalibrationPageStatus(state.jdCalibration.pageStatus);
+      const isJdProduct = isJdMode && state.jdCalibration.pageStatus?.pageType === "JD_PRODUCT";
       if (!state.busy && state.status && !state.noticeTimer && (state.statusType === "success" || state.statusType === "warning")) {
         const message = state.status;
         const duration = state.statusType === "warning" ? 3200 : 1800;
@@ -1904,7 +2010,9 @@
         }
       }
       ui.platform.textContent = "当前平台：" + (state.platform.platform || platformApi.UNKNOWN_PLATFORM);
-      ui.mode.textContent = state.report
+      ui.mode.textContent = isJdMode
+        ? "当前模式：京东只读 DOM 校准"
+        : state.report
         ? (state.mode === core.GENERIC_FALLBACK
           ? "当前模式：通用发现"
           : "当前模式：" + (state.platform.platform === "TMALL" ? "天猫页面适配" : "淘宝页面适配"))
@@ -1921,18 +2029,29 @@
       ui.annotationToggle.classList.toggle("is-active", state.annotationMode);
       ui.annotationToggle.setAttribute("aria-pressed", String(state.annotationMode));
       ui.rescan.disabled = state.busy;
-      ui.autoScanPermission.disabled = state.busy || typeof options.autoScanPermissionProvider !== "function";
-      ui.selectAll.disabled = state.busy || state.annotationMode || getVisibleCandidates(state).length === 0;
+      ui.filterToggle.disabled = state.busy || isJdMode;
+      ui.autoScanPermission.hidden = isJdMode;
+      ui.autoScanPermission.disabled = state.busy || isJdMode || typeof options.autoScanPermissionProvider !== "function";
+      ui.jdPermission.hidden = !isJdMode;
+      ui.jdPermission.disabled = state.busy || !isJdProduct || state.jdCalibration.permissionState === "GRANTED" || typeof options.jdPermissionProvider !== "function";
+      ui.jdCalibrate.hidden = !isJdMode;
+      ui.jdCalibrate.disabled = state.busy || !isJdProduct || state.jdCalibration.permissionState !== "GRANTED" || typeof options.jdCalibrationProvider !== "function";
+      ui.jdExport.hidden = !isJdMode;
+      ui.jdExport.disabled = state.busy || !isJdProduct || !state.jdCalibration.report || typeof options.jdCalibrationExportProvider !== "function";
+      ui.selectAll.disabled = state.busy || isJdMode || state.annotationMode || getVisibleCandidates(state).length === 0;
       ui.clearAll.disabled = state.busy || state.selected.size === 0;
-      ui.save.disabled = state.busy || state.selected.size === 0;
-      ui.exportAnnotations.disabled = state.busy || state.candidates.length === 0;
+      ui.save.disabled = state.busy || isJdMode || state.selected.size === 0;
+      ui.annotationToggle.disabled = state.busy || isJdMode;
+      ui.exportAnnotations.disabled = state.busy || isJdMode || state.candidates.length === 0;
       ui.showSuspicious.checked = state.showSuspicious;
-      ui.showSuspicious.disabled = state.busy || state.candidates.length === 0;
-      ui.reset.disabled = state.busy;
+      ui.showSuspicious.disabled = state.busy || isJdMode || state.candidates.length === 0;
+      ui.reset.disabled = state.busy || isJdMode;
       refreshFilterDrawerPresentation();
       ui.groups.replaceChildren();
-      ui.annotationSummary.hidden = !state.annotationMode;
-      if (state.annotationMode) {
+      ui.annotationSummary.hidden = !state.annotationMode || isJdMode;
+      if (isJdMode) {
+        renderJdCalibrationPanel();
+      } else if (state.annotationMode) {
         renderAnnotationMode();
       } else {
         ui.groups.classList.remove("is-annotation-mode");
@@ -1972,6 +2091,28 @@
           hostname: "",
           document: documentRef
         };
+        if (typeof options.pageStatusProvider === "function") {
+          try {
+            const pageStatus = await options.pageStatusProvider(context);
+            if (!isCurrentScan()) {
+              return { ignored: true };
+            }
+            if (applyJdCalibrationStatus(state, pageStatus)) {
+              state.report = null;
+              state.candidates = [];
+              state.selected.clear();
+              clearManualLabels(state);
+              refreshFilterOptions();
+              updateStatus(
+                pageStatus.userMessage || "当前为京东只读校准页面。",
+                pageStatus.pageType === "JD_PRODUCT" && pageStatus.permissionState === "GRANTED" ? "success" : "warning"
+              );
+              return { ignored: false, calibrationOnly: true };
+            }
+          } catch (_error) {
+            resetJdCalibrationState(state);
+          }
+        }
         const collection = typeof options.scanProvider === "function"
           ? await options.scanProvider(context)
           : await adaptersApi.collectWithFallback(
@@ -2054,6 +2195,103 @@
       }
     }
 
+    async function requestJdCalibrationPermission() {
+      stopNoticeTimer();
+      if (typeof options.jdPermissionProvider !== "function") {
+        updateStatus("当前扩展上下文不支持请求京东只读校准权限。", "error");
+        render();
+        return { status: "UNAVAILABLE", granted: false };
+      }
+      try {
+        const permission = await options.jdPermissionProvider();
+        state.jdCalibration.permissionState = permission?.status || (permission?.granted ? "GRANTED" : "NONE");
+        if (permission?.granted === true || permission?.status === "GRANTED") {
+          updateStatus("已允许京东只读 DOM 校准。", "success");
+          render();
+          await scan();
+          return permission;
+        }
+        if (permission?.status === "DENIED") {
+          updateStatus("未授予京东只读校准权限；不会读取或注入当前京东页面。", "warning");
+        } else {
+          updateStatus("京东只读校准权限尚未授予。", "warning");
+        }
+        render();
+        return permission || { status: "NONE", granted: false };
+      } catch (error) {
+        updateStatus(error instanceof Error ? error.message : "京东只读校准权限请求失败。", "error");
+        render();
+        return { status: "ERROR", granted: false };
+      }
+    }
+
+    async function runJdCalibration() {
+      stopNoticeTimer();
+      if (typeof options.jdCalibrationProvider !== "function") {
+        updateStatus("当前扩展上下文不支持京东只读校准。", "error");
+        render();
+        return null;
+      }
+      state.busy = true;
+      updateStatus("正在只读扫描当前京东页面结构……");
+      render();
+      try {
+        const response = await options.jdCalibrationProvider();
+        const report = response?.report;
+        if (!report || report.reportType !== "PROJECT_012_JD_DOM_CALIBRATION_REPORT") {
+          throw new Error("京东校准结果格式无效。");
+        }
+        state.mode = JD_CALIBRATION_MODE;
+        state.platform = { platform: "JD", hostname: report.page?.host || state.platform.hostname || "item.jd.com" };
+        state.jdCalibration.report = report;
+        state.jdCalibration.lastReportTabId = Number.isInteger(response.tabId) ? response.tabId : state.activeTabId;
+        state.jdCalibration.calibrationState = "READY_FOR_EXPORT";
+        state.jdCalibration.permissionState = "GRANTED";
+        state.activeTabId = Number.isInteger(response.tabId) ? response.tabId : state.activeTabId;
+        state.pageContext = response.pageTitle || state.pageContext || report.page?.host || "当前京东商品页";
+        state.report = null;
+        state.candidates = [];
+        state.selected.clear();
+        clearManualLabels(state);
+        refreshFilterOptions();
+        updateStatus("京东校准样本已生成，请导出 JSON 后提供给下一轮校准。", "success");
+        return response;
+      } catch (error) {
+        updateStatus(error instanceof Error ? error.message : "京东只读校准失败。", "error");
+        return null;
+      } finally {
+        state.busy = false;
+        render();
+      }
+    }
+
+    async function exportJdCalibrationReport() {
+      stopNoticeTimer();
+      if (!state.jdCalibration.report) {
+        updateStatus("请先生成京东校准样本，再导出报告。", "error");
+        render();
+        return null;
+      }
+      if (typeof options.jdCalibrationExportProvider !== "function") {
+        updateStatus("当前扩展上下文不支持导出京东校准样本。", "error");
+        render();
+        return null;
+      }
+      state.busy = true;
+      updateStatus("正在导出京东校准样本……");
+      render();
+      try {
+        const response = await options.jdCalibrationExportProvider(state.jdCalibration.report);
+        updateStatus("京东校准样本已请求保存。", "success");
+        return response;
+      } catch (error) {
+        updateStatus(error instanceof Error ? error.message : "京东校准样本导出失败。", "error");
+        return null;
+      } finally {
+        state.busy = false;
+        render();
+      }
+    }
     async function save() {
       stopNoticeTimer();
       const selected = state.candidates.filter((candidate) => state.selected.has(candidate.absoluteUrl));
@@ -2156,6 +2394,7 @@
       state.warnings = [];
       state.platform = getInitialPlatform();
       state.mode = core.GENERIC_FALLBACK;
+      resetJdCalibrationState(state);
       state.filters = {
         category: "ALL",
         minWidth: "",
@@ -2192,6 +2431,9 @@
     }
     ui.noticeClose.addEventListener("click", () => { playButtonPop(ui.noticeClose); stopNoticeTimer(); setStatus(state, ""); render(); });
     ui.autoScanPermission.addEventListener("click", () => { playButtonPop(ui.autoScanPermission); requestAutoscanPermission(); });
+    ui.jdPermission.addEventListener("click", () => { playButtonPop(ui.jdPermission); requestJdCalibrationPermission(); });
+    ui.jdCalibrate.addEventListener("click", () => { playButtonPop(ui.jdCalibrate); runJdCalibration(); });
+    ui.jdExport.addEventListener("click", () => { playButtonPop(ui.jdExport); exportJdCalibrationReport(); });
     ui.rescan.addEventListener("click", () => { playButtonPop(ui.rescan); scan(); });
     ui.annotationToggle.addEventListener("click", () => { playButtonPop(ui.annotationToggle); state.annotationMode = !state.annotationMode; render(); });
     ui.exportAnnotations.addEventListener("click", () => { playButtonPop(ui.exportAnnotations); exportAnnotationReport(); });
@@ -2233,7 +2475,10 @@
       setWidth: applyWidth,
       render,
       exportAnnotationReport,
+      exportJdCalibrationReport,
       requestAutoscanPermission,
+      requestJdCalibrationPermission,
+      runJdCalibration,
       scan,
       state
     };
@@ -2243,6 +2488,7 @@
     MANUAL_LABEL,
     MANUAL_LABELS,
     MANUAL_LABEL_ORDER,
+    JD_CALIBRATION_MODE,
     CATEGORY_LABELS,
     CATEGORY_ORDER,
     WORKBENCH_MAX_WIDTH,
@@ -2263,6 +2509,7 @@
     getVisibleCandidates,
     getInitialPlatform,
     getClassificationPriority,
+    isJdCalibrationPageStatus,
     getDefaultCollapsedGroups,
     getDefaultWorkbenchWidth,
     getGalleryItemsPerRow,

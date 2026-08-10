@@ -1514,7 +1514,7 @@ test("新适配器和工作台脚本不扩展 Manifest 权限、不加载远程�
   assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "downloads", "sidePanel"]);
   assert.equal(manifest.side_panel.default_path, "side-panel.html");
   assert.equal(Object.prototype.hasOwnProperty.call(manifest, "host_permissions"), false);
-  assert.deepEqual(manifest.optional_host_permissions, ["*://*.taobao.com/*", "*://*.tmall.com/*"]);
+  assert.deepEqual(manifest.optional_host_permissions, ["*://*.taobao.com/*", "*://*.tmall.com/*", "https://item.jd.com/*"]);
   const source = [
     "extension/sidebar.js",
     "extension/side-panel.js",
@@ -1986,6 +1986,10 @@ test("Side Panel 初始化、标签切换和当前页刷新后自动发起后台
       lastError: null,
       sendMessage(message, callback) {
         runtimeCalls.push(message);
+        if (message.type === serviceWorker.PAGE_STATUS_MESSAGE_TYPE) {
+          callback({ ok: true, pageType: "AUTOSCAN_PRODUCT", platform: "TAOBAO", calibrationState: "NOT_APPLICABLE" });
+          return;
+        }
         callback({
           ok: true,
           collection: {
@@ -2004,7 +2008,10 @@ test("Side Panel 初始化、标签切换和当前页刷新后自动发起后台
   const instance = sidePanel.init(documentRef, chromeApi);
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(instance.state.activeTabId, 31);
-  assert.deepEqual(runtimeCalls, [{ type: serviceWorker.SCAN_AUTHORIZED_TAB_MESSAGE_TYPE }]);
+  assert.deepEqual(runtimeCalls, [
+    { type: serviceWorker.PAGE_STATUS_MESSAGE_TYPE },
+    { type: serviceWorker.SCAN_AUTHORIZED_TAB_MESSAGE_TYPE }
+  ]);
 
   const listeners = {};
   sidePanel.state.instance = {
@@ -2028,7 +2035,7 @@ test("Side Panel 初始化、标签切换和当前页刷新后自动发起后台
   listeners.updated(32, { url: "https://item.taobao.com/item.htm?id=refresh" });
   listeners.updated(32, { status: "complete" });
   await new Promise((resolve) => setTimeout(resolve, 0));
-  assert.deepEqual(runtimeCalls.slice(1), [
+  assert.deepEqual(runtimeCalls.slice(2), [
     { autoReason: "tab-activated" },
     { autoReason: "tab-updated" }
   ]);
@@ -2199,7 +2206,7 @@ test("Service Worker 加载 scan-bridge，Manifest 权限不变且 Side Panel �
   assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "downloads", "sidePanel"]);
   assert.equal(Object.prototype.hasOwnProperty.call(manifest.action, "default_popup"), false);
   assert.equal(Object.prototype.hasOwnProperty.call(manifest, "host_permissions"), false);
-  assert.deepEqual(manifest.optional_host_permissions, ["*://*.taobao.com/*", "*://*.tmall.com/*"]);
+  assert.deepEqual(manifest.optional_host_permissions, ["*://*.taobao.com/*", "*://*.tmall.com/*", "https://item.jd.com/*"]);
   const serviceWorkerSource = fs.readFileSync(path.join(__dirname, "..", "extension", "service-worker.js"), "utf8");
   const sidePanelSource = fs.readFileSync(path.join(__dirname, "..", "extension", "side-panel.js"), "utf8");
   assert.match(serviceWorkerSource, /importScripts\("scan-bridge\.js"\)/);
@@ -2207,4 +2214,43 @@ test("Service Worker 加载 scan-bridge，Manifest 权限不变且 Side Panel �
   assert.match(serviceWorkerSource, /chromeApi\.action\.onClicked\.addListener/);
   assert.doesNotMatch(sidePanelSource, /chromeApi\.tabs\.sendMessage|chromeApi\.scripting\.executeScript|tabs\.query/);
   assert.match(sidePanelSource, /runtime\.sendMessage/);
+});
+
+test("JD calibration mode does not enter formal image groups or call scan provider", async () => {
+  let formalScanCalls = 0;
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    pageStatusProvider: async () => ({
+      ok: true,
+      pageType: "JD_PRODUCT",
+      platform: "JD",
+      permissionGroup: "JD",
+      permissionState: "NONE",
+      calibrationState: "PERMISSION_REQUIRED",
+      userMessage: "当前为京东商品页，需要先授权只读校准。",
+      requestedOrigins: ["https://item.jd.com/*"],
+      tabId: 73,
+      pageTitle: "京东商品页",
+      diagnostic: { host: "item.jd.com", code: "JD_PRODUCT" }
+    }),
+    scanProvider: async () => {
+      formalScanCalls += 1;
+      throw new Error("JD 校准页不应进入正式图片扫描");
+    }
+  });
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  instance.mount(rootElement);
+
+  const result = await instance.scan();
+
+  assert.equal(result.calibrationOnly, true);
+  assert.equal(formalScanCalls, 0);
+  assert.equal(instance.state.mode, sidebar.JD_CALIBRATION_MODE);
+  assert.equal(instance.state.candidates.length, 0);
+  assert.equal(instance.state.selected.size, 0);
+  assert.equal(findButtonByText(rootElement, "允许京东只读校准").hidden, false);
+  assert.equal(findButtonByText(rootElement, "扫描当前京东页面结构").disabled, true);
+  assert.equal(findByClass(rootElement, "jd-calibration-panel") !== null, true);
+  assert.equal(findButtonByText(rootElement, "保存选中图片（0）").disabled, true);
 });

@@ -7,7 +7,11 @@
     : root.Project012Platform;
 
   const SCAN_AUTHORIZED_TAB_MESSAGE_TYPE = "PROJECT_012_SCAN_AUTHORIZED_TAB";
+  const JD_PAGE_STATUS_MESSAGE_TYPE = "PROJECT_012_GET_PAGE_STATUS";
+  const JD_CALIBRATION_MESSAGE_TYPE = "PROJECT_012_REQUEST_JD_CALIBRATION";
+  const JD_CALIBRATION_EXPORT_MESSAGE_TYPE = "PROJECT_012_EXPORT_JD_CALIBRATION_REPORT";
   const AUTOSCAN_OPTIONAL_HOST_PERMISSIONS = platformApi.AUTOSCAN_OPTIONAL_HOST_PERMISSIONS || [];
+  const JD_CALIBRATION_OPTIONAL_HOST_PERMISSIONS = platformApi.JD_CALIBRATION_OPTIONAL_HOST_PERMISSIONS || [];
   const state = {
     instance: null,
     chromeApi: root.chrome,
@@ -86,6 +90,56 @@
     throw errorFromScanResponse(response);
   }
 
+  async function sendRuntimeMessage(message, chromeApi = state.chromeApi) {
+    if (!chromeApi?.runtime || typeof chromeApi.runtime.sendMessage !== "function") {
+      throw createScanRequestError("BRIDGE_UNREACHABLE", "当前扩展上下文不支持向后台发送消息。");
+    }
+    return invokeChromeMethod(
+      chromeApi.runtime.sendMessage.bind(chromeApi.runtime),
+      [message],
+      chromeApi.runtime
+    );
+  }
+
+  async function getCurrentPageStatus(chromeApi = state.chromeApi) {
+    const response = await sendRuntimeMessage({ type: JD_PAGE_STATUS_MESSAGE_TYPE }, chromeApi);
+    if (!response || response.ok !== true) {
+      throw createScanRequestError(
+        response?.code || "PAGE_STATUS_FAILED",
+        response?.error || "无法识别当前页面状态。",
+        response?.diagnostic
+      );
+    }
+    return response;
+  }
+
+  async function requestJdCalibration(chromeApi = state.chromeApi) {
+    const response = await sendRuntimeMessage({ type: JD_CALIBRATION_MESSAGE_TYPE }, chromeApi);
+    if (response && response.ok === true && response.report) {
+      return response;
+    }
+    throw createScanRequestError(
+      response?.code || "JD_CALIBRATION_FAILED",
+      response?.error || "京东只读校准失败。",
+      response?.diagnostic
+    );
+  }
+
+  async function exportJdCalibrationReport(report, chromeApi = state.chromeApi) {
+    const response = await sendRuntimeMessage({
+      type: JD_CALIBRATION_EXPORT_MESSAGE_TYPE,
+      report
+    }, chromeApi);
+    if (response && response.ok === true) {
+      return response;
+    }
+    throw createScanRequestError(
+      response?.code || "JD_CALIBRATION_EXPORT_FAILED",
+      response?.error || "京东校准报告导出失败。",
+      response?.diagnostic || response?.violations
+    );
+  }
+
   async function containsOriginPermission(chromeApi, origin) {
     if (!origin || !chromeApi?.permissions || typeof chromeApi.permissions.contains !== "function") {
       return false;
@@ -135,6 +189,46 @@
       };
     }
     return getAutoscanPermissionState(chromeApi);
+  }
+
+  async function getJdCalibrationPermissionState(chromeApi = state.chromeApi) {
+    const requestedOrigins = Array.from(JD_CALIBRATION_OPTIONAL_HOST_PERMISSIONS);
+    const grantedOrigins = [];
+    for (const origin of requestedOrigins) {
+      if (await containsOriginPermission(chromeApi, origin)) {
+        grantedOrigins.push(origin);
+      }
+    }
+    const missingOrigins = requestedOrigins.filter((origin) => !grantedOrigins.includes(origin));
+    return {
+      status: missingOrigins.length === 0 ? "GRANTED" : "NONE",
+      granted: missingOrigins.length === 0,
+      requestedOrigins,
+      grantedOrigins,
+      missingOrigins
+    };
+  }
+
+  async function requestJdCalibrationPermission(chromeApi = state.chromeApi) {
+    const requestedOrigins = Array.from(JD_CALIBRATION_OPTIONAL_HOST_PERMISSIONS);
+    if (!chromeApi?.permissions || typeof chromeApi.permissions.request !== "function") {
+      throw createScanRequestError("BRIDGE_UNREACHABLE", "当前扩展上下文不支持请求京东只读校准权限。");
+    }
+    const requested = await invokeChromeMethod(
+      chromeApi.permissions.request.bind(chromeApi.permissions),
+      [{ origins: requestedOrigins }],
+      chromeApi.runtime
+    );
+    if (requested !== true) {
+      return {
+        status: "DENIED",
+        granted: false,
+        requestedOrigins,
+        grantedOrigins: [],
+        missingOrigins: requestedOrigins
+      };
+    }
+    return getJdCalibrationPermissionState(chromeApi);
   }
 
   function clearIfActiveTabChanged(tabId, force = false) {
@@ -211,6 +305,10 @@
     state.instance = sidebar.createSidebar(documentRef, chromeApi, {
       nativeSidePanel: true,
       autoScanPermissionProvider: () => requestAutoscanPermission(chromeApi),
+      jdCalibrationExportProvider: (report) => exportJdCalibrationReport(report, chromeApi),
+      jdCalibrationProvider: () => requestJdCalibration(chromeApi),
+      jdPermissionProvider: () => requestJdCalibrationPermission(chromeApi),
+      pageStatusProvider: () => getCurrentPageStatus(chromeApi),
       scanProvider: () => requestAuthorizedScan(chromeApi)
     });
     state.instance.mount(rootElement);
@@ -221,17 +319,25 @@
 
   const api = {
     SCAN_AUTHORIZED_TAB_MESSAGE_TYPE,
+    JD_CALIBRATION_EXPORT_MESSAGE_TYPE,
+    JD_CALIBRATION_MESSAGE_TYPE,
+    JD_PAGE_STATUS_MESSAGE_TYPE,
     clearIfActiveTabChanged,
     containsOriginPermission,
     createScanRequestError,
     errorFromScanResponse,
     getAutoscanPermissionState,
+    getCurrentPageStatus,
+    getJdCalibrationPermissionState,
     getErrorMessage,
     init,
     invokeChromeMethod,
     registerTabListeners,
     requestAuthorizedScan,
     requestAutoscanPermission,
+    requestJdCalibration,
+    requestJdCalibrationPermission,
+    exportJdCalibrationReport,
     schedulePanelScan,
     state
   };

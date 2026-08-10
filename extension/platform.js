@@ -7,10 +7,21 @@
   }
 })(typeof globalThis !== "undefined" ? globalThis : this, () => {
   const UNKNOWN_PLATFORM = "UNKNOWN";
+  const PERMISSION_GROUPS = Object.freeze({
+    TAOBAO_TMALL: "TAOBAO_TMALL",
+    JD: "JD"
+  });
   const AUTOSCAN_OPTIONAL_HOST_PERMISSIONS = Object.freeze([
     "*://*.taobao.com/*",
     "*://*.tmall.com/*"
   ]);
+  const JD_CALIBRATION_OPTIONAL_HOST_PERMISSIONS = Object.freeze([
+    "https://item.jd.com/*"
+  ]);
+  const OPTIONAL_HOST_PERMISSION_GROUPS = Object.freeze({
+    [PERMISSION_GROUPS.TAOBAO_TMALL]: AUTOSCAN_OPTIONAL_HOST_PERMISSIONS,
+    [PERMISSION_GROUPS.JD]: JD_CALIBRATION_OPTIONAL_HOST_PERMISSIONS
+  });
 
   const PLATFORM_DOMAINS = Object.freeze([
     { platform: "TAOBAO", domains: ["taobao.com"] },
@@ -97,6 +108,36 @@
     return "";
   }
 
+  function getJdCalibrationOptionalHostPermission(input) {
+    return isJdProductUrl(input) ? JD_CALIBRATION_OPTIONAL_HOST_PERMISSIONS[0] : "";
+  }
+
+  function getPermissionGroupForUrl(input) {
+    if (isJdProductUrl(input)) {
+      return PERMISSION_GROUPS.JD;
+    }
+    const autoscanOrigin = getAutoscanOptionalHostPermission(input);
+    return autoscanOrigin ? PERMISSION_GROUPS.TAOBAO_TMALL : "";
+  }
+
+  function getOptionalHostPermissionsForGroup(groupId) {
+    return Array.from(OPTIONAL_HOST_PERMISSION_GROUPS[groupId] || []);
+  }
+
+  function isJdProductUrl(input) {
+    if (!input || typeof input !== "string") {
+      return false;
+    }
+    try {
+      const parsed = new URL(input);
+      return parsed.protocol === "https:" &&
+        parsed.hostname.toLowerCase() === "item.jd.com" &&
+        /^\/\d+\.html$/i.test(parsed.pathname);
+    } catch (_error) {
+      return false;
+    }
+  }
+
   function isSupportedAutoscanProductUrl(input) {
     if (!input || typeof input !== "string") {
       return false;
@@ -122,10 +163,17 @@
 
   return {
     AUTOSCAN_OPTIONAL_HOST_PERMISSIONS,
+    JD_CALIBRATION_OPTIONAL_HOST_PERMISSIONS,
+    OPTIONAL_HOST_PERMISSION_GROUPS,
+    PERMISSION_GROUPS,
     PLATFORM_DOMAINS,
     UNKNOWN_PLATFORM,
     getAutoscanOptionalHostPermission,
+    getJdCalibrationOptionalHostPermission,
+    getOptionalHostPermissionsForGroup,
+    getPermissionGroupForUrl,
     identifyPlatform,
+    isJdProductUrl,
     isSupportedAutoscanProductUrl,
     matchesDomain,
     normalizeHostname
