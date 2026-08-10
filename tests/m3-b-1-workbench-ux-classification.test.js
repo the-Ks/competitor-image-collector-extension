@@ -96,6 +96,51 @@ function candidate(overrides = {}) {
   };
 }
 
+function makeMarketplaceDownloadSource(overrides = {}) {
+  return {
+    tabId: 101,
+    windowId: 2,
+    pageUrl: "https://item.taobao.com/item.htm?id=download-source",
+    platform: "TAOBAO",
+    scanGeneration: 7,
+    ...overrides
+  };
+}
+
+function makeDownloadChromeApi(source = makeMarketplaceDownloadSource(), overrides = {}) {
+  const downloads = [];
+  let nextDownloadId = 0;
+  const activeTab = {
+    id: overrides.activeTabId ?? source.tabId,
+    windowId: overrides.activeWindowId ?? source.windowId ?? 2,
+    url: overrides.activeUrl || source.pageUrl
+  };
+  return {
+    downloads,
+    chromeApi: {
+      runtime: { lastError: null },
+      tabs: {
+        query(query, callback) {
+          if (typeof overrides.onQuery === "function") {
+            overrides.onQuery(query);
+          }
+          callback([activeTab]);
+        }
+      },
+      downloads: {
+        download(options, callback) {
+          downloads.push(options);
+          nextDownloadId += 1;
+          callback(nextDownloadId);
+        },
+        search(query, callback) {
+          callback([{ id: query.id, state: "complete" }]);
+        }
+      }
+    }
+  };
+}
+
 class UiElement {
   constructor(tagName, ownerDocument) {
     this.tagName = tagName.toUpperCase();
@@ -930,7 +975,227 @@ test("旧标签页或旧 URL 的迟到扫描结果不会覆盖当前 Side Panel 
   await firstScan;
   assert.equal(instance.state.candidates.length, 0);
   assert.equal(instance.state.activeTabId, null);
+  assert.equal(instance.state.downloadSource, null);
   assert.equal(instance.state.status, "");
+});
+
+test("淘宝和天猫保存消息携带当前扫描快照来源", async () => {
+  for (const fixture of [
+    {
+      platformId: "TAOBAO",
+      mode: "taobao-adapter",
+      pageUrl: "https://item.taobao.com/item.htm?id=taobao-source",
+      tabId: 201,
+      imageUrl: "https://img.alicdn.test/taobao-main.webp"
+    },
+    {
+      platformId: "TMALL",
+      mode: "tmall-adapter",
+      pageUrl: "https://detail.tmall.com/item.htm?id=tmall-source",
+      tabId: 202,
+      imageUrl: "https://img.alicdn.test/tmall-main.webp"
+    }
+  ]) {
+    const sentMessages = [];
+    const chromeApi = {
+      runtime: {
+        sendMessage(message) {
+          sentMessages.push(message);
+          return Promise.resolve({
+            ok: true,
+            successCount: message.candidates.length,
+            failedCount: 0,
+            unconfirmedCount: 0
+          });
+        }
+      }
+    };
+    const documentRef = new UiDocument();
+    const instance = sidebar.createSidebar(documentRef, chromeApi, {
+      nativeSidePanel: true,
+      scanProvider: async () => ({
+        mode: fixture.mode,
+        warnings: [],
+        platform: { platform: fixture.platformId, hostname: new URL(fixture.pageUrl).hostname },
+        report: {
+          pageUrl: fixture.pageUrl,
+          candidates: [candidate({
+            absoluteUrl: fixture.imageUrl,
+            category: "MAIN",
+            classificationSource: "adapter-dom-evidence"
+          })]
+        },
+        tabId: fixture.tabId,
+        windowId: 9,
+        pageTitle: fixture.platformId + " 商品页",
+        pageUrl: fixture.pageUrl
+      })
+    });
+    const rootElement = new UiElement("side-panel-root", documentRef);
+    instance.mount(rootElement);
+
+    await instance.scan();
+    instance.state.selected.add(fixture.imageUrl);
+    instance.render();
+    findButtonByText(rootElement, "保存选中图片（1）").dispatch("click");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    assert.equal(sentMessages.length, 1);
+    assert.equal(sentMessages[0].type, core.DOWNLOAD_MESSAGE_TYPE);
+    assert.deepEqual(sentMessages[0].source, {
+      tabId: fixture.tabId,
+      windowId: 9,
+      pageUrl: fixture.pageUrl,
+      platform: fixture.platformId,
+      scanGeneration: 1
+    });
+    assert.equal(sentMessages[0].candidates.length, 1);
+  }
+});
+
+test("未选择图片时不发送下载消息", async () => {
+  let sentCount = 0;
+  const chromeApi = {
+    runtime: {
+      sendMessage() {
+        sentCount += 1;
+        throw new Error("未选择图片时不应请求下载");
+      }
+    }
+  };
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, chromeApi, {
+    nativeSidePanel: true,
+    scanProvider: async () => ({
+      mode: "taobao-adapter",
+      warnings: [],
+      platform: { platform: "TAOBAO", hostname: "item.taobao.com" },
+      report: { pageUrl: "https://item.taobao.com/item.htm?id=no-selection", candidates: [candidate()] },
+      tabId: 203,
+      pageUrl: "https://item.taobao.com/item.htm?id=no-selection"
+    })
+  });
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  instance.mount(rootElement);
+  await instance.scan();
+  findButtonByText(rootElement, "保存选中图片（0）").dispatch("click");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(sentCount, 0);
+  assert.match(instance.state.status, /请先勾选/);
+});
+
+test("Service Worker 接受合法淘宝和天猫来源并按选择数量下载", async () => {
+  for (const fixture of [
+    makeMarketplaceDownloadSource({ tabId: 301, pageUrl: "https://item.taobao.com/item.htm?id=download-ok", platform: "TAOBAO" }),
+    makeMarketplaceDownloadSource({ tabId: 302, pageUrl: "https://detail.tmall.com/item.htm?id=download-ok", platform: "TMALL" })
+  ]) {
+    const { chromeApi, downloads } = makeDownloadChromeApi(fixture);
+    const result = await serviceWorker.downloadSelected({
+      type: core.DOWNLOAD_MESSAGE_TYPE,
+      source: fixture,
+      candidates: [
+        { absoluteUrl: "https://img.alicdn.test/one.webp", filename: "competitor-images/2026-08-10/one.webp" },
+        { absoluteUrl: "https://img.alicdn.test/two.webp", filename: "competitor-images/2026-08-10/two.webp" }
+      ]
+    }, chromeApi, { maxAttempts: 1, delayMs: 0 });
+
+    assert.equal(result.ok, true);
+    assert.equal(result.successCount, 2);
+    assert.equal(downloads.length, 2);
+  }
+});
+
+test("Service Worker 下载来源缺失、平台不匹配、跨标签页和导航变化均拒绝", async () => {
+  const validCandidate = { absoluteUrl: "https://img.alicdn.test/one.webp", filename: "competitor-images/2026-08-10/one.webp" };
+  const missingSource = await serviceWorker.downloadSelected({
+    type: core.DOWNLOAD_MESSAGE_TYPE,
+    candidates: [validCandidate]
+  }, makeDownloadChromeApi().chromeApi, { maxAttempts: 1, delayMs: 0 });
+  assert.equal(missingSource.ok, false);
+  assert.equal(missingSource.code, "DOWNLOAD_SOURCE_MISSING");
+
+  const platformMismatchSource = makeMarketplaceDownloadSource({
+    tabId: 401,
+    pageUrl: "https://detail.tmall.com/item.htm?id=wrong-platform",
+    platform: "TAOBAO"
+  });
+  const platformMismatchChrome = makeDownloadChromeApi(platformMismatchSource);
+  const platformMismatch = await serviceWorker.downloadSelected({
+    type: core.DOWNLOAD_MESSAGE_TYPE,
+    source: platformMismatchSource,
+    candidates: [validCandidate]
+  }, platformMismatchChrome.chromeApi, { maxAttempts: 1, delayMs: 0 });
+  assert.equal(platformMismatch.ok, false);
+  assert.equal(platformMismatch.code, "DOWNLOAD_SOURCE_PLATFORM_MISMATCH");
+  assert.equal(platformMismatchChrome.downloads.length, 0);
+
+  const tabSource = makeMarketplaceDownloadSource({ tabId: 402, pageUrl: "https://item.taobao.com/item.htm?id=old-tab" });
+  const tabMismatchChrome = makeDownloadChromeApi(tabSource, { activeTabId: 999 });
+  const tabMismatch = await serviceWorker.downloadSelected({
+    type: core.DOWNLOAD_MESSAGE_TYPE,
+    source: tabSource,
+    candidates: [validCandidate]
+  }, tabMismatchChrome.chromeApi, { maxAttempts: 1, delayMs: 0 });
+  assert.equal(tabMismatch.ok, false);
+  assert.equal(tabMismatch.code, "DOWNLOAD_SOURCE_TAB_MISMATCH");
+  assert.equal(tabMismatchChrome.downloads.length, 0);
+
+  const staleSource = makeMarketplaceDownloadSource({ tabId: 403, pageUrl: "https://item.taobao.com/item.htm?id=before-nav" });
+  const staleChrome = makeDownloadChromeApi(staleSource, { activeUrl: "https://item.taobao.com/item.htm?id=after-nav" });
+  const staleResult = await serviceWorker.downloadSelected({
+    type: core.DOWNLOAD_MESSAGE_TYPE,
+    source: staleSource,
+    candidates: [validCandidate]
+  }, staleChrome.chromeApi, { maxAttempts: 1, delayMs: 0 });
+  assert.equal(staleResult.ok, false);
+  assert.equal(staleResult.code, "STALE_DOWNLOAD_SOURCE");
+  assert.equal(staleChrome.downloads.length, 0);
+});
+
+test("迟到扫描结果不能覆盖新页面下载来源，重新扫描使用新快照", async () => {
+  const resolvers = [];
+  const instance = sidebar.createSidebar(new UiDocument(), {}, {
+    nativeSidePanel: true,
+    scanProvider: () => new Promise((resolve) => resolvers.push(resolve))
+  });
+  const rootElement = new UiElement("side-panel-root", new UiDocument());
+  instance.mount(rootElement);
+
+  const firstScan = instance.scan();
+  const secondScan = instance.scan();
+  resolvers[1]({
+    mode: "taobao-adapter",
+    warnings: [],
+    platform: { platform: "TAOBAO", hostname: "item.taobao.com" },
+    report: {
+      pageUrl: "https://item.taobao.com/item.htm?id=new-snapshot",
+      candidates: [candidate({ absoluteUrl: "https://img.alicdn.test/new.webp" })]
+    },
+    tabId: 502,
+    windowId: 8,
+    pageTitle: "新页面",
+    pageUrl: "https://item.taobao.com/item.htm?id=new-snapshot"
+  });
+  await secondScan;
+  assert.equal(instance.state.downloadSource.pageUrl, "https://item.taobao.com/item.htm?id=new-snapshot");
+  assert.equal(instance.state.downloadSource.tabId, 502);
+
+  resolvers[0]({
+    mode: "taobao-adapter",
+    warnings: [],
+    platform: { platform: "TAOBAO", hostname: "item.taobao.com" },
+    report: {
+      pageUrl: "https://item.taobao.com/item.htm?id=old-snapshot",
+      candidates: [candidate({ absoluteUrl: "https://img.alicdn.test/old.webp" })]
+    },
+    tabId: 501,
+    windowId: 7,
+    pageTitle: "旧页面",
+    pageUrl: "https://item.taobao.com/item.htm?id=old-snapshot"
+  });
+  await firstScan;
+  assert.equal(instance.state.downloadSource.pageUrl, "https://item.taobao.com/item.htm?id=new-snapshot");
+  assert.equal(instance.state.candidates[0].absoluteUrl, "https://img.alicdn.test/new.webp");
 });
 
 test("Service Worker 在扫描返回后发现 tab URL 已变化时丢弃旧结果", async () => {
@@ -2249,6 +2514,7 @@ test("JD calibration mode does not enter formal image groups or call scan provid
   assert.equal(instance.state.mode, sidebar.JD_CALIBRATION_MODE);
   assert.equal(instance.state.candidates.length, 0);
   assert.equal(instance.state.selected.size, 0);
+  assert.equal(instance.state.downloadSource, null);
   assert.equal(findButtonByText(rootElement, "允许京东只读校准").hidden, false);
   assert.equal(findButtonByText(rootElement, "扫描当前京东页面结构").disabled, true);
   assert.equal(findByClass(rootElement, "jd-calibration-panel") !== null, true);

@@ -11,6 +11,28 @@ const sidePanel = require("../extension/side-panel.js");
 const serviceWorker = require("../extension/service-worker.js");
 const scanBridge = require("../extension/scan-bridge.js");
 
+function makeDownloadSource(overrides = {}) {
+  return {
+    tabId: 17,
+    pageUrl: "https://item.taobao.com/item.htm?id=source",
+    platform: "TAOBAO",
+    scanGeneration: 1,
+    ...overrides
+  };
+}
+
+function addActiveDownloadTab(chromeApi, source = makeDownloadSource()) {
+  chromeApi.tabs = chromeApi.tabs || {};
+  chromeApi.tabs.query = chromeApi.tabs.query || ((_options, callback) => {
+    callback([{
+      id: source.tabId,
+      windowId: source.windowId || 1,
+      url: source.pageUrl
+    }]);
+  });
+  return chromeApi;
+}
+
 test("platform identification uses hostname boundaries and keeps diagnostics non-sensitive", () => {
   assert.equal(platform.identifyPlatform("https://item.taobao.com/item?id=1").platform, "TAOBAO");
   assert.equal(platform.identifyPlatform("https://sub.amazon.co.uk/product").platform, "UNKNOWN");
@@ -137,6 +159,7 @@ test("service worker validates candidates and reports final download states", as
   };
   const result = await serviceWorker.downloadSelected({
     type: core.DOWNLOAD_MESSAGE_TYPE,
+    source: makeDownloadSource(),
     candidates: [{
       absoluteUrl: "https://example.test/image.png",
       filename: "competitor-images/2026-08-06/image_1.png"
@@ -144,7 +167,7 @@ test("service worker validates candidates and reports final download states", as
       absoluteUrl: "javascript:alert(1)",
       filename: "competitor-images/2026-08-06/bad.png"
     }]
-  }, chromeApi, { maxAttempts: 1, delayMs: 0 });
+  }, addActiveDownloadTab(chromeApi), { maxAttempts: 1, delayMs: 0 });
 
   assert.equal(calls.length, 1);
   assert.equal(result.successCount, 1);
@@ -153,7 +176,7 @@ test("service worker validates candidates and reports final download states", as
   assert.equal(result.results[1].status, "failed");
 });
 
-test("service worker rejects messages without a page sender", () => {
+test("service worker rejects download messages without explicit page source", async () => {
   let listener;
   const chromeApi = {
     runtime: {
@@ -161,16 +184,26 @@ test("service worker rejects messages without a page sender", () => {
     }
   };
   assert.equal(serviceWorker.registerMessageListener(chromeApi), true);
-  let response;
-  assert.equal(listener({ type: core.DOWNLOAD_MESSAGE_TYPE, candidates: [] }, {}, (value) => { response = value; }), false);
+  const responsePromise = new Promise((resolve) => {
+    assert.equal(listener({
+      type: core.DOWNLOAD_MESSAGE_TYPE,
+      candidates: [{
+        absoluteUrl: "https://example.test/image.png",
+        filename: "competitor-images/2026-08-06/image.png"
+      }]
+    }, {}, resolve), true);
+  });
+  const response = await responsePromise;
   assert.equal(response.ok, false);
+  assert.equal(response.code, "DOWNLOAD_SOURCE_MISSING");
 });
 
 test("service worker reports a Chrome API error as a failed item", async () => {
   const chromeApi = {
-    runtime: { lastError: { message: "downloads unavailable" } },
+    runtime: { lastError: null },
     downloads: {
       download(_options, callback) {
+        chromeApi.runtime.lastError = { message: "downloads unavailable" };
         callback();
       },
       search() {
@@ -180,11 +213,12 @@ test("service worker reports a Chrome API error as a failed item", async () => {
   };
   const result = await serviceWorker.downloadSelected({
     type: core.DOWNLOAD_MESSAGE_TYPE,
+    source: makeDownloadSource(),
     candidates: [{
       absoluteUrl: "https://example.test/image.png",
       filename: "competitor-images/2026-08-06/image.png"
     }]
-  }, chromeApi, { maxAttempts: 1, delayMs: 0 });
+  }, addActiveDownloadTab(chromeApi), { maxAttempts: 1, delayMs: 0 });
 
   assert.equal(result.failedCount, 1);
   assert.match(result.results[0].error, /downloads unavailable/);

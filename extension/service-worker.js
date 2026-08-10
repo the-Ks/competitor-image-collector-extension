@@ -118,6 +118,127 @@
     }
   }
 
+  function createDownloadSourceResponse(code, error, diagnostic) {
+    const response = { ok: false, code, error, results: [] };
+    if (diagnostic) {
+      response.diagnostic = diagnostic;
+    }
+    return response;
+  }
+
+  function isMarketplaceDownloadPlatform(platformId) {
+    return platformId === "TAOBAO" || platformId === "TMALL";
+  }
+
+  function normalizeDownloadSource(source) {
+    if (!source || typeof source !== "object") {
+      return null;
+    }
+    const tabId = Number.isInteger(source.tabId) ? source.tabId : null;
+    const pageUrl = typeof source.pageUrl === "string" ? source.pageUrl : "";
+    const platform = typeof source.platform === "string" ? source.platform : "";
+    const scanGeneration = Number.isInteger(source.scanGeneration) ? source.scanGeneration : null;
+    const windowId = Number.isInteger(source.windowId) ? source.windowId : null;
+    const pageIdentity = getPageIdentity(pageUrl);
+    if (!Number.isInteger(tabId) || !pageUrl || !pageIdentity || !platform) {
+      return null;
+    }
+    return { tabId, pageUrl, pageIdentity, platform, scanGeneration, windowId };
+  }
+
+  function getDownloadSourcePlatform(url) {
+    return platformApi.identifyPlatform(url).platform || platformApi.UNKNOWN_PLATFORM;
+  }
+
+  async function getActiveDownloadTab(chromeApi) {
+    if (!chromeApi?.tabs || typeof chromeApi.tabs.query !== "function") {
+      return null;
+    }
+    const tabs = await invokeChromeMethod(
+      chromeApi.tabs.query.bind(chromeApi.tabs),
+      [{ active: true, lastFocusedWindow: true }],
+      chromeApi.runtime
+    );
+    return Array.isArray(tabs) && tabs.length > 0 ? tabs[0] : null;
+  }
+
+  async function validateDownloadSource(source, chromeApi) {
+    const normalized = normalizeDownloadSource(source);
+    if (!normalized) {
+      return createDownloadSourceResponse(
+        "DOWNLOAD_SOURCE_MISSING",
+        "下载请求缺少页面来源。",
+        "missing_or_invalid_source"
+      );
+    }
+    if (!isMarketplaceDownloadPlatform(normalized.platform)) {
+      return createDownloadSourceResponse(
+        "DOWNLOAD_SOURCE_UNSUPPORTED_PLATFORM",
+        "当前页面来源不支持图片下载。",
+        "unsupported_source_platform:" + normalized.platform
+      );
+    }
+    const sourcePlatform = getDownloadSourcePlatform(normalized.pageUrl);
+    if (
+      sourcePlatform !== normalized.platform ||
+      !platformApi.isSupportedAutoscanProductUrl(normalized.pageUrl)
+    ) {
+      return createDownloadSourceResponse(
+        "DOWNLOAD_SOURCE_PLATFORM_MISMATCH",
+        "下载请求页面来源与平台不匹配。",
+        "source_platform:" + sourcePlatform + ",message_platform:" + normalized.platform
+      );
+    }
+
+    let activeTab;
+    try {
+      activeTab = await getActiveDownloadTab(chromeApi);
+    } catch (error) {
+      return createDownloadSourceResponse(
+        "DOWNLOAD_SOURCE_UNVERIFIABLE",
+        "无法验证当前下载页面来源，请重新扫描后再保存图片。",
+        "active_tab_query_failed"
+      );
+    }
+    if (!activeTab || activeTab.id !== normalized.tabId) {
+      return createDownloadSourceResponse(
+        "DOWNLOAD_SOURCE_TAB_MISMATCH",
+        "当前标签页已变化，请重新扫描后再保存图片。",
+        "active_tab_mismatch"
+      );
+    }
+    if (
+      normalized.windowId !== null &&
+      Number.isInteger(activeTab.windowId) &&
+      activeTab.windowId !== normalized.windowId
+    ) {
+      return createDownloadSourceResponse(
+        "DOWNLOAD_SOURCE_TAB_MISMATCH",
+        "当前窗口已变化，请重新扫描后再保存图片。",
+        "active_window_mismatch"
+      );
+    }
+    if (!activeTab.url || getPageIdentity(activeTab.url) !== normalized.pageIdentity) {
+      return createDownloadSourceResponse(
+        "STALE_DOWNLOAD_SOURCE",
+        "页面已切换或刷新，请重新扫描后再保存图片。",
+        "page_identity_mismatch"
+      );
+    }
+    const activePlatform = getDownloadSourcePlatform(activeTab.url);
+    if (
+      activePlatform !== normalized.platform ||
+      !platformApi.isSupportedAutoscanProductUrl(activeTab.url)
+    ) {
+      return createDownloadSourceResponse(
+        "DOWNLOAD_SOURCE_PLATFORM_MISMATCH",
+        "当前标签页平台与下载来源不匹配。",
+        "active_platform:" + activePlatform + ",message_platform:" + normalized.platform
+      );
+    }
+    return { ok: true, source: normalized };
+  }
+
   function getOptionalHostPermissionPattern(url) {
     return platformApi.getAutoscanOptionalHostPermission(url);
   }
@@ -466,7 +587,12 @@
     try {
       const collection = await scanBridge.scanTab(chromeApi, target.tab);
       await assertScanTargetStillCurrent(chromeApi, target);
-      return collection;
+      return {
+        ...collection,
+        tabId: target.tab.id,
+        windowId: target.windowId,
+        pageUrl: collection.pageUrl || target.tab.url || ""
+      };
     } catch (error) {
       if (error?.code === "ACTIVE_TAB_ACCESS_MISSING") {
         clearAuthorizedScanContext(target.tab.id);
@@ -606,6 +732,10 @@
   async function downloadSelected(message, chromeApi, options = {}) {
     if (!message || message.type !== MESSAGE_TYPE || !Array.isArray(message.candidates)) {
       return { ok: false, error: "下载请求格式无效。", results: [] };
+    }
+    const sourceValidation = await validateDownloadSource(message.source, chromeApi);
+    if (sourceValidation.ok !== true) {
+      return sourceValidation;
     }
     if (message.candidates.length === 0 || message.candidates.length > 200) {
       return { ok: false, error: "下载请求中的图片数量无效。", results: [] };
@@ -908,10 +1038,6 @@
           .catch((error) => sendResponse({ ok: false, error: error.message }));
         return true;
       }
-      if (!sender || !sender.tab || typeof sender.tab.id !== "number") {
-        sendResponse({ ok: false, error: "下载请求缺少页面来源。", results: [] });
-        return false;
-      }
       downloadSelected(message, chromeApi)
         .then(sendResponse)
         .catch((error) => sendResponse({ ok: false, error: error.message, results: [] }));
@@ -944,6 +1070,7 @@
     invokeChromeMethod,
     isValidJdCalibrationExportMessage,
     isValidDownloadCandidate,
+    normalizeDownloadSource,
     JD_OPTIONAL_HOST_PERMISSIONS,
     OPTIONAL_HOST_PERMISSIONS,
     requestOptionalHostPermissionForTab,
@@ -956,6 +1083,7 @@
     resolveAuthorizedScanTarget,
     resolveAuthorizedTab,
     scanAuthorizedTab,
+    validateDownloadSource,
     waitForDownload
   };
 });

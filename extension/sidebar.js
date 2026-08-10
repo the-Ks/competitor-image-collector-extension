@@ -142,6 +142,7 @@
       open: true,
       nativeSidePanel: false,
       activeTabId: null,
+      downloadSource: null,
       scanGeneration: 0,
       annotationMode: false,
       jdCalibration: {
@@ -588,6 +589,35 @@
         adapterId: generic ? null : (candidate.adapterId || collection.adapterId || null)
       }))
     };
+  }
+
+  function isMarketplaceDownloadPlatform(platformId) {
+    return platformId === "TAOBAO" || platformId === "TMALL";
+  }
+
+  function createDownloadSource(collection, report, platform, scanGeneration) {
+    const tabId = Number.isInteger(collection?.tabId) ? collection.tabId : null;
+    const pageUrl = typeof collection?.pageUrl === "string" && collection.pageUrl
+      ? collection.pageUrl
+      : (typeof report?.pageUrl === "string" ? report.pageUrl : "");
+    const platformId = typeof platform?.platform === "string" ? platform.platform : "";
+    if (!Number.isInteger(tabId) || !pageUrl || !isMarketplaceDownloadPlatform(platformId)) {
+      return null;
+    }
+    const identifiedPlatform = platformApi.identifyPlatform(pageUrl).platform;
+    if (identifiedPlatform !== platformId || !platformApi.isSupportedAutoscanProductUrl(pageUrl)) {
+      return null;
+    }
+    const source = {
+      tabId,
+      pageUrl,
+      platform: platformId,
+      scanGeneration
+    };
+    if (Number.isInteger(collection?.windowId)) {
+      source.windowId = collection.windowId;
+    }
+    return source;
   }
 
   function createSidebar(documentRef, chromeApi = root.chrome, options = {}) {
@@ -2076,6 +2106,7 @@
       state.warnings = [];
       state.report = null;
       state.candidates = [];
+      state.downloadSource = null;
       state.selected.clear();
       clearManualLabels(state);
       state.collapsedGroups = getDefaultCollapsedGroups();
@@ -2139,6 +2170,7 @@
         state.pageContext = collection.pageTitle || collection.hostname || context.pageTitle || "当前活动页面";
         state.report = normalized;
         state.candidates = normalized.candidates;
+        state.downloadSource = createDownloadSource(collection, normalized, platform, scanGeneration);
         state.selected.clear();
         refreshFilterOptions();
         updateStatus("扫描完成，已整理图片结果。", state.warnings.length > 0 ? "warning" : "success");
@@ -2151,6 +2183,7 @@
         }
         state.report = null;
         state.candidates = [];
+        state.downloadSource = null;
         state.selected.clear();
         state.activeTabId = null;
         state.pageContext = "";
@@ -2311,6 +2344,7 @@
       try {
         const message = {
           type: core.DOWNLOAD_MESSAGE_TYPE,
+          source: state.downloadSource ? { ...state.downloadSource } : null,
           candidates: selected.map((candidate, index) => ({
             absoluteUrl: candidate.absoluteUrl,
             filename: core.buildDownloadFilename(candidate, index),
@@ -2386,6 +2420,7 @@
       state.busy = false;
       state.report = null;
       state.candidates = [];
+      state.downloadSource = null;
       state.selected.clear();
       clearManualLabels(state);
       state.collapsedGroups = getDefaultCollapsedGroups();
@@ -2489,6 +2524,7 @@
     MANUAL_LABELS,
     MANUAL_LABEL_ORDER,
     JD_CALIBRATION_MODE,
+    createDownloadSource,
     CATEGORY_LABELS,
     CATEGORY_ORDER,
     WORKBENCH_MAX_WIDTH,

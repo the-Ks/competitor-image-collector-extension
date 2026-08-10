@@ -15,6 +15,16 @@ const taobao = require("../extension/taobao-adapter.js");
 const serviceWorker = require("../extension/service-worker.js");
 const scanBridge = require("../extension/scan-bridge.js");
 
+function makeDownloadSource(overrides = {}) {
+  return {
+    tabId: 42,
+    pageUrl: "https://detail.tmall.com/item.htm?id=download-source",
+    platform: "TMALL",
+    scanGeneration: 1,
+    ...overrides
+  };
+}
+
 function svgUrl(fill, width, height) {
   return "data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='" + width + "' height='" + height + "'%3E%3Crect width='" + width + "' height='" + height + "' fill='%23" + fill + "'/%3E%3C/svg%3E";
 }
@@ -259,6 +269,12 @@ test("download result boundary keeps partial failures explicit", async () => {
   let nextId = 0;
   const chromeApi = {
     runtime: { lastError: null },
+    tabs: {
+      query(_options, callback) {
+        const source = makeDownloadSource();
+        callback([{ id: source.tabId, windowId: 1, url: source.pageUrl }]);
+      }
+    },
     downloads: {
       download(_options, callback) {
         nextId += 1;
@@ -271,6 +287,7 @@ test("download result boundary keeps partial failures explicit", async () => {
   };
   const result = await serviceWorker.downloadSelected({
     type: core.DOWNLOAD_MESSAGE_TYPE,
+    source: makeDownloadSource(),
     candidates: [
       { absoluteUrl: "https://example.test/ok.png", filename: "competitor-images/2026-08-06/ok.png" },
       { absoluteUrl: "https://example.test/fail.png", filename: "competitor-images/2026-08-06/fail.png" }
