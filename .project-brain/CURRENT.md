@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m3-c1b-jd-selector-profile-frozen"
+status: "m3-c1b-jd-real-chrome-pass-recorded"
 ---
 
 # 当前事实
@@ -16,7 +16,10 @@ status: "m3-c1b-jd-selector-profile-frozen"
 - KNOWN: JD formal scan now routes through Service Worker -> scan-bridge -> content-bridge -> JD_IMAGE_ADAPTER, and JD downloads use stale tab/page identity isolation like Taobao/Tmall.
 - KNOWN: Manifest remains activeTab, scripting, downloads, sidePanel with optional hosts Taobao, Tmall, and https://item.jd.com/*; no host_permissions were added.
 - KNOWN: automated validation for this state is 151/151 PASS via node --test tests/*.js; focused JD/Side Panel regression is 80/80 PASS; extension/*.js syntax check passed.
-- UNKNOWN: real Chrome JD classification retest is NOT_RUN; real Chrome JD download retest is NOT_RUN; JD whole-site generality is not claimed.
+- KNOWN: user confirmed `M3-C.1B REAL CHROME JD CLASSIFICATION RETEST = PASS_USER_CONFIRMED`; real Chrome result was `MAIN = 5`, `DETAIL_BEFORE_SCROLL = 0`, and `DETAIL_AFTER_SCROLL = 6` after manual scrolling and rescan.
+- KNOWN: user confirmed `M3-C.1B REAL CHROME JD DOWNLOAD RETEST = PASS_USER_CONFIRMED`; `JD DOWNLOAD COUNT = NOT_RECORDED` because the specific selected/downloaded image count was not provided.
+- KNOWN: `SAME_TAB_NAVIGATION MANUAL RETEST = NOT_RUN`; automated stale tab/page isolation tests remain PASS and must not be recorded as a manual same-tab navigation retest.
+- UNKNOWN: JD whole-site generality is not claimed; the confirmed manual scope is the user-reported real Chrome JD retest above.
 ## KNOWN：M3-C.1A 淘宝/天猫下载来源热修复（2026-08-10）
 
 - KNOWN：用户已在真实 Chrome 中完成京东 M3-C.1A 风控误报热修复复测：当前平台 `JD`，当前模式 `京东只读 DOM 校准`，权限状态 `GRANTED`，校准状态 `READY_FOR_EXPORT`，Selector 冻结为 `否`，并成功导出 `jd_dom_calibration_report.v1.20260810063123.json`。

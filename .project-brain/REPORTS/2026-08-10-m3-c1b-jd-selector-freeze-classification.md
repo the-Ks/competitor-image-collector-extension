@@ -24,8 +24,13 @@ Four read-only JD DOM calibration JSON files were verified locally and were not 
 - reviewed_evidence_sample_count = 4
 - required_evidence_sample_count = 3
 - product_category_coverage = UNKNOWN
-- REAL_CHROME_CLASSIFICATION_RETEST = NOT_RUN
-- REAL_CHROME_JD_DOWNLOAD_RETEST = NOT_RUN
+- M3-C.1B REAL CHROME JD CLASSIFICATION RETEST = PASS_USER_CONFIRMED
+- MAIN = 5
+- DETAIL_BEFORE_SCROLL = 0
+- DETAIL_AFTER_SCROLL = 6
+- M3-C.1B REAL CHROME JD DOWNLOAD RETEST = PASS_USER_CONFIRMED
+- JD DOWNLOAD COUNT = NOT_RECORDED
+- SAME_TAB_NAVIGATION MANUAL RETEST = NOT_RUN
 
 Evidence matrix:
 
@@ -47,12 +52,13 @@ Evidence matrix:
 - Focused JD/Side Panel regression: 80/80 PASS.
 - Full automation: 151/151 PASS.
 - extension/*.js syntax check: PASS.
+- Automated stale tab/page isolation tests remain PASS; this does not replace the same-tab navigation manual retest, which remains NOT_RUN.
+- Real Chrome JD classification and download retest results were user-confirmed in the live browser. Codex did not control Chrome during this closeout.
 - Manifest boundary unchanged: activeTab, scripting, downloads, sidePanel; optional hosts limited to Taobao, Tmall, and https://item.jd.com/*; no host_permissions.
 - No raw JD JSON evidence, full DOM, full page text, complete product URL list, browser profile, browser storage, remote AI, OCR, telemetry, real website access, or real Chrome control was introduced.
 
 ## UNKNOWN / NOT CLAIMED
 
 - JD product category coverage remains UNKNOWN.
-- Real Chrome JD classification retest remains NOT_RUN.
-- Real Chrome JD download retest remains NOT_RUN.
 - JD whole-site coverage is not claimed; new DOM structures require a separate read-only calibration task.
+- Same-tab product navigation manual isolation retest remains NOT_RUN.

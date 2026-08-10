@@ -1,17 +1,16 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m3-c1b-jd-real-chrome-retest-next"
+status: "m3-c1b-jd-real-chrome-pass-recorded"
 ---
 
 # 下一步
-## Next: M3-C.1B real Chrome JD retest
-- Reload the extension in Chrome.
-- Open the same four JD product samples or the current JD item page used for calibration.
-- Grant https://item.jd.com/* optional host permission if Chrome prompts.
-- Run Side Panel scan and verify JD MAIN / DETAIL / OTHER grouping, recommendation/SKU exclusions, and selected-image download behavior.
-- Record REAL_CHROME_CLASSIFICATION_RETEST and REAL_CHROME_JD_DOWNLOAD_RETEST before expanding JD coverage.
-- Do not start 1688, Pinduoduo, Amazon, or JD M3-C.2 without a separate task boundary.
+## M3-C.1B real Chrome JD retest recorded
+- `M3-C.1B REAL CHROME JD CLASSIFICATION RETEST = PASS_USER_CONFIRMED`.
+- User-confirmed result: `MAIN = 5`, `DETAIL_BEFORE_SCROLL = 0`, `DETAIL_AFTER_SCROLL = 6` after manual scrolling and rescan.
+- `M3-C.1B REAL CHROME JD DOWNLOAD RETEST = PASS_USER_CONFIRMED`; `JD DOWNLOAD COUNT = NOT_RECORDED`.
+- `SAME_TAB_NAVIGATION MANUAL RETEST = NOT_RUN`; automated stale tab/page isolation tests remain PASS, but this is not a manual same-tab navigation retest.
+- Do not start M3-C.2, 1688, Pinduoduo, Amazon, or other platform work without a separate task boundary.
 
 
 ## M3-C.1A 淘宝/天猫下载来源热修复：等待真实 Chrome 复测（2026-08-10）
