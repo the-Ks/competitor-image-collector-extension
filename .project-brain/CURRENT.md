@@ -1,10 +1,23 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m3-c1a-jd-risk-false-positive-hotfixed"
+status: "m3-c1a-taobao-tmall-download-source-hotfixed"
 ---
 
 # 当前事实
+
+## KNOWN：M3-C.1A 淘宝/天猫下载来源热修复（2026-08-10）
+
+- KNOWN：用户已在真实 Chrome 中完成京东 M3-C.1A 风控误报热修复复测：当前平台 `JD`，当前模式 `京东只读 DOM 校准`，权限状态 `GRANTED`，校准状态 `READY_FOR_EXPORT`，Selector 冻结为 `否`，并成功导出 `jd_dom_calibration_report.v1.20260810063123.json`。
+- KNOWN：用户已人工核验该京东 JSON：`schema_version = 1`、`stage = M3-C.1A_JD_READONLY_DOM_CALIBRATION`、`page_type = JD_PRODUCT_UNCALIBRATED`、`host = item.jd.com`、`pathname_pattern = /:file.html`、`risk_state = NONE_DETECTED`、`privacy.validation.ok = true`、`privacy.truncated = false`、`image_candidate_counts.total_image_elements = 101`、`sampled_count = 101`、`visible_count = 72`、`candidate_groups = 20`、`image_candidates = 101`。
+- KNOWN：该京东真实样本仅记录为 `M3-C.1A RISK DETECTION HOTFIX REAL CHROME RETEST = PASS`、`REAL JD DOM CALIBRATION = SAMPLE_EXPORTED_PENDING_MULTI_SAMPLE_ANALYSIS`、`JD candidate_export_count = 1`、`JD report valid_sample_count = 0`、`REAL JD SELECTOR FROZEN = false`；不得据此冻结 selector 或开始 `M3-C.1B`。
+- KNOWN：同一轮真实 Chrome 发现淘宝/天猫下载回归：淘宝页面可正确识别为 `TAOBAO / 淘宝页面适配`，可产生 `MAIN 5`、`DETAIL 15`，图片预览、分组和选择正常；用户选择 5 张主图后点击“保存选中图片”返回“下载请求缺少页面来源。”；用户报告天猫存在同类问题。
+- KNOWN：下载回归根因是原生 Side Panel 的图片下载消息只携带候选图片列表，没有显式页面来源；`service-worker.js` 的下载消息监听仍沿用网页内容脚本时代的 `sender.tab.id` 来源假设，而原生 Side Panel 的 `chrome.runtime.sendMessage()` sender 不包含页面 tab。
+- KNOWN：本轮修复将下载来源协议改为 `message.source`，由 Side Panel 仅从已接受扫描快照生成，包含内部运行时使用的 `tabId`、可选 `windowId`、`pageUrl`、`platform`、`scanGeneration`；不会把完整页面 URL 写入日志、错误提示或第二大脑。
+- KNOWN：Service Worker 下载前验证 `message.source`：缺失来源继续 fail closed；平台必须为淘宝或天猫且与来源 URL 匹配；当前活动 tab 必须等于来源 `tabId`；当前页面 identity 必须仍等于扫描快照；平台不匹配、切换标签页或同 tab 导航后均拒绝下载并要求重新扫描。
+- KNOWN：京东只读校准结果继续不生成正式 `MAIN` / `DETAIL` / `OTHER` 图片下载候选；本轮未修改京东正式分类、京东 selector、京东报告 schema、淘宝/天猫分类 selector、PING → 注入 → PING → SCAN 顺序或 Manifest 权限。
+- KNOWN：自动化验证记录为 `141/141 PASS`；新增覆盖淘宝/天猫保存消息携带合法来源、Service Worker 合法淘宝/天猫下载、下载数量匹配、未选择图片不请求下载、来源缺失/平台不匹配/跨标签页/导航变化拒绝、迟到扫描不覆盖新来源、JD 校准不产生下载候选。
+- KNOWN：`TAOBAO/TMALL DOWNLOAD HOTFIX AUTOMATED TEST = 141/141 PASS`；`TAOBAO/TMALL DOWNLOAD HOTFIX REAL CHROME RETEST = NOT_RUN`。
 
 ## KNOWN：M3-C.1A 京东风控误报热修复（2026-08-10）
 

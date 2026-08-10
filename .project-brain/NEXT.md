@@ -1,20 +1,26 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m3-c1a-waiting-for-jd-risk-hotfix-retest"
+status: "m3-c1a-download-source-hotfix-waiting-for-real-retest"
 ---
 
 # 下一步
 
-## M3-C.1A 京东只读 DOM 校准：等待风控误报热修复复测（2026-08-10）
+## M3-C.1A 淘宝/天猫下载来源热修复：等待真实 Chrome 复测（2026-08-10）
 
-- 当前状态：`M3-C.1A_JD_READONLY_DOM_CALIBRATION = IMPLEMENTED / AUTOMATED PASS`，且 `JD_RISK_FALSE_POSITIVE_HOTFIX = AUTOMATED PASS`。
-- 真实发现：用户首次在正常 `https://item.jd.com/*` 商品页扫描时被误报为登录、验证或风控页面；该次 `M3-C.1A REAL JD DOM CALIBRATION = BLOCKED_BY_FALSE_POSITIVE_RISK_DETECTION`，`valid_sample_count = 0`，`real_selector_frozen = false`。
-- 当前代码只完成京东只读 DOM 校准和误报热修复，不实现京东正式图片适配器，不冻结 selector，不宣称京东分类通过。
-- 用户下一步：重新加载当前热修复分支扩展，在同一个真实京东商品页重新打开 Side Panel，确认权限为 `GRANTED` 后点击“扫描当前京东页面结构”；若能生成报告，再导出隐私安全 JSON 校准样本。
-- 收集目标仍为 `target_valid_sample_count = 3`；在用户完成真实复测前，当前 `valid_sample_count = 0`，`REAL_CHROME_REGRESSION = NOT_RUN`，`REAL_JD_SELECTOR_FROZEN = false`。
-- 下一未完成阶段：`M3-C.1B_JD_IMAGE_CLASSIFICATION_CALIBRATION`，但必须等待真实京东校准 JSON 样本后再开始。
-- 本轮不得顺带开始 1688、拼多多、Amazon 或其他平台；也不得回写京东 selector 猜测。
+- 当前状态：`TAOBAO/TMALL DOWNLOAD HOTFIX AUTOMATED TEST = 141/141 PASS`，`TAOBAO/TMALL DOWNLOAD HOTFIX REAL CHROME RETEST = NOT_RUN`。
+- 真实发现：淘宝/天猫扫描、分类、图片预览、分组和选择正常，但原生 Side Panel 点击“保存选中图片”返回“下载请求缺少页面来源。”。
+- 本轮修复后，图片下载请求必须携带从当前扫描快照生成的 `message.source`；Service Worker 会按当前活动 tab、页面 identity 和平台重新校验，缺失来源、跨标签页、同 tab 导航或平台不匹配均拒绝下载。
+- 用户下一步：重新加载当前 hotfix 分支扩展，打开此前失败的淘宝或天猫商品页，完成扫描后选择 1～2 张图片，点击“保存选中图片”，确认不再出现“下载请求缺少页面来源。”且真实下载开始。
+- 本轮仍未访问真实网站或真实 Chrome；不得将自动化通过写成真实 Chrome 下载复测通过。
+
+## M3-C.1A 京东只读 DOM 校准：已导出 1 份样本，等待多样本分析（2026-08-10）
+
+- 当前状态：`M3-C.1A RISK DETECTION HOTFIX REAL CHROME RETEST = PASS`，`REAL JD DOM CALIBRATION = SAMPLE_EXPORTED_PENDING_MULTI_SAMPLE_ANALYSIS`。
+- 用户已在真实京东商品页完成风险误报热修复复测并导出 1 份隐私安全 JSON；用户人工核验 JSON 通过，`risk_state = NONE_DETECTED`，`image_candidates = 101`。
+- 该样本主图和缩略图证据充分，但未看到明确商品详情长图结构；`JD candidate_export_count = 1`，`JD report valid_sample_count = 0`，`REAL JD SELECTOR FROZEN = false`。
+- 下一未完成阶段仍为 `M3-C.1B_JD_IMAGE_CLASSIFICATION_CALIBRATION`，但必须等待足够真实京东校准 JSON 样本后再开始，不得凭 1 份样本冻结 selector。
+- 本轮不得顺带开始 1688、拼多多、Amazon 或其他平台；也不得回写京东正式图片 selector 猜测。
 
 ## Side Panel 可选主机授权自动扫描回归修复：真实 Chrome 复验通过（2026-08-10）
 
