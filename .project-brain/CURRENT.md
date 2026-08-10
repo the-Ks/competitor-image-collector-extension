@@ -1,11 +1,22 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m3-c1a-taobao-tmall-download-source-hotfixed"
+status: "m3-c1b-jd-selector-profile-frozen"
 ---
 
 # 当前事实
 
+## KNOWN: M3-C.1B JD selector freeze and formal image classification (2026-08-10)
+- KNOWN: four read-only JD DOM calibration JSON exports were verified locally with distinct SHA-256 hashes and distinct anonymous fingerprints; no raw JSON was copied into the repository.
+- KNOWN: M3-C.1A exported valid_sample_count remains 0, while M3-C.1B records reviewed_evidence_sample_count = 4 and required_evidence_sample_count = 3 for manual offline selector review.
+- KNOWN: JD selector profile is now FROZEN as jd-selector-profile-v1; product category coverage remains UNKNOWN.
+- KNOWN: frozen MAIN evidence uses img.zoom-img under main-img / image-area / image-zoom-container / stage, plus thumbnail img.image under image-carousel / thumbnails / vertical / item.
+- KNOWN: frozen DETAIL evidence uses img descendants under detail-main; DETAIL may be zero until user scroll loads JD detail content.
+- KNOWN: JD recommendation, SKU/value, shop/header/avatar/Q&A/floating UI evidence remains OTHER or low-quality exclusion; this is not based on size-only heuristics, product id, full URL, XPath, nth-child, title, or category text.
+- KNOWN: JD formal scan now routes through Service Worker -> scan-bridge -> content-bridge -> JD_IMAGE_ADAPTER, and JD downloads use stale tab/page identity isolation like Taobao/Tmall.
+- KNOWN: Manifest remains activeTab, scripting, downloads, sidePanel with optional hosts Taobao, Tmall, and https://item.jd.com/*; no host_permissions were added.
+- KNOWN: automated validation for this state is 151/151 PASS via node --test tests/*.js; focused JD/Side Panel regression is 80/80 PASS; extension/*.js syntax check passed.
+- UNKNOWN: real Chrome JD classification retest is NOT_RUN; real Chrome JD download retest is NOT_RUN; JD whole-site generality is not claimed.
 ## KNOWN：M3-C.1A 淘宝/天猫下载来源热修复（2026-08-10）
 
 - KNOWN：用户已在真实 Chrome 中完成京东 M3-C.1A 风控误报热修复复测：当前平台 `JD`，当前模式 `京东只读 DOM 校准`，权限状态 `GRANTED`，校准状态 `READY_FOR_EXPORT`，Selector 冻结为 `否`，并成功导出 `jd_dom_calibration_report.v1.20260810063123.json`。

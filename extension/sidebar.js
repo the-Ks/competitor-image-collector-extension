@@ -18,6 +18,9 @@
   const taobaoApi = typeof module !== "undefined" && module.exports
     ? require("./taobao-adapter.js")
     : root.Project012TaobaoAdapter;
+  const jdApi = typeof module !== "undefined" && module.exports
+    ? require("./jd-adapter.js")
+    : root.Project012JdAdapter;
 
   const CATEGORY = core.IMAGE_CATEGORIES;
   const CATEGORY_LABELS = Object.freeze({
@@ -56,6 +59,7 @@
   const DRAG_MOVE_THRESHOLD = 6;
   const GALLERY_MAX_ITEMS_PER_ROW = 7;
   const JD_CALIBRATION_MODE = "JD_READONLY_DOM_CALIBRATION";
+  const JD_IMAGE_ADAPTER_MODE = "JD_IMAGE_ADAPTER";
   const SIDEBAR_CUSTOM_PROPERTIES = [
     "--motion-fast: 160ms",
     "--motion-base: 220ms",
@@ -539,7 +543,13 @@
   }
 
   function isJdCalibrationPageStatus(status) {
-    return status && (status.pageType === "JD_PRODUCT" || status.pageType === "JD_NON_PRODUCT");
+    if (!status) {
+      return false;
+    }
+    if (status.pageType === "JD_NON_PRODUCT") {
+      return true;
+    }
+    return status.pageType === "JD_PRODUCT" && status.selectorProfileState !== "FROZEN";
   }
 
   function resetJdCalibrationState(state) {
@@ -571,6 +581,22 @@
     return true;
   }
 
+  function rememberJdFormalPageStatus(state, status) {
+    if (!status || status.pageType !== "JD_PRODUCT" || status.selectorProfileState !== "FROZEN") {
+      return false;
+    }
+    const host = status.diagnostic?.host || "";
+    state.jdCalibration.pageStatus = status;
+    state.jdCalibration.permissionState = status.permissionState || "UNKNOWN";
+    state.jdCalibration.calibrationState = status.calibrationState || "UNKNOWN";
+    state.jdCalibration.report = null;
+    state.jdCalibration.lastReportTabId = null;
+    state.platform = { platform: "JD", hostname: host || "item.jd.com" };
+    state.activeTabId = Number.isInteger(status.tabId) ? status.tabId : state.activeTabId;
+    state.pageContext = status.pageTitle || host || state.pageContext;
+    return true;
+  }
+
   function getPageUrl() {
     return typeof location !== "undefined" && location.href ? location.href : "";
   }
@@ -592,7 +618,14 @@
   }
 
   function isMarketplaceDownloadPlatform(platformId) {
-    return platformId === "TAOBAO" || platformId === "TMALL";
+    return platformId === "TAOBAO" || platformId === "TMALL" || platformId === "JD";
+  }
+
+  function isSupportedDownloadPageUrl(platformId, pageUrl) {
+    if (platformId === "JD") {
+      return platformApi.isJdProductUrl(pageUrl);
+    }
+    return platformApi.isSupportedAutoscanProductUrl(pageUrl);
   }
 
   function createDownloadSource(collection, report, platform, scanGeneration) {
@@ -605,7 +638,7 @@
       return null;
     }
     const identifiedPlatform = platformApi.identifyPlatform(pageUrl).platform;
-    if (identifiedPlatform !== platformId || !platformApi.isSupportedAutoscanProductUrl(pageUrl)) {
+    if (identifiedPlatform !== platformId || !isSupportedDownloadPageUrl(platformId, pageUrl)) {
       return null;
     }
     const source = {
@@ -632,6 +665,12 @@
       : (typeof module !== "undefined" && module.exports ? require("./tmall-adapter.js").adapter : null);
     if (tmallAdapter) {
       registry.register(tmallAdapter);
+    }
+    const jdAdapter = typeof root.Project012JdAdapter !== "undefined"
+      ? root.Project012JdAdapter.adapter
+      : jdApi?.adapter;
+    if (jdAdapter) {
+      registry.register(jdAdapter);
     }
     const ui = {};
 
@@ -2026,6 +2065,11 @@
       const layoutSnapshot = collectLayoutSnapshot();
       const isJdMode = state.mode === JD_CALIBRATION_MODE && isJdCalibrationPageStatus(state.jdCalibration.pageStatus);
       const isJdProduct = isJdMode && state.jdCalibration.pageStatus?.pageType === "JD_PRODUCT";
+      const isJdFormalPageStatus = state.jdCalibration.pageStatus?.pageType === "JD_PRODUCT" &&
+        state.jdCalibration.pageStatus?.selectorProfileState === "FROZEN";
+      const isJdFormalResult = !isJdMode &&
+        state.platform.platform === "JD" &&
+        (state.mode === JD_IMAGE_ADAPTER_MODE || state.report?.selectorProfile?.selectorProfileState === "FROZEN");
       if (!state.busy && state.status && !state.noticeTimer && (state.statusType === "success" || state.statusType === "warning")) {
         const message = state.status;
         const duration = state.statusType === "warning" ? 3200 : 1800;
@@ -2043,7 +2087,9 @@
       ui.mode.textContent = isJdMode
         ? "当前模式：京东只读 DOM 校准"
         : state.report
-        ? (state.mode === core.GENERIC_FALLBACK
+        ? (isJdFormalResult
+          ? "当前模式：京东图片采集"
+          : state.mode === core.GENERIC_FALLBACK
           ? "当前模式：通用发现"
           : "当前模式：" + (state.platform.platform === "TMALL" ? "天猫页面适配" : "淘宝页面适配"))
         : "当前模式：等待扫描";
@@ -2060,10 +2106,12 @@
       ui.annotationToggle.setAttribute("aria-pressed", String(state.annotationMode));
       ui.rescan.disabled = state.busy;
       ui.filterToggle.disabled = state.busy || isJdMode;
-      ui.autoScanPermission.hidden = isJdMode;
-      ui.autoScanPermission.disabled = state.busy || isJdMode || typeof options.autoScanPermissionProvider !== "function";
-      ui.jdPermission.hidden = !isJdMode;
-      ui.jdPermission.disabled = state.busy || !isJdProduct || state.jdCalibration.permissionState === "GRANTED" || typeof options.jdPermissionProvider !== "function";
+      ui.autoScanPermission.hidden = isJdMode || isJdFormalPageStatus;
+      ui.autoScanPermission.disabled = state.busy || isJdMode || isJdFormalPageStatus || typeof options.autoScanPermissionProvider !== "function";
+      ui.jdPermission.textContent = isJdFormalPageStatus ? "\u5141\u8bb8\u4eac\u4e1c\u5546\u54c1\u9875\u626b\u63cf" : "\u5141\u8bb8\u4eac\u4e1c\u53ea\u8bfb\u6821\u51c6";
+      ui.jdPermission.setAttribute("aria-label", isJdFormalPageStatus ? "\u5141\u8bb8\u5f53\u524d\u4eac\u4e1c\u5546\u54c1\u9875\u6b63\u5f0f\u56fe\u7247\u626b\u63cf" : "\u5141\u8bb8\u5f53\u524d\u4eac\u4e1c\u5546\u54c1\u9875\u53ea\u8bfb DOM \u6821\u51c6");
+      ui.jdPermission.hidden = !(isJdMode || isJdFormalPageStatus);
+      ui.jdPermission.disabled = state.busy || !(isJdProduct || isJdFormalPageStatus) || state.jdCalibration.permissionState === "GRANTED" || typeof options.jdPermissionProvider !== "function";
       ui.jdCalibrate.hidden = !isJdMode;
       ui.jdCalibrate.disabled = state.busy || !isJdProduct || state.jdCalibration.permissionState !== "GRANTED" || typeof options.jdCalibrationProvider !== "function";
       ui.jdExport.hidden = !isJdMode;
@@ -2128,7 +2176,10 @@
             if (!isCurrentScan()) {
               return { ignored: true };
             }
-            if (applyJdCalibrationStatus(state, pageStatus)) {
+            if (rememberJdFormalPageStatus(state, pageStatus)) {
+              // Frozen JD product pages continue into formal scan; page status is retained so
+              // missing permission failures can still show the JD authorization entry.
+            } else if (applyJdCalibrationStatus(state, pageStatus)) {
               state.report = null;
               state.candidates = [];
               state.selected.clear();
@@ -2239,7 +2290,12 @@
         const permission = await options.jdPermissionProvider();
         state.jdCalibration.permissionState = permission?.status || (permission?.granted ? "GRANTED" : "NONE");
         if (permission?.granted === true || permission?.status === "GRANTED") {
-          updateStatus("已允许京东只读 DOM 校准。", "success");
+          updateStatus(
+            state.jdCalibration.pageStatus?.selectorProfileState === "FROZEN"
+              ? "\u5df2\u5141\u8bb8\u4eac\u4e1c\u5546\u54c1\u9875\u626b\u63cf\u3002"
+              : "\u5df2\u5141\u8bb8\u4eac\u4e1c\u53ea\u8bfb DOM \u6821\u51c6\u3002",
+            "success"
+          );
           render();
           await scan();
           return permission;
@@ -2524,6 +2580,7 @@
     MANUAL_LABELS,
     MANUAL_LABEL_ORDER,
     JD_CALIBRATION_MODE,
+    JD_IMAGE_ADAPTER_MODE,
     createDownloadSource,
     CATEGORY_LABELS,
     CATEGORY_ORDER,

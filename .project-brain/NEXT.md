@@ -1,10 +1,18 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m3-c1a-download-source-hotfix-waiting-for-real-retest"
+status: "m3-c1b-jd-real-chrome-retest-next"
 ---
 
 # 下一步
+## Next: M3-C.1B real Chrome JD retest
+- Reload the extension in Chrome.
+- Open the same four JD product samples or the current JD item page used for calibration.
+- Grant https://item.jd.com/* optional host permission if Chrome prompts.
+- Run Side Panel scan and verify JD MAIN / DETAIL / OTHER grouping, recommendation/SKU exclusions, and selected-image download behavior.
+- Record REAL_CHROME_CLASSIFICATION_RETEST and REAL_CHROME_JD_DOWNLOAD_RETEST before expanding JD coverage.
+- Do not start 1688, Pinduoduo, Amazon, or JD M3-C.2 without a separate task boundary.
+
 
 ## M3-C.1A 淘宝/天猫下载来源热修复：等待真实 Chrome 复测（2026-08-10）
 

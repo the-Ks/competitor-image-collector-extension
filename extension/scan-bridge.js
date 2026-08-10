@@ -16,6 +16,8 @@
     "adapters.js",
     "taobao-adapter.js",
     "tmall-adapter.js",
+    "jd-selector-profile.js",
+    "jd-adapter.js",
     "content-bridge.js"
   ]);
 

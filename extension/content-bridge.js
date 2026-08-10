@@ -21,6 +21,9 @@
   const tmallApi = typeof module !== "undefined" && module.exports
     ? require("./tmall-adapter.js")
     : root.Project012TmallAdapter;
+  const jdApi = typeof module !== "undefined" && module.exports
+    ? require("./jd-adapter.js")
+    : root.Project012JdAdapter;
 
   const MESSAGE_TYPE = "PROJECT_012_SCAN_PAGE";
   const PING_MESSAGE_TYPE = "PROJECT_012_CONTENT_BRIDGE_PING";
@@ -36,7 +39,8 @@
       ["Project012Adapters.createAdapterRegistry", adaptersApi?.createAdapterRegistry],
       ["Project012Adapters.collectWithFallback", adaptersApi?.collectWithFallback],
       ["Project012TaobaoAdapter.adapter", taobaoApi?.adapter],
-      ["Project012TmallAdapter.adapter", tmallApi?.adapter]
+      ["Project012TmallAdapter.adapter", tmallApi?.adapter],
+      ["Project012JdAdapter.adapter", jdApi?.adapter]
     ]
       .filter((entry) => !entry[1])
       .map((entry) => entry[0]);
@@ -67,6 +71,9 @@
     }
     if (tmallApi?.adapter) {
       registered.push(tmallApi.adapter);
+    }
+    if (jdApi?.adapter) {
+      registered.push(jdApi.adapter);
     }
     return adaptersApi.createAdapterRegistry(registered);
   }

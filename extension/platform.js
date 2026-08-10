@@ -155,6 +155,9 @@
       if (hostname === "detail.tmall.com" && (pathname === "/item.htm" || pathname === "/item")) {
         return true;
       }
+      if (isJdProductUrl(input)) {
+        return true;
+      }
     } catch (_error) {
       return false;
     }

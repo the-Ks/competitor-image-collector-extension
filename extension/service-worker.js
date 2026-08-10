@@ -12,6 +12,9 @@
     if (!root.Project012JdCalibration) {
       importScripts("jd-calibration.js");
     }
+    if (!root.Project012JdSelectorProfile) {
+      importScripts("jd-selector-profile.js");
+    }
   }
   const api = factory();
   if (typeof module !== "undefined" && module.exports) {
@@ -35,6 +38,9 @@
   const jdCalibration = typeof module !== "undefined" && module.exports
     ? require("./jd-calibration.js")
     : globalThis.Project012JdCalibration;
+  const jdSelectorProfile = typeof module !== "undefined" && module.exports
+    ? require("./jd-selector-profile.js")
+    : globalThis.Project012JdSelectorProfile;
   const MESSAGE_TYPE = core.DOWNLOAD_MESSAGE_TYPE;
   const ANNOTATION_EXPORT_MESSAGE_TYPE = core.ANNOTATION_EXPORT_MESSAGE_TYPE;
   const SCAN_AUTHORIZED_TAB_MESSAGE_TYPE = "PROJECT_012_SCAN_AUTHORIZED_TAB";
@@ -127,7 +133,17 @@
   }
 
   function isMarketplaceDownloadPlatform(platformId) {
-    return platformId === "TAOBAO" || platformId === "TMALL";
+    return platformId === "TAOBAO" || platformId === "TMALL" || platformId === "JD";
+  }
+
+  function isSupportedDownloadSourceUrl(platformId, url) {
+    if (platformId === "JD") {
+      return platformApi.isJdProductUrl(url);
+    }
+    if (platformId === "TAOBAO" || platformId === "TMALL") {
+      return platformApi.isSupportedAutoscanProductUrl(url);
+    }
+    return false;
   }
 
   function normalizeDownloadSource(source) {
@@ -181,7 +197,7 @@
     const sourcePlatform = getDownloadSourcePlatform(normalized.pageUrl);
     if (
       sourcePlatform !== normalized.platform ||
-      !platformApi.isSupportedAutoscanProductUrl(normalized.pageUrl)
+      !isSupportedDownloadSourceUrl(normalized.platform, normalized.pageUrl)
     ) {
       return createDownloadSourceResponse(
         "DOWNLOAD_SOURCE_PLATFORM_MISMATCH",
@@ -228,7 +244,7 @@
     const activePlatform = getDownloadSourcePlatform(activeTab.url);
     if (
       activePlatform !== normalized.platform ||
-      !platformApi.isSupportedAutoscanProductUrl(activeTab.url)
+      !isSupportedDownloadSourceUrl(normalized.platform, activeTab.url)
     ) {
       return createDownloadSourceResponse(
         "DOWNLOAD_SOURCE_PLATFORM_MISMATCH",
@@ -255,7 +271,9 @@
   }
 
   async function containsOptionalHostPermission(chromeApi, url) {
-    const origin = getOptionalHostPermissionPattern(url);
+    const origin = platformApi.isJdProductUrl(url || "")
+      ? getJdOptionalHostPermissionPattern(url)
+      : getOptionalHostPermissionPattern(url);
     return containsOriginPermission(chromeApi, origin);
   }
 
@@ -372,14 +390,6 @@
     );
   }
 
-  function createJdCalibrationRequiredError(diagnostic) {
-    return scanBridge.createScanBridgeError(
-      "CALIBRATION_REQUIRED",
-      "当前为京东商品页，尚未完成只读 DOM 校准；请使用京东校准入口导出样本。",
-      diagnostic
-    );
-  }
-
   function cloneAuthorizedScanContext() {
     return authorizedScanContext ? { ...authorizedScanContext } : null;
   }
@@ -402,7 +412,9 @@
       windowId: Number.isInteger(tab.windowId) ? tab.windowId : null,
       origin: getSafeOrigin(tab.url),
       pageIdentity: getPageIdentity(tab.url),
-      optionalHostPermission: getOptionalHostPermissionPattern(tab.url),
+      optionalHostPermission: platformApi.isJdProductUrl(tab.url || "")
+        ? getJdOptionalHostPermissionPattern(tab.url)
+        : getOptionalHostPermissionPattern(tab.url),
       optionalHostPermissionGranted: false,
       restricted: scanBridge.isRestrictedPage(tab.url),
       grantedAt: now
@@ -417,9 +429,6 @@
   function assertSupportedScanPage(tab) {
     if (scanBridge.isRestrictedPage(tab?.url)) {
       throw createRestrictedUrlError(tab?.url);
-    }
-    if (platformApi.isJdProductUrl(tab?.url || "")) {
-      throw createJdCalibrationRequiredError(tab?.url);
     }
     if (!platformApi.isSupportedAutoscanProductUrl(tab?.url || "")) {
       throw createUnsupportedPageError(tab?.url || "");
@@ -549,7 +558,7 @@
     if (await containsOptionalHostPermission(chromeApi, tab.url)) {
       return toScanTarget(tab, "optional_host_permission");
     }
-    throw createActiveTabAccessMissingError("No fresh toolbar action grant or Taobao/Tmall optional host permission is available.");
+    throw createActiveTabAccessMissingError("No fresh toolbar action grant or marketplace optional host permission is available.");
   }
 
   async function resolveAuthorizedTab(chromeApi, now = Date.now()) {
@@ -616,16 +625,23 @@
     const platform = platformApi.identifyPlatform(url);
     if (platformApi.isJdProductUrl(url)) {
       const granted = jdPermissionState?.granted === true;
+      const profileSummary = jdSelectorProfile.getProfileSummary();
       return {
         ok: true,
         pageType: "JD_PRODUCT",
         platform: "JD",
         permissionGroup: platformApi.PERMISSION_GROUPS.JD,
         permissionState: granted ? "GRANTED" : "NONE",
-        calibrationState: granted ? "READY" : "PERMISSION_REQUIRED",
+        calibrationState: "FORMAL_SCAN_READY",
+        selectorProfileState: profileSummary.selectorProfileState,
+        selectorProfileVersion: profileSummary.profileVersion,
+        reviewedEvidenceSampleCount: profileSummary.reviewedEvidenceSampleCount,
+        requiredEvidenceSampleCount: profileSummary.requiredEvidenceSampleCount,
+        productCategoryCoverage: profileSummary.productCategoryCoverage,
+        realChromeClassificationRetest: profileSummary.realChromeClassificationRetest,
         userMessage: granted
-          ? "京东只读校准已就绪，请导出校准样本。"
-          : "当前为京东商品页，需要先授权只读校准。",
+          ? "京东 Selector Profile 已冻结，可进行正式图片采集。"
+          : "当前为京东商品页；可点击扩展图标临时授权，或允许京东商品页权限后扫描。",
         requestedOrigins: Array.from(JD_OPTIONAL_HOST_PERMISSIONS || [])
       };
     }

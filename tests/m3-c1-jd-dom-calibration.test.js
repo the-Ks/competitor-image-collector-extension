@@ -186,12 +186,16 @@ test("Side Panel JD permission request uses direct user-click origin and verifie
   ]);
 });
 
-test("JD page status reports permission requirement without injection", async () => {
+test("JD page status reports frozen selector profile without injection", async () => {
   const { chromeApi, calls } = createChromeForJdScan({ permission: false });
   const status = await serviceWorker.getCurrentPageStatus(chromeApi);
   assert.equal(status.pageType, "JD_PRODUCT");
   assert.equal(status.permissionState, "NONE");
-  assert.equal(status.calibrationState, "PERMISSION_REQUIRED");
+  assert.equal(status.calibrationState, "FORMAL_SCAN_READY");
+  assert.equal(status.selectorProfileState, "FROZEN");
+  assert.equal(status.selectorProfileVersion, "jd-selector-profile-v1");
+  assert.equal(status.reviewedEvidenceSampleCount, 4);
+  assert.equal(status.requiredEvidenceSampleCount, 3);
   assert.equal(calls.some((call) => call.executeScript), false);
 });
 

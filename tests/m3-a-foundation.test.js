@@ -125,6 +125,8 @@ test("网页覆盖层宿主已移除，原生 Side Panel 负责承载工作台",
     "adapters.js",
     "taobao-adapter.js",
     "tmall-adapter.js",
+    "jd-selector-profile.js",
+    "jd-adapter.js",
     "content-bridge.js"
   ]);
 });

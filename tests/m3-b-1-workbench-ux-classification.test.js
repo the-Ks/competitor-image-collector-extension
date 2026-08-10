@@ -2520,3 +2520,70 @@ test("JD calibration mode does not enter formal image groups or call scan provid
   assert.equal(findByClass(rootElement, "jd-calibration-panel") !== null, true);
   assert.equal(findButtonByText(rootElement, "保存选中图片（0）").disabled, true);
 });
+
+
+test("Frozen JD product page status enters formal scan provider instead of calibration-only mode", async () => {
+  let formalScanCalls = 0;
+  const pageUrl = "https://item.jd.com/123456789012.html";
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    pageStatusProvider: async () => ({
+      ok: true,
+      pageType: "JD_PRODUCT",
+      platform: "JD",
+      permissionGroup: "JD",
+      permissionState: "GRANTED",
+      calibrationState: "FORMAL_SCAN_READY",
+      selectorProfileState: "FROZEN",
+      selectorProfileVersion: "jd-selector-profile-v1",
+      reviewedEvidenceSampleCount: 4,
+      requiredEvidenceSampleCount: 3,
+      tabId: 73,
+      pageTitle: "JD product fixture",
+      diagnostic: { host: "item.jd.com", code: "JD_PRODUCT" }
+    }),
+    scanProvider: async () => {
+      formalScanCalls += 1;
+      return {
+        mode: sidebar.JD_IMAGE_ADAPTER_MODE,
+        adapterId: sidebar.JD_IMAGE_ADAPTER_MODE,
+        platform: { platform: "JD", hostname: "item.jd.com" },
+        hostname: "item.jd.com",
+        tabId: 73,
+        windowId: 5,
+        pageUrl,
+        pageTitle: "JD product fixture",
+        report: {
+          pageUrl,
+          selectorProfile: { selectorProfileState: "FROZEN", profileVersion: "jd-selector-profile-v1" },
+          candidates: [candidate({
+            absoluteUrl: "https://img10.360buyimg.com/n1/jfs/jd-main.webp",
+            category: "MAIN",
+            classificationSource: "jd-selector-profile-v1",
+            adapterId: "JD_IMAGE_ADAPTER"
+          })]
+        },
+        warnings: []
+      };
+    }
+  });
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  instance.mount(rootElement);
+
+  const result = await instance.scan();
+
+  assert.equal(result.calibrationOnly, undefined);
+  assert.equal(formalScanCalls, 1);
+  assert.equal(instance.state.mode, sidebar.JD_IMAGE_ADAPTER_MODE);
+  assert.equal(instance.state.candidates.length, 1);
+  assert.equal(instance.state.candidates[0].category, "MAIN");
+  assert.equal(instance.state.jdCalibration.pageStatus.selectorProfileState, "FROZEN");
+  assert.deepEqual(instance.state.downloadSource, {
+    tabId: 73,
+    pageUrl,
+    platform: "JD",
+    scanGeneration: 1,
+    windowId: 5
+  });
+});
