@@ -66,12 +66,15 @@
     STORE_TRACKING_PLANNED: "STORE_TRACKING_PLANNED",
     AI_IMAGE_STUDIO_PLANNED: "AI_IMAGE_STUDIO_PLANNED"
   });
-  const ASSISTANT_MENU_STATE = Object.freeze({
-    OPENING: "MENU_OPENING",
-    OPEN: "MENU_OPEN",
-    CLOSING: "MENU_CLOSING",
-    CLOSED: "MENU_CLOSED"
+  const ASSISTANT_ROUTE_STATE = Object.freeze({
+    INITIAL_ENTERING: "INITIAL_ENTERING",
+    HOME_ACTIVE: "HOME_ACTIVE",
+    TO_WORKBENCH: "TO_WORKBENCH",
+    WORKBENCH_ACTIVE: "WORKBENCH_ACTIVE",
+    TO_HOME: "TO_HOME"
   });
+  const ASSISTANT_ROUTE_TRANSITION_MS = 420;
+  const ASSISTANT_ROUTE_TRANSITION_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
   const PRODUCT_WORKBENCH_TAB = Object.freeze({
     IMAGES: "IMAGES",
     DATA: "DATA"
@@ -119,18 +122,73 @@
   function createAssistantState() {
     return {
       route: ASSISTANT_ROUTE.HOME,
-      menuState: ASSISTANT_MENU_STATE.OPENING,
-      menuBusy: true,
-      previousRoute: ASSISTANT_ROUTE.PRODUCT_WORKBENCH,
+      routeState: ASSISTANT_ROUTE_STATE.INITIAL_ENTERING,
+      routeBusy: true,
       productTab: PRODUCT_WORKBENCH_TAB.IMAGES,
-      menuReturnFocus: null
+      routeReturnFocus: null,
+      routeTimer: null
     };
   }
 
-  function isMenuVisible(state) {
-    return state?.assistant?.menuState === ASSISTANT_MENU_STATE.OPENING ||
-      state?.assistant?.menuState === ASSISTANT_MENU_STATE.OPEN ||
-      state?.assistant?.menuState === ASSISTANT_MENU_STATE.CLOSING;
+  function getAssistantRouteLayout(routeState) {
+    switch (routeState) {
+      case ASSISTANT_ROUTE_STATE.INITIAL_ENTERING:
+        return {
+          homeTransform: "translate3d(0, 0, 0)",
+          workbenchTransform: "translate3d(100%, 0, 0)",
+          homeInteractive: false,
+          workbenchInteractive: false,
+          homeVisible: true,
+          workbenchVisible: false,
+          transitioning: true
+        };
+      case ASSISTANT_ROUTE_STATE.HOME_ACTIVE:
+        return {
+          homeTransform: "translate3d(0, 0, 0)",
+          workbenchTransform: "translate3d(100%, 0, 0)",
+          homeInteractive: true,
+          workbenchInteractive: false,
+          homeVisible: true,
+          workbenchVisible: false,
+          transitioning: false
+        };
+      case ASSISTANT_ROUTE_STATE.TO_WORKBENCH:
+        return {
+          homeTransform: "translate3d(-100%, 0, 0)",
+          workbenchTransform: "translate3d(0, 0, 0)",
+          homeInteractive: false,
+          workbenchInteractive: false,
+          homeVisible: true,
+          workbenchVisible: true,
+          transitioning: true
+        };
+      case ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE:
+        return {
+          homeTransform: "translate3d(-100%, 0, 0)",
+          workbenchTransform: "translate3d(0, 0, 0)",
+          homeInteractive: false,
+          workbenchInteractive: true,
+          homeVisible: false,
+          workbenchVisible: true,
+          transitioning: false
+        };
+      case ASSISTANT_ROUTE_STATE.TO_HOME:
+        return {
+          homeTransform: "translate3d(0, 0, 0)",
+          workbenchTransform: "translate3d(100%, 0, 0)",
+          homeInteractive: false,
+          workbenchInteractive: false,
+          homeVisible: true,
+          workbenchVisible: true,
+          transitioning: true
+        };
+      default:
+        return getAssistantRouteLayout(ASSISTANT_ROUTE_STATE.HOME_ACTIVE);
+    }
+  }
+
+  function getAssistantRouteStateClass(routeState) {
+    return "is-" + String(routeState || ASSISTANT_ROUTE_STATE.HOME_ACTIVE).toLowerCase().replaceAll("_", "-");
   }
 
   function redactReviewNickname(value) {
@@ -827,47 +885,44 @@
       .panel { position: relative; display: flex; min-width: 0; flex: 1; flex-direction: column; overflow: hidden; border: 1px solid #30363D; border-right: 0; border-radius: 16px 0 0 16px; background: rgba(17, 20, 25, .96); box-shadow: -18px 0 54px rgba(0, 0, 0, .52); backdrop-filter: blur(16px); pointer-events: auto; }
       .shell.native-side-panel .panel { border: 0; border-radius: 0; box-shadow: none; }
       .shell.is-collapsed .panel, .shell.is-collapsed .resize-handle { display: none; }
-      .assistant-shell { position: relative; display: flex; min-height: 0; flex: 1; flex-direction: column; overflow: hidden; background: radial-gradient(circle at 18% 0%, rgba(82, 39, 255, .18), transparent 34%), #090A0C; }
-      .assistant-menu-toggle { position: absolute; z-index: 8; top: 16px; right: 16px; border-color: rgba(215, 219, 224, .28); color: #F7F7FA; background: rgba(17, 20, 25, .72); }
-      .assistant-menu-toggle[aria-expanded=true] { color: #090A0C; background: #fff; }
-      .assistant-menu { position: absolute; z-index: 7; inset: 0; overflow: hidden; pointer-events: none; }
-      .assistant-menu[hidden] { display: none; }
-      .assistant-menu.is-open, .assistant-menu.is-opening, .assistant-menu.is-closing { pointer-events: auto; }
-      .assistant-menu-backdrop { position: absolute; inset: 0; border: 0; border-radius: 0; background: rgba(9, 10, 12, .72); opacity: 0; transition: opacity 280ms var(--motion-ease); }
-      .assistant-menu.is-open .assistant-menu-backdrop, .assistant-menu.is-opening .assistant-menu-backdrop { opacity: 1; }
-      .assistant-layer { position: absolute; top: 0; right: 0; bottom: 0; width: min(100%, 420px); transform: translateX(108%); will-change: transform; }
-      .assistant-layer-one { z-index: 1; background: #B497CF; transition: transform 500ms cubic-bezier(.16, 1, .3, 1); }
-      .assistant-layer-two { z-index: 2; background: #5227FF; transition: transform 500ms cubic-bezier(.16, 1, .3, 1) 70ms; }
-      .assistant-menu-panel { z-index: 3; display: flex; flex-direction: column; gap: 20px; padding: 78px 24px 28px; color: #090A0C; background: #fff; transition: transform 650ms cubic-bezier(.16, 1, .3, 1) 150ms; }
-      .assistant-menu.is-open .assistant-layer, .assistant-menu.is-opening .assistant-layer { transform: translateX(0); }
-      .assistant-menu.is-closing .assistant-layer-one, .assistant-menu.is-closing .assistant-layer-two, .assistant-menu.is-closing .assistant-menu-panel { transform: translateX(108%); transition-duration: 320ms; transition-delay: 0ms; transition-timing-function: cubic-bezier(.7, 0, .84, 0); }
+      .assistant-shell { --assistant-route-duration: 420ms; --assistant-route-ease: cubic-bezier(0.22, 1, 0.36, 1); position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; flex: 1; overflow: hidden; background: #090A0C; }
+      .assistant-route-page { position: absolute; inset: 0; display: flex; width: 100%; min-width: 100%; height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; transition: transform var(--assistant-route-duration) var(--assistant-route-ease); will-change: transform; }
+      .assistant-route-page.is-route-inactive, .assistant-route-page[inert] { pointer-events: none; }
+      .assistant-shell.is-route-transitioning .assistant-route-page { pointer-events: none; }
+      .assistant-home-page { z-index: 2; flex-direction: column; gap: 20px; padding: 78px 24px 28px; color: #090A0C; background: #fff; }
+      .assistant-home-page::before { content: ""; position: absolute; inset: 0 auto 0 0; width: min(22%, 96px); background: linear-gradient(180deg, #B497CF, #5227FF); pointer-events: none; }
+      .assistant-home-page > * { position: relative; z-index: 1; }
+      .assistant-workbench { z-index: 1; flex-direction: column; background: radial-gradient(circle at 18% 0%, rgba(82, 39, 255, .18), transparent 34%), #090A0C; }
+      .assistant-menu-toggle { position: static; flex: 0 0 auto; border-color: rgba(215, 219, 224, .28); color: #F7F7FA; background: rgba(17, 20, 25, .72); }
+      .assistant-menu-toggle[hidden] { display: none; }
+      .assistant-menu-toggle:hover:not(:disabled), .assistant-menu-toggle:focus-visible { border-color: #D7DBE0; background: #30363D; }
+      .assistant-menu { margin: 0; }
+      @keyframes assistant-initial-enter { from { transform: translate3d(100%, 0, 0); } to { transform: translate3d(0, 0, 0); } }
+      .assistant-shell.is-initial-entering .assistant-home-page { animation: assistant-initial-enter var(--assistant-route-duration) var(--assistant-route-ease) both; }
       .assistant-menu-heading { display: grid; gap: 8px; }
       .assistant-menu-eyebrow { margin: 0; color: #5227FF; font-size: 12px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
       .assistant-menu-title { margin: 0; font-size: clamp(28px, 8vw, 48px); line-height: .95; letter-spacing: -.06em; }
       .assistant-menu-list { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
-      .assistant-menu-item { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 12px; width: 100%; min-height: 58px; padding: 10px 0; border: 0; border-bottom: 1px solid rgba(9, 10, 12, .14); border-radius: 0; color: #090A0C; background: transparent; text-align: left; transform: translateY(18px) rotate(3deg); opacity: 0; transition: opacity 640ms var(--motion-ease), transform 640ms var(--motion-ease), color 180ms var(--motion-ease); }
-      .assistant-menu.is-open .assistant-menu-item, .assistant-menu.is-opening .assistant-menu-item { opacity: 1; transform: translateY(0) rotate(0); }
-      .assistant-menu.is-open .assistant-menu-item:nth-child(1), .assistant-menu.is-opening .assistant-menu-item:nth-child(1) { transition-delay: 260ms; }
-      .assistant-menu.is-open .assistant-menu-item:nth-child(2), .assistant-menu.is-opening .assistant-menu-item:nth-child(2) { transition-delay: 360ms; }
-      .assistant-menu.is-open .assistant-menu-item:nth-child(3), .assistant-menu.is-opening .assistant-menu-item:nth-child(3) { transition-delay: 460ms; }
+      .assistant-menu-item { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 12px; width: 100%; min-height: 58px; padding: 10px 0; border: 0; border-bottom: 1px solid rgba(9, 10, 12, .14); border-radius: 0; color: #090A0C; background: transparent; text-align: left; transform: translateY(0) rotate(0); opacity: 1; transition: color 180ms var(--motion-ease), transform 180ms var(--motion-ease); }
       .assistant-menu-item:hover:not(:disabled), .assistant-menu-item:focus-visible { color: #5227FF; background: transparent; transform: translateY(0); }
       .assistant-menu-index { color: #5227FF; font-size: 13px; font-weight: 900; }
       .assistant-menu-label { font-size: clamp(22px, 6.6vw, 36px); font-weight: 900; letter-spacing: -.05em; line-height: 1; }
       .assistant-menu-status { color: #6B7280; font-size: 11px; font-weight: 800; }
       .assistant-menu-item.is-planned .assistant-menu-status { color: #5227FF; }
       .assistant-planned-note { margin: auto 0 0; padding: 12px 14px; border-radius: 14px; color: #4B5563; background: #F3F4F6; font-size: 12px; line-height: 1.55; }
-      .assistant-workbench { display: flex; min-height: 0; flex: 1; flex-direction: column; }
-      .assistant-workbench.is-hidden { visibility: hidden; pointer-events: none; }
       .assistant-back { min-height: 28px; padding: 0; border: 0; color: #C6CCD4; background: transparent; font-size: 12px; }
       .assistant-back:hover:not(:disabled) { color: #F1F3F5; background: transparent; transform: none; }
       .handle { align-self: center; min-width: 54px; min-height: 48px; padding: 0 10px; border: 1px solid #30363D; border-right: 0; border-radius: 14px 0 0 14px; color: #F1F3F5; background: #111419; cursor: pointer; font: inherit; font-weight: 700; pointer-events: auto; }
       .shell:not(.is-collapsed) .handle { display: none; }
       .resize-handle { z-index: 2; width: 12px; flex: 0 0 12px; border: 0; border-left: 2px solid #30363D; background: rgba(9, 10, 12, .6); cursor: col-resize; pointer-events: auto; }
       .resize-handle:hover, .shell.is-resizing .resize-handle { border-left-color: #D7DBE0; background: rgba(48, 54, 61, .7); }
-      .header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 24px 16px; border-bottom: 1px solid #30363D; background: rgba(17, 20, 25, .92); }
+      .header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: flex-start; gap: 14px 16px; padding: 20px 24px 16px; border-bottom: 1px solid #30363D; background: rgba(17, 20, 25, .92); }
+      .header > div:first-child { min-width: 0; }
       .title { margin: 0; color: #f2fbfc; font-size: 22px; letter-spacing: -.03em; }
       .subtle { margin: 4px 0 0; color: #9CA3AD; font-size: 12px; }
       .header-actions, .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+      .header-actions { max-width: 100%; align-items: flex-start; justify-content: flex-end; }
+      .header-actions > button, .header-actions > .advanced-actions { flex: 0 0 auto; }
       .advanced-actions { position: relative; }
       .advanced-actions summary { min-height: 34px; padding: 8px 12px; border: 1px solid #30363D; border-radius: 9px; color: #C6CCD4; background: #191D22; cursor: pointer; font-size: 12px; font-weight: 800; list-style: none; }
       .advanced-actions summary::-webkit-details-marker { display: none; }
@@ -1037,8 +1092,10 @@
       @keyframes button-pop { 0% { transform: scale(1); } 45% { transform: scale(1.05); } 100% { transform: scale(1); } }
       @keyframes error-shake { 0%, 100% { transform: translateX(-50%); } 18% { transform: translateX(calc(-50% - 5px)); } 36% { transform: translateX(calc(-50% + 5px)); } 54% { transform: translateX(calc(-50% - 3px)); } 72% { transform: translateX(calc(-50% + 3px)); } }
       @keyframes success-particle { 0% { opacity: 0; transform: translate(0, 0) scale(.7); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--particle-x, -18px), var(--particle-y, -42px)) scale(.2); } }
-      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } .assistant-layer, .assistant-menu-item, .assistant-menu-backdrop { transition-duration: 1ms !important; transition-delay: 0ms !important; } .success-particle { display: none !important; animation: none !important; } .notice.error.is-shaking { animation: none !important; } .notice { animation: none !important; } }
-      @media (max-width: 760px) { :host { --drawer-width: 260px; } .shell { width: calc(100vw - 8px); } .assistant-layer { width: 100%; } .assistant-menu-panel { padding: 72px 18px 24px; } .results { overflow: auto; padding-right: 14px; padding-left: 14px; } .horizontal-gallery .card.is-gallery-active { --gallery-flex-grow: 3.2; } .masonry-grid { column-width: 118px; } }
+      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } .assistant-route-page, .assistant-menu-item { transition-duration: 1ms !important; transition-delay: 0ms !important; } .assistant-shell.is-initial-entering .assistant-home-page { animation-duration: 1ms !important; } .success-particle { display: none !important; animation: none !important; } .notice.error.is-shaking { animation: none !important; } .notice { animation: none !important; } }
+      @media (max-width: 760px) { :host { --drawer-width: 260px; } .shell { width: calc(100vw - 8px); } .assistant-home-page { padding: 72px 18px 24px; } .results { overflow: auto; padding-right: 14px; padding-left: 14px; } .horizontal-gallery .card.is-gallery-active { --gallery-flex-grow: 3.2; } .masonry-grid { column-width: 118px; } }
+      @media (max-width: 480px) { .header { grid-template-columns: 1fr; padding: 16px 16px 14px; } .header-actions { justify-content: flex-start; width: 100%; } .advanced-actions-body { right: auto; left: 0; max-width: calc(100vw - 36px); } }
+      @media (max-width: 360px) { .header-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .header-actions > button, .header-actions > .advanced-actions { width: 100%; min-width: 0; } .advanced-actions summary { width: 100%; text-align: center; } }
     `;
 
     const shell = documentRef.createElement("div");
@@ -1077,29 +1134,17 @@
     ui.menuToggle = element("button", "模块 +");
     ui.menuToggle.className = "assistant-menu-toggle";
     ui.menuToggle.type = "button";
-    ui.menuToggle.setAttribute("aria-label", "打开电商智能助手一级目录");
-    ui.menuToggle.setAttribute("aria-expanded", "false");
+    ui.menuToggle.setAttribute("aria-label", "返回电商智能助手一级目录");
     ui.menuToggle.setAttribute("aria-controls", "project012-assistant-menu");
-    const assistantMenu = element("div");
-    assistantMenu.className = "assistant-menu";
+    const assistantMenu = element("section");
+    assistantMenu.className = "assistant-route-page assistant-home-page assistant-menu";
     assistantMenu.id = "project012-assistant-menu";
     assistantMenu.setAttribute("id", "project012-assistant-menu");
-    assistantMenu.setAttribute("role", "dialog");
-    assistantMenu.setAttribute("aria-modal", "true");
+    assistantMenu.setAttribute("role", "region");
     assistantMenu.setAttribute("aria-label", "电商智能助手一级目录");
     ui.assistantMenu = assistantMenu;
-    ui.menuBackdrop = element("button");
-    ui.menuBackdrop.className = "assistant-menu-backdrop";
-    ui.menuBackdrop.type = "button";
-    ui.menuBackdrop.setAttribute("aria-label", "关闭一级目录");
-    const layerOne = element("div");
-    layerOne.className = "assistant-layer assistant-layer-one";
-    layerOne.setAttribute("aria-hidden", "true");
-    const layerTwo = element("div");
-    layerTwo.className = "assistant-layer assistant-layer-two";
-    layerTwo.setAttribute("aria-hidden", "true");
     const menuPanel = element("nav");
-    menuPanel.className = "assistant-layer assistant-menu-panel";
+    menuPanel.className = "assistant-menu-panel";
     menuPanel.setAttribute("aria-label", "一级模块");
     const menuHeading = element("div");
     menuHeading.className = "assistant-menu-heading";
@@ -1133,10 +1178,10 @@
     ui.plannedNote = element("p", "店铺追踪和 AI 商品图工坊处于规划中。本轮只开放商品页工作台。");
     ui.plannedNote.className = "assistant-planned-note";
     menuPanel.append(menuHeading, menuList, ui.plannedNote);
-    assistantMenu.append(ui.menuBackdrop, layerOne, layerTwo, menuPanel);
+    assistantMenu.append(menuPanel);
     ui.workbenchRoot = element("div");
-    ui.workbenchRoot.className = "assistant-workbench";
-    assistantRoot.append(ui.menuToggle, assistantMenu, ui.workbenchRoot);
+    ui.workbenchRoot.className = "assistant-route-page assistant-workbench";
+    assistantRoot.append(assistantMenu, ui.workbenchRoot);
 
     const header = element("header");
     header.className = "header";
@@ -1187,7 +1232,7 @@
     advancedBody.className = "advanced-actions-body";
     advancedBody.append(ui.autoScanPermission, ui.jdPermission, ui.jdCalibrate, ui.jdExport, ui.annotationToggle, ui.exportAnnotations);
     advancedActions.append(advancedSummary, advancedBody);
-    headerActions.append(ui.rescan, advancedActions, ui.collapse);
+    headerActions.append(ui.menuToggle, ui.rescan, advancedActions, ui.collapse);
     header.append(heading, headerActions);
 
     const notice = element("div");
@@ -1861,65 +1906,77 @@
       return ui.menuItems?.get(ASSISTANT_ROUTE.PRODUCT_WORKBENCH) || null;
     }
 
-    function setAssistantMenuState(menuState, options = {}) {
-      state.assistant.menuState = menuState;
-      state.assistant.menuBusy = menuState === ASSISTANT_MENU_STATE.OPENING || menuState === ASSISTANT_MENU_STATE.CLOSING;
-      if (options.returnFocus !== undefined) {
-        state.assistant.menuReturnFocus = options.returnFocus;
+    function prefersReducedRouteMotion() {
+      return root.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
+    }
+
+    function clearAssistantRouteTimer() {
+      if (state.assistant.routeTimer && typeof root.clearTimeout === "function") {
+        root.clearTimeout(state.assistant.routeTimer);
       }
+      state.assistant.routeTimer = null;
+    }
+
+    function finishAssistantRouteTransition(expectedState, finalState, focusTarget) {
+      if (state.assistant.routeState !== expectedState) {
+        return;
+      }
+      clearAssistantRouteTimer();
+      state.assistant.routeState = finalState;
+      state.assistant.routeBusy = false;
+      state.assistant.routeReturnFocus = null;
       render();
-      const reduced = root.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
-      const delay = reduced ? 0 : (menuState === ASSISTANT_MENU_STATE.CLOSING ? 340 : 760);
-      if (menuState === ASSISTANT_MENU_STATE.OPENING || menuState === ASSISTANT_MENU_STATE.CLOSING) {
-        root.setTimeout?.(() => {
-          if (menuState === ASSISTANT_MENU_STATE.OPENING && state.assistant.menuState === ASSISTANT_MENU_STATE.OPENING) {
-            state.assistant.menuState = ASSISTANT_MENU_STATE.OPEN;
-            state.assistant.menuBusy = false;
-            render();
-            getFirstMenuButton()?.focus?.();
-          } else if (menuState === ASSISTANT_MENU_STATE.CLOSING && state.assistant.menuState === ASSISTANT_MENU_STATE.CLOSING) {
-            state.assistant.menuState = ASSISTANT_MENU_STATE.CLOSED;
-            state.assistant.menuBusy = false;
-            render();
-            const returnFocus = state.assistant.menuReturnFocus;
-            state.assistant.menuReturnFocus = null;
-            returnFocus?.focus?.();
-          }
-        }, delay);
-      }
+      focusTarget?.focus?.();
     }
 
-    function openAssistantMenu(returnFocus = documentRef.activeElement || ui.menuToggle) {
-      if (state.assistant.menuBusy) {
-        return false;
+    function scheduleAssistantRouteCompletion(expectedState, finalState, focusTarget) {
+      clearAssistantRouteTimer();
+      const delay = prefersReducedRouteMotion() ? 0 : ASSISTANT_ROUTE_TRANSITION_MS;
+      if (delay <= 0 || typeof root.setTimeout !== "function") {
+        finishAssistantRouteTransition(expectedState, finalState, focusTarget);
+        return;
       }
-      if (state.assistant.route !== ASSISTANT_ROUTE.HOME) {
-        state.assistant.previousRoute = state.assistant.route || ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
-      }
-      setAssistantMenuState(ASSISTANT_MENU_STATE.OPENING, { returnFocus });
-      return true;
+      state.assistant.routeTimer = root.setTimeout(
+        () => finishAssistantRouteTransition(expectedState, finalState, focusTarget),
+        delay
+      );
     }
 
-    function closeAssistantMenu(returnFocus = state.assistant.menuReturnFocus || ui.menuToggle) {
-      if (state.assistant.menuBusy || !isMenuVisible(state)) {
+    function startInitialAssistantEnter() {
+      state.assistant.route = ASSISTANT_ROUTE.HOME;
+      state.assistant.routeState = ASSISTANT_ROUTE_STATE.INITIAL_ENTERING;
+      state.assistant.routeBusy = true;
+      render();
+      scheduleAssistantRouteCompletion(ASSISTANT_ROUTE_STATE.INITIAL_ENTERING, ASSISTANT_ROUTE_STATE.HOME_ACTIVE, getFirstMenuButton());
+    }
+
+    function startAssistantRouteTransition(routeState, finalState, targetRoute, focusTarget) {
+      if (state.assistant.routeBusy) {
         return false;
       }
-      if (state.assistant.route === ASSISTANT_ROUTE.HOME) {
-        state.assistant.route = state.assistant.previousRoute || ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
-      }
-      setAssistantMenuState(ASSISTANT_MENU_STATE.CLOSING, { returnFocus });
+      state.assistant.route = targetRoute;
+      state.assistant.routeState = routeState;
+      state.assistant.routeBusy = true;
+      state.assistant.routeReturnFocus = focusTarget || null;
+      render();
+      scheduleAssistantRouteCompletion(routeState, finalState, focusTarget || null);
       return true;
     }
 
     function navigateAssistant(route) {
-      if (state.assistant.menuBusy) {
+      if (state.assistant.routeBusy) {
         return false;
       }
       if (route === ASSISTANT_ROUTE.PRODUCT_WORKBENCH) {
-        state.assistant.route = ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
-        closeAssistantMenu(ui.backHome);
-        render();
-        return true;
+        if (state.assistant.routeState === ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE) {
+          return false;
+        }
+        return startAssistantRouteTransition(
+          ASSISTANT_ROUTE_STATE.TO_WORKBENCH,
+          ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE,
+          ASSISTANT_ROUTE.PRODUCT_WORKBENCH,
+          ui.backHome
+        );
       }
       if (route === ASSISTANT_ROUTE.STORE_TRACKING_PLANNED || route === ASSISTANT_ROUTE.AI_IMAGE_STUDIO_PLANNED) {
         updateStatus(route === ASSISTANT_ROUTE.STORE_TRACKING_PLANNED ? "店铺追踪规划中。" : "AI 商品图工坊规划中。", "warning");
@@ -1933,8 +1990,15 @@
     }
 
     function returnToAssistantHome() {
-      state.assistant.route = ASSISTANT_ROUTE.HOME;
-      openAssistantMenu(ui.backHome);
+      if (state.assistant.routeBusy || state.assistant.routeState === ASSISTANT_ROUTE_STATE.HOME_ACTIVE) {
+        return false;
+      }
+      return startAssistantRouteTransition(
+        ASSISTANT_ROUTE_STATE.TO_HOME,
+        ASSISTANT_ROUTE_STATE.HOME_ACTIVE,
+        ASSISTANT_ROUTE.HOME,
+        getFirstMenuButton()
+      );
     }
     function handleGlobalKeydown(event) {
       if (state.previewCandidate && event.key === "Escape") {
@@ -1948,11 +2012,6 @@
         event.stopPropagation();
         setFilterDrawerOpen(false, true);
         return;
-      }
-      if (isMenuVisible(state) && event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        closeAssistantMenu(state.assistant.menuReturnFocus || ui.menuToggle);
       }
     }
 
@@ -2626,6 +2685,19 @@
       state.assistant.productTab = tab === PRODUCT_WORKBENCH_TAB.DATA ? PRODUCT_WORKBENCH_TAB.DATA : PRODUCT_WORKBENCH_TAB.IMAGES;
       render();
     }
+
+    function applyRoutePageAccessibility(page, interactive) {
+      page.classList.toggle("is-route-inactive", !interactive);
+      page.setAttribute("aria-hidden", String(!interactive));
+      if (interactive) {
+        page.removeAttribute("inert");
+        page.inert = false;
+      } else {
+        page.setAttribute("inert", "");
+        page.inert = true;
+      }
+    }
+
     function render() {
       const layoutSnapshot = collectLayoutSnapshot();
       const isJdMode = state.mode === JD_CALIBRATION_MODE && isJdCalibrationPageStatus(state.jdCalibration.pageStatus);
@@ -2648,17 +2720,20 @@
           }, duration);
         }
       }
-      const menuVisible = isMenuVisible(state);
-      const menuStateClass = state.assistant.menuState === ASSISTANT_MENU_STATE.OPENING ? " is-opening"
-        : state.assistant.menuState === ASSISTANT_MENU_STATE.OPEN ? " is-open"
-        : state.assistant.menuState === ASSISTANT_MENU_STATE.CLOSING ? " is-closing" : "";
-      ui.assistantMenu.hidden = !menuVisible;
-      ui.assistantMenu.className = "assistant-menu" + menuStateClass;
-      ui.menuToggle.textContent = menuVisible ? "关闭 ×" : "模块 +";
-      ui.menuToggle.disabled = state.assistant.menuBusy;
-      ui.menuToggle.setAttribute("aria-expanded", String(menuVisible));
-      ui.menuToggle.setAttribute("aria-label", menuVisible ? "关闭电商智能助手一级目录" : "打开电商智能助手一级目录");
-      ui.workbenchRoot.classList.toggle("is-hidden", state.assistant.route === ASSISTANT_ROUTE.HOME && menuVisible);
+      const routeState = state.assistant.routeState || ASSISTANT_ROUTE_STATE.HOME_ACTIVE;
+      const routeLayout = getAssistantRouteLayout(routeState);
+      ui.assistantRoot.className = "assistant-shell " + getAssistantRouteStateClass(routeState) + (routeLayout.transitioning ? " is-route-transitioning" : "");
+      ui.assistantMenu.hidden = false;
+      ui.assistantMenu.className = "assistant-route-page assistant-home-page assistant-menu";
+      ui.workbenchRoot.className = "assistant-route-page assistant-workbench";
+      ui.assistantMenu.style.transform = routeLayout.homeTransform;
+      ui.workbenchRoot.style.transform = routeLayout.workbenchTransform;
+      applyRoutePageAccessibility(ui.assistantMenu, routeLayout.homeInteractive);
+      applyRoutePageAccessibility(ui.workbenchRoot, routeLayout.workbenchInteractive);
+      ui.menuToggle.textContent = "模块 +";
+      ui.menuToggle.hidden = !routeLayout.workbenchVisible;
+      ui.menuToggle.disabled = state.assistant.routeBusy;
+      ui.menuToggle.setAttribute("aria-label", "返回电商智能助手一级目录");
       renderProductSummary();
       renderProductDataPanel();
       const imageTabActive = state.assistant.productTab !== PRODUCT_WORKBENCH_TAB.DATA;
@@ -3156,13 +3231,8 @@
     }
     ui.menuToggle.addEventListener("click", () => {
       playButtonPop(ui.menuToggle);
-      if (isMenuVisible(state)) {
-        closeAssistantMenu(ui.menuToggle);
-      } else {
-        openAssistantMenu(ui.menuToggle);
-      }
+      returnToAssistantHome();
     });
-    ui.menuBackdrop.addEventListener("click", () => closeAssistantMenu(ui.menuToggle));
     ui.backHome.addEventListener("click", () => { playButtonPop(ui.backHome); returnToAssistantHome(); });
     ui.menuItems.forEach((button, route) => {
       button.addEventListener("click", () => {
@@ -3201,7 +3271,7 @@
     applyWidth(state.width);
     refreshFilterOptions();
     setOpen(true);
-    setAssistantMenuState(ASSISTANT_MENU_STATE.OPENING, { returnFocus: ui.menuToggle });
+    startInitialAssistantEnter();
 
     return {
       close: () => setOpen(false),
@@ -3230,7 +3300,9 @@
   }
 
   return {
-    ASSISTANT_MENU_STATE,
+    ASSISTANT_ROUTE_STATE,
+    ASSISTANT_ROUTE_TRANSITION_EASE,
+    ASSISTANT_ROUTE_TRANSITION_MS,
     ASSISTANT_ROUTE,
     MANUAL_LABEL,
     MANUAL_LABELS,
@@ -3264,6 +3336,8 @@
     getVisibleCandidates,
     getInitialPlatform,
     getClassificationPriority,
+    getAssistantRouteLayout,
+    getAssistantRouteStateClass,
     isJdCalibrationPageStatus,
     hasTrustedProductData,
     getDefaultCollapsedGroups,

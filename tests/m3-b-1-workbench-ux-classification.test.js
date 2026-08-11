@@ -332,9 +332,12 @@ function textTree(node) {
   return [node?.textContent || "", ...(node?.children || []).map((child) => textTree(child))].join("");
 }
 
-function setAssistantMenuSettled(instance, menuState = sidebar.ASSISTANT_MENU_STATE.CLOSED) {
-  instance.state.assistant.menuState = menuState;
-  instance.state.assistant.menuBusy = false;
+function setAssistantRouteSettled(instance, routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE) {
+  instance.state.assistant.routeState = routeState;
+  instance.state.assistant.routeBusy = false;
+  instance.state.assistant.route = routeState === sidebar.ASSISTANT_ROUTE_STATE.HOME_ACTIVE
+    ? sidebar.ASSISTANT_ROUTE.HOME
+    : sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
   instance.render();
 }
 
@@ -1756,17 +1759,117 @@ test("annotation mode uses masonry columns instead of row-aligned grid", () => {
   assert.doesNotMatch(source, /\.annotation-grid \{ display: grid; grid-template-columns/);
 });
 
+test("M4-A.1 route layout model uses full-viewport push positions", () => {
+  const initial = sidebar.getAssistantRouteLayout(sidebar.ASSISTANT_ROUTE_STATE.INITIAL_ENTERING);
+  const home = sidebar.getAssistantRouteLayout(sidebar.ASSISTANT_ROUTE_STATE.HOME_ACTIVE);
+  const toWorkbench = sidebar.getAssistantRouteLayout(sidebar.ASSISTANT_ROUTE_STATE.TO_WORKBENCH);
+  const workbench = sidebar.getAssistantRouteLayout(sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE);
+  const toHome = sidebar.getAssistantRouteLayout(sidebar.ASSISTANT_ROUTE_STATE.TO_HOME);
+
+  assert.equal(initial.transitioning, true);
+  assert.equal(home.homeTransform, "translate3d(0, 0, 0)");
+  assert.equal(home.workbenchTransform, "translate3d(100%, 0, 0)");
+  assert.equal(toWorkbench.homeTransform, "translate3d(-100%, 0, 0)");
+  assert.equal(toWorkbench.workbenchTransform, "translate3d(0, 0, 0)");
+  assert.equal(workbench.homeTransform, "translate3d(-100%, 0, 0)");
+  assert.equal(workbench.workbenchTransform, "translate3d(0, 0, 0)");
+  assert.equal(toHome.homeTransform, "translate3d(0, 0, 0)");
+  assert.equal(toHome.workbenchTransform, "translate3d(100%, 0, 0)");
+  assert.equal(home.homeInteractive, true);
+  assert.equal(workbench.workbenchInteractive, true);
+});
+
+test("M4-A.1 production CSS defines full viewport route pages and no absolute module toggle", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
+  assert.match(source, /\.assistant-route-page \{[^}]*position: absolute;[^}]*inset: 0;[^}]*width: 100%;[^}]*min-width: 100%;[^}]*height: 100%;/);
+  assert.match(source, /\.assistant-route-page \{[^}]*overflow-x: hidden;[^}]*overflow-y: auto;/);
+  assert.match(source, /\.assistant-shell \{[^}]*overflow: hidden;/);
+  assert.doesNotMatch(source, /\.assistant-layer \{[^}]*width: min\(100%, 420px\)/);
+  assert.doesNotMatch(source, /\.assistant-menu-toggle \{[^}]*position: absolute/);
+  assert.match(source, /\.assistant-menu-toggle \{[^}]*position: static/);
+  assert.match(source, /\.header \{[^}]*display: grid;[^}]*grid-template-columns: minmax\(0, 1fr\) auto/);
+  assert.match(source, /\.header-actions, \.toolbar \{[^}]*flex-wrap: wrap;/);
+  assert.match(source, /@media \(max-width: 480px\) \{[^}]*\.header \{ grid-template-columns: 1fr;/);
+  assert.match(source, /@media \(max-width: 360px\) \{[^}]*\.header-actions \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+});
+
+test("M4-A.1 render maps route states to transforms, aria and module button visibility", () => {
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  instance.mount(rootElement);
+  setAssistantRouteSettled(instance, sidebar.ASSISTANT_ROUTE_STATE.HOME_ACTIVE);
+
+  const shell = findByClass(rootElement, "assistant-shell");
+  const homePage = findByClass(rootElement, "assistant-home-page");
+  const workbenchPage = findByClass(rootElement, "assistant-workbench");
+  const moduleButton = findByClass(rootElement, "assistant-menu-toggle");
+  assert.ok(shell.className.includes("is-home-active"));
+  assert.equal(homePage.style.transform, "translate3d(0, 0, 0)");
+  assert.equal(workbenchPage.style.transform, "translate3d(100%, 0, 0)");
+  assert.equal(homePage.getAttribute("aria-hidden"), "false");
+  assert.equal(workbenchPage.getAttribute("aria-hidden"), "true");
+  assert.equal(workbenchPage.getAttribute("inert"), "");
+  assert.equal(moduleButton.hidden, true);
+
+  findAllByClass(rootElement, "assistant-menu-item")[0].dispatch("click");
+  assert.ok(shell.className.includes("is-to-workbench"));
+  assert.equal(homePage.style.transform, "translate3d(-100%, 0, 0)");
+  assert.equal(workbenchPage.style.transform, "translate3d(0, 0, 0)");
+  assert.equal(moduleButton.hidden, false);
+  assert.equal(moduleButton.disabled, true);
+});
+
+test("M4-A.1 route transition ignores repeated clicks without duplicating pages", () => {
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  instance.mount(rootElement);
+  setAssistantRouteSettled(instance, sidebar.ASSISTANT_ROUTE_STATE.HOME_ACTIVE);
+  const items = findAllByClass(rootElement, "assistant-menu-item");
+
+  items[0].dispatch("click");
+  items[0].dispatch("click");
+  assert.equal(instance.state.assistant.routeState, sidebar.ASSISTANT_ROUTE_STATE.TO_WORKBENCH);
+  assert.equal(instance.state.assistant.routeBusy, true);
+  assert.equal(findAllByClass(rootElement, "assistant-home-page").length, 1);
+  assert.equal(findAllByClass(rootElement, "assistant-workbench").length, 1);
+});
+
+test("M4-A.1 reduced motion completes route changes synchronously", () => {
+  const previousMatchMedia = global.matchMedia;
+  global.matchMedia = () => ({ matches: true });
+  try {
+    const documentRef = new UiDocument();
+    const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+    const rootElement = new UiElement("side-panel-root", documentRef);
+    instance.mount(rootElement);
+    assert.equal(instance.state.assistant.routeState, sidebar.ASSISTANT_ROUTE_STATE.HOME_ACTIVE);
+    assert.equal(instance.state.assistant.routeBusy, false);
+
+    findAllByClass(rootElement, "assistant-menu-item")[0].dispatch("click");
+    assert.equal(instance.state.assistant.routeState, sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE);
+    assert.equal(instance.state.assistant.routeBusy, false);
+
+    findByClass(rootElement, "assistant-menu-toggle").dispatch("click");
+    assert.equal(instance.state.assistant.routeState, sidebar.ASSISTANT_ROUTE_STATE.HOME_ACTIVE);
+    assert.equal(instance.state.assistant.routeBusy, false);
+  } finally {
+    if (previousMatchMedia === undefined) delete global.matchMedia; else global.matchMedia = previousMatchMedia;
+  }
+});
+
 test("M4-A 一级目录展示三个模块，规划中模块不会进入空白页", () => {
   const documentRef = new UiDocument();
   const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
   const rootElement = new UiElement("side-panel-root", documentRef);
   instance.mount(rootElement);
-  setAssistantMenuSettled(instance, sidebar.ASSISTANT_MENU_STATE.OPEN);
+  setAssistantRouteSettled(instance, sidebar.ASSISTANT_ROUTE_STATE.HOME_ACTIVE);
 
   const menu = findByClass(rootElement, "assistant-menu");
   const items = findAllByClass(rootElement, "assistant-menu-item");
   assert.equal(menu.hidden, false);
-  assert.equal(findByClass(rootElement, "assistant-menu-toggle").getAttribute("aria-expanded"), "true");
+  assert.equal(menu.getAttribute("aria-hidden"), "false");
   assert.deepEqual(items.map((item) => item.getAttribute("data-module-id")), [
     sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH,
     sidebar.ASSISTANT_ROUTE.STORE_TRACKING_PLANNED,
@@ -1777,24 +1880,23 @@ test("M4-A 一级目录展示三个模块，规划中模块不会进入空白页
 
   items[1].dispatch("click");
   assert.equal(instance.state.assistant.route, sidebar.ASSISTANT_ROUTE.HOME);
+  assert.equal(instance.state.assistant.routeState, sidebar.ASSISTANT_ROUTE_STATE.HOME_ACTIVE);
   assert.match(instance.state.status, /规划中/);
   assert.match(textTree(findByClass(rootElement, "assistant-planned-note")), /本轮不进入店铺追踪/);
   assert.ok(findByClass(rootElement, "assistant-workbench"), "规划中模块不创建空白页面");
 
   items[0].dispatch("click");
   assert.equal(instance.state.assistant.route, sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH);
-  assert.equal(instance.state.assistant.menuState, sidebar.ASSISTANT_MENU_STATE.CLOSING);
+  assert.equal(instance.state.assistant.routeState, sidebar.ASSISTANT_ROUTE_STATE.TO_WORKBENCH);
 });
 
-test("M4-A 一级目录返回和关闭不清空商品页工作台状态", () => {
+test("M4-A 一级目录返回和重新进入不清空商品页工作台状态", () => {
   const documentRef = new UiDocument();
   const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
   const rootElement = new UiElement("side-panel-root", documentRef);
   const item = candidate({ absoluteUrl: "https://cdn.example.test/m4-main.webp", category: "MAIN" });
   instance.mount(rootElement);
-  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
-  instance.state.assistant.previousRoute = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
-  setAssistantMenuSettled(instance, sidebar.ASSISTANT_MENU_STATE.CLOSED);
+  setAssistantRouteSettled(instance, sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE);
   instance.state.candidates = [item];
   instance.state.report = { candidates: [item] };
   instance.state.selected.add(item.absoluteUrl);
@@ -1803,14 +1905,22 @@ test("M4-A 一级目录返回和关闭不清空商品页工作台状态", () => 
 
   findByClass(rootElement, "assistant-back").dispatch("click");
   assert.equal(instance.state.assistant.route, sidebar.ASSISTANT_ROUTE.HOME);
+  assert.equal(instance.state.assistant.routeState, sidebar.ASSISTANT_ROUTE_STATE.TO_HOME);
   assert.equal(instance.state.candidates.length, 1);
   assert.equal(instance.state.selected.has(item.absoluteUrl), true);
   assert.equal(instance.state.filters.minWidth, "700");
 
-  setAssistantMenuSettled(instance, sidebar.ASSISTANT_MENU_STATE.OPEN);
-  findByClass(rootElement, "assistant-menu-toggle").dispatch("click");
+  setAssistantRouteSettled(instance, sidebar.ASSISTANT_ROUTE_STATE.HOME_ACTIVE);
+  findAllByClass(rootElement, "assistant-menu-item")[0].dispatch("click");
   assert.equal(instance.state.assistant.route, sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH);
-  assert.equal(instance.state.assistant.menuState, sidebar.ASSISTANT_MENU_STATE.CLOSING);
+  assert.equal(instance.state.assistant.routeState, sidebar.ASSISTANT_ROUTE_STATE.TO_WORKBENCH);
+  assert.equal(instance.state.candidates.length, 1);
+  assert.equal(instance.state.selected.has(item.absoluteUrl), true);
+
+  setAssistantRouteSettled(instance, sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE);
+  findByClass(rootElement, "assistant-menu-toggle").dispatch("click");
+  assert.equal(instance.state.assistant.route, sidebar.ASSISTANT_ROUTE.HOME);
+  assert.equal(instance.state.assistant.routeState, sidebar.ASSISTANT_ROUTE_STATE.TO_HOME);
   assert.equal(instance.state.candidates.length, 1);
   assert.equal(instance.state.selected.has(item.absoluteUrl), true);
 });
@@ -1821,7 +1931,7 @@ test("M4-A 商品页工作台图片和商品数据标签页切换不重置图片
   const rootElement = new UiElement("side-panel-root", documentRef);
   const item = candidate({ absoluteUrl: "https://cdn.example.test/material.webp", category: "DETAIL" });
   instance.mount(rootElement);
-  setAssistantMenuSettled(instance, sidebar.ASSISTANT_MENU_STATE.CLOSED);
+  setAssistantRouteSettled(instance, sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE);
   instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
   instance.state.candidates = [item];
   instance.state.report = { candidates: [item] };
@@ -1862,7 +1972,7 @@ test("M4-A 商品数据未校准时失败关闭，不伪造标题价格参数或
   const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
   const rootElement = new UiElement("side-panel-root", documentRef);
   instance.mount(rootElement);
-  setAssistantMenuSettled(instance, sidebar.ASSISTANT_MENU_STATE.CLOSED);
+  setAssistantRouteSettled(instance, sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE);
   instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
   instance.render();
 

@@ -484,8 +484,8 @@ function documentScopeProbeExpression(scripts) {
   });
   sidebar.mount(rootElement);
   sidebar.state.assistant.route = globalThis.Project012Sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
-  sidebar.state.assistant.menuState = globalThis.Project012Sidebar.ASSISTANT_MENU_STATE.CLOSED;
-  sidebar.state.assistant.menuBusy = false;
+  sidebar.state.assistant.routeState = globalThis.Project012Sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  sidebar.state.assistant.routeBusy = false;
   sidebar.render();
   const groups = document.querySelector(".workbench-groups");
   const imageUrl = "data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='180' height='240'><rect width='180' height='240' fill='#5f6f89'/><circle cx='90' cy='80' r='42' fill='#cfe2ff'/><rect x='32' y='150' width='116' height='56' fill='#263957'/></svg>");

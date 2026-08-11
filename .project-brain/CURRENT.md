@@ -1,10 +1,21 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a-product-workbench-automated-pass"
+status: "m4-a1-full-viewport-push-navigation-automated-pass"
 ---
 
 # 当前事实
+
+## KNOWN: M4-A.1 full-viewport push navigation correction (2026-08-11)
+- KNOWN: User confirmed M4-A real Chrome image display and image download as `PASS_USER_CONFIRMED` before this correction round.
+- KNOWN: User confirmed M4-A real Chrome UI retest failed on full-viewport coverage, visual layer continuity, first-level/second-level push navigation, transition smoothness, and `模块 +` overlap with `技术详情`; status is `M4-A REAL CHROME UI RETEST = FAIL_REQUIRES_M4_A1_FIX`.
+- KNOWN: M4-A.1 replaced the old half-width overlay menu with full-viewport route pages for first-level navigation and Product Page Workbench.
+- KNOWN: M4-A.1 route states are `INITIAL_ENTERING`, `HOME_ACTIVE`, `TO_WORKBENCH`, `WORKBENCH_ACTIVE`, and `TO_HOME`; both pages use full-width absolute positioning and transform-only push navigation.
+- KNOWN: `模块 +` is now a normal workbench header action that returns to the first-level page and no longer uses absolute top-right positioning.
+- KNOWN: M4-A.1 automated validation is `162/162 PASS`; focused Side Panel/M4-A and animation tests are `78/78 PASS`; all extension and test JavaScript syntax checks passed.
+- KNOWN: M4-A.1 local controlled Chrome visual QA is `PASS`; generated screenshots stayed outside the repository and verified full width, no horizontal overflow, and no header action overlap.
+- KNOWN: M4-A.1 did not modify image discovery, classification, dedupe, selection, preview, download, tab/page isolation, product-data selectors, Manifest permissions, optional hosts, real-site access, telemetry, or remote AI.
+- UNKNOWN: `M4-A.1 REAL CHROME UI RETEST = NOT_RUN`; the user must reload the extension and confirm the real Side Panel UI.
 
 ## KNOWN: M4-A ecommerce assistant product workbench (2026-08-11)
 - KNOWN: M4-A started from dd2b577faa77de1ed5ee265099b83cc5fc8af76c on codex/m4-a-ecommerce-assistant-product-workbench.

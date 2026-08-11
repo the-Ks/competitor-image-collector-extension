@@ -1,17 +1,17 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m4-a-product-workbench-automated-pass"
+status: "m4-a1-full-viewport-push-navigation-automated-pass"
 ---
 
 # 下一步
-## M4-A Product Workbench: waiting for real Chrome UI retest (2026-08-11)
+## M4-A.1 Full-Viewport Push Navigation: waiting for real Chrome UI retest (2026-08-11)
 
-- Current status: M4-A PRODUCT WORKBENCH UI = IMPLEMENTED / AUTOMATED PASS, full automation 157/157 PASS.
-- User next check: reload the extension, open the real native Side Panel, verify the first-level assistant menu opens and closes, Product Page Workbench opens, and planned modules do not enter blank functional pages.
-- Also verify: image material tab keeps existing scan, filter, annotation, preview, and download entry points; product data tab shows not-calibrated empty states and does not invent title, price, parameters, or reviews.
-- PRODUCT_DATA_SELECTOR = NOT_FROZEN; future product title, price, parameter, or review extraction requires a separate read-only real-page DOM calibration task.
-- Do not enter M4-B, Store Tracking, AI Product Image Studio, review collection, or cloud upload without a separate task boundary.
+- Current status: `M4-A.1 LOCAL VISUAL QA = PASS`, `M4-A.1 AUTOMATED TEST = 162/162 PASS`, `M4-A.1 REAL CHROME UI RETEST = NOT_RUN`.
+- User next check: reload the extension, open the native Side Panel, confirm the first-level navigation fully covers the viewport, Product Page Workbench pushes in from the right, and returning home pushes the workbench out to the right.
+- Also verify: `模块 +`, `重新扫描`, and `技术详情` do not overlap at the actual Side Panel width.
+- M4-A image display and image download remain `PASS_USER_CONFIRMED` from the user's previous real Chrome retest; this round did not modify those paths.
+- Do not enter M4-B, Store Tracking, AI Product Image Studio, product-data selector calibration, review collection, or cloud upload without a separate task boundary.
 
 ## M3-C.1B real Chrome JD retest recorded
 - `M3-C.1B REAL CHROME JD CLASSIFICATION RETEST = PASS_USER_CONFIRMED`.
