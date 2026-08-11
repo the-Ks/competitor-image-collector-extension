@@ -2077,16 +2077,19 @@ test("M4-A.3 procedural silk background uses local canvas/WebGL without video or
   assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /lateralWarp/);
   assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /crossWarp/);
   assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /wideUndulation/);
-  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /sheetBend[\s\S]*\* 0\.46;/);
-  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /broadCurve[\s\S]*\* 0\.53;/);
-  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /lateralWarp[\s\S]*\* 0\.26;/);
-  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /crossWarp[\s\S]*\* 0\.19;/);
-  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /ridge\(silkAxis \* 4\.6 \+ t \* 0\.98, 0\.62\) \* 0\.64/);
-  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /ridge\(silkAxis \* 4\.2 \+ 3\.14159 \+ t \* 0\.74, 0\.58\) \* 0\.47/);
-  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /luminance \+= folds \* \(0\.36 \* fieldLight\);/);
-  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /luminance -= troughs \* 0\.30;/);
-  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /vec3 base = vec3\(0\.004, 0\.004, 0\.010\);/);
-  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /vec3 deepPurpleGraphite = vec3\(0\.40, 0\.36, 0\.50\);/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /fabricFlow/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /sheetBend[\s\S]*\* 0\.54;/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /broadCurve[\s\S]*\* 0\.62;/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /lateralWarp[\s\S]*\* 0\.28;/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /crossWarp[\s\S]*\* 0\.22;/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /primaryFold = ridge\(silkAxis \* 3\.25 \+ t \* 0\.52, 0\.70\) \* 0\.72/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /troughs =[\s\S]*ridge\(silkAxis \* 3\.10 \+ 3\.14159 \+ t \* 0\.38, 0\.60\) \* 0\.52/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /luminance \+= folds \* \(0\.30 \* fieldLight\);/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /luminance -= troughs \* 0\.32;/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /vec3 base = vec3\(0\.003, 0\.003, 0\.006\);/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /vec3 graphite = vec3\(0\.34, 0\.35, 0\.39\);/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /vec3 silverHighlight = vec3\(0\.78, 0\.76, 0\.82\);/);
+  assert.doesNotMatch(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /deepPurpleGraphite/);
   assert.doesNotMatch(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /rightLight/);
   assert.doesNotMatch(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /textSafeShadow/);
   assert.doesNotMatch(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /smoothstep\(0\.0, 0\.95, uv\.x\)/);
@@ -2101,6 +2104,89 @@ test("M4-A.3 procedural silk background uses local canvas/WebGL without video or
   assert.doesNotMatch(source, forbiddenBackgroundAssetPattern);
   const forbiddenRuntimeCodePattern = new RegExp("eval\\(|new Function|importScripts\\(['\\\"]https?://");
   assert.doesNotMatch(source, forbiddenRuntimeCodePattern);
+});
+
+test("M4-A.4R2 silk material adds broad silver folds and directional woven grain without adding assets", () => {
+  const shader = sidebar.ASSISTANT_SILK_FRAGMENT_SHADER;
+  const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
+  assert.match(shader, /float t = u_time \* 0\.054;/);
+  assert.match(shader, /primaryFold/);
+  assert.match(shader, /secondaryFold/);
+  assert.match(shader, /foldShoulder/);
+  assert.match(shader, /silverGlance/);
+  assert.match(shader, /silverHighlight/);
+  assert.match(shader, /wovenThreadA/);
+  assert.match(shader, /wovenThreadB/);
+  assert.match(shader, /directionalGrain/);
+  assert.match(shader, /coolVioletReflection \* \(foldShoulder \* 0\.025 \+ broadShade \* 0\.012\)/);
+  assert.doesNotMatch(shader, /deepPurpleGraphite|rightLight|textSafeShadow/);
+  assert.doesNotMatch(source, /<video|\.mp4|\.webm|\.gif|createImageBitmap|new Image\(|url\(['"]?https?:\/\//i);
+  assert.match(source, /createAssistantSilkController/);
+  assert.match(source, /requestAnimationFrame/);
+  assert.match(source, /drawFrame\(ASSISTANT_SILK_RENDERING\.staticFrameTimeSeconds \* 1000, true\)/);
+});
+
+test("M4-A.4R2 DETAIL uses scoped 320px readable masonry column target without renderer or DOM changes", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
+  const masonryRule = source.match(/\.masonry-grid \{[^}]*\}/)?.[0] || "";
+  const detailMasonryRule = source.match(/\.masonry-grid\.detail-masonry \{[^}]*\}/)?.[0] || "";
+  const masonryImageRule = source.match(/\.masonry-grid \.thumb img \{[^}]*\}/)?.[0] || "";
+
+  assert.match(source, /if \(category === CATEGORY\.MAIN\) \{[\s\S]*body\.appendChild\(renderHorizontalGallery\(category, candidates\)\);[\s\S]*\} else \{[\s\S]*body\.appendChild\(renderMasonryGrid\(category, candidates\)\);/);
+  assert.match(source, /function renderMasonryGrid\(category, candidates\) \{[\s\S]*grid\.className = "grid masonry-grid " \+ lowerCategory \+ "-masonry";/);
+  assert.match(masonryRule, /column-width: 132px;/);
+  assert.match(masonryRule, /column-count: auto;/);
+  assert.match(masonryRule, /column-gap: 6px;/);
+  assert.match(detailMasonryRule, /column-width: 320px;/);
+  assert.doesNotMatch(detailMasonryRule, /column-count|display:\s*grid|display:\s*flex|grid-template-columns|min-width|height|aspect-ratio|object-fit/);
+  assert.doesNotMatch(source, /\.masonry-grid\.other-masonry \{[^}]*column-width: 320px/);
+  assert.match(masonryImageRule, /width: 100%;[\s\S]*height: auto;[\s\S]*object-fit: initial;/);
+  assert.doesNotMatch(masonryImageRule, /height:\s*100%|object-fit:\s*cover|object-fit:\s*contain|aspect-ratio/);
+});
+
+test("M4-A.4R2 top notice uses statusType-driven semantic text color tokens", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
+  const noticeRule = source.match(/\.notice \{[^}]*\}/)?.[0] || "";
+  const successRule = source.match(/\.notice\.success \{[^}]*\}/)?.[0] || "";
+  const warningRule = source.match(/\.notice\.warning \{[^}]*\}/)?.[0] || "";
+  const errorRule = source.match(/\.notice\.error \{[^}]*\}/)?.[0] || "";
+
+  assert.match(source, /--status-error-text: #B42318;/);
+  assert.match(source, /--status-success-text: #18794E;/);
+  assert.match(source, /--status-neutral-text: #4F4F4F;/);
+  assert.match(noticeRule, /color: var\(--status-neutral-text\);/);
+  assert.match(noticeRule, /font-weight: 600;/);
+  assert.match(successRule, /color: var\(--status-success-text\);/);
+  assert.match(warningRule, /color: var\(--status-neutral-text\);/);
+  assert.match(errorRule, /color: var\(--status-error-text\);/);
+  assert.match(source, /ui\.notice\.className = "notice" \+ \(state\.statusType \? " " \+ state\.statusType : ""\)/);
+  assert.match(source, /ui\.notice\.setAttribute\("data-status-type", state\.statusType \|\| "neutral"\);/);
+  assert.doesNotMatch(source, /state\.status\.(?:includes|match|indexOf)|RegExp\([^)]*state\.status|statusType[\s\S]{0,120}state\.status\.(?:includes|match|indexOf)/);
+
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+  const shadowRoot = new UiElement("shadow-root", documentRef);
+  instance.mount(shadowRoot);
+
+  sidebar.setStatus(instance.state, "扫描完成", "success");
+  instance.render();
+  let notice = findByClass(shadowRoot, "notice");
+  assert.equal(hasClass(notice, "success"), true);
+  assert.equal(notice.getAttribute("data-status-type"), "success");
+
+  sidebar.setStatus(instance.state, "当前页面暂不支持扫描", "error");
+  instance.render();
+  notice = findByClass(shadowRoot, "notice");
+  assert.equal(hasClass(notice, "error"), true);
+  assert.equal(hasClass(notice, "is-shaking"), true);
+  assert.equal(notice.getAttribute("data-status-type"), "error");
+
+  sidebar.setStatus(instance.state, "正在扫描当前页面……");
+  instance.render();
+  notice = findByClass(shadowRoot, "notice");
+  assert.equal(hasClass(notice, "success"), false);
+  assert.equal(hasClass(notice, "error"), false);
+  assert.equal(notice.getAttribute("data-status-type"), "neutral");
 });
 
 test("M4-A.3 silk canvas is home-only, non-interactive, hidden from assistive tech and fail-safe", () => {

@@ -1,17 +1,22 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m4-a4r1-restore-original-gallery-structure-local-pass"
+status: "m4-a4r2-silk-detail-readability-status-colors-local-pass"
 ---
 
 # 下一步
-## M4-A.4R1 Restore Original Gallery Structure: waiting for real Chrome retest (2026-08-11)
+## M4-A.4R2 Targeted silk / DETAIL readability / status color repairs: waiting for real Chrome retest (2026-08-11)
 
-- Current status: `M4_A4R1_IMPLEMENTATION_COMPLETE`, `M4_A4R1_LOCAL_VISUAL_QA = PASS`, `M4_A4R1_AUTOMATED_QA = 178/178 PASS`, `M4_A4R1_REAL_CHROME_RETEST = NOT_RUN`, `M4_A4R1_REMOTE_PUSH = NOT_RUN_BY_DESIGN`.
-- User next check: reload the extension, open the native Side Panel, enter `商品页工作台`, and confirm MAIN is again the original accordion gallery rather than a normal two-column or three-column card grid.
-- Also verify: DETAIL/OTHER remain the original masonry-style image structures, long detail images are not forced into fixed-height boxes, and 750×450 DETAIL images remain visible, selectable, previewable, and downloadable.
-- Visual check: Workbench uses the limited light skin tokens, but gallery geometry, hover/focus behavior, selection, preview, download, filtering, annotation mode, product-data tab, and route push/return remain unchanged.
-- Do not push this R1 branch until the user completes real Chrome acceptance. Do not enter M4-B, Store Tracking, AI Product Image Studio, product-data selector calibration, or any new visual restructuring without a separate task boundary.
+- Current status: `M4_A4R2_IMPLEMENTATION_COMPLETE`, `M4_A4R2_LOCAL_VISUAL_QA = PASS_LOCAL_CHROME_SCREENSHOT_SAMPLING`, `M4_A4R2_AUTOMATED_QA = 182/182 PASS`, `M4_A4R2_REAL_CHROME_RETEST = NOT_RUN`, `M4_A4R2_REMOTE_PUSH = NOT_RUN_BY_DESIGN`.
+- User next check: reload the extension, open the native Side Panel, and confirm the first-level homepage background reads as black/grey/silver silk with broad fabric folds rather than black plus purple fog.
+- Also verify: enter `商品页工作台` and confirm MAIN remains the original accordion gallery, DETAIL remains CSS-columns masonry, long detail images retain natural height, and DETAIL columns are more readable when there is enough width.
+- Status check: trigger or observe a normal/working notice, success notice, and unsupported/error notice; neutral text should be dark grey, success text green, and error/unsupported text red.
+- Do not push this R2 branch until the user completes real Chrome acceptance. Do not enter M4-B, Store Tracking, AI Product Image Studio, product-data selector calibration, metadata relocation, or any new visual restructuring without a separate task boundary.
+
+## M4-A.4R1 Restore Original Gallery Structure: superseded by M4-A.4R2 local repair branch (2026-08-11)
+
+- R1 remains the structural baseline: MAIN original accordion and DETAIL original masonry structure were restored and are retained in R2.
+- R2 does not reopen the failed M4-A.4 unified-card-grid direction.
 
 ## M4-A.3R2 Full-Frame Silk Tuning: waiting for real Chrome UI retest (2026-08-11)
 

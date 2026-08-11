@@ -126,43 +126,54 @@ void main() {
   p.x *= u_resolution.x / max(u_resolution.y, 1.0);
 
   float t = u_time * 0.054;
-  float diagonal = p.x * 0.78 + p.y * 0.68;
-  float cross = p.x * -0.64 + p.y * 1.08;
-  float wideUndulation = sin(p.x * -1.15 + p.y * 1.32 + t * 0.42) * 0.16;
-  float sheetBend = sin(p.y * 2.70 + sin(p.x * 1.20 - t * 0.45) * 1.08 + t * 0.70) * 0.46;
-  float broadCurve = sin(cross * 1.85 + p.x * 1.25 + t * 0.88 + wideUndulation) * 0.53;
-  float lateralWarp = sin((p.x * 1.65 - p.y * 3.15) + sheetBend * 1.74 - t * 0.62) * 0.26;
-  float crossWarp = sin((p.x + p.y) * 3.40 + sin(cross * 1.55 + t * 0.22) * 1.50 - t * 0.48) * 0.19;
-  float silkAxis = diagonal + sheetBend + broadCurve + lateralWarp + crossWarp + wideUndulation;
+  float diagonal = p.x * 0.72 + p.y * 0.82;
+  float cross = p.x * -0.58 + p.y * 1.16;
+  float fabricFlow = sin(p.x * -0.74 + p.y * 0.96 + t * 0.24) * 0.18;
+  float wideUndulation = sin(p.x * -0.92 + p.y * 1.18 + t * 0.32) * 0.20;
+  float sheetBend = sin(diagonal * 1.55 + sin(cross * 1.05 - t * 0.28) * 1.25 + t * 0.46) * 0.54;
+  float broadCurve = sin((cross + sheetBend * 0.70 + fabricFlow) * 2.10 + p.x * 0.72 + t * 0.52) * 0.62;
+  float lateralWarp = sin((p.x * 1.34 - p.y * 2.44) + sheetBend * 1.92 - t * 0.42) * 0.28;
+  float crossWarp = sin((p.x + p.y) * 2.72 + sin(cross * 1.18 + t * 0.18) * 1.38 - t * 0.30) * 0.22;
+  float silkAxis = diagonal + sheetBend + broadCurve + lateralWarp + crossWarp + wideUndulation + fabricFlow;
 
-  float folds =
-    ridge(silkAxis * 4.6 + t * 0.98, 0.62) * 0.64 +
-    ridge((silkAxis + sin(cross * 2.0 + sheetBend + wideUndulation) * 0.23) * 6.3 - t * 0.74, 0.54) * 0.40 +
-    ridge((silkAxis - p.x * 0.26 + p.y * 0.42 + wideUndulation * 0.72) * 3.2 + t * 0.44, 0.68) * 0.34;
+  float primaryFold = ridge(silkAxis * 3.25 + t * 0.52, 0.70) * 0.72;
+  float secondaryFold = ridge((silkAxis + sin(cross * 1.55 + sheetBend + fabricFlow) * 0.28) * 5.10 - t * 0.46, 0.58) * 0.46;
+  float foldShoulder = ridge((silkAxis - p.x * 0.18 + p.y * 0.34 + wideUndulation * 0.68) * 2.55 + t * 0.28, 0.74) * 0.30;
+  float folds = primaryFold + secondaryFold + foldShoulder;
   float troughs =
-    ridge(silkAxis * 4.2 + 3.14159 + t * 0.74, 0.58) * 0.47 +
-    ridge((silkAxis - p.x * 0.32 + crossWarp) * 6.6 + 2.2 - t * 0.58, 0.48) * 0.27;
+    ridge(silkAxis * 3.10 + 3.14159 + t * 0.38, 0.60) * 0.52 +
+    ridge((silkAxis - p.x * 0.24 + crossWarp) * 5.45 + 2.2 - t * 0.36, 0.50) * 0.30;
 
-  float broadShade = 0.5 + 0.5 * sin(cross * 1.78 - t * 0.54 + sin(silkAxis * 1.45 + sheetBend + wideUndulation) * 1.05);
-  float fieldLight = 0.86 + 0.14 * sin((p.x - p.y) * 1.35 + sheetBend * 0.85 + t * 0.16);
+  float ridgeSlope = 0.5 + 0.5 * sin(silkAxis * 3.25 + t * 0.52 + 1.5708);
+  float broadShade = 0.5 + 0.5 * sin(cross * 1.45 - t * 0.30 + sin(silkAxis * 1.05 + sheetBend + wideUndulation) * 1.10);
+  float fieldLight = 0.84 + 0.16 * sin((p.x - p.y) * 1.12 + sheetBend * 0.72 + t * 0.10);
+  float wovenThreadA = 0.5 + 0.5 * sin((diagonal + fabricFlow * 0.42) * 88.0 + broadCurve * 3.0);
+  float wovenThreadB = 0.5 + 0.5 * sin((cross + wideUndulation * 0.36) * 124.0 - sheetBend * 2.4);
+  float wovenThreads = (wovenThreadA * 0.62 + wovenThreadB * 0.38 - 0.5) * 0.018;
+  float directionalGrain = sin(diagonal * 146.0 + cross * 3.0) * sin(cross * 118.0 - diagonal * 2.0) * 0.006;
+  float silverGlance = pow(clamp(primaryFold * 0.74 + secondaryFold * 0.34 + ridgeSlope * 0.24 - troughs * 0.30, 0.0, 1.0), 1.55);
   float topSoft = smoothstep(-0.1, 0.72, uv.y) * (1.0 - smoothstep(0.82, 1.0, uv.y));
   float radialBody = 1.0 - smoothstep(0.46, 0.82, length((uv - 0.5) * vec2(0.92, 0.86)));
   float cornerShade = smoothstep(0.56, 0.92, length((uv - 0.5) * vec2(0.95, 0.90)));
 
-  float luminance = 0.009;
-  luminance += broadShade * 0.050;
-  luminance += folds * (0.36 * fieldLight);
-  luminance -= troughs * 0.30;
+  float luminance = 0.010;
+  luminance += broadShade * 0.045;
+  luminance += folds * (0.30 * fieldLight);
+  luminance += wovenThreads + directionalGrain;
+  luminance -= troughs * 0.32;
   luminance += topSoft * 0.018;
-  luminance += radialBody * 0.012;
-  luminance -= cornerShade * 0.020;
-  luminance = clamp(luminance, 0.004, 0.30);
+  luminance += radialBody * 0.010;
+  luminance -= cornerShade * 0.024;
+  luminance = clamp(luminance, 0.004, 0.34);
 
-  vec3 base = vec3(0.004, 0.004, 0.010);
-  vec3 deepPurpleGraphite = vec3(0.40, 0.36, 0.50);
-  vec3 color = base + deepPurpleGraphite * luminance;
-  color += vec3(0.020, 0.014, 0.040) * folds * 0.42;
-  color -= vec3(0.004, 0.003, 0.007) * troughs * 0.18;
+  vec3 base = vec3(0.003, 0.003, 0.006);
+  vec3 graphite = vec3(0.34, 0.35, 0.39);
+  vec3 silverHighlight = vec3(0.78, 0.76, 0.82);
+  vec3 coolVioletReflection = vec3(0.10, 0.08, 0.16);
+  vec3 color = base + graphite * luminance;
+  color += silverHighlight * silverGlance * 0.16;
+  color += coolVioletReflection * (foldShoulder * 0.025 + broadShade * 0.012);
+  color -= vec3(0.006, 0.006, 0.009) * troughs * 0.16;
   gl_FragColor = vec4(color, 1.0);
 }
 `;
@@ -1307,7 +1318,7 @@ void main() {
       .panel { position: relative; display: flex; min-width: 0; flex: 1; flex-direction: column; overflow: hidden; border: 1px solid #30363D; border-right: 0; border-radius: 16px 0 0 16px; background: rgba(17, 20, 25, .96); box-shadow: -18px 0 54px rgba(0, 0, 0, .52); backdrop-filter: blur(16px); pointer-events: auto; }
       .shell.native-side-panel .panel { border: 0; border-radius: 0; box-shadow: none; }
       .shell.is-collapsed .panel, .shell.is-collapsed .resize-handle { display: none; }
-      .assistant-shell { --assistant-route-duration: ${ASSISTANT_ROUTE_TRANSITION_MS}ms; --assistant-route-ease: ${ASSISTANT_ROUTE_TRANSITION_EASE}; --assistant-layer-duration: ${ASSISTANT_REVEAL_LAYER_TIMING.durationMs}ms; --assistant-layer-purple-delay: ${ASSISTANT_REVEAL_LAYER_TIMING.purpleDelayMs}ms; --assistant-layer-silk-delay: ${ASSISTANT_REVEAL_LAYER_TIMING.silkDelayMs}ms; --assistant-item-first-delay: ${ASSISTANT_MODULE_REVEAL_TIMING.firstDelayMs}ms; --assistant-item-duration: ${ASSISTANT_MODULE_REVEAL_TIMING.durationMs}ms; --assistant-item-stagger: ${ASSISTANT_MODULE_REVEAL_TIMING.staggerMs}ms; --assistant-hover-duration: ${ASSISTANT_HOVER_TRANSITION_MS}ms; --assistant-pink: ${ASSISTANT_SILK_COLORS.pinkReveal}; --assistant-purple: ${ASSISTANT_SILK_COLORS.purpleReveal}; --assistant-silk-base: ${ASSISTANT_SILK_COLORS.base}; --assistant-ink: ${ASSISTANT_SILK_COLORS.primaryText}; --assistant-muted: ${ASSISTANT_SILK_COLORS.secondaryText}; --assistant-index: ${ASSISTANT_SILK_COLORS.indexAccent}; --assistant-hover: ${ASSISTANT_SILK_COLORS.hoverAccent}; --studio-bg: #F6F4EF; --studio-surface: #FFFDF9; --studio-surface-soft: #EFEEE8; --studio-ink: #1B1B1B; --studio-muted: #6F6A62; --studio-border: #DDDAD4; --studio-divider: #ECE9E4; --studio-accent: #4E4566; --studio-accent-soft: #F0ECF8; --studio-success: #2F7A55; --studio-warning: #9B632B; --studio-error: #B44646; --studio-shadow: 0 14px 34px rgba(31, 28, 24, .08); position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; flex: 1; overflow: hidden; background: #090A0C; }
+      .assistant-shell { --assistant-route-duration: ${ASSISTANT_ROUTE_TRANSITION_MS}ms; --assistant-route-ease: ${ASSISTANT_ROUTE_TRANSITION_EASE}; --assistant-layer-duration: ${ASSISTANT_REVEAL_LAYER_TIMING.durationMs}ms; --assistant-layer-purple-delay: ${ASSISTANT_REVEAL_LAYER_TIMING.purpleDelayMs}ms; --assistant-layer-silk-delay: ${ASSISTANT_REVEAL_LAYER_TIMING.silkDelayMs}ms; --assistant-item-first-delay: ${ASSISTANT_MODULE_REVEAL_TIMING.firstDelayMs}ms; --assistant-item-duration: ${ASSISTANT_MODULE_REVEAL_TIMING.durationMs}ms; --assistant-item-stagger: ${ASSISTANT_MODULE_REVEAL_TIMING.staggerMs}ms; --assistant-hover-duration: ${ASSISTANT_HOVER_TRANSITION_MS}ms; --assistant-pink: ${ASSISTANT_SILK_COLORS.pinkReveal}; --assistant-purple: ${ASSISTANT_SILK_COLORS.purpleReveal}; --assistant-silk-base: ${ASSISTANT_SILK_COLORS.base}; --assistant-ink: ${ASSISTANT_SILK_COLORS.primaryText}; --assistant-muted: ${ASSISTANT_SILK_COLORS.secondaryText}; --assistant-index: ${ASSISTANT_SILK_COLORS.indexAccent}; --assistant-hover: ${ASSISTANT_SILK_COLORS.hoverAccent}; --studio-bg: #F6F4EF; --studio-surface: #FFFDF9; --studio-surface-soft: #EFEEE8; --studio-ink: #1B1B1B; --studio-muted: #6F6A62; --studio-border: #DDDAD4; --studio-divider: #ECE9E4; --studio-accent: #4E4566; --studio-accent-soft: #F0ECF8; --studio-success: #2F7A55; --studio-warning: #9B632B; --studio-error: #B44646; --status-error-text: #B42318; --status-success-text: #18794E; --status-neutral-text: #4F4F4F; --studio-shadow: 0 14px 34px rgba(31, 28, 24, .08); position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; flex: 1; overflow: hidden; background: #090A0C; }
       .assistant-route-page { position: absolute; inset: 0; display: flex; width: 100%; min-width: 100%; height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; transition: transform var(--assistant-route-duration) var(--assistant-route-ease); will-change: transform; }
       .assistant-route-page.is-route-inactive, .assistant-route-page[inert] { pointer-events: none; }
       .assistant-shell.is-route-transitioning .assistant-route-page { pointer-events: none; }
@@ -1466,6 +1477,7 @@ void main() {
       .horizontal-gallery .thumb { height: clamp(132px, 24vw, 216px); overflow: hidden; }
       .horizontal-gallery .thumb img { width: 100%; height: 100%; object-fit: cover; object-position: center; transition: filter var(--motion-fast) var(--motion-ease); }
       .masonry-grid { column-width: 132px; column-count: auto; column-gap: 6px; overflow: visible; }
+      .masonry-grid.detail-masonry { column-width: 320px; }
       .masonry-grid .card { --masonry-transform-origin: center center; display: inline-block; width: 100%; margin: 0 0 6px; transform-origin: var(--masonry-transform-origin); transition-property: transform, filter; transition-duration: var(--motion-zoom), var(--motion-fast); transition-timing-function: var(--motion-ease); }
       .masonry-grid .card.is-masonry-left { --masonry-transform-origin: left top; }
       .masonry-grid .card.is-masonry-right { --masonry-transform-origin: right top; }
@@ -1524,10 +1536,10 @@ void main() {
       .check-field span { min-width: 0; flex: 1; overflow: visible; white-space: normal; }
       .check-field input[type=checkbox] { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; accent-color: var(--studio-success); cursor: pointer; }
       .warning { margin: 0 0 12px; color: var(--studio-warning); font-size: 11px; }
-      .notice { position: absolute; z-index: 3; top: 14px; left: 50%; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 28px); padding: 9px 12px; border: 1px solid var(--studio-border); border-radius: 999px; color: var(--studio-ink); background: rgba(255, 253, 249, .98); box-shadow: var(--studio-shadow); transform: translateX(-50%); pointer-events: auto; animation: notice-in 180ms ease-out; }
-      .notice.success { border-color: rgba(47, 122, 85, .42); color: var(--studio-success); background: rgba(241, 249, 244, .98); }
-      .notice.warning { margin: 0; border-color: rgba(155, 99, 43, .42); color: var(--studio-warning); background: rgba(255, 248, 238, .98); }
-      .notice.error { margin: 0; border-color: rgba(180, 70, 70, .42); color: var(--studio-error); background: rgba(255, 242, 242, .98); }
+      .notice { position: absolute; z-index: 3; top: 14px; left: 50%; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 28px); padding: 9px 12px; border: 1px solid var(--studio-border); border-radius: 999px; color: var(--status-neutral-text); background: rgba(255, 253, 249, .98); box-shadow: var(--studio-shadow); font-weight: 600; transform: translateX(-50%); pointer-events: auto; animation: notice-in 180ms ease-out; }
+      .notice.success { border-color: rgba(24, 121, 78, .42); color: var(--status-success-text); background: rgba(241, 249, 244, .98); }
+      .notice.warning { margin: 0; border-color: rgba(79, 79, 79, .30); color: var(--status-neutral-text); background: rgba(255, 253, 249, .98); }
+      .notice.error { margin: 0; border-color: rgba(180, 35, 24, .42); color: var(--status-error-text); background: rgba(255, 242, 242, .98); }
       .notice.error.is-shaking { animation: notice-in 180ms var(--motion-ease), error-shake 360ms var(--motion-ease); }
       .notice-message { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .notice[hidden], .notice-close[hidden] { display: none; }
@@ -3251,6 +3263,7 @@ void main() {
       ui.warning.textContent = state.warnings.join(" ");
       ui.notice.hidden = !state.status || !state.status.trim();
       ui.notice.className = "notice" + (state.statusType ? " " + state.statusType : "") + (state.statusType === "error" ? " is-shaking" : "");
+      ui.notice.setAttribute("data-status-type", state.statusType || "neutral");
       ui.noticeText.textContent = state.status;
       ui.noticeClose.hidden = state.statusType !== "error";
       ui.notice.setAttribute("aria-live", state.statusType === "error" ? "assertive" : "polite");

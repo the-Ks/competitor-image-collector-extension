@@ -1,10 +1,27 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a4r1-restore-original-gallery-structure-local-pass"
+status: "m4-a4r2-silk-detail-readability-status-colors-local-pass"
 ---
 
 # 当前事实
+
+## KNOWN: M4-A.4R2 targeted silk, DETAIL readability, and status color repairs (2026-08-11)
+- KNOWN: `M4-A.4R2 BASE = 4c575cc264fccb443ce94f131270ec91089bef67`; branch is `codex/m4-a4r2-silk-detail-readability-status-colors`, created from `codex/m4-a4r1-restore-original-gallery-structure`.
+- KNOWN: M4-A.4R2 scope is `THREE_TARGETED_REPAIRS_ONLY`: homepage silk material fidelity, DETAIL minimum readable masonry column target, and top notice semantic text colors.
+- KNOWN: M4-A.4R1 gallery structure recovery is retained and frozen. MAIN still routes through `renderHorizontalGallery()` with `horizontal-gallery main-accordion` and `.gallery-row` flex accordion rows.
+- KNOWN: DETAIL/OTHER still route through `renderMasonryGrid()` and CSS columns. R2 only scopes `column-width: 320px` to `.masonry-grid.detail-masonry`; the base `.masonry-grid` remains `column-width: 132px`, `column-count: auto`, and `column-gap: 6px`.
+- KNOWN: DETAIL images keep natural dimensions with `width: 100%`, `height: auto`, and `object-fit: initial`; R2 did not add fixed heights, aspect-ratio, cropping, Grid/Flex replacement, or fixed column-count breakpoints.
+- KNOWN: homepage silk remains the existing single WebGL canvas path. R2 only changed fragment shader material math: wider low-frequency folds, graphite/silver highlight basis, directional woven grain, and restrained violet reflection.
+- KNOWN: `float t = u_time * 0.054` is unchanged. Canvas DOM/count/size rules, WebGL init, uniforms, RAF, pause/resume, resize behavior, route push timing, 900ms route transition, and reduced-motion behavior are unchanged.
+- KNOWN: top notice colors now come from existing `state.statusType`, not message text matching: error uses `--status-error-text: #B42318`, success uses `--status-success-text: #18794E`, neutral/warning uses `--status-neutral-text: #4F4F4F`; notice font weight is `600`.
+- KNOWN: M4-A.4R2 did not change image discovery, classification, dedupe, ordering, candidate identity, selectors, adapters, download protocol, preview logic, activeTab/Service Worker bridge, scan bridge, Manifest, permissions, optional hosts, remote resources, telemetry, or privacy boundaries.
+- KNOWN: baseline pre-edit automation was `178/178 PASS`; post-edit full automation is `182/182 PASS` via `node --test tests\*.js`.
+- KNOWN: local production Side Panel visual QA used isolated local Chrome screenshot sampling at `1366×768`, `1910×1068`, and `1920×1080`; result is `M4_A4R2_LOCAL_VISUAL_QA = PASS_LOCAL_CHROME_SCREENSHOT_SAMPLING`.
+- UNKNOWN: `M4_A4R2_REAL_CHROME_RETEST = NOT_RUN`; Codex did not control real Chrome or access real ecommerce pages in this round.
+- KNOWN: `M4_A4R2_REMOTE_PUSH = NOT_RUN_BY_DESIGN`.
+- KNOWN: `METADATA_RELOCATION = DEFERRED_TO_STRUCTURE_SAFE_FOLLOWUP`.
+- KNOWN: `NEXT = WAITING_FOR_M4_A4R2_REAL_CHROME_RETEST`.
 
 ## KNOWN: M4-A.4R1 restore original gallery structure with limited light skin (2026-08-11)
 - KNOWN: `M4-A.3R2 BASE HEAD = a5080c0b13850ff7e8a59310c1ebfc3ec6ccff9a`; `M4-A.3R2 = CLOSED`; `M4-A.3R2 REAL CHROME RETEST = PASS_BY_USER_ACCEPTANCE`.

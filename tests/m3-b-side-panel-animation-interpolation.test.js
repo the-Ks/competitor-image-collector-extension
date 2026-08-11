@@ -6,6 +6,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 const test = require("node:test");
+const zlib = require("node:zlib");
 
 const ROOT = path.join(__dirname, "..");
 const SIDEBAR_SOURCE = path.join(ROOT, "extension", "sidebar.js");
@@ -65,6 +66,152 @@ function assertNonIncreasing(values, label) {
 
 function distance(value) {
   return Math.sqrt((Number(value?.x) || 0) ** 2 + (Number(value?.y) || 0) ** 2);
+}
+
+function paethPredictor(left, up, upLeft) {
+  const estimate = left + up - upLeft;
+  const distanceLeft = Math.abs(estimate - left);
+  const distanceUp = Math.abs(estimate - up);
+  const distanceUpLeft = Math.abs(estimate - upLeft);
+  if (distanceLeft <= distanceUp && distanceLeft <= distanceUpLeft) {
+    return left;
+  }
+  return distanceUp <= distanceUpLeft ? up : upLeft;
+}
+
+function parsePng(buffer) {
+  const signature = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+  assert.equal(buffer.subarray(0, signature.length).equals(signature), true, "Chrome screenshot should be PNG");
+  let offset = signature.length;
+  let width = 0;
+  let height = 0;
+  let bitDepth = 0;
+  let colorType = 0;
+  const idatChunks = [];
+  while (offset < buffer.length) {
+    const length = buffer.readUInt32BE(offset);
+    const type = buffer.toString("ascii", offset + 4, offset + 8);
+    const dataStart = offset + 8;
+    const dataEnd = dataStart + length;
+    if (type === "IHDR") {
+      width = buffer.readUInt32BE(dataStart);
+      height = buffer.readUInt32BE(dataStart + 4);
+      bitDepth = buffer[dataStart + 8];
+      colorType = buffer[dataStart + 9];
+      assert.equal(buffer[dataStart + 10], 0, "PNG compression method should be deflate");
+      assert.equal(buffer[dataStart + 11], 0, "PNG filter method should be standard adaptive filtering");
+      assert.equal(buffer[dataStart + 12], 0, "Chrome screenshot should not be interlaced");
+    } else if (type === "IDAT") {
+      idatChunks.push(buffer.subarray(dataStart, dataEnd));
+    } else if (type === "IEND") {
+      break;
+    }
+    offset = dataEnd + 4;
+  }
+  assert.equal(bitDepth, 8, "Chrome screenshot parser expects 8-bit PNG output");
+  const bytesPerPixel = { 0: 1, 2: 3, 4: 2, 6: 4 }[colorType];
+  assert.ok(bytesPerPixel, "Chrome screenshot parser expects grayscale/RGB/RGBA PNG output");
+  const inflated = zlib.inflateSync(Buffer.concat(idatChunks));
+  const stride = width * bytesPerPixel;
+  const pixels = Buffer.alloc(width * height * bytesPerPixel);
+  let sourceOffset = 0;
+  for (let y = 0; y < height; y += 1) {
+    const filter = inflated[sourceOffset];
+    sourceOffset += 1;
+    const rowStart = y * stride;
+    const previousRowStart = rowStart - stride;
+    for (let x = 0; x < stride; x += 1) {
+      const raw = inflated[sourceOffset + x];
+      const left = x >= bytesPerPixel ? pixels[rowStart + x - bytesPerPixel] : 0;
+      const up = y > 0 ? pixels[previousRowStart + x] : 0;
+      const upLeft = y > 0 && x >= bytesPerPixel ? pixels[previousRowStart + x - bytesPerPixel] : 0;
+      let value;
+      if (filter === 0) {
+        value = raw;
+      } else if (filter === 1) {
+        value = raw + left;
+      } else if (filter === 2) {
+        value = raw + up;
+      } else if (filter === 3) {
+        value = raw + Math.floor((left + up) / 2);
+      } else if (filter === 4) {
+        value = raw + paethPredictor(left, up, upLeft);
+      } else {
+        assert.fail("Unsupported PNG filter type " + filter);
+      }
+      pixels[rowStart + x] = value & 0xFF;
+    }
+    sourceOffset += stride;
+  }
+  return { width, height, colorType, bytesPerPixel, pixels };
+}
+
+function getPngRgb(image, x, y) {
+  const index = ((y * image.width) + x) * image.bytesPerPixel;
+  if (image.colorType === 0) {
+    return { r: image.pixels[index], g: image.pixels[index], b: image.pixels[index] };
+  }
+  if (image.colorType === 4) {
+    return { r: image.pixels[index], g: image.pixels[index], b: image.pixels[index] };
+  }
+  return { r: image.pixels[index], g: image.pixels[index + 1], b: image.pixels[index + 2] };
+}
+
+function sampleSilkScreenshot(buffer) {
+  const image = parsePng(buffer);
+  const sampleWidth = 96;
+  const sampleHeight = 64;
+  let minLuma = 255;
+  let maxLuma = 0;
+  let sumLuma = 0;
+  let sumLumaSquared = 0;
+  let silverGreyPixels = 0;
+  let purpleDominantPixels = 0;
+  let fineGrainEnergy = 0;
+  let grainPairs = 0;
+  const rowLuma = [];
+  for (let y = 0; y < sampleHeight; y += 1) {
+    let rowSum = 0;
+    let previousLuma = null;
+    const sourceY = Math.min(image.height - 1, Math.floor(((y + 0.5) / sampleHeight) * image.height));
+    for (let x = 0; x < sampleWidth; x += 1) {
+      const sourceX = Math.min(image.width - 1, Math.floor(((x + 0.5) / sampleWidth) * image.width));
+      const { r, g, b } = getPngRgb(image, sourceX, sourceY);
+      const luma = (r * 0.2126) + (g * 0.7152) + (b * 0.0722);
+      minLuma = Math.min(minLuma, luma);
+      maxLuma = Math.max(maxLuma, luma);
+      sumLuma += luma;
+      sumLumaSquared += luma * luma;
+      rowSum += luma;
+      const channelRange = Math.max(r, g, b) - Math.min(r, g, b);
+      if (luma > 14 && channelRange <= 24) {
+        silverGreyPixels += 1;
+      }
+      if (b > r + 14 && b > g + 10) {
+        purpleDominantPixels += 1;
+      }
+      if (previousLuma !== null) {
+        fineGrainEnergy += Math.abs(luma - previousLuma);
+        grainPairs += 1;
+      }
+      previousLuma = luma;
+    }
+    rowLuma.push(rowSum / sampleWidth);
+  }
+  const count = sampleWidth * sampleHeight;
+  const meanLuma = sumLuma / count;
+  const lumaStdDev = Math.sqrt(Math.max(0, (sumLumaSquared / count) - (meanLuma * meanLuma)));
+  const broadFoldSpread = Math.max(...rowLuma) - Math.min(...rowLuma);
+  return {
+    minLuma: Math.round(minLuma * 100) / 100,
+    maxLuma: Math.round(maxLuma * 100) / 100,
+    meanLuma: Math.round(meanLuma * 100) / 100,
+    lumaStdDev: Math.round(lumaStdDev * 100) / 100,
+    broadFoldSpread: Math.round(broadFoldSpread * 100) / 100,
+    averageFineGrainEnergy: Math.round((fineGrainEnergy / Math.max(1, grainPairs)) * 100) / 100,
+    silverGreyRatio: Math.round((silverGreyPixels / count) * 1000) / 1000,
+    purpleDominantRatio: Math.round((purpleDominantPixels / count) * 1000) / 1000
+  };
 }
 
 class CdpSession {
@@ -880,6 +1027,84 @@ async function runHomeRevealProbe(cdp, motionPreference, width) {
   return result.result.value;
 }
 
+function silkMaterialProbeExpression(scripts, width, height) {
+  return `
+(async () => {
+  const sources = ${JSON.stringify(scripts)};
+  for (const source of sources) {
+    (0, eval)(source);
+  }
+  document.body.innerHTML = "<div id='sidePanelRoot'></div>";
+  document.body.style.margin = "0";
+  document.body.style.background = "#090A0C";
+  const rootElement = document.getElementById("sidePanelRoot");
+  const sidebar = globalThis.Project012Sidebar.createSidebar(document, {
+    runtime: { sendMessage: () => {} }
+  }, {
+    nativeSidePanel: true,
+    scanProvider: async () => ({ mode: "GENERIC_FALLBACK", candidates: [], warnings: [] })
+  });
+  sidebar.mount(rootElement);
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const raf = () => new Promise((resolve) => requestAnimationFrame(resolve));
+  await raf();
+  await raf();
+  await sleep(2600);
+  await raf();
+  await sleep(160);
+  await raf();
+  const canvas = document.querySelector(".assistant-silk-canvas");
+  const home = document.querySelector(".assistant-home-page");
+  const menuPanel = document.querySelector(".assistant-menu-panel");
+  const veil = document.querySelector(".assistant-readability-veil");
+  if (menuPanel) {
+    menuPanel.style.visibility = "hidden";
+  }
+  if (veil) {
+    veil.style.visibility = "hidden";
+  }
+  await raf();
+  await raf();
+  return {
+    width: ${Number(width)},
+    height: ${Number(height)},
+    routeState: sidebar.state.assistant.routeState,
+    canvasExists: Boolean(canvas),
+    canvasWidth: Math.round(canvas.getBoundingClientRect().width),
+    canvasHeight: Math.round(canvas.getBoundingClientRect().height),
+    homeScrollWidth: document.scrollingElement.scrollWidth,
+    viewportWidth: window.innerWidth,
+    homeBackground: getComputedStyle(home).backgroundColor,
+    metrics: sidebar.getSilkMetrics()
+  };
+})()
+`;
+}
+
+async function runSilkMaterialProbe(cdp, width, height) {
+  await cdp.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "no-preference" }]
+  });
+  await cdp.send("Emulation.setDeviceMetricsOverride", {
+    width,
+    height,
+    deviceScaleFactor: 1,
+    mobile: false
+  });
+  const result = await cdp.send("Runtime.evaluate", {
+    expression: silkMaterialProbeExpression(readExtensionScripts(), width, height),
+    awaitPromise: true,
+    returnByValue: true
+  });
+  assert.ifError(result.exceptionDetails);
+  const screenshot = await cdp.send("Page.captureScreenshot", {
+    format: "png",
+    fromSurface: true,
+    clip: { x: 0, y: 0, width, height, scale: 1 }
+  });
+  return { ...result.result.value, ...sampleSilkScreenshot(Buffer.from(screenshot.data, "base64")) };
+}
+
 test("Side Panel animations expose real intermediate frames in isolated local Chrome", { timeout: 30000 }, async (t) => {
   const run = await withChrome(async (cdp) => ({
     noPreference: await runAnimationProbe(cdp, "no-preference"),
@@ -1182,6 +1407,44 @@ test("M4-A.3 home route reveals layered silk menu with staggered text and stable
       }
     }
   });
+});
+
+test("M4-A.4R2 silk material renders readable black silver fabric across production viewport sizes", { timeout: 45000 }, async (t) => {
+  const run = await withChrome(async (cdp) => ({
+    width1366: await runSilkMaterialProbe(cdp, 1366, 768),
+    width1910: await runSilkMaterialProbe(cdp, 1910, 1068),
+    width1920: await runSilkMaterialProbe(cdp, 1920, 1080)
+  }));
+  if (run.skipped) {
+    t.skip(run.reason);
+    return;
+  }
+
+  for (const sample of Object.values(run.value)) {
+    const materialSummary = JSON.stringify({
+      width: sample.width,
+      range: Math.round((sample.maxLuma - sample.minLuma) * 100) / 100,
+      lumaStdDev: sample.lumaStdDev,
+      broadFoldSpread: sample.broadFoldSpread,
+      averageFineGrainEnergy: sample.averageFineGrainEnergy,
+      silverGreyRatio: sample.silverGreyRatio,
+      purpleDominantRatio: sample.purpleDominantRatio
+    });
+    assert.equal(sample.routeState, "HOME_ACTIVE");
+    assert.equal(sample.canvasExists, true);
+    assert.equal(sample.metrics.fallback, false);
+    assert.ok(sample.metrics.drawCount >= 1);
+    assert.equal(sample.canvasWidth, sample.width);
+    assert.equal(sample.canvasHeight, sample.height);
+    assert.ok(sample.homeScrollWidth <= sample.viewportWidth, "home silk should not create horizontal overflow at " + sample.width);
+    assert.match(sample.homeBackground, /rgb\(1, 1, 3\)|rgba\(1, 1, 3, 1\)/);
+    assert.ok(sample.maxLuma - sample.minLuma >= 12, "silk needs visible dark-to-silver fold range: " + materialSummary);
+    assert.ok(sample.lumaStdDev >= 3.2, "silk needs material contrast: " + materialSummary);
+    assert.ok(sample.broadFoldSpread >= 4.5, "silk needs broad fold variation: " + materialSummary);
+    assert.ok(sample.averageFineGrainEnergy >= 0.45, "silk needs woven micro-texture: " + materialSummary);
+    assert.ok(sample.silverGreyRatio >= 0.10, "silk needs visible graphite/silver fabric pixels: " + materialSummary);
+    assert.ok(sample.purpleDominantRatio <= 0.18, "purple reflection must stay secondary: " + materialSummary);
+  }
 });
 
 test("gallery and masonry hover listeners do not register duplicate mouse fallback handlers in Chrome-only Side Panel", () => {
