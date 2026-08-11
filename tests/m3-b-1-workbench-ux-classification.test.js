@@ -1793,6 +1793,72 @@ test("M4-A.1 production CSS defines full viewport route pages and no absolute mo
   assert.match(source, /@media \(max-width: 360px\) \{[^}]*\.header-actions \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
 });
 
+test("M4-A.2 removes low-fidelity home title, gray capsule, border list and permanent purple strip", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
+  assert.doesNotMatch(source, /element\("h2", "选择工作模块"\)/);
+  assert.doesNotMatch(source, /店铺追踪和 AI 商品图工坊处于规划中。本轮只开放商品页工作台。/);
+  assert.doesNotMatch(source, /\.assistant-home-page::before/);
+  assert.doesNotMatch(source, /\.assistant-menu-item \{[^}]*border-bottom:/);
+  assert.doesNotMatch(source, /\.assistant-planned-note \{[^}]*background: #F3F4F6/);
+});
+
+test("M4-A.2 layered reveal timing uses overlapping pink, purple and white full-viewport layers", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
+  assert.deepEqual(sidebar.ASSISTANT_REVEAL_LAYER_TIMING, {
+    durationMs: 680,
+    pinkDelayMs: 0,
+    purpleDelayMs: 90,
+    whiteDelayMs: 180,
+    easing: "cubic-bezier(0.22, 1, 0.36, 1)"
+  });
+  assert.ok(sidebar.ASSISTANT_REVEAL_LAYER_TIMING.purpleDelayMs < sidebar.ASSISTANT_REVEAL_LAYER_TIMING.durationMs);
+  assert.ok(sidebar.ASSISTANT_REVEAL_LAYER_TIMING.whiteDelayMs < sidebar.ASSISTANT_REVEAL_LAYER_TIMING.durationMs);
+  assert.equal(sidebar.ASSISTANT_ROUTE_TRANSITION_MS, 560);
+  assert.equal(sidebar.ASSISTANT_INITIAL_REVEAL_MS, 1170);
+  assert.match(source, /\.assistant-reveal-layer \{[^}]*position: absolute;[^}]*inset: 0;[^}]*width: 100%;[^}]*height: 100%;[^}]*transform: translate3d\(100%, 0, 0\);[^}]*will-change: transform;/);
+  assert.match(source, /\.assistant-reveal-pink \{[^}]*background: var\(--assistant-pink\);/);
+  assert.match(source, /\.assistant-reveal-purple \{[^}]*background: var\(--assistant-purple\);/);
+  assert.match(source, /\.assistant-shell\.is-initial-entering \.assistant-reveal-pink \{ animation: assistant-layer-reveal var\(--assistant-layer-duration\) var\(--assistant-route-ease\) 0ms both; \}/);
+  assert.match(source, /\.assistant-shell\.is-initial-entering \.assistant-reveal-purple \{ animation: assistant-layer-reveal var\(--assistant-layer-duration\) var\(--assistant-route-ease\) var\(--assistant-layer-purple-delay\) both; \}/);
+  assert.match(source, /\.assistant-shell\.is-initial-entering \.assistant-home-page \{ animation: assistant-layer-reveal var\(--assistant-layer-duration\) var\(--assistant-route-ease\) var\(--assistant-layer-white-delay\) both; \}/);
+});
+
+test("M4-A.2 module labels have independent clipping windows and staggered upward reveal", () => {
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  instance.mount(rootElement);
+
+  const items = findAllByClass(rootElement, "assistant-menu-item");
+  const windows = findAllByClass(rootElement, "assistant-module-reveal-window");
+  const labels = findAllByClass(rootElement, "assistant-menu-label");
+  assert.equal(windows.length, 3);
+  assert.deepEqual(labels.map((label) => label.textContent), ["商品页工作台", "店铺追踪", "AI 商品图工坊"]);
+  assert.equal(labels[2].textContent, "AI 商品图工坊");
+  assert.equal(findAllByClass(rootElement, "assistant-reveal-layer").length, 2);
+  assert.deepEqual(items.map((item) => findByClass(item, "assistant-menu-status").textContent), ["已开放", "规划中", "规划中"]);
+
+  const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
+  assert.match(source, /\.assistant-module-reveal-window \{[^}]*display: block;[^}]*overflow: hidden;/);
+  assert.match(source, /\.assistant-shell\.is-initial-entering \.assistant-module-reveal-content \{[^}]*transform: translate3d\(0, 112%, 0\);[^}]*animation: assistant-module-rise var\(--assistant-item-duration\) var\(--assistant-route-ease\) both;/);
+  assert.match(source, /@keyframes assistant-module-rise \{ from \{ transform: translate3d\(0, 112%, 0\); \} to \{ transform: translate3d\(0, 0, 0\); \} \}/);
+  assert.match(source, /nth-child\(1\).*animation-delay: var\(--assistant-item-first-delay\)/);
+  assert.match(source, /nth-child\(2\).*animation-delay: calc\(var\(--assistant-item-first-delay\) \+ var\(--assistant-item-stagger\)\)/);
+  assert.match(source, /nth-child\(3\).*animation-delay: calc\(var\(--assistant-item-first-delay\) \+ var\(--assistant-item-stagger\) \* 2\)/);
+  const moduleRiseKeyframes = source.match(/@keyframes assistant-module-rise \{ from \{[^}]+\} to \{[^}]+\} \}/)?.[0] || "";
+  assert.doesNotMatch(moduleRiseKeyframes, /opacity/);
+});
+
+test("M4-A.2 hover and focus are immediate accent feedback without delay", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
+  assert.equal(sidebar.ASSISTANT_HOVER_TRANSITION_MS, 140);
+  assert.match(source, /--assistant-hover-duration: 140ms/);
+  assert.match(source, /\.assistant-menu-item \{[^}]*transition: color var\(--assistant-hover-duration\) ease, transform var\(--assistant-hover-duration\) ease;[^}]*transition-delay: 0ms;/);
+  assert.match(source, /\.assistant-menu-item:hover:not\(:disabled\), \.assistant-menu-item:focus-visible \{ color: var\(--assistant-purple\); background: transparent; transform: none; \}/);
+  assert.doesNotMatch(source, /debounce/i);
+  assert.doesNotMatch(source, /\.assistant-menu-item[^}]*transition-delay: (?!0ms)/);
+});
+
 test("M4-A.1 render maps route states to transforms, aria and module button visibility", () => {
   const documentRef = new UiDocument();
   const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
@@ -1875,8 +1941,8 @@ test("M4-A 一级目录展示三个模块，规划中模块不会进入空白页
     sidebar.ASSISTANT_ROUTE.STORE_TRACKING_PLANNED,
     sidebar.ASSISTANT_ROUTE.AI_IMAGE_STUDIO_PLANNED
   ]);
-  assert.deepEqual(items.map((item) => item.children[1].textContent), ["商品页工作台", "店铺追踪", "AI 商品图工坊"]);
-  assert.deepEqual(items.map((item) => item.children[2].textContent), ["已开放", "规划中", "规划中"]);
+  assert.deepEqual(items.map((item) => findByClass(item, "assistant-menu-label").textContent), ["商品页工作台", "店铺追踪", "AI 商品图工坊"]);
+  assert.deepEqual(items.map((item) => findByClass(item, "assistant-menu-status").textContent), ["已开放", "规划中", "规划中"]);
 
   items[1].dispatch("click");
   assert.equal(instance.state.assistant.route, sidebar.ASSISTANT_ROUTE.HOME);

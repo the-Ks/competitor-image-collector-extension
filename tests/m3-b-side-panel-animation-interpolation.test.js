@@ -686,6 +686,128 @@ function documentScopeProbeExpression(scripts) {
 `;
 }
 
+function homeRevealProbeExpression(scripts, width) {
+  return `
+(async () => {
+  const sources = ${JSON.stringify(scripts)};
+  for (const source of sources) {
+    (0, eval)(source);
+  }
+  document.body.innerHTML = "<div id='sidePanelRoot'></div>";
+  document.body.style.margin = "0";
+  document.body.style.background = "#090A0C";
+  const rootElement = document.getElementById("sidePanelRoot");
+  const sidebar = globalThis.Project012Sidebar.createSidebar(document, {
+    runtime: { sendMessage: () => {} }
+  }, {
+    nativeSidePanel: true,
+    scanProvider: async () => ({ mode: "GENERIC_FALLBACK", candidates: [], warnings: [] })
+  });
+  sidebar.mount(rootElement);
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const raf = () => new Promise((resolve) => requestAnimationFrame(resolve));
+  await raf();
+  await raf();
+  const $ = (selector) => document.querySelector(selector);
+  const $$ = (selector) => Array.from(document.querySelectorAll(selector));
+
+  function rect(element) {
+    const value = element.getBoundingClientRect();
+    return {
+      left: Math.round(value.left * 10) / 10,
+      right: Math.round(value.right * 10) / 10,
+      top: Math.round(value.top * 10) / 10,
+      bottom: Math.round(value.bottom * 10) / 10,
+      width: Math.round(value.width * 10) / 10,
+      height: Math.round(value.height * 10) / 10
+    };
+  }
+
+  function translate(element) {
+    const transform = getComputedStyle(element).transform;
+    if (!transform || transform === "none") {
+      return { x: 0, y: 0 };
+    }
+    const matrix3d = transform.match(/matrix3d\\(([^)]+)\\)/);
+    if (matrix3d) {
+      const values = matrix3d[1].split(",").map((part) => Number(part.trim()));
+      return { x: Math.round((values[12] || 0) * 10) / 10, y: Math.round((values[13] || 0) * 10) / 10 };
+    }
+    const matrix = transform.match(/matrix\\(([^)]+)\\)/);
+    if (!matrix) {
+      return { x: 0, y: 0 };
+    }
+    const values = matrix[1].split(",").map((part) => Number(part.trim()));
+    return { x: Math.round((values[4] || 0) * 10) / 10, y: Math.round((values[5] || 0) * 10) / 10 };
+  }
+
+  function layerState() {
+    const pink = $(".assistant-reveal-pink");
+    const purple = $(".assistant-reveal-purple");
+    const home = $(".assistant-home-page");
+    const homeRect = rect(home);
+    return {
+      routeState: sidebar.state.assistant.routeState,
+      pinkXRatio: Math.round((translate(pink).x / rect(pink).width) * 1000) / 1000,
+      purpleXRatio: Math.round((translate(purple).x / rect(purple).width) * 1000) / 1000,
+      homeXRatio: Math.round((translate(home).x / homeRect.width) * 1000) / 1000,
+      homeRect,
+      pinkAnimations: pink.getAnimations().map((animation) => ({ playState: animation.playState, currentTime: Math.round(animation.currentTime || 0), delay: Math.round(animation.effect.getTiming().delay || 0), duration: Math.round(animation.effect.getTiming().duration || 0) })),
+      purpleAnimations: purple.getAnimations().map((animation) => ({ playState: animation.playState, currentTime: Math.round(animation.currentTime || 0), delay: Math.round(animation.effect.getTiming().delay || 0), duration: Math.round(animation.effect.getTiming().duration || 0) })),
+      homeAnimations: home.getAnimations().map((animation) => ({ playState: animation.playState, currentTime: Math.round(animation.currentTime || 0), delay: Math.round(animation.effect.getTiming().delay || 0), duration: Math.round(animation.effect.getTiming().duration || 0) }))
+    };
+  }
+
+  function textState() {
+    return $$(".assistant-menu-item").map((item) => {
+      const label = item.querySelector(".assistant-module-reveal-content");
+      const index = item.querySelector(".assistant-menu-index");
+      const status = item.querySelector(".assistant-menu-status");
+      return {
+        text: label.textContent,
+        y: translate(label).y,
+        rect: rect(label),
+        indexOpacity: Math.round(Number(getComputedStyle(index).opacity) * 1000) / 1000,
+        statusOpacity: Math.round(Number(getComputedStyle(status).opacity) * 1000) / 1000,
+        animations: label.getAnimations().map((animation) => ({ playState: animation.playState, currentTime: Math.round(animation.currentTime || 0), delay: Math.round(animation.effect.getTiming().delay || 0), duration: Math.round(animation.effect.getTiming().duration || 0) })),
+        indexAnimations: index.getAnimations().map((animation) => ({ playState: animation.playState, currentTime: Math.round(animation.currentTime || 0), delay: Math.round(animation.effect.getTiming().delay || 0), duration: Math.round(animation.effect.getTiming().duration || 0) })),
+        statusAnimations: status.getAnimations().map((animation) => ({ playState: animation.playState, currentTime: Math.round(animation.currentTime || 0), delay: Math.round(animation.effect.getTiming().delay || 0), duration: Math.round(animation.effect.getTiming().duration || 0) }))
+      };
+    });
+  }
+
+  async function sampleAt(times, collect) {
+    const output = [];
+    let previous = 0;
+    for (const time of times) {
+      await sleep(Math.max(0, time - previous));
+      previous = time;
+      output.push({ t: time, ...collect() });
+    }
+    return output;
+  }
+
+  const timelineSamples = await sampleAt([40, 140, 230, 360, 500, 600, 700, 820, 1180], () => ({
+    layers: layerState(),
+    labels: textState()
+  }));
+  const stable = {
+    width: ${Number(width)},
+    bodyScrollWidth: document.scrollingElement.scrollWidth,
+    viewportWidth: window.innerWidth,
+    homeRect: rect($(".assistant-home-page")),
+    labelTexts: $$(".assistant-menu-label").map((element) => element.textContent),
+    itemRects: $$(".assistant-menu-item").map(rect),
+    routeState: sidebar.state.assistant.routeState,
+    homeAriaHidden: $(".assistant-home-page").getAttribute("aria-hidden"),
+    workbenchAriaHidden: $(".assistant-workbench").getAttribute("aria-hidden"),
+    workbenchInert: $(".assistant-workbench").hasAttribute("inert")
+  };
+  return { timelineSamples, stable };
+})()
+`;
+}
+
 async function runAnimationProbe(cdp, motionPreference) {
   await cdp.send("Emulation.setEmulatedMedia", {
     features: [{ name: "prefers-reduced-motion", value: motionPreference }]
@@ -705,6 +827,25 @@ async function runDocumentScopeProbe(cdp, motionPreference) {
   });
   const result = await cdp.send("Runtime.evaluate", {
     expression: documentScopeProbeExpression(readExtensionScripts()),
+    awaitPromise: true,
+    returnByValue: true
+  });
+  assert.ifError(result.exceptionDetails);
+  return result.result.value;
+}
+
+async function runHomeRevealProbe(cdp, motionPreference, width) {
+  await cdp.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: motionPreference }]
+  });
+  await cdp.send("Emulation.setDeviceMetricsOverride", {
+    width,
+    height: 720,
+    deviceScaleFactor: 1,
+    mobile: false
+  });
+  const result = await cdp.send("Runtime.evaluate", {
+    expression: homeRevealProbeExpression(readExtensionScripts(), width),
     awaitPromise: true,
     returnByValue: true
   });
@@ -913,6 +1054,78 @@ test("Side Panel document scope exposes motion tokens to real computed styles", 
       drawerPanel: true,
       drawerInner: true
     });
+  });
+});
+
+test("M4-A.2 home route reveals layered menu with staggered text and stable narrow layouts", { timeout: 45000 }, async (t) => {
+  const run = await withChrome(async (cdp) => ({
+    noPreference805: await runHomeRevealProbe(cdp, "no-preference", 805),
+    reduced320: await runHomeRevealProbe(cdp, "reduce", 320),
+    reduced360: await runHomeRevealProbe(cdp, "reduce", 360),
+    reduced400: await runHomeRevealProbe(cdp, "reduce", 400),
+    reduced480: await runHomeRevealProbe(cdp, "reduce", 480)
+  }));
+  if (run.skipped) {
+    t.skip(run.reason);
+    return;
+  }
+
+  const { noPreference805, reduced320, reduced360, reduced400, reduced480 } = run.value;
+
+  await t.test("pink, purple and white layers overlap on the same reveal timeline", () => {
+    const samples = noPreference805.timelineSamples.map((sample) => sample.layers);
+    assert.ok(samples[0].pinkXRatio < 1 && samples[0].pinkXRatio > 0, "pink should start moving first");
+    assert.ok(samples[0].purpleXRatio >= 0.98, "purple should still be waiting at the first pink sample");
+    assert.ok(samples[1].purpleXRatio < 1 && samples[1].purpleXRatio > 0, "purple should start before pink finishes");
+    assert.ok(samples[2].homeXRatio < 1 && samples[2].homeXRatio > 0, "white should start before purple finishes");
+    assert.ok(samples[2].pinkXRatio > 0 && samples[2].purpleXRatio > 0, "all three layers should overlap during the reveal");
+    assert.ok(samples[4].homeXRatio <= 0.08, "white should be nearly covering the viewport by the late reveal sample");
+    assert.equal(samples.at(-1).routeState, globalThis.Project012Sidebar?.ASSISTANT_ROUTE_STATE?.HOME_ACTIVE || "HOME_ACTIVE");
+    assert.equal(samples.at(-1).homeRect.left, 0);
+    assert.equal(samples.at(-1).homeRect.width, 805);
+    assert.equal(samples[0].pinkAnimations[0].duration, 680);
+    assert.equal(samples[1].purpleAnimations[0].delay, 90);
+    assert.equal(samples[2].homeAnimations[0].delay, 180);
+  });
+
+  await t.test("module labels rise from their own clipping windows with staggered delays", () => {
+    const labelsAt40 = noPreference805.timelineSamples[0].labels;
+    const labelsAt500 = noPreference805.timelineSamples[4].labels;
+    const labelsAt600 = noPreference805.timelineSamples[5].labels;
+    const labelsAt700 = noPreference805.timelineSamples[6].labels;
+    const labelsAt820 = noPreference805.timelineSamples[7].labels;
+    const final = noPreference805.timelineSamples.at(-1).labels;
+    assert.deepEqual(final.map((label) => label.text), ["商品页工作台", "店铺追踪", "AI 商品图工坊"]);
+    assert.ok(labelsAt40.every((label) => label.y > 20), "all labels should begin below their own line window");
+    assert.ok(labelsAt40.every((label) => label.indexOpacity === 0 && label.statusOpacity === 0), "index and status should not float on the blank white layer before labels reveal");
+    assert.ok(labelsAt600[0].y < labelsAt40[0].y && labelsAt600[0].y > 0, "first label should be rising first");
+    assert.ok(labelsAt600[0].indexOpacity > 0 && labelsAt600[0].statusOpacity > 0, "first index and status should reveal with the first label");
+    assert.ok(labelsAt700[1].y < labelsAt40[1].y && labelsAt700[1].y > 0, "second label should be rising after the first");
+    assert.ok(labelsAt700[1].indexOpacity > 0 && labelsAt700[1].statusOpacity > 0, "second index and status should reveal with the second label");
+    assert.ok(labelsAt820[2].y < labelsAt40[2].y && labelsAt820[2].y > 0, "third label should be rising after the second");
+    assert.ok(labelsAt820[2].indexOpacity > 0 && labelsAt820[2].statusOpacity > 0, "third index and status should reveal with the third label");
+    assert.ok(final.every((label) => Math.abs(label.y) <= 1), "all labels should settle at their final position");
+    assert.ok(final.every((label) => label.indexOpacity === 1 && label.statusOpacity === 1), "index and status should be visible in final state");
+    assert.deepEqual(labelsAt500.map((label) => label.animations[0].delay), [500, 585, 670]);
+    assert.deepEqual(labelsAt500.map((label) => label.indexAnimations[0].delay), [500, 585, 670]);
+    assert.deepEqual(labelsAt500.map((label) => label.statusAnimations[0].delay), [500, 585, 670]);
+    assert.ok(labelsAt500.every((label) => label.animations[0].duration === 500));
+  });
+
+  await t.test("reduced motion and 320-805px stable layouts end without horizontal overflow or inactive interception", () => {
+    for (const sample of [noPreference805, reduced320, reduced360, reduced400, reduced480]) {
+      assert.equal(sample.stable.routeState, "HOME_ACTIVE");
+      assert.equal(sample.stable.homeAriaHidden, "false");
+      assert.equal(sample.stable.workbenchAriaHidden, "true");
+      assert.equal(sample.stable.workbenchInert, true);
+      assert.ok(sample.stable.bodyScrollWidth <= sample.stable.viewportWidth, "home layout should not create horizontal overflow at " + sample.stable.width);
+      assert.equal(sample.stable.homeRect.left, 0);
+      assert.equal(sample.stable.homeRect.width, sample.stable.viewportWidth);
+      assert.deepEqual(sample.stable.labelTexts, ["商品页工作台", "店铺追踪", "AI 商品图工坊"]);
+      for (let index = 1; index < sample.stable.itemRects.length; index += 1) {
+        assert.ok(sample.stable.itemRects[index].top >= sample.stable.itemRects[index - 1].bottom - 1, "module rows should not overlap at " + sample.stable.width);
+      }
+    }
   });
 });
 
