@@ -79,7 +79,7 @@
     durationMs: 680,
     pinkDelayMs: 0,
     purpleDelayMs: 90,
-    whiteDelayMs: 180,
+    silkDelayMs: 180,
     easing: ASSISTANT_ROUTE_TRANSITION_EASE
   });
   const ASSISTANT_MODULE_REVEAL_TIMING = Object.freeze({
@@ -89,6 +89,78 @@
     easing: ASSISTANT_ROUTE_TRANSITION_EASE
   });
   const ASSISTANT_HOVER_TRANSITION_MS = 140;
+  const ASSISTANT_SILK_COLORS = Object.freeze({
+    base: "#020204",
+    primaryText: "#F4F1F6",
+    secondaryText: "#918D98",
+    indexAccent: "#9D8AFF",
+    hoverAccent: "#B19EEF",
+    pinkReveal: "#B19EEF",
+    purpleReveal: "#5227FF"
+  });
+  const ASSISTANT_SILK_RENDERING = Object.freeze({
+    targetFps: 30,
+    minFrameIntervalMs: 1000 / 30,
+    maxDevicePixelRatio: 1.5,
+    staticFrameTimeSeconds: 8.4
+  });
+  const ASSISTANT_SILK_VERTEX_SHADER = `
+attribute vec2 a_position;
+void main() {
+  gl_Position = vec4(a_position, 0.0, 1.0);
+}
+`;
+  const ASSISTANT_SILK_FRAGMENT_SHADER = `
+precision mediump float;
+uniform vec2 u_resolution;
+uniform float u_time;
+
+float ridge(float value, float width) {
+  float wave = 0.5 + 0.5 * sin(value);
+  return smoothstep(1.0 - width, 1.0, wave);
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / max(u_resolution.xy, vec2(1.0));
+  vec2 p = uv - 0.5;
+  p.x *= u_resolution.x / max(u_resolution.y, 1.0);
+
+  float t = u_time * 0.055;
+  float diagonal = p.x * 1.18 + p.y * 0.78;
+  float cross = p.x * -0.34 + p.y * 1.16;
+  float driftA = sin(cross * 2.1 + t * 1.7) * 0.16;
+  float driftB = sin((p.x + p.y) * 3.4 - t * 1.1) * 0.07;
+  float silkAxis = diagonal + driftA + driftB;
+
+  float folds =
+    ridge(silkAxis * 12.0 + t * 2.0, 0.34) * 0.34 +
+    ridge(silkAxis * 17.0 - t * 1.35 + sin(cross * 2.7) * 0.5, 0.23) * 0.22 +
+    ridge((silkAxis + p.y * 0.22) * 8.5 + t * 0.9, 0.42) * 0.18;
+  float troughs =
+    ridge(silkAxis * 10.5 + 3.14159 + t * 1.35, 0.36) * 0.28 +
+    ridge((silkAxis - p.x * 0.18) * 15.0 + 2.2 - t, 0.22) * 0.15;
+
+  float broadShade = 0.5 + 0.5 * sin(cross * 3.0 - t * 0.85 + sin(silkAxis * 2.2) * 0.35);
+  float rightLight = smoothstep(-0.15, 1.0, uv.x);
+  float topSoft = smoothstep(-0.1, 0.72, uv.y) * (1.0 - smoothstep(0.8, 1.0, uv.y));
+  float textSafeShadow = 1.0 - smoothstep(0.04, 0.58, uv.x);
+
+  float luminance = 0.012;
+  luminance += broadShade * 0.045;
+  luminance += folds * (0.19 + rightLight * 0.11);
+  luminance -= troughs * 0.18;
+  luminance += topSoft * rightLight * 0.035;
+  luminance -= textSafeShadow * 0.055;
+  luminance *= 0.72 + 0.28 * smoothstep(0.0, 0.95, uv.x);
+  luminance = clamp(luminance, 0.006, 0.34);
+
+  vec3 base = vec3(0.008, 0.008, 0.014);
+  vec3 coolGrey = vec3(0.58, 0.55, 0.63);
+  vec3 color = base + coolGrey * luminance;
+  color += vec3(0.015, 0.012, 0.025) * folds * rightLight;
+  gl_FragColor = vec4(color, 1.0);
+}
+`;
   const PRODUCT_WORKBENCH_TAB = Object.freeze({
     IMAGES: "IMAGES",
     DATA: "DATA"
@@ -206,6 +278,334 @@
 
   function getAssistantRouteStateClass(routeState) {
     return "is-" + String(routeState || ASSISTANT_ROUTE_STATE.HOME_ACTIVE).toLowerCase().replaceAll("_", "-");
+  }
+
+  function createAssistantSilkController(options) {
+    const rootRef = options?.root || {};
+    const documentRef = options?.documentRef || {};
+    const canvas = options?.canvas || null;
+    const homePage = options?.homePage || null;
+    const metrics = {
+      active: false,
+      fallback: false,
+      fallbackReason: "",
+      frameCount: 0,
+      drawCount: 0,
+      rafScheduled: false,
+      loopStarts: 0,
+      contextLostCount: 0,
+      contextRestoredCount: 0,
+      targetFps: ASSISTANT_SILK_RENDERING.targetFps,
+      maxDevicePixelRatio: ASSISTANT_SILK_RENDERING.maxDevicePixelRatio
+    };
+    let initialized = false;
+    let gl = null;
+    let program = null;
+    let positionBuffer = null;
+    let positionLocation = -1;
+    let resolutionLocation = null;
+    let timeLocation = null;
+    let rafId = null;
+    let visible = false;
+    let animate = false;
+    let lastDrawTime = -Infinity;
+    let canvasWidth = 0;
+    let canvasHeight = 0;
+    let lost = false;
+
+    function setFallback(reason) {
+      metrics.fallback = true;
+      metrics.fallbackReason = reason || "UNKNOWN";
+      homePage?.classList?.add?.("is-silk-fallback");
+      stopLoop();
+    }
+
+    function clearFallback() {
+      metrics.fallback = false;
+      metrics.fallbackReason = "";
+      homePage?.classList?.remove?.("is-silk-fallback");
+    }
+
+    function compileShader(type, source) {
+      const shader = gl.createShader(type);
+      if (!shader) {
+        throw new Error("SHADER_CREATE_FAILED");
+      }
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        const info = gl.getShaderInfoLog(shader) || "SHADER_COMPILE_FAILED";
+        gl.deleteShader(shader);
+        throw new Error(info);
+      }
+      return shader;
+    }
+
+    function initialize() {
+      if (initialized) {
+        return !metrics.fallback;
+      }
+      initialized = true;
+      if (!canvas || typeof canvas.getContext !== "function") {
+        setFallback("WEBGL_UNAVAILABLE");
+        drawStaticFallback();
+        return false;
+      }
+      try {
+        gl = canvas.getContext("webgl", {
+          alpha: false,
+          antialias: false,
+          depth: false,
+          stencil: false,
+          preserveDrawingBuffer: false,
+          powerPreference: "low-power"
+        }) || canvas.getContext("experimental-webgl");
+        if (!gl) {
+          throw new Error("WEBGL_UNAVAILABLE");
+        }
+        const vertexShader = compileShader(gl.VERTEX_SHADER, ASSISTANT_SILK_VERTEX_SHADER);
+        const fragmentShader = compileShader(gl.FRAGMENT_SHADER, ASSISTANT_SILK_FRAGMENT_SHADER);
+        program = gl.createProgram();
+        if (!program) {
+          throw new Error("PROGRAM_CREATE_FAILED");
+        }
+        gl.attachShader(program, vertexShader);
+        gl.attachShader(program, fragmentShader);
+        gl.linkProgram(program);
+        gl.deleteShader(vertexShader);
+        gl.deleteShader(fragmentShader);
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+          throw new Error(gl.getProgramInfoLog(program) || "PROGRAM_LINK_FAILED");
+        }
+        positionLocation = gl.getAttribLocation(program, "a_position");
+        resolutionLocation = gl.getUniformLocation(program, "u_resolution");
+        timeLocation = gl.getUniformLocation(program, "u_time");
+        positionBuffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+        gl.bufferData(
+          gl.ARRAY_BUFFER,
+          new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+          gl.STATIC_DRAW
+        );
+        clearFallback();
+        drawFrame(ASSISTANT_SILK_RENDERING.staticFrameTimeSeconds * 1000, true);
+        return true;
+      } catch (error) {
+        setFallback(error instanceof Error ? error.message : "WEBGL_INIT_FAILED");
+        drawStaticFallback();
+        return false;
+      }
+    }
+
+    function getPixelRatio() {
+      const value = Number(rootRef.devicePixelRatio) || 1;
+      return Math.max(1, Math.min(ASSISTANT_SILK_RENDERING.maxDevicePixelRatio, value));
+    }
+
+    function getCanvasRect() {
+      if (typeof canvas?.getBoundingClientRect === "function") {
+        const rect = canvas.getBoundingClientRect();
+        if (rect && rect.width > 0 && rect.height > 0) {
+          return rect;
+        }
+      }
+      if (typeof homePage?.getBoundingClientRect === "function") {
+        const rect = homePage.getBoundingClientRect();
+        if (rect && rect.width > 0 && rect.height > 0) {
+          return rect;
+        }
+      }
+      return { width: canvas?.clientWidth || 320, height: canvas?.clientHeight || 480 };
+    }
+
+    function resizeCanvas() {
+      const rect = getCanvasRect();
+      const dpr = getPixelRatio();
+      const nextWidth = Math.max(1, Math.round(rect.width * dpr));
+      const nextHeight = Math.max(1, Math.round(rect.height * dpr));
+      if (canvasWidth === nextWidth && canvasHeight === nextHeight) {
+        return;
+      }
+      canvasWidth = nextWidth;
+      canvasHeight = nextHeight;
+      canvas.width = nextWidth;
+      canvas.height = nextHeight;
+      gl.viewport(0, 0, nextWidth, nextHeight);
+    }
+
+    function drawStaticFallback() {
+      if (!canvas || typeof canvas.getContext !== "function") {
+        return false;
+      }
+      let context = null;
+      try {
+        context = canvas.getContext("2d");
+      } catch (_) {
+        context = null;
+      }
+      if (!context) {
+        return false;
+      }
+      const rect = getCanvasRect();
+      const dpr = getPixelRatio();
+      const width = Math.max(1, Math.round(rect.width * dpr));
+      const height = Math.max(1, Math.round(rect.height * dpr));
+      canvas.width = width;
+      canvas.height = height;
+      const gradient = context.createLinearGradient(0, 0, width, height);
+      gradient.addColorStop(0, "#020204");
+      gradient.addColorStop(0.34, "#181520");
+      gradient.addColorStop(0.48, "#050507");
+      gradient.addColorStop(0.72, "#211D27");
+      gradient.addColorStop(1, "#030305");
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, width, height);
+      context.globalAlpha = 0.34;
+      context.strokeStyle = "#6C6574";
+      context.lineWidth = Math.max(18, width * 0.045);
+      for (let index = 0; index < 4; index += 1) {
+        context.beginPath();
+        const offset = (index - 1.5) * height * 0.22;
+        context.moveTo(-width * 0.08, height * 0.28 + offset);
+        context.bezierCurveTo(width * 0.24, height * 0.02 + offset, width * 0.46, height * 0.64 + offset, width * 1.08, height * 0.20 + offset);
+        context.stroke();
+      }
+      context.globalAlpha = 1;
+      return true;
+    }
+
+    function drawFrame(timestamp, force) {
+      if (lost || metrics.fallback || !initialize()) {
+        return false;
+      }
+      const minInterval = ASSISTANT_SILK_RENDERING.minFrameIntervalMs;
+      if (!force && timestamp - lastDrawTime < minInterval - 1) {
+        return false;
+      }
+      try {
+        resizeCanvas();
+        const seconds = (Number.isFinite(timestamp) ? timestamp : 0) / 1000;
+        gl.useProgram(program);
+        gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+        gl.enableVertexAttribArray(positionLocation);
+        gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0);
+        gl.uniform2f(resolutionLocation, canvasWidth, canvasHeight);
+        gl.uniform1f(timeLocation, seconds);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+        lastDrawTime = force ? -Infinity : timestamp;
+        metrics.drawCount += 1;
+        return true;
+      } catch (error) {
+        setFallback(error instanceof Error ? error.message : "WEBGL_DRAW_FAILED");
+        drawStaticFallback();
+        return false;
+      }
+    }
+
+    function shouldPauseForHiddenDocument() {
+      return documentRef.hidden === true;
+    }
+
+    function tick(timestamp) {
+      rafId = null;
+      metrics.rafScheduled = false;
+      metrics.frameCount += 1;
+      if (!visible || !animate || shouldPauseForHiddenDocument()) {
+        metrics.active = false;
+        return;
+      }
+      drawFrame(Number(timestamp) || 0, false);
+      scheduleLoop();
+    }
+
+    function scheduleLoop() {
+      if (!visible || !animate || metrics.fallback || shouldPauseForHiddenDocument()) {
+        metrics.active = false;
+        return;
+      }
+      if (rafId !== null || typeof rootRef.requestAnimationFrame !== "function") {
+        metrics.rafScheduled = rafId !== null;
+        return;
+      }
+      rafId = rootRef.requestAnimationFrame(tick);
+      metrics.rafScheduled = true;
+      metrics.loopStarts += 1;
+      metrics.active = true;
+    }
+
+    function stopLoop() {
+      if (rafId !== null && typeof rootRef.cancelAnimationFrame === "function") {
+        rootRef.cancelAnimationFrame(rafId);
+      }
+      rafId = null;
+      metrics.rafScheduled = false;
+      metrics.active = false;
+    }
+
+    function update(next) {
+      visible = next?.visible === true;
+      animate = next?.animate === true;
+      if (!visible) {
+        stopLoop();
+        return;
+      }
+      initialize();
+      if (metrics.fallback) {
+        drawStaticFallback();
+        return;
+      }
+      drawFrame(ASSISTANT_SILK_RENDERING.staticFrameTimeSeconds * 1000, true);
+      if (animate && !shouldPauseForHiddenDocument()) {
+        scheduleLoop();
+      } else {
+        stopLoop();
+      }
+    }
+
+    function handleVisibilityChange() {
+      if (shouldPauseForHiddenDocument()) {
+        stopLoop();
+        return;
+      }
+      if (visible) {
+        drawFrame(ASSISTANT_SILK_RENDERING.staticFrameTimeSeconds * 1000, true);
+        if (animate) {
+          scheduleLoop();
+        }
+      }
+    }
+
+    function handleContextLost(event) {
+      event?.preventDefault?.();
+      metrics.contextLostCount += 1;
+      lost = true;
+      stopLoop();
+      setFallback("WEBGL_CONTEXT_LOST");
+    }
+
+    function handleContextRestored() {
+      metrics.contextRestoredCount += 1;
+      lost = false;
+      initialized = false;
+      gl = null;
+      program = null;
+      positionBuffer = null;
+      clearFallback();
+      if (visible) {
+        update({ visible, animate });
+      }
+    }
+
+    documentRef.addEventListener?.("visibilitychange", handleVisibilityChange);
+    canvas?.addEventListener?.("webglcontextlost", handleContextLost);
+    canvas?.addEventListener?.("webglcontextrestored", handleContextRestored);
+
+    return {
+      drawStaticFallback,
+      getMetrics: () => ({ ...metrics }),
+      update,
+      stop: stopLoop
+    };
   }
 
   function redactReviewNickname(value) {
@@ -902,15 +1302,27 @@
       .panel { position: relative; display: flex; min-width: 0; flex: 1; flex-direction: column; overflow: hidden; border: 1px solid #30363D; border-right: 0; border-radius: 16px 0 0 16px; background: rgba(17, 20, 25, .96); box-shadow: -18px 0 54px rgba(0, 0, 0, .52); backdrop-filter: blur(16px); pointer-events: auto; }
       .shell.native-side-panel .panel { border: 0; border-radius: 0; box-shadow: none; }
       .shell.is-collapsed .panel, .shell.is-collapsed .resize-handle { display: none; }
-      .assistant-shell { --assistant-route-duration: 560ms; --assistant-route-ease: cubic-bezier(0.22, 1, 0.36, 1); --assistant-layer-duration: 680ms; --assistant-layer-purple-delay: 90ms; --assistant-layer-white-delay: 180ms; --assistant-item-first-delay: 500ms; --assistant-item-duration: 500ms; --assistant-item-stagger: 85ms; --assistant-hover-duration: 140ms; --assistant-pink: #B19EEF; --assistant-purple: #5227FF; --assistant-white: #FFFFFF; --assistant-ink: #050505; position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; flex: 1; overflow: hidden; background: #090A0C; }
+      .assistant-shell { --assistant-route-duration: 560ms; --assistant-route-ease: cubic-bezier(0.22, 1, 0.36, 1); --assistant-layer-duration: 680ms; --assistant-layer-purple-delay: 90ms; --assistant-layer-silk-delay: 180ms; --assistant-item-first-delay: 500ms; --assistant-item-duration: 500ms; --assistant-item-stagger: 85ms; --assistant-hover-duration: 140ms; --assistant-pink: #B19EEF; --assistant-purple: #5227FF; --assistant-silk-base: #020204; --assistant-ink: #F4F1F6; --assistant-muted: #918D98; --assistant-index: #9D8AFF; --assistant-hover: #B19EEF; position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; flex: 1; overflow: hidden; background: #090A0C; }
       .assistant-route-page { position: absolute; inset: 0; display: flex; width: 100%; min-width: 100%; height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; transition: transform var(--assistant-route-duration) var(--assistant-route-ease); will-change: transform; }
       .assistant-route-page.is-route-inactive, .assistant-route-page[inert] { pointer-events: none; }
       .assistant-shell.is-route-transitioning .assistant-route-page { pointer-events: none; }
       .assistant-reveal-layer { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 100%; transform: translate3d(100%, 0, 0); will-change: transform; pointer-events: none; }
       .assistant-reveal-pink { z-index: 1; background: var(--assistant-pink); }
       .assistant-reveal-purple { z-index: 2; background: var(--assistant-purple); }
-      .assistant-home-page { z-index: 3; flex-direction: column; gap: clamp(20px, 4.5vh, 42px); padding: clamp(30px, 7vh, 66px) clamp(22px, 5vw, 58px) clamp(18px, 4vh, 36px); color: var(--assistant-ink); background: var(--assistant-white); font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
-      .assistant-home-page > * { position: relative; z-index: 1; }
+      .assistant-home-page { z-index: 3; flex-direction: column; gap: clamp(20px, 4.5vh, 42px); padding: clamp(30px, 7vh, 66px) clamp(22px, 5vw, 58px) clamp(18px, 4vh, 36px); color: var(--assistant-ink); background: var(--assistant-silk-base); font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+      .assistant-silk-fallback, .assistant-silk-canvas, .assistant-readability-veil { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+      .assistant-silk-fallback { z-index: 0; background:
+        radial-gradient(ellipse at 86% 22%, rgba(145, 141, 152, .24), transparent 31%),
+        radial-gradient(ellipse at 78% 80%, rgba(96, 91, 104, .20), transparent 36%),
+        linear-gradient(138deg, #030305 0%, #16131B 31%, #040406 48%, #1E1A23 66%, #050507 100%);
+      }
+      .assistant-silk-canvas { z-index: 1; display: block; background: var(--assistant-silk-base); }
+      .assistant-home-page.is-silk-fallback .assistant-silk-canvas { display: none; }
+      .assistant-readability-veil { z-index: 2; background:
+        radial-gradient(ellipse at 20% 40%, rgba(2, 2, 4, .78), transparent 42%),
+        linear-gradient(90deg, rgba(2, 2, 4, .86) 0%, rgba(2, 2, 4, .70) 38%, rgba(2, 2, 4, .28) 72%, rgba(2, 2, 4, .44) 100%);
+      }
+      .assistant-menu-panel { position: relative; z-index: 3; }
       .assistant-workbench { z-index: 1; flex-direction: column; background: radial-gradient(circle at 18% 0%, rgba(82, 39, 255, .18), transparent 34%), #090A0C; }
       .assistant-menu-toggle { position: static; flex: 0 0 auto; border-color: rgba(215, 219, 224, .28); color: #F7F7FA; background: rgba(17, 20, 25, .72); }
       .assistant-menu-toggle[hidden] { display: none; }
@@ -923,21 +1335,21 @@
       @keyframes assistant-status-rise { from { opacity: 0; transform: translate3d(0, 112%, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
       .assistant-shell.is-initial-entering .assistant-reveal-pink { animation: assistant-layer-reveal var(--assistant-layer-duration) var(--assistant-route-ease) 0ms both; }
       .assistant-shell.is-initial-entering .assistant-reveal-purple { animation: assistant-layer-reveal var(--assistant-layer-duration) var(--assistant-route-ease) var(--assistant-layer-purple-delay) both; }
-      .assistant-shell.is-initial-entering .assistant-home-page { animation: assistant-layer-reveal var(--assistant-layer-duration) var(--assistant-route-ease) var(--assistant-layer-white-delay) both; }
+      .assistant-shell.is-initial-entering .assistant-home-page { animation: assistant-layer-reveal var(--assistant-layer-duration) var(--assistant-route-ease) var(--assistant-layer-silk-delay) both; }
       .assistant-menu-heading { display: block; }
       .assistant-menu-eyebrow { margin: 0; color: var(--assistant-purple); font-size: clamp(11px, 1.7vw, 13px); font-weight: 900; letter-spacing: .04em; }
       .assistant-menu-title { display: none; }
       .assistant-menu-list { display: grid; gap: clamp(10px, 2.3vh, 20px); margin: clamp(28px, 9vh, 86px) 0 0; padding: 0; list-style: none; }
       .assistant-menu-item { position: relative; display: block; width: 100%; min-height: clamp(58px, 12vh, 112px); padding: 0; border: 0; border-radius: 0; color: var(--assistant-ink); background: transparent; text-align: left; transform: none; opacity: 1; transition: color var(--assistant-hover-duration) ease, transform var(--assistant-hover-duration) ease; transition-delay: 0ms; }
-      .assistant-menu-item:hover:not(:disabled), .assistant-menu-item:focus-visible { color: var(--assistant-purple); background: transparent; transform: none; }
-      .assistant-menu-item:focus-visible { outline-color: rgba(82, 39, 255, .38); }
+      .assistant-menu-item:hover:not(:disabled), .assistant-menu-item:focus-visible { color: var(--assistant-hover); background: transparent; transform: none; }
+      .assistant-menu-item:focus-visible { outline-color: rgba(177, 158, 239, .56); }
       .assistant-module-title-row { display: inline-flex; max-width: 100%; align-items: flex-start; gap: clamp(7px, 1.4vw, 12px); white-space: nowrap; }
       .assistant-module-reveal-window { display: block; max-width: 100%; overflow: hidden; padding-bottom: .07em; }
       .assistant-module-reveal-content { display: inline-block; transform: translate3d(0, 0, 0); transition: color var(--assistant-hover-duration) ease; transition-delay: 0ms; will-change: transform; }
       .assistant-menu-label { display: inline-block; color: currentColor; font-size: clamp(34px, 9.8vw, 82px); font-weight: 950; letter-spacing: -.08em; line-height: .98; }
-      .assistant-menu-index { color: var(--assistant-purple); font-size: clamp(11px, 1.9vw, 15px); font-weight: 900; line-height: 1; transform: translateY(.35em); transition: color var(--assistant-hover-duration) ease, opacity var(--assistant-hover-duration) ease; transition-delay: 0ms; }
-      .assistant-menu-status { display: block; margin-top: clamp(2px, .8vh, 6px); color: #6B7280; font-size: clamp(10px, 1.6vw, 12px); font-weight: 800; letter-spacing: .02em; transition: color var(--assistant-hover-duration) ease, opacity var(--assistant-hover-duration) ease; transition-delay: 0ms; }
-      .assistant-menu-item:hover:not(:disabled) .assistant-menu-index, .assistant-menu-item:focus-visible .assistant-menu-index, .assistant-menu-item:hover:not(:disabled) .assistant-menu-status, .assistant-menu-item:focus-visible .assistant-menu-status { color: var(--assistant-purple); opacity: 1; }
+      .assistant-menu-index { color: var(--assistant-index); font-size: clamp(11px, 1.9vw, 15px); font-weight: 900; line-height: 1; transform: translateY(.35em); transition: color var(--assistant-hover-duration) ease, opacity var(--assistant-hover-duration) ease; transition-delay: 0ms; }
+      .assistant-menu-status { display: block; margin-top: clamp(2px, .8vh, 6px); color: var(--assistant-muted); font-size: clamp(10px, 1.6vw, 12px); font-weight: 800; letter-spacing: .02em; transition: color var(--assistant-hover-duration) ease, opacity var(--assistant-hover-duration) ease; transition-delay: 0ms; }
+      .assistant-menu-item:hover:not(:disabled) .assistant-menu-index, .assistant-menu-item:focus-visible .assistant-menu-index, .assistant-menu-item:hover:not(:disabled) .assistant-menu-status, .assistant-menu-item:focus-visible .assistant-menu-status { color: var(--assistant-hover); opacity: 1; }
       .assistant-shell.is-initial-entering .assistant-module-reveal-content { transform: translate3d(0, 112%, 0); animation: assistant-module-rise var(--assistant-item-duration) var(--assistant-route-ease) both; }
       .assistant-shell.is-initial-entering .assistant-menu-index { opacity: 0; animation: assistant-index-rise var(--assistant-item-duration) var(--assistant-route-ease) both; }
       .assistant-shell.is-initial-entering .assistant-menu-status { opacity: 0; animation: assistant-status-rise var(--assistant-item-duration) var(--assistant-route-ease) both; }
@@ -947,7 +1359,7 @@
       .assistant-shell.is-initial-entering .assistant-menu-list > li:nth-child(1) .assistant-menu-index, .assistant-shell.is-initial-entering .assistant-menu-list > li:nth-child(1) .assistant-menu-status { animation-delay: var(--assistant-item-first-delay); }
       .assistant-shell.is-initial-entering .assistant-menu-list > li:nth-child(2) .assistant-menu-index, .assistant-shell.is-initial-entering .assistant-menu-list > li:nth-child(2) .assistant-menu-status { animation-delay: calc(var(--assistant-item-first-delay) + var(--assistant-item-stagger)); }
       .assistant-shell.is-initial-entering .assistant-menu-list > li:nth-child(3) .assistant-menu-index, .assistant-shell.is-initial-entering .assistant-menu-list > li:nth-child(3) .assistant-menu-status { animation-delay: calc(var(--assistant-item-first-delay) + var(--assistant-item-stagger) * 2); }
-      .assistant-planned-note { margin: auto 0 0; max-width: 62ch; padding: 0; border: 0; border-radius: 0; color: #6B7280; background: transparent; font-size: clamp(11px, 1.7vw, 12px); line-height: 1.6; }
+      .assistant-planned-note { margin: auto 0 0; max-width: 62ch; padding: 0; border: 0; border-radius: 0; color: var(--assistant-muted); background: transparent; font-size: clamp(11px, 1.7vw, 12px); line-height: 1.6; }
       .assistant-back { min-height: 28px; padding: 0; border: 0; color: #C6CCD4; background: transparent; font-size: 12px; }
       .assistant-back:hover:not(:disabled) { color: #F1F3F5; background: transparent; transform: none; }
       .handle { align-self: center; min-width: 54px; min-height: 48px; padding: 0 10px; border: 1px solid #30363D; border-right: 0; border-radius: 14px 0 0 14px; color: #F1F3F5; background: #111419; cursor: pointer; font: inherit; font-weight: 700; pointer-events: auto; }
@@ -1189,6 +1601,20 @@
     assistantMenu.setAttribute("role", "region");
     assistantMenu.setAttribute("aria-label", "电商智能助手一级目录");
     ui.assistantMenu = assistantMenu;
+    const silkFallback = element("div");
+    silkFallback.className = "assistant-silk-fallback";
+    silkFallback.setAttribute("aria-hidden", "true");
+    ui.silkFallback = silkFallback;
+    const silkCanvas = element("canvas");
+    silkCanvas.className = "assistant-silk-canvas";
+    silkCanvas.setAttribute("aria-hidden", "true");
+    silkCanvas.setAttribute("role", "presentation");
+    silkCanvas.tabIndex = -1;
+    ui.silkCanvas = silkCanvas;
+    const readabilityVeil = element("div");
+    readabilityVeil.className = "assistant-readability-veil";
+    readabilityVeil.setAttribute("aria-hidden", "true");
+    ui.readabilityVeil = readabilityVeil;
     const menuPanel = element("nav");
     menuPanel.className = "assistant-menu-panel";
     menuPanel.setAttribute("aria-label", "一级模块");
@@ -1228,7 +1654,13 @@
     ui.plannedNote = element("p", "店铺追踪和 AI 商品图工坊处于规划中，本轮只开放商品页工作台。");
     ui.plannedNote.className = "assistant-planned-note";
     menuPanel.append(menuHeading, menuList, ui.plannedNote);
-    assistantMenu.append(menuPanel);
+    assistantMenu.append(silkFallback, silkCanvas, readabilityVeil, menuPanel);
+    ui.silkController = createAssistantSilkController({
+      root,
+      documentRef,
+      canvas: silkCanvas,
+      homePage: assistantMenu
+    });
     ui.workbenchRoot = element("div");
     ui.workbenchRoot.className = "assistant-route-page assistant-workbench";
     assistantRoot.append(revealPink, revealPurple, assistantMenu, ui.workbenchRoot);
@@ -2787,6 +3219,10 @@
       ui.workbenchRoot.style.transform = routeLayout.workbenchTransform;
       applyRoutePageAccessibility(ui.assistantMenu, routeLayout.homeInteractive);
       applyRoutePageAccessibility(ui.workbenchRoot, routeLayout.workbenchInteractive);
+      ui.silkController?.update?.({
+        visible: routeLayout.homeVisible,
+        animate: routeLayout.homeVisible && !prefersReducedRouteMotion()
+      });
       ui.menuToggle.textContent = "模块 +";
       ui.menuToggle.hidden = !routeLayout.workbenchVisible;
       ui.menuToggle.disabled = state.assistant.routeBusy;
@@ -3348,6 +3784,7 @@
       exportAnnotationReport,
       exportJdCalibrationReport,
       exportProductData,
+      getSilkMetrics: () => ui.silkController?.getMetrics?.() || null,
       requestAutoscanPermission,
       requestJdCalibrationPermission,
       runJdCalibration,
@@ -3365,6 +3802,10 @@
     ASSISTANT_ROUTE_TRANSITION_EASE,
     ASSISTANT_ROUTE_TRANSITION_MS,
     ASSISTANT_ROUTE,
+    ASSISTANT_SILK_COLORS,
+    ASSISTANT_SILK_FRAGMENT_SHADER,
+    ASSISTANT_SILK_RENDERING,
+    ASSISTANT_SILK_VERTEX_SHADER,
     MANUAL_LABEL,
     MANUAL_LABELS,
     MANUAL_LABEL_ORDER,
@@ -3375,6 +3816,7 @@
     PRODUCT_WORKBENCH_TAB,
     TOP_LEVEL_MODULES,
     createDownloadSource,
+    createAssistantSilkController,
     CATEGORY_LABELS,
     CATEGORY_ORDER,
     WORKBENCH_MAX_WIDTH,
