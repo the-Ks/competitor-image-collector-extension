@@ -1,17 +1,17 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m4-a3-procedural-silk-background-automated-pass"
+status: "m4-a3r-real-visual-tempo-correction-automated-pass"
 ---
 
 # 下一步
-## M4-A.3 Procedural Silk Background: waiting for real Chrome UI retest (2026-08-11)
+## M4-A.3R Real Visual Tempo Correction: waiting for real Chrome UI retest (2026-08-11)
 
-- Current status: `M4-A.3 LOCAL VISUAL QA = PASS`, focused Side Panel/M4-A animation validation `91/91 PASS`, full automation `175/175 PASS`, `M4-A.3 REAL CHROME UI RETEST = NOT_RUN`.
-- User next check: reload the extension, open the native Side Panel, confirm the first-level page opens pink → purple → black silk with no white flash.
-- Also verify: final home state is black/grey silk, background motion is slow and subtle, module text remains readable, there is no permanent pink/purple edge, and hover/focus feedback is immediate bright pink-purple.
-- Workbench regression check: click `商品页工作台`, confirm the Workbench remains the unchanged light production interface, return with `模块 +`, and confirm scan/filter/selection/preview/download state is still preserved.
-- M4-A image display and image download remain `PASS_USER_CONFIRMED` from the user's previous real Chrome retest; M4-A.3 did not modify those paths.
+- Current status: `M4-A.3 USER REAL CHROME REVIEW = FAIL_VISUAL_TEMPO_AND_SILK_PRESENCE`, `M4-A.3R LOCAL VISUAL QA = PASS`, focused Side Panel/M4-A animation validation `91/91 PASS`, `M4-A.3R REAL CHROME RETEST = NOT_RUN`.
+- User next check: reload the extension, open the native Side Panel, and confirm the first-level page no longer shows the visible `电商智能助手` label.
+- Also verify: pink/purple/silk reveal is slower and continuous, module text reveal is slower but not delayed into a blank wait, silk folds look wider/more curved than the previous diagonal light bands, and background motion is still slow rather than fast scrolling.
+- Workbench regression check: click `商品页工作台`, confirm the Workbench enters with a smoother push, remains the unchanged production Workbench, return with `模块 +` or the back control, and confirm scan/filter/selection/preview/download state is still preserved.
+- M4-A image display and image download remain `PASS_USER_CONFIRMED` from the user's previous real Chrome retest; M4-A.3R did not modify those paths.
 - Do not enter M4-B, Store Tracking, AI Product Image Studio, product-data selector calibration, review collection, cloud upload, or real product-data selector work without a separate task boundary.
 
 ## M3-C.1B real Chrome JD retest recorded

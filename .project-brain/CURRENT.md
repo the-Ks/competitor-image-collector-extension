@@ -1,10 +1,28 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a3-procedural-silk-background-automated-pass"
+status: "m4-a3r-real-visual-tempo-correction-automated-pass"
 ---
 
 # 当前事实
+
+## KNOWN: M4-A.3R real visual tempo correction (2026-08-11)
+- KNOWN: M4-A.3R started from `3121758fba1fbff2a471e38bef71bef13160b5c4` on `codex/m4-a3-procedural-silk-background`, then created `codex/m4-a3r-real-visual-tempo-correction`.
+- KNOWN: user real Chrome review entering this round is `M4-A.3 USER REAL CHROME REVIEW = FAIL_VISUAL_TEMPO_AND_SILK_PRESENCE`.
+- KNOWN: user screenshot `C:\Users\25308\AppData\Local\Temp\codex-clipboard-bc30bbb6-baa2-43b3-9a4b-e3f18bfd0d88.png` was readable; size `342946` bytes; SHA-256 `93E29A00512B4FC5C7E4521D64984454BE99626C7763088C2DBB375BC14324CD`.
+- KNOWN: user screen recording `D:\25308\Videos\屏幕录制\屏幕录制 2026-08-11 133328.mp4` was readable; size `11141177` bytes; SHA-256 `98A30A8C73B7795B59D76238508E42D570D70A02117479DAC0A6571AE11634C3`.
+- KNOWN: the recording begins after the first pink/purple opening, so it is evidence for stable background, hover, Workbench entry/return, and real visual tempo feedback, not proof that first reveal already passed in real Chrome.
+- KNOWN: M4-A.3R removes the visible first-level top-left `电商智能助手` label from the production home page and does not replace it with a new generic slogan, logo, capsule, or placeholder.
+- KNOWN: reveal layer timing is now `1360ms`, with pink delay `0ms`, purple delay `180ms`, silk home delay `360ms`, and easing `cubic-bezier(0.22, 1, 0.36, 1)`.
+- KNOWN: module text reveal now starts at `1000/1170/1340ms`, lasts `1000ms`, keeps independent clipping windows, and keeps `translateY(112%) -> 0`.
+- KNOWN: Workbench route push is now `900ms` and keeps the existing direction: home `0 -> -100%`, Workbench `100% -> 0`; return reverses that direction.
+- KNOWN: hover/focus remains immediate at `140ms` with no transition delay; planned modules remain fail-closed and do not enter blank pages.
+- KNOWN: the silk shader keeps `float t = u_time * 0.038` and does not increase background time speed; visibility was increased through lower-frequency `sheetBend`, `broadCurve`, `lateralWarp`, `crossWarp`, wider ridge widths, stronger fold highlights, and deeper troughs.
+- KNOWN: local controlled Chrome visual QA generated V1-V20 screenshots plus T+0/T+4/T+8/T+12 comparison frames outside the repository; result is `M4-A.3R LOCAL VISUAL QA = PASS`.
+- KNOWN: local T+0/T+4/T+8/T+12 background comparison showed mean absolute differences of `2.37`, `4.85`, and `7.30`; mean brightness drift stayed small, supporting visible shape movement rather than simple brightness breathing.
+- KNOWN: focused Side Panel/M4-A validation after this correction is `91/91 PASS`; full automation result must be read from the final M4-A.3R report for the latest total.
+- KNOWN: M4-A.3R did not modify image discovery, classification, dedupe, selection, preview, download, tab/page isolation, product-data selectors, Manifest permissions, optional host permissions, real-site access, telemetry, or remote AI.
+- UNKNOWN: `M4-A.3R REAL CHROME RETEST = NOT_RUN`; the user must reload the extension and confirm the real Side Panel visual behavior.
 
 ## KNOWN: M4-A.3 procedural black silk background (2026-08-11)
 - KNOWN: M4-A.3 started from `dc903810f8c281df45d0129fd7f354e45a1794fc` on `codex/m4-a2-staggered-menu-visual-fidelity`, then created `codex/m4-a3-procedural-silk-background`.
