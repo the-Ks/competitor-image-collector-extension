@@ -1,17 +1,17 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m4-a2-staggered-menu-visual-fidelity-automated-pass"
+status: "m4-a3-procedural-silk-background-automated-pass"
 ---
 
 # 下一步
-## M4-A.2 Staggered Menu Visual Fidelity: waiting for real Chrome UI retest (2026-08-11)
+## M4-A.3 Procedural Silk Background: waiting for real Chrome UI retest (2026-08-11)
 
-- Current status: `M4-A.2 LOCAL VISUAL QA = PASS`, `M4-A.2 AUTOMATED TEST = 170/170 PASS`, `M4-A.2 REAL CHROME UI RETEST = NOT_RUN`.
-- User next check: reload the extension, open the native Side Panel, confirm the first-level page opens pink → purple → white, then the three module labels rise separately from their own row boundaries.
-- Also verify: final home state is white-only, no permanent purple strip remains, `选择工作模块` and the gray rounded planning capsule are gone, and hover/focus feedback on each module is immediate purple.
-- Workbench regression check: click `商品页工作台`, return with `模块 +`, and confirm scan/filter/selection/preview/download state is still preserved.
-- M4-A image display and image download remain `PASS_USER_CONFIRMED` from the user's previous real Chrome retest; M4-A.2 did not modify those paths.
+- Current status: `M4-A.3 LOCAL VISUAL QA = PASS`, focused Side Panel/M4-A animation validation `91/91 PASS`, full automation `175/175 PASS`, `M4-A.3 REAL CHROME UI RETEST = NOT_RUN`.
+- User next check: reload the extension, open the native Side Panel, confirm the first-level page opens pink → purple → black silk with no white flash.
+- Also verify: final home state is black/grey silk, background motion is slow and subtle, module text remains readable, there is no permanent pink/purple edge, and hover/focus feedback is immediate bright pink-purple.
+- Workbench regression check: click `商品页工作台`, confirm the Workbench remains the unchanged light production interface, return with `模块 +`, and confirm scan/filter/selection/preview/download state is still preserved.
+- M4-A image display and image download remain `PASS_USER_CONFIRMED` from the user's previous real Chrome retest; M4-A.3 did not modify those paths.
 - Do not enter M4-B, Store Tracking, AI Product Image Studio, product-data selector calibration, review collection, cloud upload, or real product-data selector work without a separate task boundary.
 
 ## M3-C.1B real Chrome JD retest recorded

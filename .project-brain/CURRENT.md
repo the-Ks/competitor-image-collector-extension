@@ -1,11 +1,24 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a2-staggered-menu-visual-fidelity-automated-pass"
+status: "m4-a3-procedural-silk-background-automated-pass"
 ---
 
 # 当前事实
 
+## KNOWN: M4-A.3 procedural black silk background (2026-08-11)
+- KNOWN: M4-A.3 started from `dc903810f8c281df45d0129fd7f354e45a1794fc` on `codex/m4-a2-staggered-menu-visual-fidelity`, then created `codex/m4-a3-procedural-silk-background`.
+- KNOWN: reference video `D:\25308\Videos\屏幕录制\屏幕录制 2026-08-11 122303.mp4` was readable; size `12242373` bytes; SHA-256 `FFB97DBAB8BF5368CD300723D5C3DA143A2EA8C406C235652D2C0FB106EB17EB`.
+- KNOWN: local frame analysis showed low-contrast black/grey silk with broad diagonal/curved folds, soft highlights, no bright white hotspots, and large dark areas; extracted frames stayed outside the repository.
+- KNOWN: M4-A.3 changed the first-level final background from white to a local WebGL-generated black silk surface. Opening sequence is pink `#B19EEF` -> purple `#5227FF` -> procedural silk home surface; no production video, bitmap texture, Base64 frame, CDN, remote font, remote shader, or new runtime dependency was added.
+- KNOWN: final home colors are base `#020204`, primary text `#F4F1F6`, secondary text `#918D98`, index accent `#9D8AFF`, and hover/focus accent `#B19EEF`.
+- KNOWN: canvas structure is home-only and non-interactive: `silk fallback -> silk canvas -> readability veil -> menu content`; canvas is `aria-hidden`, `role=presentation`, `tabIndex=-1`, and `pointer-events:none`.
+- KNOWN: rendering is throttled to target `30fps`, caps DPR at `1.5`, pauses when the document is hidden or the Workbench is stable, resumes when returning home, and uses a static black/grey fallback if WebGL is unavailable or context is lost.
+- KNOWN: M4-A.2 menu typography, independent clipping windows, `500/585/670ms` stagger, `560ms` page push, planned module fail-closed behavior, and workbench state preservation remain in place.
+- KNOWN: local controlled Chrome visual QA captured T0-T18 states and is `PASS`; temporary screenshots/scripts remained outside the repository.
+- KNOWN: focused Side Panel/M4-A animation validation is `91/91 PASS`; full automation is `175/175 PASS`.
+- KNOWN: M4-A.3 did not modify image discovery, classification, dedupe, selection, preview, download, tab/page isolation, product-data selectors, Manifest permissions, optional host permissions, real-site access, telemetry, or remote AI.
+- UNKNOWN: `M4-A.3 REAL CHROME UI RETEST = NOT_RUN`; the user must reload the extension and confirm the real Side Panel visual behavior.
 ## KNOWN: M4-A.2 staggered menu visual fidelity correction (2026-08-11)
 - KNOWN: User evidence entering M4-A.2 recorded `M4-A.1 FULL-VIEWPORT STRUCTURE = IMPLEMENTED`, `IMAGE DISPLAY = PASS_USER_CONFIRMED`, and `IMAGE DOWNLOAD = PASS_USER_CONFIRMED`.
 - KNOWN: User evidence also recorded `HOME VISUAL QUALITY = FAIL_LOW_FIDELITY`, `STAGGERED COLOR REVEAL = FAIL`, `MENU ITEM REVEAL = FAIL`, `HOVER RESPONSIVENESS = FAIL`, `PERMANENT PURPLE STRIP = FAIL`, and `UNNECESSARY LARGE TITLE = FAIL`.
