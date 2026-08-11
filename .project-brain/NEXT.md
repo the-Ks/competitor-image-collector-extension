@@ -1,10 +1,18 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m4-a3r2-full-frame-silk-tuning-automated-pass"
+status: "m4-a4r1-restore-original-gallery-structure-local-pass"
 ---
 
 # 下一步
+## M4-A.4R1 Restore Original Gallery Structure: waiting for real Chrome retest (2026-08-11)
+
+- Current status: `M4_A4R1_IMPLEMENTATION_COMPLETE`, `M4_A4R1_LOCAL_VISUAL_QA = PASS`, `M4_A4R1_AUTOMATED_QA = 178/178 PASS`, `M4_A4R1_REAL_CHROME_RETEST = NOT_RUN`, `M4_A4R1_REMOTE_PUSH = NOT_RUN_BY_DESIGN`.
+- User next check: reload the extension, open the native Side Panel, enter `商品页工作台`, and confirm MAIN is again the original accordion gallery rather than a normal two-column or three-column card grid.
+- Also verify: DETAIL/OTHER remain the original masonry-style image structures, long detail images are not forced into fixed-height boxes, and 750×450 DETAIL images remain visible, selectable, previewable, and downloadable.
+- Visual check: Workbench uses the limited light skin tokens, but gallery geometry, hover/focus behavior, selection, preview, download, filtering, annotation mode, product-data tab, and route push/return remain unchanged.
+- Do not push this R1 branch until the user completes real Chrome acceptance. Do not enter M4-B, Store Tracking, AI Product Image Studio, product-data selector calibration, or any new visual restructuring without a separate task boundary.
+
 ## M4-A.3R2 Full-Frame Silk Tuning: waiting for real Chrome UI retest (2026-08-11)
 
 - Current status: `M4-A.3R REAL CHROME REVIEW = FAIL_SILK_COVERAGE_MOTION_PRESENCE`, `M4-A.3R2 LOCAL VISUAL QA = PASS`, `M4-A.3R2 AUTOMATED QA = 175/175 PASS`, `M4-A.3R2 REAL CHROME RETEST = NOT_RUN`.

@@ -1,10 +1,25 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a3r2-full-frame-silk-tuning-automated-pass"
+status: "m4-a4r1-restore-original-gallery-structure-local-pass"
 ---
 
 # 当前事实
+
+## KNOWN: M4-A.4R1 restore original gallery structure with limited light skin (2026-08-11)
+- KNOWN: `M4-A.3R2 BASE HEAD = a5080c0b13850ff7e8a59310c1ebfc3ec6ccff9a`; `M4-A.3R2 = CLOSED`; `M4-A.3R2 REAL CHROME RETEST = PASS_BY_USER_ACCEPTANCE`.
+- KNOWN: `M4-A.4 FAILED HEAD = c66fb2b1f7b1d1a5ae449ee9eb17f0a381235cbc`; user real Chrome retest recorded `M4-A.4 REAL CHROME RETEST = FAIL_BY_USER_ACCEPTANCE`; failure reason is `SEVERE_PRESENTATION_STRUCTURE_REGRESSION`.
+- KNOWN: the failed M4-A.4 branch `codex/m4-a4-workbench-visual-unification` is retained for forensic reference and was not merged, cherry-picked, reverted, reset, deleted, or pushed during M4-A.4R1.
+- KNOWN: M4-A.4R1 branch is `codex/m4-a4r1-restore-original-gallery-structure`, created from `a5080c0b13850ff7e8a59310c1ebfc3ec6ccff9a`; strategy is `RESTORE_FROM_LAST_GOOD_BASE_NOT_PATCH_FAILED_BRANCH`.
+- KNOWN: safe baseline structure remains the production contract: MAIN renders via `renderHorizontalGallery()` as `horizontal-gallery main-accordion` with `.gallery-row` flex rows and `.gallery-card`; DETAIL/OTHER render via `renderMasonryGrid()` as `masonry-grid detail-masonry/other-masonry` with `.masonry-card`.
+- KNOWN: M4-A.4R1 did not change image discovery, classification, dedupe, ordering, candidate identity, selectors, adapters, download protocol, activeTab/Service Worker bridge, Manifest permissions, optional host permissions, homepage shader, route timings, or WebGL lifecycle.
+- KNOWN: M4-A.4R1 applies only surface-level light Workbench tokens: `--studio-bg`, `--studio-surface`, `--studio-surface-soft`, `--studio-ink`, `--studio-muted`, `--studio-border`, `--studio-divider`, `--studio-accent`, `--studio-accent-soft`, `--studio-success`, `--studio-warning`, `--studio-error`, and `--studio-shadow`.
+- KNOWN: failed M4-A.4 layout ideas explicitly rejected in R1 tests include `240px` unified card target width, 14px generic grid gap, maximum 3-column gallery, 320px forced single column, 805px forced 3-column grid, MAIN/DETAIL shared card grid, masonry grid replacement, fixed 5:3 thumbnails, and static metadata blocks.
+- KNOWN: metadata relocation is deferred: `METADATA_RELOCATION = DEFERRED_TO_STRUCTURE_SAFE_FOLLOWUP`; R1 keeps `.card-head` and `.card-info` absolute/hover-visible to avoid breaking the approved gallery geometry.
+- KNOWN: local fixture QA for R1 covered 320px, 480px, and 805px widths; MAIN remained the approved accordion model, DETAIL remained the approved masonry model, `750×450 DETAIL` stayed `DETAIL` and remained selectable, previewable, and included in the download message.
+- KNOWN: M4-A.4R1 automated QA result is `178/178 PASS`; focused Side Panel structure/animation regression result is `94/94 PASS`; JS syntax checks passed for all `extension/*.js` and `tests/*.js`; JSON parse, Manifest permission, sensitive API, selector/classification, and shader/route lifecycle boundary checks passed after refined comparison.
+- UNKNOWN: `M4-A.4R1 REAL CHROME RETEST = NOT_RUN`; Codex did not control Chrome or access real ecommerce pages in this round.
+- KNOWN: `M4-A.4R1 REMOTE PUSH = NOT_RUN_BY_DESIGN`; this round is local-only until the user performs real Chrome retest.
 
 ## KNOWN: M4-A.3R2 full-frame silk tuning (2026-08-11)
 - KNOWN: M4-A.3R2 started from `e256b9e8658091cd58414e03b42661b1652a54d3` on `codex/m4-a3r-real-visual-tempo-correction`, then created `codex/m4-a3r2-full-frame-silk-tuning`.
