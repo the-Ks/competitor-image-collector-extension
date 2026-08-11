@@ -73,8 +73,22 @@
     WORKBENCH_ACTIVE: "WORKBENCH_ACTIVE",
     TO_HOME: "TO_HOME"
   });
-  const ASSISTANT_ROUTE_TRANSITION_MS = 420;
+  const ASSISTANT_ROUTE_TRANSITION_MS = 560;
   const ASSISTANT_ROUTE_TRANSITION_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+  const ASSISTANT_REVEAL_LAYER_TIMING = Object.freeze({
+    durationMs: 680,
+    pinkDelayMs: 0,
+    purpleDelayMs: 90,
+    whiteDelayMs: 180,
+    easing: ASSISTANT_ROUTE_TRANSITION_EASE
+  });
+  const ASSISTANT_MODULE_REVEAL_TIMING = Object.freeze({
+    firstDelayMs: 500,
+    durationMs: 500,
+    staggerMs: 85,
+    easing: ASSISTANT_ROUTE_TRANSITION_EASE
+  });
+  const ASSISTANT_HOVER_TRANSITION_MS = 140;
   const PRODUCT_WORKBENCH_TAB = Object.freeze({
     IMAGES: "IMAGES",
     DATA: "DATA"
@@ -90,6 +104,9 @@
     { id: ASSISTANT_ROUTE.STORE_TRACKING_PLANNED, index: "02", label: "店铺追踪", status: "规划中" },
     { id: ASSISTANT_ROUTE.AI_IMAGE_STUDIO_PLANNED, index: "03", label: "AI 商品图工坊", status: "规划中" }
   ]);
+  const ASSISTANT_INITIAL_REVEAL_MS = ASSISTANT_MODULE_REVEAL_TIMING.firstDelayMs +
+    (TOP_LEVEL_MODULES.length - 1) * ASSISTANT_MODULE_REVEAL_TIMING.staggerMs +
+    ASSISTANT_MODULE_REVEAL_TIMING.durationMs;
   const PRODUCT_REVIEW_LIMIT = 5;
   const SIDEBAR_CUSTOM_PROPERTIES = [
     "--motion-fast: 160ms",
@@ -885,31 +902,52 @@
       .panel { position: relative; display: flex; min-width: 0; flex: 1; flex-direction: column; overflow: hidden; border: 1px solid #30363D; border-right: 0; border-radius: 16px 0 0 16px; background: rgba(17, 20, 25, .96); box-shadow: -18px 0 54px rgba(0, 0, 0, .52); backdrop-filter: blur(16px); pointer-events: auto; }
       .shell.native-side-panel .panel { border: 0; border-radius: 0; box-shadow: none; }
       .shell.is-collapsed .panel, .shell.is-collapsed .resize-handle { display: none; }
-      .assistant-shell { --assistant-route-duration: 420ms; --assistant-route-ease: cubic-bezier(0.22, 1, 0.36, 1); position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; flex: 1; overflow: hidden; background: #090A0C; }
+      .assistant-shell { --assistant-route-duration: 560ms; --assistant-route-ease: cubic-bezier(0.22, 1, 0.36, 1); --assistant-layer-duration: 680ms; --assistant-layer-purple-delay: 90ms; --assistant-layer-white-delay: 180ms; --assistant-item-first-delay: 500ms; --assistant-item-duration: 500ms; --assistant-item-stagger: 85ms; --assistant-hover-duration: 140ms; --assistant-pink: #B19EEF; --assistant-purple: #5227FF; --assistant-white: #FFFFFF; --assistant-ink: #050505; position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; flex: 1; overflow: hidden; background: #090A0C; }
       .assistant-route-page { position: absolute; inset: 0; display: flex; width: 100%; min-width: 100%; height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; transition: transform var(--assistant-route-duration) var(--assistant-route-ease); will-change: transform; }
       .assistant-route-page.is-route-inactive, .assistant-route-page[inert] { pointer-events: none; }
       .assistant-shell.is-route-transitioning .assistant-route-page { pointer-events: none; }
-      .assistant-home-page { z-index: 2; flex-direction: column; gap: 20px; padding: 78px 24px 28px; color: #090A0C; background: #fff; }
-      .assistant-home-page::before { content: ""; position: absolute; inset: 0 auto 0 0; width: min(22%, 96px); background: linear-gradient(180deg, #B497CF, #5227FF); pointer-events: none; }
+      .assistant-reveal-layer { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 100%; transform: translate3d(100%, 0, 0); will-change: transform; pointer-events: none; }
+      .assistant-reveal-pink { z-index: 1; background: var(--assistant-pink); }
+      .assistant-reveal-purple { z-index: 2; background: var(--assistant-purple); }
+      .assistant-home-page { z-index: 3; flex-direction: column; gap: clamp(20px, 4.5vh, 42px); padding: clamp(30px, 7vh, 66px) clamp(22px, 5vw, 58px) clamp(18px, 4vh, 36px); color: var(--assistant-ink); background: var(--assistant-white); font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
       .assistant-home-page > * { position: relative; z-index: 1; }
       .assistant-workbench { z-index: 1; flex-direction: column; background: radial-gradient(circle at 18% 0%, rgba(82, 39, 255, .18), transparent 34%), #090A0C; }
       .assistant-menu-toggle { position: static; flex: 0 0 auto; border-color: rgba(215, 219, 224, .28); color: #F7F7FA; background: rgba(17, 20, 25, .72); }
       .assistant-menu-toggle[hidden] { display: none; }
       .assistant-menu-toggle:hover:not(:disabled), .assistant-menu-toggle:focus-visible { border-color: #D7DBE0; background: #30363D; }
       .assistant-menu { margin: 0; }
-      @keyframes assistant-initial-enter { from { transform: translate3d(100%, 0, 0); } to { transform: translate3d(0, 0, 0); } }
-      .assistant-shell.is-initial-entering .assistant-home-page { animation: assistant-initial-enter var(--assistant-route-duration) var(--assistant-route-ease) both; }
-      .assistant-menu-heading { display: grid; gap: 8px; }
-      .assistant-menu-eyebrow { margin: 0; color: #5227FF; font-size: 12px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
-      .assistant-menu-title { margin: 0; font-size: clamp(28px, 8vw, 48px); line-height: .95; letter-spacing: -.06em; }
-      .assistant-menu-list { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
-      .assistant-menu-item { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 12px; width: 100%; min-height: 58px; padding: 10px 0; border: 0; border-bottom: 1px solid rgba(9, 10, 12, .14); border-radius: 0; color: #090A0C; background: transparent; text-align: left; transform: translateY(0) rotate(0); opacity: 1; transition: color 180ms var(--motion-ease), transform 180ms var(--motion-ease); }
-      .assistant-menu-item:hover:not(:disabled), .assistant-menu-item:focus-visible { color: #5227FF; background: transparent; transform: translateY(0); }
-      .assistant-menu-index { color: #5227FF; font-size: 13px; font-weight: 900; }
-      .assistant-menu-label { font-size: clamp(22px, 6.6vw, 36px); font-weight: 900; letter-spacing: -.05em; line-height: 1; }
-      .assistant-menu-status { color: #6B7280; font-size: 11px; font-weight: 800; }
-      .assistant-menu-item.is-planned .assistant-menu-status { color: #5227FF; }
-      .assistant-planned-note { margin: auto 0 0; padding: 12px 14px; border-radius: 14px; color: #4B5563; background: #F3F4F6; font-size: 12px; line-height: 1.55; }
+      .assistant-menu-panel { display: flex; width: 100%; min-height: 100%; flex-direction: column; }
+      @keyframes assistant-layer-reveal { from { transform: translate3d(100%, 0, 0); } to { transform: translate3d(0, 0, 0); } }
+      @keyframes assistant-module-rise { from { transform: translate3d(0, 112%, 0); } to { transform: translate3d(0, 0, 0); } }
+      @keyframes assistant-index-rise { from { opacity: 0; transform: translate3d(0, 112%, 0); } to { opacity: 1; transform: translateY(.35em); } }
+      @keyframes assistant-status-rise { from { opacity: 0; transform: translate3d(0, 112%, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+      .assistant-shell.is-initial-entering .assistant-reveal-pink { animation: assistant-layer-reveal var(--assistant-layer-duration) var(--assistant-route-ease) 0ms both; }
+      .assistant-shell.is-initial-entering .assistant-reveal-purple { animation: assistant-layer-reveal var(--assistant-layer-duration) var(--assistant-route-ease) var(--assistant-layer-purple-delay) both; }
+      .assistant-shell.is-initial-entering .assistant-home-page { animation: assistant-layer-reveal var(--assistant-layer-duration) var(--assistant-route-ease) var(--assistant-layer-white-delay) both; }
+      .assistant-menu-heading { display: block; }
+      .assistant-menu-eyebrow { margin: 0; color: var(--assistant-purple); font-size: clamp(11px, 1.7vw, 13px); font-weight: 900; letter-spacing: .04em; }
+      .assistant-menu-title { display: none; }
+      .assistant-menu-list { display: grid; gap: clamp(10px, 2.3vh, 20px); margin: clamp(28px, 9vh, 86px) 0 0; padding: 0; list-style: none; }
+      .assistant-menu-item { position: relative; display: block; width: 100%; min-height: clamp(58px, 12vh, 112px); padding: 0; border: 0; border-radius: 0; color: var(--assistant-ink); background: transparent; text-align: left; transform: none; opacity: 1; transition: color var(--assistant-hover-duration) ease, transform var(--assistant-hover-duration) ease; transition-delay: 0ms; }
+      .assistant-menu-item:hover:not(:disabled), .assistant-menu-item:focus-visible { color: var(--assistant-purple); background: transparent; transform: none; }
+      .assistant-menu-item:focus-visible { outline-color: rgba(82, 39, 255, .38); }
+      .assistant-module-title-row { display: inline-flex; max-width: 100%; align-items: flex-start; gap: clamp(7px, 1.4vw, 12px); white-space: nowrap; }
+      .assistant-module-reveal-window { display: block; max-width: 100%; overflow: hidden; padding-bottom: .07em; }
+      .assistant-module-reveal-content { display: inline-block; transform: translate3d(0, 0, 0); transition: color var(--assistant-hover-duration) ease; transition-delay: 0ms; will-change: transform; }
+      .assistant-menu-label { display: inline-block; color: currentColor; font-size: clamp(34px, 9.8vw, 82px); font-weight: 950; letter-spacing: -.08em; line-height: .98; }
+      .assistant-menu-index { color: var(--assistant-purple); font-size: clamp(11px, 1.9vw, 15px); font-weight: 900; line-height: 1; transform: translateY(.35em); transition: color var(--assistant-hover-duration) ease, opacity var(--assistant-hover-duration) ease; transition-delay: 0ms; }
+      .assistant-menu-status { display: block; margin-top: clamp(2px, .8vh, 6px); color: #6B7280; font-size: clamp(10px, 1.6vw, 12px); font-weight: 800; letter-spacing: .02em; transition: color var(--assistant-hover-duration) ease, opacity var(--assistant-hover-duration) ease; transition-delay: 0ms; }
+      .assistant-menu-item:hover:not(:disabled) .assistant-menu-index, .assistant-menu-item:focus-visible .assistant-menu-index, .assistant-menu-item:hover:not(:disabled) .assistant-menu-status, .assistant-menu-item:focus-visible .assistant-menu-status { color: var(--assistant-purple); opacity: 1; }
+      .assistant-shell.is-initial-entering .assistant-module-reveal-content { transform: translate3d(0, 112%, 0); animation: assistant-module-rise var(--assistant-item-duration) var(--assistant-route-ease) both; }
+      .assistant-shell.is-initial-entering .assistant-menu-index { opacity: 0; animation: assistant-index-rise var(--assistant-item-duration) var(--assistant-route-ease) both; }
+      .assistant-shell.is-initial-entering .assistant-menu-status { opacity: 0; animation: assistant-status-rise var(--assistant-item-duration) var(--assistant-route-ease) both; }
+      .assistant-shell.is-initial-entering .assistant-menu-list > li:nth-child(1) .assistant-module-reveal-content { animation-delay: var(--assistant-item-first-delay); }
+      .assistant-shell.is-initial-entering .assistant-menu-list > li:nth-child(2) .assistant-module-reveal-content { animation-delay: calc(var(--assistant-item-first-delay) + var(--assistant-item-stagger)); }
+      .assistant-shell.is-initial-entering .assistant-menu-list > li:nth-child(3) .assistant-module-reveal-content { animation-delay: calc(var(--assistant-item-first-delay) + var(--assistant-item-stagger) * 2); }
+      .assistant-shell.is-initial-entering .assistant-menu-list > li:nth-child(1) .assistant-menu-index, .assistant-shell.is-initial-entering .assistant-menu-list > li:nth-child(1) .assistant-menu-status { animation-delay: var(--assistant-item-first-delay); }
+      .assistant-shell.is-initial-entering .assistant-menu-list > li:nth-child(2) .assistant-menu-index, .assistant-shell.is-initial-entering .assistant-menu-list > li:nth-child(2) .assistant-menu-status { animation-delay: calc(var(--assistant-item-first-delay) + var(--assistant-item-stagger)); }
+      .assistant-shell.is-initial-entering .assistant-menu-list > li:nth-child(3) .assistant-menu-index, .assistant-shell.is-initial-entering .assistant-menu-list > li:nth-child(3) .assistant-menu-status { animation-delay: calc(var(--assistant-item-first-delay) + var(--assistant-item-stagger) * 2); }
+      .assistant-planned-note { margin: auto 0 0; max-width: 62ch; padding: 0; border: 0; border-radius: 0; color: #6B7280; background: transparent; font-size: clamp(11px, 1.7vw, 12px); line-height: 1.6; }
       .assistant-back { min-height: 28px; padding: 0; border: 0; color: #C6CCD4; background: transparent; font-size: 12px; }
       .assistant-back:hover:not(:disabled) { color: #F1F3F5; background: transparent; transform: none; }
       .handle { align-self: center; min-width: 54px; min-height: 48px; padding: 0 10px; border: 1px solid #30363D; border-right: 0; border-radius: 14px 0 0 14px; color: #F1F3F5; background: #111419; cursor: pointer; font: inherit; font-weight: 700; pointer-events: auto; }
@@ -1092,8 +1130,8 @@
       @keyframes button-pop { 0% { transform: scale(1); } 45% { transform: scale(1.05); } 100% { transform: scale(1); } }
       @keyframes error-shake { 0%, 100% { transform: translateX(-50%); } 18% { transform: translateX(calc(-50% - 5px)); } 36% { transform: translateX(calc(-50% + 5px)); } 54% { transform: translateX(calc(-50% - 3px)); } 72% { transform: translateX(calc(-50% + 3px)); } }
       @keyframes success-particle { 0% { opacity: 0; transform: translate(0, 0) scale(.7); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--particle-x, -18px), var(--particle-y, -42px)) scale(.2); } }
-      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } .assistant-route-page, .assistant-menu-item { transition-duration: 1ms !important; transition-delay: 0ms !important; } .assistant-shell.is-initial-entering .assistant-home-page { animation-duration: 1ms !important; } .success-particle { display: none !important; animation: none !important; } .notice.error.is-shaking { animation: none !important; } .notice { animation: none !important; } }
-      @media (max-width: 760px) { :host { --drawer-width: 260px; } .shell { width: calc(100vw - 8px); } .assistant-home-page { padding: 72px 18px 24px; } .results { overflow: auto; padding-right: 14px; padding-left: 14px; } .horizontal-gallery .card.is-gallery-active { --gallery-flex-grow: 3.2; } .masonry-grid { column-width: 118px; } }
+      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } .assistant-route-page, .assistant-menu-item, .assistant-module-reveal-content { transition-duration: 1ms !important; transition-delay: 0ms !important; } .assistant-shell.is-initial-entering .assistant-reveal-layer, .assistant-shell.is-initial-entering .assistant-home-page, .assistant-shell.is-initial-entering .assistant-module-reveal-content, .assistant-shell.is-initial-entering .assistant-menu-index, .assistant-shell.is-initial-entering .assistant-menu-status { animation-duration: 1ms !important; animation-delay: 0ms !important; } .assistant-shell.is-initial-entering .assistant-module-reveal-content { transform: translate3d(0, 0, 0) !important; } .assistant-shell.is-initial-entering .assistant-menu-index, .assistant-shell.is-initial-entering .assistant-menu-status { opacity: 1 !important; } .success-particle { display: none !important; animation: none !important; } .notice.error.is-shaking { animation: none !important; } .notice { animation: none !important; } }
+      @media (max-width: 760px) { :host { --drawer-width: 260px; } .shell { width: calc(100vw - 8px); } .assistant-home-page { padding: clamp(26px, 7vh, 56px) 18px 24px; } .assistant-menu-list { margin-top: clamp(24px, 8vh, 64px); } .results { overflow: auto; padding-right: 14px; padding-left: 14px; } .horizontal-gallery .card.is-gallery-active { --gallery-flex-grow: 3.2; } .masonry-grid { column-width: 118px; } }
       @media (max-width: 480px) { .header { grid-template-columns: 1fr; padding: 16px 16px 14px; } .header-actions { justify-content: flex-start; width: 100%; } .advanced-actions-body { right: auto; left: 0; max-width: calc(100vw - 36px); } }
       @media (max-width: 360px) { .header-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .header-actions > button, .header-actions > .advanced-actions { width: 100%; min-width: 0; } .advanced-actions summary { width: 100%; text-align: center; } }
     `;
@@ -1136,6 +1174,14 @@
     ui.menuToggle.type = "button";
     ui.menuToggle.setAttribute("aria-label", "返回电商智能助手一级目录");
     ui.menuToggle.setAttribute("aria-controls", "project012-assistant-menu");
+    const revealPink = element("div");
+    revealPink.className = "assistant-reveal-layer assistant-reveal-pink";
+    revealPink.setAttribute("aria-hidden", "true");
+    ui.revealPink = revealPink;
+    const revealPurple = element("div");
+    revealPurple.className = "assistant-reveal-layer assistant-reveal-purple";
+    revealPurple.setAttribute("aria-hidden", "true");
+    ui.revealPurple = revealPurple;
     const assistantMenu = element("section");
     assistantMenu.className = "assistant-route-page assistant-home-page assistant-menu";
     assistantMenu.id = "project012-assistant-menu";
@@ -1150,9 +1196,7 @@
     menuHeading.className = "assistant-menu-heading";
     const menuEyebrow = element("p", "电商智能助手");
     menuEyebrow.className = "assistant-menu-eyebrow";
-    const menuTitle = element("h2", "选择工作模块");
-    menuTitle.className = "assistant-menu-title";
-    menuHeading.append(menuEyebrow, menuTitle);
+    menuHeading.append(menuEyebrow);
     const menuList = element("ul");
     menuList.className = "assistant-menu-list";
     ui.menuItems = new Map();
@@ -1163,25 +1207,31 @@
       button.type = "button";
       button.setAttribute("data-module-id", item.id);
       button.setAttribute("aria-label", item.label + (item.status === "规划中" ? "，规划中" : ""));
-      button.append(
-        element("span", item.index),
-        element("span", item.label),
-        element("span", item.status)
-      );
-      button.children[0].className = "assistant-menu-index";
-      button.children[1].className = "assistant-menu-label";
-      button.children[2].className = "assistant-menu-status";
+      const titleRow = element("span");
+      titleRow.className = "assistant-module-title-row";
+      const revealWindow = element("span");
+      revealWindow.className = "assistant-module-reveal-window";
+      const revealContent = element("span");
+      revealContent.className = "assistant-module-reveal-content assistant-menu-label";
+      revealContent.textContent = item.label;
+      revealWindow.appendChild(revealContent);
+      const index = element("span", item.index);
+      index.className = "assistant-menu-index";
+      titleRow.append(revealWindow, index);
+      const status = element("span", item.status);
+      status.className = "assistant-menu-status";
+      button.append(titleRow, status);
       wrap.appendChild(button);
       menuList.appendChild(wrap);
       ui.menuItems.set(item.id, button);
     });
-    ui.plannedNote = element("p", "店铺追踪和 AI 商品图工坊处于规划中。本轮只开放商品页工作台。");
+    ui.plannedNote = element("p", "店铺追踪和 AI 商品图工坊处于规划中，本轮只开放商品页工作台。");
     ui.plannedNote.className = "assistant-planned-note";
     menuPanel.append(menuHeading, menuList, ui.plannedNote);
     assistantMenu.append(menuPanel);
     ui.workbenchRoot = element("div");
     ui.workbenchRoot.className = "assistant-route-page assistant-workbench";
-    assistantRoot.append(assistantMenu, ui.workbenchRoot);
+    assistantRoot.append(revealPink, revealPurple, assistantMenu, ui.workbenchRoot);
 
     const header = element("header");
     header.className = "header";
@@ -1929,9 +1979,11 @@
       focusTarget?.focus?.();
     }
 
-    function scheduleAssistantRouteCompletion(expectedState, finalState, focusTarget) {
+    function scheduleAssistantRouteCompletion(expectedState, finalState, focusTarget, overrideDelay = null) {
       clearAssistantRouteTimer();
-      const delay = prefersReducedRouteMotion() ? 0 : ASSISTANT_ROUTE_TRANSITION_MS;
+      const delay = prefersReducedRouteMotion()
+        ? 0
+        : (Number.isFinite(overrideDelay) ? overrideDelay : ASSISTANT_ROUTE_TRANSITION_MS);
       if (delay <= 0 || typeof root.setTimeout !== "function") {
         finishAssistantRouteTransition(expectedState, finalState, focusTarget);
         return;
@@ -1947,7 +1999,12 @@
       state.assistant.routeState = ASSISTANT_ROUTE_STATE.INITIAL_ENTERING;
       state.assistant.routeBusy = true;
       render();
-      scheduleAssistantRouteCompletion(ASSISTANT_ROUTE_STATE.INITIAL_ENTERING, ASSISTANT_ROUTE_STATE.HOME_ACTIVE, getFirstMenuButton());
+      scheduleAssistantRouteCompletion(
+        ASSISTANT_ROUTE_STATE.INITIAL_ENTERING,
+        ASSISTANT_ROUTE_STATE.HOME_ACTIVE,
+        null,
+        ASSISTANT_INITIAL_REVEAL_MS
+      );
     }
 
     function startAssistantRouteTransition(routeState, finalState, targetRoute, focusTarget) {
@@ -3301,6 +3358,10 @@
 
   return {
     ASSISTANT_ROUTE_STATE,
+    ASSISTANT_HOVER_TRANSITION_MS,
+    ASSISTANT_INITIAL_REVEAL_MS,
+    ASSISTANT_MODULE_REVEAL_TIMING,
+    ASSISTANT_REVEAL_LAYER_TIMING,
     ASSISTANT_ROUTE_TRANSITION_EASE,
     ASSISTANT_ROUTE_TRANSITION_MS,
     ASSISTANT_ROUTE,
