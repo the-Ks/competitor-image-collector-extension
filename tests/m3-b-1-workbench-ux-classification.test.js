@@ -1337,8 +1337,8 @@ test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实�
   assert.match(layoutShiftRule, /transition: none !important;/);
   assert.match(layoutAnimateRule, /transform var\(--motion-layout\)/);
   assert.match(layoutAnimateRule, /opacity var\(--motion-layout\)/);
-  assert.match(selectedRule, /outline: 2px solid #35D07F;/);
-  assert.ok(source.indexOf(".card:focus-visible { outline: 2px solid #D7DBE0;") < source.indexOf(".card.is-selected"), "选中态绿色描边优先于键盘焦点描边");
+  assert.match(selectedRule, /outline: 2px solid var\(--studio-success\);/);
+  assert.ok(source.indexOf(".card:focus-visible { outline: 2px solid var(--studio-accent);") < source.indexOf(".card.is-selected"), "选中态描边优先于键盘焦点描边");
   assert.match(source, /\.gallery-row\.is-row-active \{ z-index: 3; \}/);
   assert.match(source, /\.masonry-grid \.card\.is-masonry-left \{ --masonry-transform-origin: left top; \}/);
   assert.match(source, /\.masonry-grid \.card\.is-masonry-right \{ --masonry-transform-origin: right top; \}/);
@@ -1356,7 +1356,7 @@ test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实�
   assert.match(source, /object-fit: contain/);
   assert.match(source, /event\.stopPropagation\(\)/);
   assert.match(source, /key === "Escape"/);
-  assert.match(source, /#35D07F/);
+  assert.match(source, /--studio-success: #2F7A55;/);
   assert.match(source, /#090A0C/);
   assert.match(source, /category: candidate\.category/);
   assert.match(source, /height: auto; max-height: none; transition: filter 140ms ease/);
@@ -1364,6 +1364,63 @@ test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实�
   assert.doesNotMatch(source, /\.detail-accordion/);
   assert.doesNotMatch(source, /移入主图|移入详情图|card-actions/);
   assert.doesNotMatch(source, /\.footer\s*\{/);
+});
+
+test("M4-A.4R1 锁定原手风琴和瀑布流结构，拦截失败版统一卡片网格", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
+  const galleryRule = source.match(/\.horizontal-gallery \{[^}]*\}/)?.[0] || "";
+  const galleryRowRule = source.match(/\.gallery-row \{[^}]*\}/)?.[0] || "";
+  const galleryCardRule = source.match(/\.horizontal-gallery \.card \{[^}]*\}/)?.[0] || "";
+  const galleryActiveRule = source.match(/\.horizontal-gallery \.card\.is-gallery-active \{[^}]*\}/)?.[0] || "";
+  const galleryFewActiveRule = source.match(/\.horizontal-gallery\.is-few \.card\.is-gallery-active \{[^}]*\}/)?.[0] || "";
+  const galleryThumbRule = source.match(/\.horizontal-gallery \.thumb \{[^}]*\}/)?.[0] || "";
+  const galleryImageRule = source.match(/\.horizontal-gallery \.thumb img \{[^}]*\}/)?.[0] || "";
+  const masonryRule = source.match(/\.masonry-grid \{[^}]*\}/)?.[0] || "";
+  const masonryCardRule = source.match(/\.masonry-grid \.card \{[^}]*\}/)?.[0] || "";
+  const masonryHoverRule = source.match(/\.masonry-grid \.card:hover, \.masonry-grid \.card:focus, \.masonry-grid \.card:focus-within, \.masonry-grid \.card\.is-masonry-hover \{[^}]*\}/)?.[0] || "";
+  const masonryImageRule = source.match(/\.masonry-grid \.thumb img \{[^}]*\}/)?.[0] || "";
+  const cardHeadRule = source.match(/\.card-head \{[^}]*\}/)?.[0] || "";
+  const cardInfoRule = source.match(/\.card-info \{[^}]*\}/)?.[0] || "";
+
+  assert.match(source, /const GALLERY_MAX_ITEMS_PER_ROW = 7;/);
+  assert.doesNotMatch(source, /WORKBENCH_CARD_TARGET_WIDTH|WORKBENCH_GRID_GAP|getWorkbenchGridColumnCount|--studio-card-min|--studio-grid-gap/);
+  assert.doesNotMatch(source, /grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(/);
+  assert.doesNotMatch(source, /max-items-per-row\s*=\s*3|GALLERY_MAX_ITEMS_PER_ROW\s*=\s*3/);
+  assert.match(source, /if \(category === CATEGORY\.MAIN\) \{[\s\S]*body\.appendChild\(renderHorizontalGallery\(category, candidates\)\);[\s\S]*\} else \{[\s\S]*body\.appendChild\(renderMasonryGrid\(category, candidates\)\);/);
+  assert.match(source, /function wireGalleryCard\(row, card, isDefault/);
+  assert.match(source, /function wireMasonryCard\(grid, card, index, columnCount\)/);
+
+  assert.match(galleryRule, /display: grid;/);
+  assert.match(galleryRowRule, /display: flex;/);
+  assert.match(galleryRowRule, /gap: 5px;/);
+  assert.match(galleryRowRule, /overflow: hidden;/);
+  assert.doesNotMatch(galleryRowRule, /grid-template-columns|display:\s*grid/);
+  assert.match(galleryCardRule, /flex-grow: var\(--gallery-flex-grow\);/);
+  assert.match(galleryCardRule, /flex-basis: 0;/);
+  assert.match(galleryCardRule, /flex-direction: column;/);
+  assert.match(galleryCardRule, /transition-property: flex-grow, filter;/);
+  assert.doesNotMatch(galleryCardRule, /flex-basis:\s*auto|min-width:\s*240px|width:\s*240px/);
+  assert.match(galleryActiveRule, /--gallery-flex-grow: 4;/);
+  assert.match(galleryFewActiveRule, /--gallery-flex-grow: 3\.4;/);
+  assert.match(galleryThumbRule, /height: clamp\(132px, 24vw, 216px\);/);
+  assert.match(galleryThumbRule, /overflow: hidden;/);
+  assert.doesNotMatch(galleryThumbRule, /aspect-ratio|height:\s*168px|min-height/);
+  assert.match(galleryImageRule, /object-fit: cover;/);
+  assert.doesNotMatch(galleryImageRule, /object-fit:\s*contain|height:\s*auto/);
+
+  assert.match(masonryRule, /column-width: 132px;/);
+  assert.match(masonryRule, /column-count: auto;/);
+  assert.match(masonryRule, /column-gap: 6px;/);
+  assert.doesNotMatch(masonryRule, /display:\s*grid|grid-template-columns/);
+  assert.match(masonryCardRule, /display: inline-block;/);
+  assert.match(masonryCardRule, /transition-property: transform, filter;/);
+  assert.match(masonryHoverRule, /transform: scale\(1\.32\);/);
+  assert.match(masonryImageRule, /width: 100%;[\s\S]*height: auto;[\s\S]*object-fit: initial;/);
+  assert.doesNotMatch(masonryImageRule, /height:\s*100%|object-fit:\s*contain/);
+  assert.match(cardHeadRule, /position: absolute;/);
+  assert.match(cardInfoRule, /position: absolute;/);
+  assert.match(cardInfoRule, /visibility: hidden;/);
+  assert.doesNotMatch(cardHeadRule + cardInfoRule, /position:\s*static/);
 });
 
 test("原生 Side Panel 不创建顶部残留 resize 或 collapse 控件", () => {
@@ -1567,6 +1624,132 @@ test("MAIN 使用无框手风琴，DETAIL 和 OTHER 使用无框瀑布流且节�
   assert.equal(hasClass(otherCards[0], "is-masonry-hover"), true);
   otherCards[0].dispatch("pointerleave");
   assert.equal(hasClass(otherCards[0], "is-masonry-hover"), false);
+});
+
+test("M4-A.4R1 fixture 保留横向 DETAIL 的选择、预览和下载入口", async () => {
+  const sentMessages = [];
+  const chromeApi = {
+    runtime: {
+      sendMessage(message) {
+        sentMessages.push(message);
+        return Promise.resolve({
+          ok: true,
+          successCount: message.candidates.length,
+          failedCount: 0,
+          unconfirmedCount: 0
+        });
+      }
+    }
+  };
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, chromeApi, { nativeSidePanel: true });
+  const shadowRoot = new UiElement("shadow-root", documentRef);
+  instance.mount(shadowRoot);
+  const items = [
+    candidate({ absoluteUrl: "https://img.example.test/main-750x750.jpg", category: "MAIN", naturalWidth: 750, naturalHeight: 750, renderedWidth: 750, renderedHeight: 750, format: "JPG", previewSupported: true }),
+    candidate({ absoluteUrl: "https://img.example.test/main-800x800.jpeg", category: "MAIN", naturalWidth: 800, naturalHeight: 800, renderedWidth: 800, renderedHeight: 800, format: "JPEG", previewSupported: true }),
+    candidate({ absoluteUrl: "https://img.example.test/detail-750x450.png", category: "DETAIL", naturalWidth: 750, naturalHeight: 450, renderedWidth: 750, renderedHeight: 450, format: "PNG", previewSupported: true }),
+    candidate({ absoluteUrl: "https://img.example.test/detail-750x1000.jpg", category: "DETAIL", naturalWidth: 750, naturalHeight: 1000, renderedWidth: 750, renderedHeight: 1000, format: "JPG", previewSupported: true }),
+    candidate({ absoluteUrl: "https://img.example.test/detail-750x3000.jpeg", category: "DETAIL", naturalWidth: 750, naturalHeight: 3000, renderedWidth: 750, renderedHeight: 3000, format: "JPEG", previewSupported: true })
+  ];
+  instance.state.candidates = items;
+  instance.state.report = { pageUrl: "https://item.taobao.com/item.htm?id=fixture", candidates: items };
+  instance.state.platform = { platform: "TAOBAO", hostname: "item.taobao.com" };
+  instance.state.downloadSource = {
+    tabId: 912,
+    windowId: 12,
+    pageUrl: "https://item.taobao.com/item.htm?id=fixture",
+    platform: "TAOBAO",
+    scanGeneration: 3
+  };
+  instance.render();
+
+  const mainAccordion = findByClass(shadowRoot, "main-accordion");
+  const detailMasonry = findByClass(shadowRoot, "detail-masonry");
+  assert.equal(findAllByClass(mainAccordion, "gallery-card").length, 2);
+  assert.deepEqual(findAllByClass(mainAccordion, "gallery-card").map((card) => card.getAttribute("data-layout-key")), [
+    items[0].absoluteUrl,
+    items[1].absoluteUrl
+  ]);
+  const detailCards = findAllByClass(detailMasonry, "masonry-card");
+  assert.equal(detailCards.length, 3);
+  assert.deepEqual(detailCards.map((card) => card.getAttribute("data-layout-key")), [
+    items[2].absoluteUrl,
+    items[3].absoluteUrl,
+    items[4].absoluteUrl
+  ]);
+  assert.equal(items[2].category, "DETAIL");
+  assert.equal(findAllByClass(detailMasonry, "gallery-card").length, 0);
+  assert.equal(findAllByClass(detailMasonry, "thumb")[0].children.find((child) => child.tagName === "IMG").src, items[2].absoluteUrl);
+
+  const detail450Card = detailCards[0];
+  findByClass(detail450Card, "thumb").dispatch("click");
+  assert.equal(instance.state.selected.has(items[2].absoluteUrl), true);
+  assert.equal(hasClass(findAllByClass(findByClass(shadowRoot, "detail-masonry"), "masonry-card")[0], "is-selected"), true);
+
+  const selectedDetailCard = findAllByClass(findByClass(shadowRoot, "detail-masonry"), "masonry-card")[0];
+  const previewButton = findByClass(selectedDetailCard, "preview-button");
+  previewButton.dispatch("click");
+  assert.equal(findByClass(shadowRoot, "preview-overlay").hidden, false);
+  assert.equal(findByClass(shadowRoot, "preview-image").src, items[2].absoluteUrl);
+  assert.match(findByClass(shadowRoot, "preview-info").textContent, /750×450/);
+
+  findButtonByText(shadowRoot, "保存选中图片（1）").dispatch("click");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(sentMessages.length, 1);
+  assert.equal(sentMessages[0].type, core.DOWNLOAD_MESSAGE_TYPE);
+  assert.deepEqual(sentMessages[0].source, instance.state.downloadSource);
+  assert.equal(sentMessages[0].candidates.length, 1);
+  assert.equal(sentMessages[0].candidates[0].absoluteUrl, items[2].absoluteUrl);
+  assert.equal(sentMessages[0].candidates[0].category, "DETAIL");
+});
+
+test("M4-A.4R1 本地 fixture 在 320、480、805px 保持原响应画廊模型", () => {
+  const cases = [
+    { width: 320, mainPerRow: 4, mainRowSizes: [4, 4, 2], masonryColumns: "1" },
+    { width: 480, mainPerRow: 4, mainRowSizes: [4, 4, 2], masonryColumns: "2" },
+    { width: 805, mainPerRow: 6, mainRowSizes: [6, 4], masonryColumns: "4" }
+  ];
+  cases.forEach((fixture) => {
+    const documentRef = new UiDocument();
+    documentRef.defaultView.innerWidth = fixture.width;
+    const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+    const shadowRoot = new UiElement("shadow-root", documentRef);
+    instance.mount(shadowRoot);
+    const mainItems = Array.from({ length: 10 }, (_value, index) => candidate({
+      absoluteUrl: "https://img.example.test/r1-main-" + fixture.width + "-" + index + ".jpg",
+      category: "MAIN",
+      naturalWidth: index === 0 ? 750 : 800,
+      naturalHeight: index === 0 ? 750 : 800,
+      renderedWidth: index === 0 ? 750 : 800,
+      renderedHeight: index === 0 ? 750 : 800,
+      previewSupported: true
+    }));
+    const detailItems = [
+      candidate({ absoluteUrl: "https://img.example.test/r1-detail-" + fixture.width + "-wide.png", category: "DETAIL", naturalWidth: 750, naturalHeight: 450, renderedWidth: 750, renderedHeight: 450, previewSupported: true }),
+      candidate({ absoluteUrl: "https://img.example.test/r1-detail-" + fixture.width + "-portrait.jpg", category: "DETAIL", naturalWidth: 750, naturalHeight: 1000, renderedWidth: 750, renderedHeight: 1000, previewSupported: true }),
+      candidate({ absoluteUrl: "https://img.example.test/r1-detail-" + fixture.width + "-long.jpeg", category: "DETAIL", naturalWidth: 750, naturalHeight: 3000, renderedWidth: 750, renderedHeight: 3000, previewSupported: true })
+    ];
+    const items = [...mainItems, ...detailItems];
+    instance.state.candidates = items;
+    instance.state.report = { candidates: items };
+    instance.render();
+
+    const mainAccordion = findByClass(shadowRoot, "main-accordion");
+    const detailMasonry = findByClass(shadowRoot, "detail-masonry");
+    const rows = findAllByClass(mainAccordion, "gallery-row");
+    assert.equal(mainAccordion.getAttribute("data-items-per-row"), String(fixture.mainPerRow), fixture.width + "px MAIN per-row contract");
+    assert.deepEqual(rows.map((row) => findAllByClass(row, "gallery-card").length), fixture.mainRowSizes);
+    rows.forEach((row) => {
+      assert.equal(hasClass(row, "gallery-row"), true);
+      assert.notEqual(findAllByClass(row, "gallery-card").length, 1, "MAIN 不退化为 320px 单列普通卡片");
+    });
+    assert.equal(detailMasonry.getAttribute("data-masonry-columns"), fixture.masonryColumns);
+    assert.equal(findAllByClass(detailMasonry, "masonry-card").length, 3);
+    assert.equal(findAllByClass(detailMasonry, "gallery-card").length, 0);
+    assert.deepEqual(findAllByClass(detailMasonry, "masonry-card").map((card) => card.getAttribute("data-layout-key")), detailItems.map((item) => item.absoluteUrl));
+    assert.equal(sidebar.getGalleryItemsPerRow(fixture.width), fixture.mainPerRow);
+  });
 });
 
 test("横向画廊按数量和宽度确定默认主导与每行上限", () => {
