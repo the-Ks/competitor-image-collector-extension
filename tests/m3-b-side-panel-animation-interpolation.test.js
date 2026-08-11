@@ -758,6 +758,32 @@ function homeRevealProbeExpression(scripts, width) {
     };
   }
 
+  function silkState() {
+    const canvas = $(".assistant-silk-canvas");
+    const fallback = $(".assistant-silk-fallback");
+    const veil = $(".assistant-readability-veil");
+    const home = $(".assistant-home-page");
+    const canvasStyle = getComputedStyle(canvas);
+    const homeStyle = getComputedStyle(home);
+    const veilStyle = getComputedStyle(veil);
+    return {
+      canvasExists: Boolean(canvas),
+      fallbackExists: Boolean(fallback),
+      veilExists: Boolean(veil),
+      canvasAriaHidden: canvas.getAttribute("aria-hidden"),
+      canvasRole: canvas.getAttribute("role"),
+      canvasTabIndex: canvas.tabIndex,
+      canvasPointerEvents: canvasStyle.pointerEvents,
+      canvasPosition: canvasStyle.position,
+      canvasRect: rect(canvas),
+      homeBackground: homeStyle.backgroundColor,
+      homeColor: homeStyle.color,
+      veilPointerEvents: veilStyle.pointerEvents,
+      veilBackground: veilStyle.backgroundImage,
+      metrics: sidebar.getSilkMetrics()
+    };
+  }
+
   function textState() {
     return $$(".assistant-menu-item").map((item) => {
       const label = item.querySelector(".assistant-module-reveal-content");
@@ -801,7 +827,8 @@ function homeRevealProbeExpression(scripts, width) {
     routeState: sidebar.state.assistant.routeState,
     homeAriaHidden: $(".assistant-home-page").getAttribute("aria-hidden"),
     workbenchAriaHidden: $(".assistant-workbench").getAttribute("aria-hidden"),
-    workbenchInert: $(".assistant-workbench").hasAttribute("inert")
+    workbenchInert: $(".assistant-workbench").hasAttribute("inert"),
+    silk: silkState()
   };
   return { timelineSamples, stable };
 })()
@@ -1057,7 +1084,7 @@ test("Side Panel document scope exposes motion tokens to real computed styles", 
   });
 });
 
-test("M4-A.2 home route reveals layered menu with staggered text and stable narrow layouts", { timeout: 45000 }, async (t) => {
+test("M4-A.3 home route reveals layered silk menu with staggered text and stable narrow layouts", { timeout: 45000 }, async (t) => {
   const run = await withChrome(async (cdp) => ({
     noPreference805: await runHomeRevealProbe(cdp, "no-preference", 805),
     reduced320: await runHomeRevealProbe(cdp, "reduce", 320),
@@ -1072,20 +1099,44 @@ test("M4-A.2 home route reveals layered menu with staggered text and stable narr
 
   const { noPreference805, reduced320, reduced360, reduced400, reduced480 } = run.value;
 
-  await t.test("pink, purple and white layers overlap on the same reveal timeline", () => {
+  await t.test("pink, purple and silk layers overlap on the same reveal timeline", () => {
     const samples = noPreference805.timelineSamples.map((sample) => sample.layers);
     assert.ok(samples[0].pinkXRatio < 1 && samples[0].pinkXRatio > 0, "pink should start moving first");
     assert.ok(samples[0].purpleXRatio >= 0.98, "purple should still be waiting at the first pink sample");
     assert.ok(samples[1].purpleXRatio < 1 && samples[1].purpleXRatio > 0, "purple should start before pink finishes");
-    assert.ok(samples[2].homeXRatio < 1 && samples[2].homeXRatio > 0, "white should start before purple finishes");
+    assert.ok(samples[2].homeXRatio < 1 && samples[2].homeXRatio > 0, "silk home layer should start before purple finishes");
     assert.ok(samples[2].pinkXRatio > 0 && samples[2].purpleXRatio > 0, "all three layers should overlap during the reveal");
-    assert.ok(samples[4].homeXRatio <= 0.08, "white should be nearly covering the viewport by the late reveal sample");
+    assert.ok(samples[4].homeXRatio <= 0.08, "silk home layer should be nearly covering the viewport by the late reveal sample");
     assert.equal(samples.at(-1).routeState, globalThis.Project012Sidebar?.ASSISTANT_ROUTE_STATE?.HOME_ACTIVE || "HOME_ACTIVE");
     assert.equal(samples.at(-1).homeRect.left, 0);
     assert.equal(samples.at(-1).homeRect.width, 805);
     assert.equal(samples[0].pinkAnimations[0].duration, 680);
     assert.equal(samples[1].purpleAnimations[0].delay, 90);
     assert.equal(samples[2].homeAnimations[0].delay, 180);
+  });
+
+  await t.test("silk canvas is dark, non-interactive and running only when home is active", () => {
+    const silk = noPreference805.stable.silk;
+    assert.equal(silk.canvasExists, true);
+    assert.equal(silk.fallbackExists, true);
+    assert.equal(silk.veilExists, true);
+    assert.equal(silk.canvasAriaHidden, "true");
+    assert.equal(silk.canvasRole, "presentation");
+    assert.equal(silk.canvasTabIndex, -1);
+    assert.equal(silk.canvasPointerEvents, "none");
+    assert.equal(silk.veilPointerEvents, "none");
+    assert.equal(silk.canvasPosition, "absolute");
+    assert.equal(silk.canvasRect.left, 0);
+    assert.equal(silk.canvasRect.width, 805);
+    assert.match(silk.homeBackground, /rgb\(2, 2, 4\)|rgba\(2, 2, 4, 1\)/);
+    assert.match(silk.homeColor, /rgb\(244, 241, 246\)|rgba\(244, 241, 246, 1\)/);
+    assert.ok(silk.veilBackground.includes("linear-gradient"));
+    assert.equal(silk.metrics.targetFps, 30);
+    assert.equal(silk.metrics.maxDevicePixelRatio, 1.5);
+    assert.equal(silk.metrics.fallback, false);
+    assert.equal(silk.metrics.active, true);
+    assert.equal(silk.metrics.rafScheduled, true);
+    assert.ok(silk.metrics.drawCount >= 1);
   });
 
   await t.test("module labels rise from their own clipping windows with staggered delays", () => {
@@ -1097,7 +1148,7 @@ test("M4-A.2 home route reveals layered menu with staggered text and stable narr
     const final = noPreference805.timelineSamples.at(-1).labels;
     assert.deepEqual(final.map((label) => label.text), ["商品页工作台", "店铺追踪", "AI 商品图工坊"]);
     assert.ok(labelsAt40.every((label) => label.y > 20), "all labels should begin below their own line window");
-    assert.ok(labelsAt40.every((label) => label.indexOpacity === 0 && label.statusOpacity === 0), "index and status should not float on the blank white layer before labels reveal");
+    assert.ok(labelsAt40.every((label) => label.indexOpacity === 0 && label.statusOpacity === 0), "index and status should not float on the blank silk layer before labels reveal");
     assert.ok(labelsAt600[0].y < labelsAt40[0].y && labelsAt600[0].y > 0, "first label should be rising first");
     assert.ok(labelsAt600[0].indexOpacity > 0 && labelsAt600[0].statusOpacity > 0, "first index and status should reveal with the first label");
     assert.ok(labelsAt700[1].y < labelsAt40[1].y && labelsAt700[1].y > 0, "second label should be rising after the first");
@@ -1122,6 +1173,10 @@ test("M4-A.2 home route reveals layered menu with staggered text and stable narr
       assert.equal(sample.stable.homeRect.left, 0);
       assert.equal(sample.stable.homeRect.width, sample.stable.viewportWidth);
       assert.deepEqual(sample.stable.labelTexts, ["商品页工作台", "店铺追踪", "AI 商品图工坊"]);
+      assert.equal(sample.stable.silk.canvasPointerEvents, "none");
+      if (sample.stable.width === 320 || sample.stable.width === 360 || sample.stable.width === 400 || sample.stable.width === 480) {
+        assert.equal(sample.stable.silk.metrics.active, false, "reduced-motion should not keep a continuous RAF loop at " + sample.stable.width);
+      }
       for (let index = 1; index < sample.stable.itemRects.length; index += 1) {
         assert.ok(sample.stable.itemRects[index].top >= sample.stable.itemRects[index - 1].bottom - 1, "module rows should not overlap at " + sample.stable.width);
       }

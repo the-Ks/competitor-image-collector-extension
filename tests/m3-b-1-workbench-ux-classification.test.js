@@ -1802,25 +1802,26 @@ test("M4-A.2 removes low-fidelity home title, gray capsule, border list and perm
   assert.doesNotMatch(source, /\.assistant-planned-note \{[^}]*background: #F3F4F6/);
 });
 
-test("M4-A.2 layered reveal timing uses overlapping pink, purple and white full-viewport layers", () => {
+test("M4-A.3 layered reveal timing uses overlapping pink, purple and silk full-viewport layers", () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
   assert.deepEqual(sidebar.ASSISTANT_REVEAL_LAYER_TIMING, {
     durationMs: 680,
     pinkDelayMs: 0,
     purpleDelayMs: 90,
-    whiteDelayMs: 180,
+    silkDelayMs: 180,
     easing: "cubic-bezier(0.22, 1, 0.36, 1)"
   });
   assert.ok(sidebar.ASSISTANT_REVEAL_LAYER_TIMING.purpleDelayMs < sidebar.ASSISTANT_REVEAL_LAYER_TIMING.durationMs);
-  assert.ok(sidebar.ASSISTANT_REVEAL_LAYER_TIMING.whiteDelayMs < sidebar.ASSISTANT_REVEAL_LAYER_TIMING.durationMs);
+  assert.ok(sidebar.ASSISTANT_REVEAL_LAYER_TIMING.silkDelayMs < sidebar.ASSISTANT_REVEAL_LAYER_TIMING.durationMs);
   assert.equal(sidebar.ASSISTANT_ROUTE_TRANSITION_MS, 560);
   assert.equal(sidebar.ASSISTANT_INITIAL_REVEAL_MS, 1170);
   assert.match(source, /\.assistant-reveal-layer \{[^}]*position: absolute;[^}]*inset: 0;[^}]*width: 100%;[^}]*height: 100%;[^}]*transform: translate3d\(100%, 0, 0\);[^}]*will-change: transform;/);
   assert.match(source, /\.assistant-reveal-pink \{[^}]*background: var\(--assistant-pink\);/);
   assert.match(source, /\.assistant-reveal-purple \{[^}]*background: var\(--assistant-purple\);/);
+  assert.match(source, /\.assistant-home-page \{[^}]*background: var\(--assistant-silk-base\);/);
   assert.match(source, /\.assistant-shell\.is-initial-entering \.assistant-reveal-pink \{ animation: assistant-layer-reveal var\(--assistant-layer-duration\) var\(--assistant-route-ease\) 0ms both; \}/);
   assert.match(source, /\.assistant-shell\.is-initial-entering \.assistant-reveal-purple \{ animation: assistant-layer-reveal var\(--assistant-layer-duration\) var\(--assistant-route-ease\) var\(--assistant-layer-purple-delay\) both; \}/);
-  assert.match(source, /\.assistant-shell\.is-initial-entering \.assistant-home-page \{ animation: assistant-layer-reveal var\(--assistant-layer-duration\) var\(--assistant-route-ease\) var\(--assistant-layer-white-delay\) both; \}/);
+  assert.match(source, /\.assistant-shell\.is-initial-entering \.assistant-home-page \{ animation: assistant-layer-reveal var\(--assistant-layer-duration\) var\(--assistant-route-ease\) var\(--assistant-layer-silk-delay\) both; \}/);
 });
 
 test("M4-A.2 module labels have independent clipping windows and staggered upward reveal", () => {
@@ -1854,9 +1855,202 @@ test("M4-A.2 hover and focus are immediate accent feedback without delay", () =>
   assert.equal(sidebar.ASSISTANT_HOVER_TRANSITION_MS, 140);
   assert.match(source, /--assistant-hover-duration: 140ms/);
   assert.match(source, /\.assistant-menu-item \{[^}]*transition: color var\(--assistant-hover-duration\) ease, transform var\(--assistant-hover-duration\) ease;[^}]*transition-delay: 0ms;/);
-  assert.match(source, /\.assistant-menu-item:hover:not\(:disabled\), \.assistant-menu-item:focus-visible \{ color: var\(--assistant-purple\); background: transparent; transform: none; \}/);
+  assert.match(source, /\.assistant-menu-item:hover:not\(:disabled\), \.assistant-menu-item:focus-visible \{ color: var\(--assistant-hover\); background: transparent; transform: none; \}/);
   assert.doesNotMatch(source, /debounce/i);
   assert.doesNotMatch(source, /\.assistant-menu-item[^}]*transition-delay: (?!0ms)/);
+});
+
+test("M4-A.3 procedural silk background uses local canvas/WebGL without video or remote assets", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
+  assert.equal(sidebar.ASSISTANT_SILK_COLORS.base, "#020204");
+  assert.equal(sidebar.ASSISTANT_SILK_COLORS.primaryText, "#F4F1F6");
+  assert.equal(sidebar.ASSISTANT_SILK_COLORS.secondaryText, "#918D98");
+  assert.equal(sidebar.ASSISTANT_SILK_COLORS.indexAccent, "#9D8AFF");
+  assert.equal(sidebar.ASSISTANT_SILK_COLORS.hoverAccent, "#B19EEF");
+  assert.equal(sidebar.ASSISTANT_SILK_RENDERING.targetFps, 30);
+  assert.equal(sidebar.ASSISTANT_SILK_RENDERING.maxDevicePixelRatio, 1.5);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /uniform float u_time/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /ridge\(/);
+  assert.match(source, /createAssistantSilkController/);
+  assert.match(source, /getContext\("webgl"/);
+  assert.match(source, /requestAnimationFrame/);
+  const forbiddenBackgroundAssetPattern = new RegExp("<video|\\.mp4|\\.webm|\\.gif|createImageBitmap|new Image\\(|url\\(['\\\"]?https?://", "i");
+  assert.doesNotMatch(source, forbiddenBackgroundAssetPattern);
+  const forbiddenRuntimeCodePattern = new RegExp("eval\\(|new Function|importScripts\\(['\\\"]https?://");
+  assert.doesNotMatch(source, forbiddenRuntimeCodePattern);
+});
+
+test("M4-A.3 silk canvas is home-only, non-interactive, hidden from assistive tech and fail-safe", () => {
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  instance.mount(rootElement);
+  setAssistantRouteSettled(instance, sidebar.ASSISTANT_ROUTE_STATE.HOME_ACTIVE);
+
+  const homePage = findByClass(rootElement, "assistant-home-page");
+  const workbenchPage = findByClass(rootElement, "assistant-workbench");
+  const canvas = findByClass(homePage, "assistant-silk-canvas");
+  const fallback = findByClass(homePage, "assistant-silk-fallback");
+  const veil = findByClass(homePage, "assistant-readability-veil");
+  assert.ok(canvas);
+  assert.ok(fallback);
+  assert.ok(veil);
+  assert.equal(findByClass(workbenchPage, "assistant-silk-canvas"), null);
+  assert.equal(canvas.getAttribute("aria-hidden"), "true");
+  assert.equal(canvas.getAttribute("role"), "presentation");
+  assert.equal(canvas.tabIndex, -1);
+
+  const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
+  assert.match(source, /\.assistant-silk-fallback, \.assistant-silk-canvas, \.assistant-readability-veil \{[^}]*pointer-events: none;/);
+  assert.match(source, /\.assistant-silk-canvas \{[^}]*background: var\(--assistant-silk-base\);/);
+  assert.match(source, /\.assistant-readability-veil \{[^}]*linear-gradient\(90deg/);
+  assert.match(source, /setFallback\("WEBGL_UNAVAILABLE"\)/);
+  assert.equal(instance.getSilkMetrics().fallback, true);
+});
+
+test("M4-A.3 silk lifecycle pauses in workbench, resumes on home and does not duplicate RAF loops", () => {
+  let nextFrameId = 0;
+  const scheduled = new Map();
+  const fakeRoot = {
+    devicePixelRatio: 3,
+    requestAnimationFrame(callback) {
+      nextFrameId += 1;
+      scheduled.set(nextFrameId, callback);
+      return nextFrameId;
+    },
+    cancelAnimationFrame(id) {
+      scheduled.delete(id);
+    }
+  };
+  const documentRef = new UiDocument();
+  const canvas = new UiElement("canvas", documentRef);
+  const homePage = new UiElement("section", documentRef);
+  const controller = sidebar.createAssistantSilkController({
+    root: fakeRoot,
+    documentRef,
+    canvas,
+    homePage
+  });
+
+  controller.update({ visible: true, animate: true });
+  assert.equal(controller.getMetrics().fallback, true);
+  assert.equal(scheduled.size, 0, "fallback mode must not keep a RAF loop alive");
+  controller.update({ visible: false, animate: false });
+  assert.equal(controller.getMetrics().active, false);
+
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  const instance = sidebar.createSidebar(documentRef, fakeRoot, { nativeSidePanel: true });
+  instance.mount(rootElement);
+  setAssistantRouteSettled(instance, sidebar.ASSISTANT_ROUTE_STATE.HOME_ACTIVE);
+  const homeMetrics = instance.getSilkMetrics();
+  assert.equal(homeMetrics.fallback, true);
+  assert.equal(homeMetrics.maxDevicePixelRatio, 1.5);
+  findAllByClass(rootElement, "assistant-menu-item")[0].dispatch("click");
+  setAssistantRouteSettled(instance, sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE);
+  assert.equal(instance.getSilkMetrics().active, false);
+  findByClass(rootElement, "assistant-menu-toggle").dispatch("click");
+  setAssistantRouteSettled(instance, sidebar.ASSISTANT_ROUTE_STATE.HOME_ACTIVE);
+  assert.equal(instance.getSilkMetrics().fallback, true);
+});
+
+test("M4-A.3 silk WebGL lifecycle throttles to one RAF and responds to visibility/context loss", () => {
+  let nextFrameId = 0;
+  const scheduled = new Map();
+  const fakeRoot = {
+    devicePixelRatio: 3,
+    requestAnimationFrame(callback) {
+      nextFrameId += 1;
+      scheduled.set(nextFrameId, callback);
+      return nextFrameId;
+    },
+    cancelAnimationFrame(id) {
+      scheduled.delete(id);
+    }
+  };
+  const documentRef = new UiDocument();
+  const canvas = new UiElement("canvas", documentRef);
+  canvas.width = 0;
+  canvas.height = 0;
+  canvas.getBoundingClientRect = () => ({ width: 500, height: 300 });
+  const gl = {
+    VERTEX_SHADER: 1,
+    FRAGMENT_SHADER: 2,
+    COMPILE_STATUS: 3,
+    LINK_STATUS: 4,
+    ARRAY_BUFFER: 5,
+    STATIC_DRAW: 6,
+    FLOAT: 7,
+    TRIANGLES: 8,
+    createShader: () => ({}),
+    shaderSource() {},
+    compileShader() {},
+    getShaderParameter: () => true,
+    getShaderInfoLog: () => "",
+    deleteShader() {},
+    createProgram: () => ({}),
+    attachShader() {},
+    linkProgram() {},
+    getProgramParameter: () => true,
+    getProgramInfoLog: () => "",
+    getAttribLocation: () => 0,
+    getUniformLocation: () => ({}),
+    createBuffer: () => ({}),
+    bindBuffer() {},
+    bufferData() {},
+    viewport() {},
+    useProgram() {},
+    enableVertexAttribArray() {},
+    vertexAttribPointer() {},
+    uniform2f() {},
+    uniform1f() {},
+    drawArrays() {}
+  };
+  canvas.getContext = (kind) => (kind === "webgl" ? gl : null);
+  const homePage = new UiElement("section", documentRef);
+  homePage.className = "assistant-home-page";
+  const controller = sidebar.createAssistantSilkController({
+    root: fakeRoot,
+    documentRef,
+    canvas,
+    homePage
+  });
+
+  controller.update({ visible: true, animate: true });
+  assert.equal(controller.getMetrics().fallback, false);
+  assert.equal(controller.getMetrics().active, true);
+  assert.equal(controller.getMetrics().rafScheduled, true);
+  assert.equal(controller.getMetrics().loopStarts, 1);
+  assert.equal(scheduled.size, 1);
+  assert.equal(canvas.width, 750);
+  assert.equal(canvas.height, 450);
+
+  controller.update({ visible: true, animate: true });
+  assert.equal(scheduled.size, 1, "re-rendering home must not create a second RAF loop");
+  const [[frameId, callback]] = Array.from(scheduled.entries());
+  scheduled.delete(frameId);
+  callback(40);
+  assert.equal(scheduled.size, 1, "running silk loop schedules one next frame");
+
+  documentRef.hidden = true;
+  documentRef.dispatch("visibilitychange");
+  assert.equal(controller.getMetrics().active, false);
+  assert.equal(scheduled.size, 0);
+
+  documentRef.hidden = false;
+  documentRef.dispatch("visibilitychange");
+  assert.equal(controller.getMetrics().active, true);
+  assert.equal(scheduled.size, 1);
+
+  controller.update({ visible: true, animate: false });
+  assert.equal(controller.getMetrics().active, false);
+  assert.equal(scheduled.size, 0);
+
+  controller.update({ visible: true, animate: true });
+  assert.equal(scheduled.size, 1);
+  canvas.dispatch("webglcontextlost");
+  assert.equal(controller.getMetrics().fallback, true);
+  assert.equal(controller.getMetrics().contextLostCount, 1);
+  assert.equal(scheduled.size, 0);
 });
 
 test("M4-A.1 render maps route states to transforms, aria and module button visibility", () => {
