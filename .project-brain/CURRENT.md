@@ -1,10 +1,22 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m3-c1b-jd-real-chrome-pass-recorded"
+status: "m4-a-product-workbench-automated-pass"
 ---
 
 # 当前事实
+
+## KNOWN: M4-A ecommerce assistant product workbench (2026-08-11)
+- KNOWN: M4-A started from dd2b577faa77de1ed5ee265099b83cc5fc8af76c on codex/m4-a-ecommerce-assistant-product-workbench.
+- KNOWN: Side Panel now has a first-level Ecommerce Assistant product shell with three modules: Product Page Workbench, Store Tracking planned, and AI Product Image Studio planned.
+- KNOWN: only Product Page Workbench is open in M4-A. Planned modules show non-operational planning notices and do not enter blank functional pages.
+- KNOWN: Product Page Workbench has image material and product data tabs. Existing image classification, filtering, annotation, preview, and download controls remain in the image material workflow or folded technical details.
+- KNOWN: product data UI and export protocol are structural only. PRODUCT_DATA_SELECTOR = NOT_FROZEN; Taobao/Tmall/JD product title, price, parameters, and reviews are UNKNOWN / NOT_CALIBRATED.
+- KNOWN: product data snapshots are cleared on scan start, scan failure, clear results, and JD read-only calibration mode to prevent stale product data from crossing page generations.
+- KNOWN: automated validation for this state is 157/157 PASS via node test; focused M4-A tests cover navigation, tab switching, fail-closed product data empty states, stale snapshot clearing, and safe export protocol.
+- KNOWN: Manifest permissions are unchanged: activeTab, scripting, downloads, sidePanel; optional hosts remain unchanged from the previous branch state; no host_permissions were added.
+- KNOWN: M4-A did not implement store tracking, AI image studio, formal product data selectors, full review collection, remote AI, telemetry, or real browser/site operations.
+- UNKNOWN: M4-A real Chrome Side Panel UI retest is NOT_RUN; next confirmation must be performed by the user in the real extension.
 
 ## KNOWN: M3-C.1B JD selector freeze and formal image classification (2026-08-10)
 - KNOWN: four read-only JD DOM calibration JSON exports were verified locally with distinct SHA-256 hashes and distinct anonymous fingerprints; no raw JSON was copied into the repository.

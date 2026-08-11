@@ -328,6 +328,16 @@ function findAllByClass(node, className, result = []) {
   return result;
 }
 
+function textTree(node) {
+  return [node?.textContent || "", ...(node?.children || []).map((child) => textTree(child))].join("");
+}
+
+function setAssistantMenuSettled(instance, menuState = sidebar.ASSISTANT_MENU_STATE.CLOSED) {
+  instance.state.assistant.menuState = menuState;
+  instance.state.assistant.menuBusy = false;
+  instance.render();
+}
+
 function findButtonByText(node, text) {
   if (node.tagName === "BUTTON" && node.textContent === text) {
     return node;
@@ -1744,6 +1754,212 @@ test("annotation mode uses masonry columns instead of row-aligned grid", () => {
   assert.match(source, /\.annotation-card \{ display: inline-block; width: 100%;/);
   assert.match(source, /\.annotation-card \{[^}]*break-inside: avoid;/);
   assert.doesNotMatch(source, /\.annotation-grid \{ display: grid; grid-template-columns/);
+});
+
+test("M4-A 一级目录展示三个模块，规划中模块不会进入空白页", () => {
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  instance.mount(rootElement);
+  setAssistantMenuSettled(instance, sidebar.ASSISTANT_MENU_STATE.OPEN);
+
+  const menu = findByClass(rootElement, "assistant-menu");
+  const items = findAllByClass(rootElement, "assistant-menu-item");
+  assert.equal(menu.hidden, false);
+  assert.equal(findByClass(rootElement, "assistant-menu-toggle").getAttribute("aria-expanded"), "true");
+  assert.deepEqual(items.map((item) => item.getAttribute("data-module-id")), [
+    sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH,
+    sidebar.ASSISTANT_ROUTE.STORE_TRACKING_PLANNED,
+    sidebar.ASSISTANT_ROUTE.AI_IMAGE_STUDIO_PLANNED
+  ]);
+  assert.deepEqual(items.map((item) => item.children[1].textContent), ["商品页工作台", "店铺追踪", "AI 商品图工坊"]);
+  assert.deepEqual(items.map((item) => item.children[2].textContent), ["已开放", "规划中", "规划中"]);
+
+  items[1].dispatch("click");
+  assert.equal(instance.state.assistant.route, sidebar.ASSISTANT_ROUTE.HOME);
+  assert.match(instance.state.status, /规划中/);
+  assert.match(textTree(findByClass(rootElement, "assistant-planned-note")), /本轮不进入店铺追踪/);
+  assert.ok(findByClass(rootElement, "assistant-workbench"), "规划中模块不创建空白页面");
+
+  items[0].dispatch("click");
+  assert.equal(instance.state.assistant.route, sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH);
+  assert.equal(instance.state.assistant.menuState, sidebar.ASSISTANT_MENU_STATE.CLOSING);
+});
+
+test("M4-A 一级目录返回和关闭不清空商品页工作台状态", () => {
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  const item = candidate({ absoluteUrl: "https://cdn.example.test/m4-main.webp", category: "MAIN" });
+  instance.mount(rootElement);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.assistant.previousRoute = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  setAssistantMenuSettled(instance, sidebar.ASSISTANT_MENU_STATE.CLOSED);
+  instance.state.candidates = [item];
+  instance.state.report = { candidates: [item] };
+  instance.state.selected.add(item.absoluteUrl);
+  instance.state.filters.minWidth = "700";
+  instance.render();
+
+  findByClass(rootElement, "assistant-back").dispatch("click");
+  assert.equal(instance.state.assistant.route, sidebar.ASSISTANT_ROUTE.HOME);
+  assert.equal(instance.state.candidates.length, 1);
+  assert.equal(instance.state.selected.has(item.absoluteUrl), true);
+  assert.equal(instance.state.filters.minWidth, "700");
+
+  setAssistantMenuSettled(instance, sidebar.ASSISTANT_MENU_STATE.OPEN);
+  findByClass(rootElement, "assistant-menu-toggle").dispatch("click");
+  assert.equal(instance.state.assistant.route, sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH);
+  assert.equal(instance.state.assistant.menuState, sidebar.ASSISTANT_MENU_STATE.CLOSING);
+  assert.equal(instance.state.candidates.length, 1);
+  assert.equal(instance.state.selected.has(item.absoluteUrl), true);
+});
+
+test("M4-A 商品页工作台图片和商品数据标签页切换不重置图片状态", () => {
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  const item = candidate({ absoluteUrl: "https://cdn.example.test/material.webp", category: "DETAIL" });
+  instance.mount(rootElement);
+  setAssistantMenuSettled(instance, sidebar.ASSISTANT_MENU_STATE.CLOSED);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.candidates = [item];
+  instance.state.report = { candidates: [item] };
+  instance.state.selected.add(item.absoluteUrl);
+  instance.state.filters.minWidth = "600";
+  instance.state.collapsedGroups.DETAIL = true;
+  instance.render();
+
+  const tabs = findAllByClass(rootElement, "workbench-tab");
+  const imageTab = tabs.find((node) => node.textContent.startsWith("图片素材"));
+  const productDataTab = tabs.find((node) => node.textContent === "商品数据");
+  const imagePanel = findByClass(rootElement, "image-material-panel");
+  const productDataPanel = findByClass(rootElement, "product-data-panel");
+  const filterPanel = findByClass(rootElement, "filter-panel");
+  const saveButton = findByClass(rootElement, "accent");
+
+  productDataTab.dispatch("click");
+  assert.equal(instance.state.assistant.productTab, sidebar.PRODUCT_WORKBENCH_TAB.DATA);
+  assert.equal(imagePanel.hidden, true);
+  assert.equal(productDataPanel.hidden, false);
+  assert.equal(filterPanel.hidden, true);
+  assert.equal(saveButton.hidden, true);
+  assert.equal(instance.state.selected.has(item.absoluteUrl), true);
+  assert.equal(instance.state.filters.minWidth, "600");
+  assert.equal(instance.state.collapsedGroups.DETAIL, true);
+
+  imageTab.dispatch("click");
+  assert.equal(instance.state.assistant.productTab, sidebar.PRODUCT_WORKBENCH_TAB.IMAGES);
+  assert.equal(imagePanel.hidden, false);
+  assert.equal(productDataPanel.hidden, true);
+  assert.equal(filterPanel.hidden, false);
+  assert.equal(saveButton.hidden, false);
+  assert.equal(instance.state.selected.has(item.absoluteUrl), true);
+});
+
+test("M4-A 商品数据未校准时失败关闭，不伪造标题价格参数或评论", () => {
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  instance.mount(rootElement);
+  setAssistantMenuSettled(instance, sidebar.ASSISTANT_MENU_STATE.CLOSED);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.render();
+
+  findAllByClass(rootElement, "workbench-tab").find((node) => node.textContent === "商品数据").dispatch("click");
+  const productDataPanel = findByClass(rootElement, "product-data-panel");
+  const exportButton = findByClass(rootElement, "product-data-export");
+  assert.equal(productDataPanel.hidden, false);
+  assert.equal(exportButton.disabled, true);
+  assert.match(textTree(productDataPanel), /当前商品数据选择器未校准/);
+  assert.match(textTree(productDataPanel), /当前商品页面未提供可见的参数信息/);
+  assert.match(textTree(productDataPanel), /当前商品或当前页面未展示评论信息/);
+  assert.match(textTree(productDataPanel), /暂无可导出的商品数据/);
+  assert.equal(sidebar.hasTrustedProductData(instance.state.productData), false);
+});
+
+test("M4-A 扫描、失败和清空都会隔离商品数据快照", async () => {
+  const documentRef = new UiDocument();
+  const item = candidate({ absoluteUrl: "https://cdn.example.test/m4.webp", category: "MAIN" });
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => ({
+      mode: "generic-fallback",
+      platform: { platform: "TAOBAO", hostname: "item.taobao.com" },
+      pageUrl: "https://item.taobao.com/item.htm?id=1",
+      tabId: 10,
+      windowId: 2,
+      warnings: [],
+      report: { candidates: [item] }
+    })
+  });
+  instance.mount(new UiElement("side-panel-root", documentRef));
+
+  await instance.scan();
+  assert.equal(instance.state.productData.availability, sidebar.PRODUCT_DATA_STATUS.NOT_CALIBRATED);
+  assert.equal(instance.state.productData.statusReason, "PRODUCT_DATA_SELECTOR_NOT_FROZEN");
+  assert.equal(instance.state.productData.generation, 1);
+  assert.equal(sidebar.hasTrustedProductData(instance.state.productData), false);
+
+  instance.state.productData = sidebar.createEmptyProductData({
+    availability: sidebar.PRODUCT_DATA_STATUS.READY,
+    summary: { title: "stale product" },
+    generation: 1
+  });
+  instance.clearResults();
+  assert.equal(instance.state.productData.availability, sidebar.PRODUCT_DATA_STATUS.NOT_CALIBRATED);
+  assert.equal(instance.state.productData.statusReason, "RESULTS_CLEARED");
+  assert.equal(sidebar.hasTrustedProductData(instance.state.productData), false);
+
+  const failing = sidebar.createSidebar(new UiDocument(), {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => { throw new Error("scan failed"); }
+  });
+  failing.mount(new UiElement("side-panel-root", documentRef));
+  await failing.scan();
+  assert.equal(failing.state.productData.statusReason, "SCAN_FAILED");
+  assert.equal(sidebar.hasTrustedProductData(failing.state.productData), false);
+});
+
+test("M4-A 商品数据导出协议只接受可信快照并限制评论脱敏输出", () => {
+  const state = sidebar.createSidebarState();
+  assert.equal(sidebar.buildProductDataExport(state).ok, false);
+
+  state.productData = sidebar.createEmptyProductData({
+    platform: "JD",
+    generation: 7,
+    availability: sidebar.PRODUCT_DATA_STATUS.READY,
+    evidenceProfileVersion: "product-data-fixture-v1",
+    summary: {
+      title: "Fixture product",
+      currentPrice: "99.00",
+      thumbnailUrl: "https://img.example.test/private-preview.webp?token=hidden"
+    },
+    attributes: [
+      { label: "材质", value: "棉" },
+      { label: "", value: "ignored" }
+    ],
+    reviews: Array.from({ length: 7 }, (_value, index) => ({
+      nickname: "用户" + index,
+      rating: "5",
+      text: "review-" + index,
+      sku: "sku-" + index,
+      reviewedAt: "2026-08-" + String(index + 1).padStart(2, "0")
+    }))
+  });
+
+  const built = sidebar.buildProductDataExport(state, { now: new Date("2026-08-11T00:00:00.000Z") });
+  assert.equal(built.ok, true);
+  assert.equal(built.report.reportType, "PROJECT_012_PRODUCT_DATA_EXPORT");
+  assert.equal(built.report.exportedAt, "2026-08-11T00:00:00.000Z");
+  assert.equal(built.report.platform, "JD");
+  assert.equal(built.report.generation, 7);
+  assert.equal(built.report.summary.title, "Fixture product");
+  assert.equal(Object.prototype.hasOwnProperty.call(built.report.summary, "thumbnailUrl"), false);
+  assert.deepEqual(built.report.attributes, [{ label: "材质", value: "棉" }]);
+  assert.equal(built.report.reviews.length, sidebar.PRODUCT_REVIEW_LIMIT);
+  assert.equal(built.report.reviews[0].nickname, "用***");
+  assert.equal(JSON.stringify(built.report).includes("private-preview"), false);
 });
 
 test("Popup收到工作台启动确认后关闭，启动失败不关闭", async () => {

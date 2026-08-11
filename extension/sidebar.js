@@ -60,6 +60,34 @@
   const GALLERY_MAX_ITEMS_PER_ROW = 7;
   const JD_CALIBRATION_MODE = "JD_READONLY_DOM_CALIBRATION";
   const JD_IMAGE_ADAPTER_MODE = "JD_IMAGE_ADAPTER";
+  const ASSISTANT_ROUTE = Object.freeze({
+    HOME: "ASSISTANT_HOME",
+    PRODUCT_WORKBENCH: "PRODUCT_WORKBENCH",
+    STORE_TRACKING_PLANNED: "STORE_TRACKING_PLANNED",
+    AI_IMAGE_STUDIO_PLANNED: "AI_IMAGE_STUDIO_PLANNED"
+  });
+  const ASSISTANT_MENU_STATE = Object.freeze({
+    OPENING: "MENU_OPENING",
+    OPEN: "MENU_OPEN",
+    CLOSING: "MENU_CLOSING",
+    CLOSED: "MENU_CLOSED"
+  });
+  const PRODUCT_WORKBENCH_TAB = Object.freeze({
+    IMAGES: "IMAGES",
+    DATA: "DATA"
+  });
+  const PRODUCT_DATA_STATUS = Object.freeze({
+    NOT_CALIBRATED: "NOT_CALIBRATED",
+    NOT_VISIBLE: "NOT_VISIBLE",
+    NOT_AVAILABLE: "NOT_AVAILABLE",
+    READY: "READY"
+  });
+  const TOP_LEVEL_MODULES = Object.freeze([
+    { id: ASSISTANT_ROUTE.PRODUCT_WORKBENCH, index: "01", label: "商品页工作台", status: "已开放" },
+    { id: ASSISTANT_ROUTE.STORE_TRACKING_PLANNED, index: "02", label: "店铺追踪", status: "规划中" },
+    { id: ASSISTANT_ROUTE.AI_IMAGE_STUDIO_PLANNED, index: "03", label: "AI 商品图工坊", status: "规划中" }
+  ]);
+  const PRODUCT_REVIEW_LIMIT = 5;
   const SIDEBAR_CUSTOM_PROPERTIES = [
     "--motion-fast: 160ms",
     "--motion-base: 220ms",
@@ -72,6 +100,118 @@
     "--motion-pop: cubic-bezier(.18, 1.35, .32, 1)",
     "--drawer-width: 280px"
   ].join("; ") + ";";
+
+  function createEmptyProductData(overrides = {}) {
+    return {
+      platform: platformApi.UNKNOWN_PLATFORM,
+      pageIdentity: "",
+      generation: 0,
+      summary: {},
+      attributes: [],
+      reviews: [],
+      availability: PRODUCT_DATA_STATUS.NOT_CALIBRATED,
+      evidenceProfileVersion: "product-data-not-frozen",
+      statusReason: "PRODUCT_DATA_SELECTOR_NOT_FROZEN",
+      ...overrides
+    };
+  }
+
+  function createAssistantState() {
+    return {
+      route: ASSISTANT_ROUTE.HOME,
+      menuState: ASSISTANT_MENU_STATE.OPENING,
+      menuBusy: true,
+      previousRoute: ASSISTANT_ROUTE.PRODUCT_WORKBENCH,
+      productTab: PRODUCT_WORKBENCH_TAB.IMAGES,
+      menuReturnFocus: null
+    };
+  }
+
+  function isMenuVisible(state) {
+    return state?.assistant?.menuState === ASSISTANT_MENU_STATE.OPENING ||
+      state?.assistant?.menuState === ASSISTANT_MENU_STATE.OPEN ||
+      state?.assistant?.menuState === ASSISTANT_MENU_STATE.CLOSING;
+  }
+
+  function redactReviewNickname(value) {
+    const text = typeof value === "string" ? value.trim() : "";
+    if (!text) {
+      return "";
+    }
+    if (text.length <= 1) {
+      return "*";
+    }
+    return text.slice(0, 1) + "***";
+  }
+
+  function safeProductDataText(value) {
+    if (value === 0) {
+      return "0";
+    }
+    if (value === null || value === undefined) {
+      return "";
+    }
+    return String(value).trim();
+  }
+
+  function hasTrustedProductData(productData) {
+    if (!productData || productData.availability !== PRODUCT_DATA_STATUS.READY) {
+      return false;
+    }
+    const summary = productData.summary || {};
+    const hasSummary = Object.keys(summary).some((key) => key !== "thumbnailUrl" && safeProductDataText(summary[key]));
+    const hasAttributes = Array.isArray(productData.attributes) && productData.attributes.some((item) => safeProductDataText(item?.label) && safeProductDataText(item?.value));
+    const hasReviews = Array.isArray(productData.reviews) && productData.reviews.some((item) => safeProductDataText(item?.text));
+    return hasSummary || hasAttributes || hasReviews;
+  }
+
+  function buildProductDataExport(state, options = {}) {
+    const productData = state?.productData || createEmptyProductData();
+    if (!hasTrustedProductData(productData)) {
+      return {
+        ok: false,
+        code: "NO_TRUSTED_PRODUCT_DATA",
+        message: "暂无可导出的商品数据"
+      };
+    }
+    const exportedAt = options.now instanceof Date ? options.now : new Date();
+    const summary = {};
+    Object.entries(productData.summary || {}).forEach(([key, value]) => {
+      const text = safeProductDataText(value);
+      if (text && key !== "thumbnailUrl") {
+        summary[key] = text;
+      }
+    });
+    const attributes = Array.isArray(productData.attributes)
+      ? productData.attributes
+        .map((item) => ({ label: safeProductDataText(item?.label), value: safeProductDataText(item?.value) }))
+        .filter((item) => item.label && item.value)
+      : [];
+    const reviews = Array.isArray(productData.reviews)
+      ? productData.reviews.slice(0, PRODUCT_REVIEW_LIMIT).map((item) => ({
+        rating: safeProductDataText(item?.rating),
+        text: safeProductDataText(item?.text),
+        sku: safeProductDataText(item?.sku),
+        reviewedAt: safeProductDataText(item?.reviewedAt),
+        nickname: redactReviewNickname(item?.nickname)
+      })).filter((item) => item.text || item.rating || item.sku || item.reviewedAt || item.nickname)
+      : [];
+    return {
+      ok: true,
+      report: {
+        reportType: "PROJECT_012_PRODUCT_DATA_EXPORT",
+        schemaVersion: 1,
+        exportedAt: exportedAt.toISOString(),
+        platform: productData.platform || platformApi.UNKNOWN_PLATFORM,
+        generation: Number.isInteger(productData.generation) ? productData.generation : 0,
+        availability: productData.availability,
+        evidenceProfileVersion: productData.evidenceProfileVersion || "product-data-not-frozen",
+        summary,
+        attributes,
+        reviews
+      }
+    };
+  }
 
   function clampWorkbenchWidth(value, viewportWidth = 1280) {
     const numeric = Number(value);
@@ -145,9 +285,11 @@
       mode: core.GENERIC_FALLBACK,
       open: true,
       nativeSidePanel: false,
+      assistant: createAssistantState(),
       activeTabId: null,
       downloadSource: null,
       scanGeneration: 0,
+      productData: createEmptyProductData(),
       annotationMode: false,
       jdCalibration: {
         pageStatus: null,
@@ -685,6 +827,39 @@
       .panel { position: relative; display: flex; min-width: 0; flex: 1; flex-direction: column; overflow: hidden; border: 1px solid #30363D; border-right: 0; border-radius: 16px 0 0 16px; background: rgba(17, 20, 25, .96); box-shadow: -18px 0 54px rgba(0, 0, 0, .52); backdrop-filter: blur(16px); pointer-events: auto; }
       .shell.native-side-panel .panel { border: 0; border-radius: 0; box-shadow: none; }
       .shell.is-collapsed .panel, .shell.is-collapsed .resize-handle { display: none; }
+      .assistant-shell { position: relative; display: flex; min-height: 0; flex: 1; flex-direction: column; overflow: hidden; background: radial-gradient(circle at 18% 0%, rgba(82, 39, 255, .18), transparent 34%), #090A0C; }
+      .assistant-menu-toggle { position: absolute; z-index: 8; top: 16px; right: 16px; border-color: rgba(215, 219, 224, .28); color: #F7F7FA; background: rgba(17, 20, 25, .72); }
+      .assistant-menu-toggle[aria-expanded=true] { color: #090A0C; background: #fff; }
+      .assistant-menu { position: absolute; z-index: 7; inset: 0; overflow: hidden; pointer-events: none; }
+      .assistant-menu[hidden] { display: none; }
+      .assistant-menu.is-open, .assistant-menu.is-opening, .assistant-menu.is-closing { pointer-events: auto; }
+      .assistant-menu-backdrop { position: absolute; inset: 0; border: 0; border-radius: 0; background: rgba(9, 10, 12, .72); opacity: 0; transition: opacity 280ms var(--motion-ease); }
+      .assistant-menu.is-open .assistant-menu-backdrop, .assistant-menu.is-opening .assistant-menu-backdrop { opacity: 1; }
+      .assistant-layer { position: absolute; top: 0; right: 0; bottom: 0; width: min(100%, 420px); transform: translateX(108%); will-change: transform; }
+      .assistant-layer-one { z-index: 1; background: #B497CF; transition: transform 500ms cubic-bezier(.16, 1, .3, 1); }
+      .assistant-layer-two { z-index: 2; background: #5227FF; transition: transform 500ms cubic-bezier(.16, 1, .3, 1) 70ms; }
+      .assistant-menu-panel { z-index: 3; display: flex; flex-direction: column; gap: 20px; padding: 78px 24px 28px; color: #090A0C; background: #fff; transition: transform 650ms cubic-bezier(.16, 1, .3, 1) 150ms; }
+      .assistant-menu.is-open .assistant-layer, .assistant-menu.is-opening .assistant-layer { transform: translateX(0); }
+      .assistant-menu.is-closing .assistant-layer-one, .assistant-menu.is-closing .assistant-layer-two, .assistant-menu.is-closing .assistant-menu-panel { transform: translateX(108%); transition-duration: 320ms; transition-delay: 0ms; transition-timing-function: cubic-bezier(.7, 0, .84, 0); }
+      .assistant-menu-heading { display: grid; gap: 8px; }
+      .assistant-menu-eyebrow { margin: 0; color: #5227FF; font-size: 12px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
+      .assistant-menu-title { margin: 0; font-size: clamp(28px, 8vw, 48px); line-height: .95; letter-spacing: -.06em; }
+      .assistant-menu-list { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+      .assistant-menu-item { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 12px; width: 100%; min-height: 58px; padding: 10px 0; border: 0; border-bottom: 1px solid rgba(9, 10, 12, .14); border-radius: 0; color: #090A0C; background: transparent; text-align: left; transform: translateY(18px) rotate(3deg); opacity: 0; transition: opacity 640ms var(--motion-ease), transform 640ms var(--motion-ease), color 180ms var(--motion-ease); }
+      .assistant-menu.is-open .assistant-menu-item, .assistant-menu.is-opening .assistant-menu-item { opacity: 1; transform: translateY(0) rotate(0); }
+      .assistant-menu.is-open .assistant-menu-item:nth-child(1), .assistant-menu.is-opening .assistant-menu-item:nth-child(1) { transition-delay: 260ms; }
+      .assistant-menu.is-open .assistant-menu-item:nth-child(2), .assistant-menu.is-opening .assistant-menu-item:nth-child(2) { transition-delay: 360ms; }
+      .assistant-menu.is-open .assistant-menu-item:nth-child(3), .assistant-menu.is-opening .assistant-menu-item:nth-child(3) { transition-delay: 460ms; }
+      .assistant-menu-item:hover:not(:disabled), .assistant-menu-item:focus-visible { color: #5227FF; background: transparent; transform: translateY(0); }
+      .assistant-menu-index { color: #5227FF; font-size: 13px; font-weight: 900; }
+      .assistant-menu-label { font-size: clamp(22px, 6.6vw, 36px); font-weight: 900; letter-spacing: -.05em; line-height: 1; }
+      .assistant-menu-status { color: #6B7280; font-size: 11px; font-weight: 800; }
+      .assistant-menu-item.is-planned .assistant-menu-status { color: #5227FF; }
+      .assistant-planned-note { margin: auto 0 0; padding: 12px 14px; border-radius: 14px; color: #4B5563; background: #F3F4F6; font-size: 12px; line-height: 1.55; }
+      .assistant-workbench { display: flex; min-height: 0; flex: 1; flex-direction: column; }
+      .assistant-workbench.is-hidden { visibility: hidden; pointer-events: none; }
+      .assistant-back { min-height: 28px; padding: 0; border: 0; color: #C6CCD4; background: transparent; font-size: 12px; }
+      .assistant-back:hover:not(:disabled) { color: #F1F3F5; background: transparent; transform: none; }
       .handle { align-self: center; min-width: 54px; min-height: 48px; padding: 0 10px; border: 1px solid #30363D; border-right: 0; border-radius: 14px 0 0 14px; color: #F1F3F5; background: #111419; cursor: pointer; font: inherit; font-weight: 700; pointer-events: auto; }
       .shell:not(.is-collapsed) .handle { display: none; }
       .resize-handle { z-index: 2; width: 12px; flex: 0 0 12px; border: 0; border-left: 2px solid #30363D; background: rgba(9, 10, 12, .6); cursor: col-resize; pointer-events: auto; }
@@ -693,6 +868,11 @@
       .title { margin: 0; color: #f2fbfc; font-size: 22px; letter-spacing: -.03em; }
       .subtle { margin: 4px 0 0; color: #9CA3AD; font-size: 12px; }
       .header-actions, .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+      .advanced-actions { position: relative; }
+      .advanced-actions summary { min-height: 34px; padding: 8px 12px; border: 1px solid #30363D; border-radius: 9px; color: #C6CCD4; background: #191D22; cursor: pointer; font-size: 12px; font-weight: 800; list-style: none; }
+      .advanced-actions summary::-webkit-details-marker { display: none; }
+      .advanced-actions[open] summary { color: #F1F3F5; border-color: #D7DBE0; background: #30363D; }
+      .advanced-actions-body { position: absolute; z-index: 6; top: calc(100% + 8px); right: 0; display: grid; gap: 8px; min-width: 220px; padding: 10px; border: 1px solid #30363D; border-radius: 12px; background: #111419; box-shadow: 0 18px 40px rgba(0, 0, 0, .45); }
       button, select, input { font: inherit; }
       button { min-height: 34px; padding: 0 12px; border: 1px solid #30363D; border-radius: 9px; color: #F1F3F5; background: #191D22; cursor: pointer; font-size: 12px; font-weight: 700; transition: background var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease); }
       button:hover:not(:disabled) { border-color: #D7DBE0; background: #30363D; transform: translateY(-1px); }
@@ -704,6 +884,17 @@
       button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid rgba(215, 219, 224, .65); outline-offset: 2px; }
       .workspace { display: flex; min-height: 0; flex: 1; overflow: hidden; }
       .results { min-width: 0; flex: 1 1 auto; overflow: auto; padding: 18px 20px 24px; background: #090A0C; }
+      .product-summary { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; margin-bottom: 14px; padding: 12px; border: 1px solid #30363D; border-radius: 14px; background: #111419; }
+      .product-summary-thumb { display: grid; width: 64px; height: 64px; place-items: center; overflow: hidden; border-radius: 12px; background: #191D22; color: #6B7280; font-size: 11px; }
+      .product-summary-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+      .product-summary-main { min-width: 0; display: grid; gap: 7px; }
+      .product-summary-title { display: -webkit-box; margin: 0; overflow: hidden; color: #F1F3F5; font-size: 14px; font-weight: 850; line-height: 1.25; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+      .product-summary-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+      .product-summary-chip { padding: 4px 7px; border-radius: 999px; color: #C6CCD4; background: #191D22; font-size: 10px; font-weight: 800; }
+      .workbench-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+      .workbench-tab { min-height: 38px; border-color: #30363D; background: #111419; }
+      .workbench-tab[aria-selected=true] { border-color: #D7DBE0; color: #090A0C; background: #F1F3F5; }
+      .image-material-panel[hidden], .product-data-panel[hidden], .save-bar[hidden] { display: none; }
       .results-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
       .results-heading h3, .filter-panel h3 { margin: 0; color: #eaf7f8; font-size: 15px; }
       .filter-toggle { position: relative; }
@@ -806,6 +997,18 @@
       .filter-close { min-width: 54px; padding: 0 10px; }
       .filter-field { display: grid; gap: 5px; margin-bottom: 12px; color: #9CA3AD; font-size: 11px; font-weight: 700; }
       .filter-field input[type=number], .filter-field select { width: 100%; min-height: 32px; padding: 0 8px; border: 1px solid #30363D; border-radius: 8px; color: #F1F3F5; background: #191D22; }
+      .product-data-panel { display: grid; gap: 12px; }
+      .product-data-section { border: 1px solid #30363D; border-radius: 14px; background: #111419; overflow: hidden; }
+      .product-data-section summary { cursor: pointer; padding: 12px 14px; color: #F1F3F5; font-weight: 850; }
+      .product-data-body { display: grid; gap: 8px; padding: 0 14px 14px; color: #C6CCD4; font-size: 12px; }
+      .product-data-empty { margin: 0; color: #9CA3AD; line-height: 1.55; }
+      .product-data-row { display: grid; grid-template-columns: minmax(82px, .4fr) minmax(0, 1fr); gap: 10px; }
+      .product-data-label { color: #9CA3AD; }
+      .product-data-value { min-width: 0; overflow-wrap: anywhere; color: #F1F3F5; }
+      .review-card { display: grid; gap: 4px; padding: 10px; border-radius: 10px; background: #191D22; }
+      .review-meta { color: #9CA3AD; font-size: 10px; }
+      .product-data-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .product-data-export-note { margin: 0; color: #9CA3AD; font-size: 11px; }
       .check-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin: 14px 0; padding: 9px 10px; border: 1px solid #30363D; border-radius: 10px; color: #9CA3AD; background: #191D22; font-size: 11px; font-weight: 700; cursor: pointer; }
       .check-field:hover, .check-field:focus-within { border-color: #D7DBE0; color: #F1F3F5; }
       .check-field span { min-width: 0; flex: 1; overflow: visible; white-space: normal; }
@@ -834,8 +1037,8 @@
       @keyframes button-pop { 0% { transform: scale(1); } 45% { transform: scale(1.05); } 100% { transform: scale(1); } }
       @keyframes error-shake { 0%, 100% { transform: translateX(-50%); } 18% { transform: translateX(calc(-50% - 5px)); } 36% { transform: translateX(calc(-50% + 5px)); } 54% { transform: translateX(calc(-50% - 3px)); } 72% { transform: translateX(calc(-50% + 3px)); } }
       @keyframes success-particle { 0% { opacity: 0; transform: translate(0, 0) scale(.7); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--particle-x, -18px), var(--particle-y, -42px)) scale(.2); } }
-      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } .success-particle { display: none !important; animation: none !important; } .notice.error.is-shaking { animation: none !important; } .notice { animation: none !important; } }
-      @media (max-width: 760px) { :host { --drawer-width: 260px; } .shell { width: calc(100vw - 8px); } .results { overflow: auto; padding-right: 14px; padding-left: 14px; } .horizontal-gallery .card.is-gallery-active { --gallery-flex-grow: 3.2; } .masonry-grid { column-width: 118px; } }
+      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } .assistant-layer, .assistant-menu-item, .assistant-menu-backdrop { transition-duration: 1ms !important; transition-delay: 0ms !important; } .success-particle { display: none !important; animation: none !important; } .notice.error.is-shaking { animation: none !important; } .notice { animation: none !important; } }
+      @media (max-width: 760px) { :host { --drawer-width: 260px; } .shell { width: calc(100vw - 8px); } .assistant-layer { width: 100%; } .assistant-menu-panel { padding: 72px 18px 24px; } .results { overflow: auto; padding-right: 14px; padding-left: 14px; } .horizontal-gallery .card.is-gallery-active { --gallery-flex-grow: 3.2; } .masonry-grid { column-width: 118px; } }
     `;
 
     const shell = documentRef.createElement("div");
@@ -843,7 +1046,7 @@
     shell.style.width = state.width + "px";
     const panel = documentRef.createElement("section");
     panel.className = "panel";
-    panel.setAttribute("aria-label", "图片工作台");
+    panel.setAttribute("aria-label", "电商智能助手商品页工作台");
     const resizeHandle = documentRef.createElement("button");
     resizeHandle.className = "resize-handle";
     resizeHandle.type = "button";
@@ -868,17 +1071,88 @@
       return value;
     }
 
+    const assistantRoot = element("div");
+    assistantRoot.className = "assistant-shell";
+    ui.assistantRoot = assistantRoot;
+    ui.menuToggle = element("button", "模块 +");
+    ui.menuToggle.className = "assistant-menu-toggle";
+    ui.menuToggle.type = "button";
+    ui.menuToggle.setAttribute("aria-label", "打开电商智能助手一级目录");
+    ui.menuToggle.setAttribute("aria-expanded", "false");
+    ui.menuToggle.setAttribute("aria-controls", "project012-assistant-menu");
+    const assistantMenu = element("div");
+    assistantMenu.className = "assistant-menu";
+    assistantMenu.id = "project012-assistant-menu";
+    assistantMenu.setAttribute("id", "project012-assistant-menu");
+    assistantMenu.setAttribute("role", "dialog");
+    assistantMenu.setAttribute("aria-modal", "true");
+    assistantMenu.setAttribute("aria-label", "电商智能助手一级目录");
+    ui.assistantMenu = assistantMenu;
+    ui.menuBackdrop = element("button");
+    ui.menuBackdrop.className = "assistant-menu-backdrop";
+    ui.menuBackdrop.type = "button";
+    ui.menuBackdrop.setAttribute("aria-label", "关闭一级目录");
+    const layerOne = element("div");
+    layerOne.className = "assistant-layer assistant-layer-one";
+    layerOne.setAttribute("aria-hidden", "true");
+    const layerTwo = element("div");
+    layerTwo.className = "assistant-layer assistant-layer-two";
+    layerTwo.setAttribute("aria-hidden", "true");
+    const menuPanel = element("nav");
+    menuPanel.className = "assistant-layer assistant-menu-panel";
+    menuPanel.setAttribute("aria-label", "一级模块");
+    const menuHeading = element("div");
+    menuHeading.className = "assistant-menu-heading";
+    const menuEyebrow = element("p", "电商智能助手");
+    menuEyebrow.className = "assistant-menu-eyebrow";
+    const menuTitle = element("h2", "选择工作模块");
+    menuTitle.className = "assistant-menu-title";
+    menuHeading.append(menuEyebrow, menuTitle);
+    const menuList = element("ul");
+    menuList.className = "assistant-menu-list";
+    ui.menuItems = new Map();
+    TOP_LEVEL_MODULES.forEach((item) => {
+      const wrap = element("li");
+      const button = element("button");
+      button.className = "assistant-menu-item" + (item.id === ASSISTANT_ROUTE.PRODUCT_WORKBENCH ? "" : " is-planned");
+      button.type = "button";
+      button.setAttribute("data-module-id", item.id);
+      button.setAttribute("aria-label", item.label + (item.status === "规划中" ? "，规划中" : ""));
+      button.append(
+        element("span", item.index),
+        element("span", item.label),
+        element("span", item.status)
+      );
+      button.children[0].className = "assistant-menu-index";
+      button.children[1].className = "assistant-menu-label";
+      button.children[2].className = "assistant-menu-status";
+      wrap.appendChild(button);
+      menuList.appendChild(wrap);
+      ui.menuItems.set(item.id, button);
+    });
+    ui.plannedNote = element("p", "店铺追踪和 AI 商品图工坊处于规划中。本轮只开放商品页工作台。");
+    ui.plannedNote.className = "assistant-planned-note";
+    menuPanel.append(menuHeading, menuList, ui.plannedNote);
+    assistantMenu.append(ui.menuBackdrop, layerOne, layerTwo, menuPanel);
+    ui.workbenchRoot = element("div");
+    ui.workbenchRoot.className = "assistant-workbench";
+    assistantRoot.append(ui.menuToggle, assistantMenu, ui.workbenchRoot);
+
     const header = element("header");
     header.className = "header";
     const heading = element("div");
-    ui.title = element("h2", "图片工作台");
+    ui.backHome = element("button", "← 电商智能助手");
+    ui.backHome.className = "assistant-back";
+    ui.backHome.type = "button";
+    ui.backHome.setAttribute("aria-label", "返回电商智能助手一级目录");
+    ui.title = element("h2", "商品页工作台");
     ui.platform = element("p");
     ui.platform.className = "subtle";
     ui.mode = element("p");
     ui.mode.className = "subtle";
     ui.pageContext = element("p");
     ui.pageContext.className = "subtle";
-    heading.append(ui.title, ui.platform, ui.mode, ui.pageContext);
+    heading.append(ui.backHome, ui.title, ui.platform, ui.mode, ui.pageContext);
     const headerActions = element("div");
     headerActions.className = "header-actions";
     ui.autoScanPermission = element("button", "允许淘宝/天猫自动扫描");
@@ -905,7 +1179,15 @@
     if (state.nativeSidePanel) {
       ui.collapse.hidden = true;
     }
-    headerActions.append(ui.autoScanPermission, ui.jdPermission, ui.jdCalibrate, ui.jdExport, ui.rescan, ui.annotationToggle, ui.exportAnnotations, ui.collapse);
+    const advancedActions = element("details");
+    advancedActions.className = "advanced-actions";
+    const advancedSummary = element("summary", "技术详情");
+    advancedSummary.setAttribute("aria-label", "展开技术详情和校准入口");
+    const advancedBody = element("div");
+    advancedBody.className = "advanced-actions-body";
+    advancedBody.append(ui.autoScanPermission, ui.jdPermission, ui.jdCalibrate, ui.jdExport, ui.annotationToggle, ui.exportAnnotations);
+    advancedActions.append(advancedSummary, advancedBody);
+    headerActions.append(ui.rescan, advancedActions, ui.collapse);
     header.append(heading, headerActions);
 
     const notice = element("div");
@@ -956,9 +1238,45 @@
     workspace.className = "workspace";
     const results = element("section");
     results.className = "results";
+    ui.productSummary = element("section");
+    ui.productSummary.className = "product-summary";
+    ui.productSummary.setAttribute("aria-label", "商品摘要");
+    ui.productSummaryThumb = element("div", "主图");
+    ui.productSummaryThumb.className = "product-summary-thumb";
+    ui.productSummaryMain = element("div");
+    ui.productSummaryMain.className = "product-summary-main";
+    ui.productSummaryTitle = element("p", "当前商品数据未校准");
+    ui.productSummaryTitle.className = "product-summary-title";
+    ui.productSummaryGrid = element("div");
+    ui.productSummaryGrid.className = "product-summary-grid";
+    ui.productSummaryMain.append(ui.productSummaryTitle, ui.productSummaryGrid);
+    ui.productSummary.append(ui.productSummaryThumb, ui.productSummaryMain);
+    ui.workbenchTabs = element("div");
+    ui.workbenchTabs.className = "workbench-tabs";
+    ui.imageTab = element("button", "图片素材 0");
+    ui.imageTab.className = "workbench-tab";
+    ui.imageTab.type = "button";
+    ui.imageTab.setAttribute("role", "tab");
+    ui.imageTab.setAttribute("aria-controls", "project012-image-material-panel");
+    ui.productDataTab = element("button", "商品数据");
+    ui.productDataTab.className = "workbench-tab";
+    ui.productDataTab.type = "button";
+    ui.productDataTab.setAttribute("role", "tab");
+    ui.productDataTab.setAttribute("aria-controls", "project012-product-data-panel");
+    ui.workbenchTabs.append(ui.imageTab, ui.productDataTab);
+    ui.imageMaterialPanel = element("section");
+    ui.imageMaterialPanel.className = "image-material-panel";
+    ui.imageMaterialPanel.id = "project012-image-material-panel";
+    ui.imageMaterialPanel.setAttribute("role", "tabpanel");
+    ui.imageMaterialPanel.setAttribute("aria-label", "图片素材");
+    ui.productDataPanel = element("section");
+    ui.productDataPanel.className = "product-data-panel";
+    ui.productDataPanel.id = "project012-product-data-panel";
+    ui.productDataPanel.setAttribute("role", "tabpanel");
+    ui.productDataPanel.setAttribute("aria-label", "商品数据");
     const resultsHeading = element("div");
     resultsHeading.className = "results-heading";
-    resultsHeading.appendChild(element("h3", "图片结果"));
+    resultsHeading.appendChild(element("h3", "图片素材"));
     const toolbar = element("div");
     toolbar.className = "toolbar";
     ui.selectAll = element("button", "全选当前结果");
@@ -978,7 +1296,8 @@
     ui.annotationSummary.hidden = true;
     ui.groups = element("div");
     ui.groups.className = "workbench-groups";
-    results.append(resultsHeading, ui.warning, ui.annotationSummary, ui.groups);
+    ui.imageMaterialPanel.append(resultsHeading, ui.warning, ui.annotationSummary, ui.groups);
+    results.append(ui.productSummary, ui.workbenchTabs, ui.imageMaterialPanel, ui.productDataPanel);
 
     const filters = element("aside");
     filters.className = "filter-panel";
@@ -1029,6 +1348,13 @@
     filters.appendChild(filterInner);
     workspace.append(results, filters);
 
+    ui.exportProductData = element("button", "导出商品数据");
+    ui.exportProductData.type = "button";
+    ui.exportProductData.className = "product-data-export";
+    ui.exportProductData.setAttribute("aria-label", "导出当前可信商品数据");
+    ui.productDataExportNote = element("p", "暂无可导出的商品数据");
+    ui.productDataExportNote.className = "product-data-export-note";
+
     ui.save = element("button", "保存选中图片（0）");
     ui.save.className = "accent";
     const saveBar = element("div");
@@ -1037,7 +1363,8 @@
     ui.particleLayer = element("div");
     ui.particleLayer.className = "particle-layer";
     ui.particleLayer.setAttribute("aria-hidden", "true");
-    panel.append(ui.notice, header, workspace, saveBar, previewOverlay, ui.particleLayer);
+    ui.workbenchRoot.append(header, workspace, saveBar);
+    panel.append(ui.notice, assistantRoot, previewOverlay, ui.particleLayer);
 
     function option(selectElement, value, label) {
       const item = element("option", label);
@@ -1530,6 +1857,85 @@
       previewClose.focus?.();
     }
 
+    function getFirstMenuButton() {
+      return ui.menuItems?.get(ASSISTANT_ROUTE.PRODUCT_WORKBENCH) || null;
+    }
+
+    function setAssistantMenuState(menuState, options = {}) {
+      state.assistant.menuState = menuState;
+      state.assistant.menuBusy = menuState === ASSISTANT_MENU_STATE.OPENING || menuState === ASSISTANT_MENU_STATE.CLOSING;
+      if (options.returnFocus !== undefined) {
+        state.assistant.menuReturnFocus = options.returnFocus;
+      }
+      render();
+      const reduced = root.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
+      const delay = reduced ? 0 : (menuState === ASSISTANT_MENU_STATE.CLOSING ? 340 : 760);
+      if (menuState === ASSISTANT_MENU_STATE.OPENING || menuState === ASSISTANT_MENU_STATE.CLOSING) {
+        root.setTimeout?.(() => {
+          if (menuState === ASSISTANT_MENU_STATE.OPENING && state.assistant.menuState === ASSISTANT_MENU_STATE.OPENING) {
+            state.assistant.menuState = ASSISTANT_MENU_STATE.OPEN;
+            state.assistant.menuBusy = false;
+            render();
+            getFirstMenuButton()?.focus?.();
+          } else if (menuState === ASSISTANT_MENU_STATE.CLOSING && state.assistant.menuState === ASSISTANT_MENU_STATE.CLOSING) {
+            state.assistant.menuState = ASSISTANT_MENU_STATE.CLOSED;
+            state.assistant.menuBusy = false;
+            render();
+            const returnFocus = state.assistant.menuReturnFocus;
+            state.assistant.menuReturnFocus = null;
+            returnFocus?.focus?.();
+          }
+        }, delay);
+      }
+    }
+
+    function openAssistantMenu(returnFocus = documentRef.activeElement || ui.menuToggle) {
+      if (state.assistant.menuBusy) {
+        return false;
+      }
+      if (state.assistant.route !== ASSISTANT_ROUTE.HOME) {
+        state.assistant.previousRoute = state.assistant.route || ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+      }
+      setAssistantMenuState(ASSISTANT_MENU_STATE.OPENING, { returnFocus });
+      return true;
+    }
+
+    function closeAssistantMenu(returnFocus = state.assistant.menuReturnFocus || ui.menuToggle) {
+      if (state.assistant.menuBusy || !isMenuVisible(state)) {
+        return false;
+      }
+      if (state.assistant.route === ASSISTANT_ROUTE.HOME) {
+        state.assistant.route = state.assistant.previousRoute || ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+      }
+      setAssistantMenuState(ASSISTANT_MENU_STATE.CLOSING, { returnFocus });
+      return true;
+    }
+
+    function navigateAssistant(route) {
+      if (state.assistant.menuBusy) {
+        return false;
+      }
+      if (route === ASSISTANT_ROUTE.PRODUCT_WORKBENCH) {
+        state.assistant.route = ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+        closeAssistantMenu(ui.backHome);
+        render();
+        return true;
+      }
+      if (route === ASSISTANT_ROUTE.STORE_TRACKING_PLANNED || route === ASSISTANT_ROUTE.AI_IMAGE_STUDIO_PLANNED) {
+        updateStatus(route === ASSISTANT_ROUTE.STORE_TRACKING_PLANNED ? "店铺追踪规划中。" : "AI 商品图工坊规划中。", "warning");
+        ui.plannedNote.textContent = route === ASSISTANT_ROUTE.STORE_TRACKING_PLANNED
+          ? "店铺追踪规划中。本轮不进入店铺追踪，也不创建可用空页面。"
+          : "AI 商品图工坊规划中。本轮不进入 AI 商品图工坊，也不创建可用空页面。";
+        render();
+        return true;
+      }
+      return false;
+    }
+
+    function returnToAssistantHome() {
+      state.assistant.route = ASSISTANT_ROUTE.HOME;
+      openAssistantMenu(ui.backHome);
+    }
     function handleGlobalKeydown(event) {
       if (state.previewCandidate && event.key === "Escape") {
         event.preventDefault();
@@ -1541,6 +1947,12 @@
         event.preventDefault();
         event.stopPropagation();
         setFilterDrawerOpen(false, true);
+        return;
+      }
+      if (isMenuVisible(state) && event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closeAssistantMenu(state.assistant.menuReturnFocus || ui.menuToggle);
       }
     }
 
@@ -2061,6 +2473,159 @@
       return group;
     }
 
+    function getPrimaryMainCandidate() {
+      return state.candidates.find((candidate) => (candidate.category || CATEGORY.OTHER) === CATEGORY.MAIN && candidate.previewSupported) || null;
+    }
+
+    function renderProductSummary() {
+      const productData = state.productData || createEmptyProductData();
+      const summary = productData.summary || {};
+      const mainCandidate = getPrimaryMainCandidate();
+      ui.productSummaryThumb.replaceChildren();
+      if (mainCandidate?.absoluteUrl) {
+        const image = documentRef.createElement("img");
+        image.src = mainCandidate.absoluteUrl;
+        image.alt = "当前商品主图缩略图";
+        image.loading = "lazy";
+        image.referrerPolicy = "no-referrer";
+        image.addEventListener("error", () => {
+          ui.productSummaryThumb.replaceChildren(element("span", "主图"));
+        });
+        ui.productSummaryThumb.appendChild(image);
+      } else {
+        ui.productSummaryThumb.appendChild(element("span", "主图"));
+      }
+      const title = safeProductDataText(summary.title);
+      ui.productSummaryTitle.textContent = title || "商品数据未校准";
+      ui.productSummaryGrid.replaceChildren();
+      [
+        ["当前价格", summary.currentPrice],
+        ["原价", summary.originalPrice],
+        ["已售", summary.soldCount],
+        ["评论", summary.reviewCount || summary.rating],
+        ["店铺", summary.shopName],
+        ["SKU", summary.currentSku],
+        ["优惠", summary.promotion]
+      ].forEach(([label, value]) => {
+        const text = safeProductDataText(value);
+        if (!text) {
+          return;
+        }
+        const chip = element("span", label + "：" + text);
+        chip.className = "product-summary-chip";
+        ui.productSummaryGrid.appendChild(chip);
+      });
+      if (ui.productSummaryGrid.children.length === 0) {
+        const chip = element("span", "当前仅展示图片素材；商品数据待校准");
+        chip.className = "product-summary-chip";
+        ui.productSummaryGrid.appendChild(chip);
+      }
+    }
+
+    function renderProductDataRows(container, rows, emptyText) {
+      container.replaceChildren();
+      const validRows = Array.isArray(rows)
+        ? rows.map((item) => ({ label: safeProductDataText(item?.label), value: safeProductDataText(item?.value) })).filter((item) => item.label && item.value)
+        : [];
+      if (validRows.length === 0) {
+        const empty = element("p", emptyText);
+        empty.className = "product-data-empty";
+        container.appendChild(empty);
+        return;
+      }
+      validRows.forEach((item) => {
+        const row = element("div");
+        row.className = "product-data-row";
+        const label = element("span", item.label);
+        label.className = "product-data-label";
+        const value = element("span", item.value);
+        value.className = "product-data-value";
+        row.append(label, value);
+        container.appendChild(row);
+      });
+    }
+
+    function renderProductReviews(container, reviews) {
+      container.replaceChildren();
+      const safeReviews = Array.isArray(reviews)
+        ? reviews.slice(0, PRODUCT_REVIEW_LIMIT).map((item) => ({
+          rating: safeProductDataText(item?.rating),
+          text: safeProductDataText(item?.text),
+          sku: safeProductDataText(item?.sku),
+          reviewedAt: safeProductDataText(item?.reviewedAt),
+          nickname: redactReviewNickname(item?.nickname)
+        })).filter((item) => item.text || item.rating || item.sku || item.reviewedAt || item.nickname)
+        : [];
+      if (safeReviews.length === 0) {
+        const empty = element("p", "当前商品或当前页面未展示评论信息");
+        empty.className = "product-data-empty";
+        container.appendChild(empty);
+        return;
+      }
+      safeReviews.forEach((item) => {
+        const card = element("article");
+        card.className = "review-card";
+        const text = element("p", item.text || "--");
+        const meta = element("p", [item.nickname, item.rating && "评分 " + item.rating, item.sku, item.reviewedAt].filter(Boolean).join(" · "));
+        meta.className = "review-meta";
+        card.append(text, meta);
+        container.appendChild(card);
+      });
+    }
+
+    function ensureProductDataSections() {
+      if (ui.productRelatedBody) {
+        return;
+      }
+      const makeSection = (title, open = true) => {
+        const details = element("details");
+        details.className = "product-data-section";
+        details.open = open;
+        const summary = element("summary", title);
+        const body = element("div");
+        body.className = "product-data-body";
+        details.append(summary, body);
+        ui.productDataPanel.appendChild(details);
+        return body;
+      };
+      ui.productRelatedBody = makeSection("商品相关", true);
+      ui.productAttributesBody = makeSection("商品参数", true);
+      ui.productReviewsBody = makeSection("评论", true);
+      const actions = element("div");
+      actions.className = "product-data-actions";
+      actions.append(ui.exportProductData, ui.productDataExportNote);
+      ui.productDataPanel.appendChild(actions);
+    }
+
+    function renderProductDataPanel() {
+      ensureProductDataSections();
+      const productData = state.productData || createEmptyProductData();
+      const summary = productData.summary || {};
+      renderProductDataRows(ui.productRelatedBody, [
+        { label: "标题", value: summary.title },
+        { label: "当前价格", value: summary.currentPrice },
+        { label: "原价", value: summary.originalPrice },
+        { label: "已售", value: summary.soldCount },
+        { label: "店铺", value: summary.shopName },
+        { label: "优惠", value: summary.promotion },
+        { label: "当前 SKU", value: summary.currentSku },
+        { label: "发货地", value: summary.shipFrom },
+        { label: "运费", value: summary.freight },
+        { label: "库存状态", value: summary.stockStatus },
+        { label: "评分", value: summary.rating },
+        { label: "评论数量", value: summary.reviewCount }
+      ], "当前商品数据选择器未校准，未从页面提取可信商品相关信息");
+      renderProductDataRows(ui.productAttributesBody, productData.attributes, "当前商品页面未提供可见的参数信息");
+      renderProductReviews(ui.productReviewsBody, productData.reviews);
+      const exportable = hasTrustedProductData(productData);
+      ui.exportProductData.disabled = state.busy || !exportable;
+      ui.productDataExportNote.textContent = exportable ? "仅导出当前 generation 中已校准的可信字段" : "暂无可导出的商品数据";
+    }
+
+    function setWorkbenchTab(tab) {
+      state.assistant.productTab = tab === PRODUCT_WORKBENCH_TAB.DATA ? PRODUCT_WORKBENCH_TAB.DATA : PRODUCT_WORKBENCH_TAB.IMAGES;
+      render();
+    }
     function render() {
       const layoutSnapshot = collectLayoutSnapshot();
       const isJdMode = state.mode === JD_CALIBRATION_MODE && isJdCalibrationPageStatus(state.jdCalibration.pageStatus);
@@ -2083,6 +2648,27 @@
           }, duration);
         }
       }
+      const menuVisible = isMenuVisible(state);
+      const menuStateClass = state.assistant.menuState === ASSISTANT_MENU_STATE.OPENING ? " is-opening"
+        : state.assistant.menuState === ASSISTANT_MENU_STATE.OPEN ? " is-open"
+        : state.assistant.menuState === ASSISTANT_MENU_STATE.CLOSING ? " is-closing" : "";
+      ui.assistantMenu.hidden = !menuVisible;
+      ui.assistantMenu.className = "assistant-menu" + menuStateClass;
+      ui.menuToggle.textContent = menuVisible ? "关闭 ×" : "模块 +";
+      ui.menuToggle.disabled = state.assistant.menuBusy;
+      ui.menuToggle.setAttribute("aria-expanded", String(menuVisible));
+      ui.menuToggle.setAttribute("aria-label", menuVisible ? "关闭电商智能助手一级目录" : "打开电商智能助手一级目录");
+      ui.workbenchRoot.classList.toggle("is-hidden", state.assistant.route === ASSISTANT_ROUTE.HOME && menuVisible);
+      renderProductSummary();
+      renderProductDataPanel();
+      const imageTabActive = state.assistant.productTab !== PRODUCT_WORKBENCH_TAB.DATA;
+      ui.imageMaterialPanel.hidden = !imageTabActive;
+      ui.productDataPanel.hidden = imageTabActive;
+      ui.filterPanel.hidden = !imageTabActive;
+      ui.save.hidden = !imageTabActive;
+      ui.imageTab.textContent = "图片素材 " + state.candidates.length;
+      ui.imageTab.setAttribute("aria-selected", String(imageTabActive));
+      ui.productDataTab.setAttribute("aria-selected", String(!imageTabActive));
       ui.platform.textContent = "当前平台：" + (state.platform.platform || platformApi.UNKNOWN_PLATFORM);
       ui.mode.textContent = isJdMode
         ? "当前模式：京东只读 DOM 校准"
@@ -2105,7 +2691,7 @@
       ui.annotationToggle.classList.toggle("is-active", state.annotationMode);
       ui.annotationToggle.setAttribute("aria-pressed", String(state.annotationMode));
       ui.rescan.disabled = state.busy;
-      ui.filterToggle.disabled = state.busy || isJdMode;
+      ui.filterToggle.disabled = state.busy || isJdMode || state.assistant.productTab === PRODUCT_WORKBENCH_TAB.DATA;
       ui.autoScanPermission.hidden = isJdMode || isJdFormalPageStatus;
       ui.autoScanPermission.disabled = state.busy || isJdMode || isJdFormalPageStatus || typeof options.autoScanPermissionProvider !== "function";
       ui.jdPermission.textContent = isJdFormalPageStatus ? "\u5141\u8bb8\u4eac\u4e1c\u5546\u54c1\u9875\u626b\u63cf" : "\u5141\u8bb8\u4eac\u4e1c\u53ea\u8bfb\u6821\u51c6";
@@ -2118,7 +2704,7 @@
       ui.jdExport.disabled = state.busy || !isJdProduct || !state.jdCalibration.report || typeof options.jdCalibrationExportProvider !== "function";
       ui.selectAll.disabled = state.busy || isJdMode || state.annotationMode || getVisibleCandidates(state).length === 0;
       ui.clearAll.disabled = state.busy || state.selected.size === 0;
-      ui.save.disabled = state.busy || isJdMode || state.selected.size === 0;
+      ui.save.disabled = state.busy || isJdMode || state.assistant.productTab === PRODUCT_WORKBENCH_TAB.DATA || state.selected.size === 0;
       ui.annotationToggle.disabled = state.busy || isJdMode;
       ui.exportAnnotations.disabled = state.busy || isJdMode || state.candidates.length === 0;
       ui.showSuspicious.checked = state.showSuspicious;
@@ -2160,6 +2746,11 @@
       state.collapsedGroups = getDefaultCollapsedGroups();
       state.activeTabId = null;
       state.pageContext = "";
+      state.productData = createEmptyProductData({
+        platform: state.platform.platform || platformApi.UNKNOWN_PLATFORM,
+        generation: scanGeneration,
+        statusReason: "SCAN_PENDING"
+      });
       updateStatus("正在扫描当前页面……");
       render();
       try {
@@ -2182,8 +2773,16 @@
             } else if (applyJdCalibrationStatus(state, pageStatus)) {
               state.report = null;
               state.candidates = [];
+              state.downloadSource = null;
               state.selected.clear();
               clearManualLabels(state);
+              state.productData = createEmptyProductData({
+                platform: "JD",
+                pageIdentity: Number.isInteger(pageStatus.tabId) ? "JD_CALIBRATION_TAB" : "",
+                generation: scanGeneration,
+                availability: PRODUCT_DATA_STATUS.NOT_AVAILABLE,
+                statusReason: "JD_READONLY_DOM_CALIBRATION_ONLY"
+              });
               refreshFilterOptions();
               updateStatus(
                 pageStatus.userMessage || "当前为京东只读校准页面。",
@@ -2222,6 +2821,13 @@
         state.report = normalized;
         state.candidates = normalized.candidates;
         state.downloadSource = createDownloadSource(collection, normalized, platform, scanGeneration);
+        state.productData = createEmptyProductData({
+          platform: platform.platform || platformApi.UNKNOWN_PLATFORM,
+          pageIdentity: state.downloadSource?.pageUrl ? "BOUND_TO_SCAN_SOURCE" : "",
+          generation: scanGeneration,
+          availability: PRODUCT_DATA_STATUS.NOT_CALIBRATED,
+          statusReason: "PRODUCT_DATA_SELECTOR_NOT_FROZEN"
+        });
         state.selected.clear();
         refreshFilterOptions();
         updateStatus("扫描完成，已整理图片结果。", state.warnings.length > 0 ? "warning" : "success");
@@ -2238,6 +2844,10 @@
         state.selected.clear();
         state.activeTabId = null;
         state.pageContext = "";
+        state.productData = createEmptyProductData({
+          generation: scanGeneration,
+          statusReason: "SCAN_FAILED"
+        });
         updateStatus(error instanceof Error ? error.message : "扫描失败。", "error");
       } finally {
         if (isCurrentScan()) {
@@ -2340,6 +2950,14 @@
         state.pageContext = response.pageTitle || state.pageContext || report.page?.host || "当前京东商品页";
         state.report = null;
         state.candidates = [];
+        state.downloadSource = null;
+        state.productData = createEmptyProductData({
+          platform: "JD",
+          pageIdentity: Number.isInteger(response.tabId) ? "JD_CALIBRATION_TAB" : "",
+          generation: state.scanGeneration,
+          availability: PRODUCT_DATA_STATUS.NOT_AVAILABLE,
+          statusReason: "JD_READONLY_DOM_CALIBRATION_ONLY"
+        });
         state.selected.clear();
         clearManualLabels(state);
         refreshFilterOptions();
@@ -2465,6 +3083,18 @@
       }
     }
 
+    async function exportProductData(now = new Date()) {
+      stopNoticeTimer();
+      const built = buildProductDataExport(state, { now });
+      if (!built.ok) {
+        updateStatus(built.message || "暂无可导出的商品数据", "warning");
+        render();
+        return built;
+      }
+      updateStatus("商品数据导出协议已准备，但当前无已校准导出通道。", "warning");
+      render();
+      return built;
+    }
     function updateFilter(name, value) {
       state.filters[name] = value;
       render();
@@ -2485,6 +3115,10 @@
       state.warnings = [];
       state.platform = getInitialPlatform();
       state.mode = core.GENERIC_FALLBACK;
+      state.productData = createEmptyProductData({
+        generation: state.scanGeneration,
+        statusReason: "RESULTS_CLEARED"
+      });
       resetJdCalibrationState(state);
       state.filters = {
         category: "ALL",
@@ -2520,6 +3154,24 @@
         }
       });
     }
+    ui.menuToggle.addEventListener("click", () => {
+      playButtonPop(ui.menuToggle);
+      if (isMenuVisible(state)) {
+        closeAssistantMenu(ui.menuToggle);
+      } else {
+        openAssistantMenu(ui.menuToggle);
+      }
+    });
+    ui.menuBackdrop.addEventListener("click", () => closeAssistantMenu(ui.menuToggle));
+    ui.backHome.addEventListener("click", () => { playButtonPop(ui.backHome); returnToAssistantHome(); });
+    ui.menuItems.forEach((button, route) => {
+      button.addEventListener("click", () => {
+        playButtonPop(button);
+        navigateAssistant(route);
+      });
+    });
+    ui.imageTab.addEventListener("click", () => { playButtonPop(ui.imageTab); setWorkbenchTab(PRODUCT_WORKBENCH_TAB.IMAGES); });
+    ui.productDataTab.addEventListener("click", () => { playButtonPop(ui.productDataTab); setWorkbenchTab(PRODUCT_WORKBENCH_TAB.DATA); });
     ui.noticeClose.addEventListener("click", () => { playButtonPop(ui.noticeClose); stopNoticeTimer(); setStatus(state, ""); render(); });
     ui.autoScanPermission.addEventListener("click", () => { playButtonPop(ui.autoScanPermission); requestAutoscanPermission(); });
     ui.jdPermission.addEventListener("click", () => { playButtonPop(ui.jdPermission); requestJdCalibrationPermission(); });
@@ -2528,6 +3180,7 @@
     ui.rescan.addEventListener("click", () => { playButtonPop(ui.rescan); scan(); });
     ui.annotationToggle.addEventListener("click", () => { playButtonPop(ui.annotationToggle); state.annotationMode = !state.annotationMode; render(); });
     ui.exportAnnotations.addEventListener("click", () => { playButtonPop(ui.exportAnnotations); exportAnnotationReport(); });
+    ui.exportProductData.addEventListener("click", () => { playButtonPop(ui.exportProductData); exportProductData(); });
     ui.filterToggle.addEventListener("click", () => {
       playButtonPop(ui.filterToggle);
       const nextOpen = !state.filterDrawerOpen;
@@ -2548,7 +3201,7 @@
     applyWidth(state.width);
     refreshFilterOptions();
     setOpen(true);
-    render();
+    setAssistantMenuState(ASSISTANT_MENU_STATE.OPENING, { returnFocus: ui.menuToggle });
 
     return {
       close: () => setOpen(false),
@@ -2567,6 +3220,7 @@
       render,
       exportAnnotationReport,
       exportJdCalibrationReport,
+      exportProductData,
       requestAutoscanPermission,
       requestJdCalibrationPermission,
       runJdCalibration,
@@ -2576,11 +3230,17 @@
   }
 
   return {
+    ASSISTANT_MENU_STATE,
+    ASSISTANT_ROUTE,
     MANUAL_LABEL,
     MANUAL_LABELS,
     MANUAL_LABEL_ORDER,
     JD_CALIBRATION_MODE,
     JD_IMAGE_ADAPTER_MODE,
+    PRODUCT_DATA_STATUS,
+    PRODUCT_REVIEW_LIMIT,
+    PRODUCT_WORKBENCH_TAB,
+    TOP_LEVEL_MODULES,
     createDownloadSource,
     CATEGORY_LABELS,
     CATEGORY_ORDER,
@@ -2589,7 +3249,9 @@
     buildAnnotationReport,
     buildAnnotationReportFilename,
     buildDomEvidence,
+    buildProductDataExport,
     clampWorkbenchWidth,
+    createEmptyProductData,
     DRAG_MOVE_THRESHOLD,
     clearManualLabels,
     clearSelection,
@@ -2603,6 +3265,7 @@
     getInitialPlatform,
     getClassificationPriority,
     isJdCalibrationPageStatus,
+    hasTrustedProductData,
     getDefaultCollapsedGroups,
     getDefaultWorkbenchWidth,
     getGalleryItemsPerRow,
@@ -2613,6 +3276,7 @@
     hasExceededDragThreshold,
     moveCandidate,
     normalizeWorkbenchReport,
+    redactReviewNickname,
     resetFilters,
     safeUrlForReport,
     sanitizeEvidenceText,

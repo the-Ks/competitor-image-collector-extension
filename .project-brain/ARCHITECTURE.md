@@ -1,10 +1,19 @@
 ---
 type: project-brain-architecture
 project: "012"
-status: "m3-b-1-implemented-awaiting-manual"
+status: "m4-a-product-workbench-automated-pass"
 ---
 
 # 项目 012 架构方向
+
+## KNOWN: M4-A Ecommerce Assistant first-level navigation and product workbench (2026-08-11)
+
+- The native Side Panel now uses an Ecommerce Assistant product shell with first-level modules for Product Page Workbench, Store Tracking planned, and AI Product Image Studio planned.
+- M4-A opens only Product Page Workbench. The two planned modules retain roadmap entry points and planning notices but do not host business workflows.
+- Product Page Workbench is split into image material and product data tabs. Image material continues to reuse the existing scan, grouping, filtering, annotation, preview, and download chain.
+- Product data is currently protocol and empty-state only. Product-related fields, parameters, and review selectors are not frozen; the implementation does not extract real fields or create demo values.
+- Product data snapshots are bound to scan generation and are cleared on scan start, failure, clear results, or read-only calibration mode to avoid cross-page reuse.
+- Store Tracking, AI Image Studio, full review collection, and formal product-data selectors are not implemented and require separate tasks with real-page calibration.
 
 本文件记录产品和架构方向，不把尚未实现的模块写成现状。
 

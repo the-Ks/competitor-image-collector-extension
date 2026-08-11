@@ -1,10 +1,18 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m3-c1b-jd-real-chrome-pass-recorded"
+status: "m4-a-product-workbench-automated-pass"
 ---
 
 # 下一步
+## M4-A Product Workbench: waiting for real Chrome UI retest (2026-08-11)
+
+- Current status: M4-A PRODUCT WORKBENCH UI = IMPLEMENTED / AUTOMATED PASS, full automation 157/157 PASS.
+- User next check: reload the extension, open the real native Side Panel, verify the first-level assistant menu opens and closes, Product Page Workbench opens, and planned modules do not enter blank functional pages.
+- Also verify: image material tab keeps existing scan, filter, annotation, preview, and download entry points; product data tab shows not-calibrated empty states and does not invent title, price, parameters, or reviews.
+- PRODUCT_DATA_SELECTOR = NOT_FROZEN; future product title, price, parameter, or review extraction requires a separate read-only real-page DOM calibration task.
+- Do not enter M4-B, Store Tracking, AI Product Image Studio, review collection, or cloud upload without a separate task boundary.
+
 ## M3-C.1B real Chrome JD retest recorded
 - `M3-C.1B REAL CHROME JD CLASSIFICATION RETEST = PASS_USER_CONFIRMED`.
 - User-confirmed result: `MAIN = 5`, `DETAIL_BEFORE_SCROLL = 0`, `DETAIL_AFTER_SCROLL = 6` after manual scrolling and rescan.

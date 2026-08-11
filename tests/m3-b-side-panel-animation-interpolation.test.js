@@ -483,20 +483,45 @@ function documentScopeProbeExpression(scripts) {
     scanProvider: async () => ({ mode: "GENERIC_FALLBACK", candidates: [], warnings: [] })
   });
   sidebar.mount(rootElement);
+  sidebar.state.assistant.route = globalThis.Project012Sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  sidebar.state.assistant.menuState = globalThis.Project012Sidebar.ASSISTANT_MENU_STATE.CLOSED;
+  sidebar.state.assistant.menuBusy = false;
+  sidebar.render();
   const groups = document.querySelector(".workbench-groups");
   const imageUrl = "data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='180' height='240'><rect width='180' height='240' fill='#5f6f89'/><circle cx='90' cy='80' r='42' fill='#cfe2ff'/><rect x='32' y='150' width='116' height='56' fill='#263957'/></svg>");
-  const card = (className, label) => "<article class='card " + className + "'><div class='thumb'><img alt='" + label + "' src='" + imageUrl + "'></div></article>";
-  groups.innerHTML =
-    "<section class='horizontal-gallery main-accordion is-many'><div class='gallery-row'>" +
-      card("gallery-card is-gallery-default is-gallery-active", "main-a") +
-      card("gallery-card", "main-b") +
-      card("gallery-card", "main-c") +
-      card("gallery-card", "main-d") +
-    "</div></section>" +
-    "<section class='masonry-grid detail-masonry' style='margin-top:20px; width: 520px;'>" +
-      card("masonry-card is-masonry-middle", "detail-a") +
-      card("masonry-card is-masonry-right", "detail-b") +
-    "</section>";
+  function card(className, label) {
+    const article = document.createElement("article");
+    article.className = "card " + className;
+    const thumb = document.createElement("div");
+    thumb.className = "thumb";
+    const image = document.createElement("img");
+    image.alt = label;
+    image.src = imageUrl;
+    thumb.appendChild(image);
+    article.appendChild(thumb);
+    return article;
+  }
+  groups.replaceChildren();
+  const gallery = document.createElement("section");
+  gallery.className = "horizontal-gallery main-accordion is-many";
+  const galleryRow = document.createElement("div");
+  galleryRow.className = "gallery-row";
+  galleryRow.append(
+    card("gallery-card is-gallery-default is-gallery-active", "main-a"),
+    card("gallery-card", "main-b"),
+    card("gallery-card", "main-c"),
+    card("gallery-card", "main-d")
+  );
+  gallery.appendChild(galleryRow);
+  const detail = document.createElement("section");
+  detail.className = "masonry-grid detail-masonry";
+  detail.style.marginTop = "20px";
+  detail.style.width = "520px";
+  detail.append(
+    card("masonry-card is-masonry-middle", "detail-a"),
+    card("masonry-card is-masonry-right", "detail-b")
+  );
+  groups.append(gallery, detail);
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const raf = () => new Promise((resolve) => requestAnimationFrame(resolve));
@@ -574,13 +599,26 @@ function documentScopeProbeExpression(scripts) {
     return output;
   }
 
-  const mainA = document.querySelector(".gallery-card:nth-child(1)");
-  const mainB = document.querySelector(".gallery-card:nth-child(2)");
-  const masonry = document.querySelector(".masonry-card:nth-child(1)");
+  const mainCards = Array.from(document.querySelectorAll(".gallery-row .gallery-card"));
+  const masonryCards = Array.from(document.querySelectorAll(".detail-masonry .masonry-card"));
+  const mainA = mainCards[0];
+  const mainB = mainCards[1];
+  const masonry = masonryCards[0];
   const workspace = document.querySelector(".workspace");
   const results = document.querySelector(".results");
   const drawerPanel = document.querySelector(".filter-panel");
   const drawerInner = document.querySelector(".filter-panel-inner");
+  const missing = [];
+  if (!mainA) missing.push("mainA");
+  if (!mainB) missing.push("mainB");
+  if (!masonry) missing.push("masonry");
+  if (!workspace) missing.push("workspace");
+  if (!results) missing.push("results");
+  if (!drawerPanel) missing.push("drawerPanel");
+  if (!drawerInner) missing.push("drawerInner");
+  if (missing.length > 0) {
+    throw new Error("document-scope fixture missing: " + JSON.stringify({ missing, groupsFound: Boolean(groups), groupChildCount: groups?.children?.length || 0, mainCardCount: mainCards.length, masonryCardCount: masonryCards.length }));
+  }
   const before = {
     reduce: matchMedia("(prefers-reduced-motion: reduce)").matches,
     rootTokens: {
@@ -627,8 +665,8 @@ function documentScopeProbeExpression(scripts) {
     innerAnimations: animationInfo(drawerInner)
   }));
 
-  const mainNodeAfter = document.querySelector(".gallery-card:nth-child(1)");
-  const masonryNodeAfter = document.querySelector(".masonry-card:nth-child(1)");
+  const mainNodeAfter = document.querySelector(".gallery-row .gallery-card");
+  const masonryNodeAfter = document.querySelector(".detail-masonry .masonry-card");
   const drawerPanelAfter = document.querySelector(".filter-panel");
   const drawerInnerAfter = document.querySelector(".filter-panel-inner");
 
