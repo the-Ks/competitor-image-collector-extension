@@ -1128,7 +1128,7 @@ test("M4-A.3 home route reveals layered silk menu with staggered text and stable
     assert.equal(silk.canvasPosition, "absolute");
     assert.equal(silk.canvasRect.left, 0);
     assert.equal(silk.canvasRect.width, 805);
-    assert.match(silk.homeBackground, /rgb\(2, 2, 4\)|rgba\(2, 2, 4, 1\)/);
+    assert.match(silk.homeBackground, /rgb\(1, 1, 3\)|rgba\(1, 1, 3, 1\)/);
     assert.match(silk.homeColor, /rgb\(244, 241, 246\)|rgba\(244, 241, 246, 1\)/);
     assert.ok(silk.veilBackground.includes("linear-gradient"));
     assert.equal(silk.metrics.targetFps, 30);
