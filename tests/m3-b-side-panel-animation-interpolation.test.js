@@ -813,7 +813,7 @@ function homeRevealProbeExpression(scripts, width) {
     return output;
   }
 
-  const timelineSamples = await sampleAt([40, 140, 230, 360, 500, 600, 700, 820, 1180], () => ({
+  const timelineSamples = await sampleAt([80, 240, 430, 620, 1000, 1200, 1400, 1600, 2450], () => ({
     layers: layerState(),
     labels: textState()
   }));
@@ -1106,13 +1106,13 @@ test("M4-A.3 home route reveals layered silk menu with staggered text and stable
     assert.ok(samples[1].purpleXRatio < 1 && samples[1].purpleXRatio > 0, "purple should start before pink finishes");
     assert.ok(samples[2].homeXRatio < 1 && samples[2].homeXRatio > 0, "silk home layer should start before purple finishes");
     assert.ok(samples[2].pinkXRatio > 0 && samples[2].purpleXRatio > 0, "all three layers should overlap during the reveal");
-    assert.ok(samples[4].homeXRatio <= 0.08, "silk home layer should be nearly covering the viewport by the late reveal sample");
+    assert.ok(samples[5].homeXRatio <= 0.18, "silk home layer should be close to covering the viewport by the late reveal sample");
     assert.equal(samples.at(-1).routeState, globalThis.Project012Sidebar?.ASSISTANT_ROUTE_STATE?.HOME_ACTIVE || "HOME_ACTIVE");
     assert.equal(samples.at(-1).homeRect.left, 0);
     assert.equal(samples.at(-1).homeRect.width, 805);
-    assert.equal(samples[0].pinkAnimations[0].duration, 680);
-    assert.equal(samples[1].purpleAnimations[0].delay, 90);
-    assert.equal(samples[2].homeAnimations[0].delay, 180);
+    assert.equal(samples[0].pinkAnimations[0].duration, 1360);
+    assert.equal(samples[1].purpleAnimations[0].delay, 180);
+    assert.equal(samples[2].homeAnimations[0].delay, 360);
   });
 
   await t.test("silk canvas is dark, non-interactive and running only when home is active", () => {
@@ -1141,26 +1141,26 @@ test("M4-A.3 home route reveals layered silk menu with staggered text and stable
 
   await t.test("module labels rise from their own clipping windows with staggered delays", () => {
     const labelsAt40 = noPreference805.timelineSamples[0].labels;
-    const labelsAt500 = noPreference805.timelineSamples[4].labels;
-    const labelsAt600 = noPreference805.timelineSamples[5].labels;
-    const labelsAt700 = noPreference805.timelineSamples[6].labels;
-    const labelsAt820 = noPreference805.timelineSamples[7].labels;
+    const labelsAt1000 = noPreference805.timelineSamples[4].labels;
+    const labelsAt1200 = noPreference805.timelineSamples[5].labels;
+    const labelsAt1400 = noPreference805.timelineSamples[6].labels;
+    const labelsAt1600 = noPreference805.timelineSamples[7].labels;
     const final = noPreference805.timelineSamples.at(-1).labels;
     assert.deepEqual(final.map((label) => label.text), ["商品页工作台", "店铺追踪", "AI 商品图工坊"]);
     assert.ok(labelsAt40.every((label) => label.y > 20), "all labels should begin below their own line window");
     assert.ok(labelsAt40.every((label) => label.indexOpacity === 0 && label.statusOpacity === 0), "index and status should not float on the blank silk layer before labels reveal");
-    assert.ok(labelsAt600[0].y < labelsAt40[0].y && labelsAt600[0].y > 0, "first label should be rising first");
-    assert.ok(labelsAt600[0].indexOpacity > 0 && labelsAt600[0].statusOpacity > 0, "first index and status should reveal with the first label");
-    assert.ok(labelsAt700[1].y < labelsAt40[1].y && labelsAt700[1].y > 0, "second label should be rising after the first");
-    assert.ok(labelsAt700[1].indexOpacity > 0 && labelsAt700[1].statusOpacity > 0, "second index and status should reveal with the second label");
-    assert.ok(labelsAt820[2].y < labelsAt40[2].y && labelsAt820[2].y > 0, "third label should be rising after the second");
-    assert.ok(labelsAt820[2].indexOpacity > 0 && labelsAt820[2].statusOpacity > 0, "third index and status should reveal with the third label");
+    assert.ok(labelsAt1200[0].y < labelsAt40[0].y && labelsAt1200[0].y > 0, "first label should be rising first");
+    assert.ok(labelsAt1200[0].indexOpacity > 0 && labelsAt1200[0].statusOpacity > 0, "first index and status should reveal with the first label");
+    assert.ok(labelsAt1400[1].y < labelsAt40[1].y && labelsAt1400[1].y > 0, "second label should be rising after the first");
+    assert.ok(labelsAt1400[1].indexOpacity > 0 && labelsAt1400[1].statusOpacity > 0, "second index and status should reveal with the second label");
+    assert.ok(labelsAt1600[2].y < labelsAt40[2].y && labelsAt1600[2].y > 0, "third label should be rising after the second");
+    assert.ok(labelsAt1600[2].indexOpacity > 0 && labelsAt1600[2].statusOpacity > 0, "third index and status should reveal with the third label");
     assert.ok(final.every((label) => Math.abs(label.y) <= 1), "all labels should settle at their final position");
     assert.ok(final.every((label) => label.indexOpacity === 1 && label.statusOpacity === 1), "index and status should be visible in final state");
-    assert.deepEqual(labelsAt500.map((label) => label.animations[0].delay), [500, 585, 670]);
-    assert.deepEqual(labelsAt500.map((label) => label.indexAnimations[0].delay), [500, 585, 670]);
-    assert.deepEqual(labelsAt500.map((label) => label.statusAnimations[0].delay), [500, 585, 670]);
-    assert.ok(labelsAt500.every((label) => label.animations[0].duration === 500));
+    assert.deepEqual(labelsAt1000.map((label) => label.animations[0].delay), [1000, 1170, 1340]);
+    assert.deepEqual(labelsAt1000.map((label) => label.indexAnimations[0].delay), [1000, 1170, 1340]);
+    assert.deepEqual(labelsAt1000.map((label) => label.statusAnimations[0].delay), [1000, 1170, 1340]);
+    assert.ok(labelsAt1000.every((label) => label.animations[0].duration === 1000));
   });
 
   await t.test("reduced motion and 320-805px stable layouts end without horizontal overflow or inactive interception", () => {

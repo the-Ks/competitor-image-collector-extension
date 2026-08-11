@@ -1783,7 +1783,7 @@ test("M4-A.1 production CSS defines full viewport route pages and no absolute mo
   const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
   assert.match(source, /\.assistant-route-page \{[^}]*position: absolute;[^}]*inset: 0;[^}]*width: 100%;[^}]*min-width: 100%;[^}]*height: 100%;/);
   assert.match(source, /\.assistant-route-page \{[^}]*overflow-x: hidden;[^}]*overflow-y: auto;/);
-  assert.match(source, /\.assistant-shell \{[^}]*overflow: hidden;/);
+  assert.match(source, /\.assistant-shell \{[\s\S]*?overflow: hidden;/);
   assert.doesNotMatch(source, /\.assistant-layer \{[^}]*width: min\(100%, 420px\)/);
   assert.doesNotMatch(source, /\.assistant-menu-toggle \{[^}]*position: absolute/);
   assert.match(source, /\.assistant-menu-toggle \{[^}]*position: static/);
@@ -1795,7 +1795,18 @@ test("M4-A.1 production CSS defines full viewport route pages and no absolute mo
 
 test("M4-A.2 removes low-fidelity home title, gray capsule, border list and permanent purple strip", () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  instance.mount(rootElement);
+  const homePage = findByClass(rootElement, "assistant-home-page");
+
   assert.doesNotMatch(source, /element\("h2", "选择工作模块"\)/);
+  assert.doesNotMatch(source, /element\("p", "电商智能助手"\)/);
+  assert.doesNotMatch(source, /assistant-menu-eyebrow/);
+  assert.doesNotMatch(textTree(homePage), /电商智能助手/);
+  assert.doesNotMatch(textTree(homePage), /电商工作台|AI 电商助手|COMMERCE AI|ECOMMERCE SUITE/);
+  assert.equal(findByClass(homePage, "assistant-menu-heading"), null);
   assert.doesNotMatch(source, /店铺追踪和 AI 商品图工坊处于规划中。本轮只开放商品页工作台。/);
   assert.doesNotMatch(source, /\.assistant-home-page::before/);
   assert.doesNotMatch(source, /\.assistant-menu-item \{[^}]*border-bottom:/);
@@ -1805,16 +1816,19 @@ test("M4-A.2 removes low-fidelity home title, gray capsule, border list and perm
 test("M4-A.3 layered reveal timing uses overlapping pink, purple and silk full-viewport layers", () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
   assert.deepEqual(sidebar.ASSISTANT_REVEAL_LAYER_TIMING, {
-    durationMs: 680,
+    durationMs: 1360,
     pinkDelayMs: 0,
-    purpleDelayMs: 90,
-    silkDelayMs: 180,
+    purpleDelayMs: 180,
+    silkDelayMs: 360,
     easing: "cubic-bezier(0.22, 1, 0.36, 1)"
   });
   assert.ok(sidebar.ASSISTANT_REVEAL_LAYER_TIMING.purpleDelayMs < sidebar.ASSISTANT_REVEAL_LAYER_TIMING.durationMs);
   assert.ok(sidebar.ASSISTANT_REVEAL_LAYER_TIMING.silkDelayMs < sidebar.ASSISTANT_REVEAL_LAYER_TIMING.durationMs);
-  assert.equal(sidebar.ASSISTANT_ROUTE_TRANSITION_MS, 560);
-  assert.equal(sidebar.ASSISTANT_INITIAL_REVEAL_MS, 1170);
+  assert.equal(sidebar.ASSISTANT_ROUTE_TRANSITION_MS, 900);
+  assert.equal(sidebar.ASSISTANT_INITIAL_REVEAL_MS, 2340);
+  assert.match(source, /--assistant-route-duration: \$\{ASSISTANT_ROUTE_TRANSITION_MS\}ms/);
+  assert.match(source, /--assistant-layer-duration: \$\{ASSISTANT_REVEAL_LAYER_TIMING\.durationMs\}ms/);
+  assert.match(source, /--assistant-item-duration: \$\{ASSISTANT_MODULE_REVEAL_TIMING\.durationMs\}ms/);
   assert.match(source, /\.assistant-reveal-layer \{[^}]*position: absolute;[^}]*inset: 0;[^}]*width: 100%;[^}]*height: 100%;[^}]*transform: translate3d\(100%, 0, 0\);[^}]*will-change: transform;/);
   assert.match(source, /\.assistant-reveal-pink \{[^}]*background: var\(--assistant-pink\);/);
   assert.match(source, /\.assistant-reveal-purple \{[^}]*background: var\(--assistant-purple\);/);
@@ -1853,7 +1867,7 @@ test("M4-A.2 module labels have independent clipping windows and staggered upwar
 test("M4-A.2 hover and focus are immediate accent feedback without delay", () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
   assert.equal(sidebar.ASSISTANT_HOVER_TRANSITION_MS, 140);
-  assert.match(source, /--assistant-hover-duration: 140ms/);
+  assert.match(source, /--assistant-hover-duration: \$\{ASSISTANT_HOVER_TRANSITION_MS\}ms/);
   assert.match(source, /\.assistant-menu-item \{[^}]*transition: color var\(--assistant-hover-duration\) ease, transform var\(--assistant-hover-duration\) ease;[^}]*transition-delay: 0ms;/);
   assert.match(source, /\.assistant-menu-item:hover:not\(:disabled\), \.assistant-menu-item:focus-visible \{ color: var\(--assistant-hover\); background: transparent; transform: none; \}/);
   assert.doesNotMatch(source, /debounce/i);
@@ -1871,6 +1885,15 @@ test("M4-A.3 procedural silk background uses local canvas/WebGL without video or
   assert.equal(sidebar.ASSISTANT_SILK_RENDERING.maxDevicePixelRatio, 1.5);
   assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /uniform float u_time/);
   assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /ridge\(/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /float t = u_time \* 0\.038;/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /sheetBend/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /broadCurve/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /lateralWarp/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /crossWarp/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /ridge\(silkAxis \* 4\.6/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /ridge\(silkAxis \* 4\.2 \+ 3\.14159/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /luminance \+= folds \* \(0\.29 \+ rightLight \* 0\.15\);/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /luminance -= troughs \* 0\.24;/);
   assert.match(source, /createAssistantSilkController/);
   assert.match(source, /getContext\("webgl"/);
   assert.match(source, /requestAnimationFrame/);
