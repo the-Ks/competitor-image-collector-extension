@@ -1,10 +1,18 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m4-a3r-real-visual-tempo-correction-automated-pass"
+status: "m4-a3r2-full-frame-silk-tuning-automated-pass"
 ---
 
 # 下一步
+## M4-A.3R2 Full-Frame Silk Tuning: waiting for real Chrome UI retest (2026-08-11)
+
+- Current status: `M4-A.3R REAL CHROME REVIEW = FAIL_SILK_COVERAGE_MOTION_PRESENCE`, `M4-A.3R2 LOCAL VISUAL QA = PASS`, `M4-A.3R2 AUTOMATED QA = 175/175 PASS`, `M4-A.3R2 REAL CHROME RETEST = NOT_RUN`.
+- User next check: reload the extension, open the native Side Panel, and confirm the black silk now covers the full first-level background, including behind the left-side module text.
+- Also verify: folds are more visible and wider, the tone is darker black / black-purple rather than grey or neon, continuous motion is slightly faster than M4-A.3R, and text remains readable.
+- Workbench regression check: click `商品页工作台`, confirm the Workbench remains unchanged, return with `模块 +` or the back control, and confirm scan/filter/selection/preview/download state is still preserved.
+- Do not enter M4-A.4, M4-B, Store Tracking, AI Product Image Studio, product-data selector calibration, review collection, cloud upload, or real product-data selector work without a separate task boundary.
+
 ## M4-A.3R Real Visual Tempo Correction: waiting for real Chrome UI retest (2026-08-11)
 
 - Current status: `M4-A.3 USER REAL CHROME REVIEW = FAIL_VISUAL_TEMPO_AND_SILK_PRESENCE`, `M4-A.3R LOCAL VISUAL QA = PASS`, focused Side Panel/M4-A animation validation `91/91 PASS`, `M4-A.3R REAL CHROME RETEST = NOT_RUN`.

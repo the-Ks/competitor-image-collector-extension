@@ -1,10 +1,23 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a3r-real-visual-tempo-correction-automated-pass"
+status: "m4-a3r2-full-frame-silk-tuning-automated-pass"
 ---
 
 # 当前事实
+
+## KNOWN: M4-A.3R2 full-frame silk tuning (2026-08-11)
+- KNOWN: M4-A.3R2 started from `e256b9e8658091cd58414e03b42661b1652a54d3` on `codex/m4-a3r-real-visual-tempo-correction`, then created `codex/m4-a3r2-full-frame-silk-tuning`.
+- KNOWN: user real Chrome review entering this round is `M4-A.3R REAL CHROME REVIEW = FAIL_SILK_COVERAGE_MOTION_PRESENCE`.
+- KNOWN: user screen recording `D:\25308\Videos\屏幕录制\屏幕录制 2026-08-11 142543.mp4` was readable; size `13609980` bytes; SHA-256 `9D0081FF3EC6666FA445F23D4E28ED20CCACDD4EB02B8B279C679EAFF84D3808`.
+- KNOWN: M4-A.3R2 removes the shader's strong right-side bias (`rightLight`), left text-area darkening (`textSafeShadow`), and old left-to-right luminance attenuation, and reworks the readability veil from a strong left mask into a low-opacity full-frame tonal overlay.
+- KNOWN: first-level silk time progression changed from `u_time * 0.038` to `u_time * 0.054`, within the required `0.052-0.056` range.
+- KNOWN: first-level silk base changed from `#020204` to `#010103`; shader base changed to `vec3(0.004, 0.004, 0.010)` with deep purple graphite ridge material and deeper troughs.
+- KNOWN: spatial fields were strengthened and widened: `sheetBend 0.46`, `broadCurve 0.53`, `lateralWarp 0.26`, `crossWarp 0.19`, added `wideUndulation 0.16`, fold weights `0.64/0.40/0.34`, and trough weights `0.47/0.27`.
+- KNOWN: reveal, module text, route push, hover/focus timing, image workbench paths, product-data paths, adapters, Manifest, and permissions were not intentionally changed.
+- KNOWN: local controlled Chrome screenshot QA generated T+0/T+3/T+6/T+9/T+12 frames outside the repository; result is `M4-A.3R2 LOCAL VISUAL QA = PASS` for left-top, left-middle, center, right-middle, and right-bottom coverage.
+- KNOWN: M4-A.3R2 automation is `175/175 PASS`; JavaScript syntax checks passed for all `extension/*.js` and `tests/*.js`.
+- UNKNOWN: `M4-A.3R2 REAL CHROME RETEST = NOT_RUN`; the user must reload the extension and confirm the real Side Panel visual behavior.
 
 ## KNOWN: M4-A.3R real visual tempo correction (2026-08-11)
 - KNOWN: M4-A.3R started from `3121758fba1fbff2a471e38bef71bef13160b5c4` on `codex/m4-a3-procedural-silk-background`, then created `codex/m4-a3r-real-visual-tempo-correction`.
