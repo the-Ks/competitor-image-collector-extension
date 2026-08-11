@@ -1,17 +1,18 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m4-a1-full-viewport-push-navigation-automated-pass"
+status: "m4-a2-staggered-menu-visual-fidelity-automated-pass"
 ---
 
 # 下一步
-## M4-A.1 Full-Viewport Push Navigation: waiting for real Chrome UI retest (2026-08-11)
+## M4-A.2 Staggered Menu Visual Fidelity: waiting for real Chrome UI retest (2026-08-11)
 
-- Current status: `M4-A.1 LOCAL VISUAL QA = PASS`, `M4-A.1 AUTOMATED TEST = 162/162 PASS`, `M4-A.1 REAL CHROME UI RETEST = NOT_RUN`.
-- User next check: reload the extension, open the native Side Panel, confirm the first-level navigation fully covers the viewport, Product Page Workbench pushes in from the right, and returning home pushes the workbench out to the right.
-- Also verify: `模块 +`, `重新扫描`, and `技术详情` do not overlap at the actual Side Panel width.
-- M4-A image display and image download remain `PASS_USER_CONFIRMED` from the user's previous real Chrome retest; this round did not modify those paths.
-- Do not enter M4-B, Store Tracking, AI Product Image Studio, product-data selector calibration, review collection, or cloud upload without a separate task boundary.
+- Current status: `M4-A.2 LOCAL VISUAL QA = PASS`, `M4-A.2 AUTOMATED TEST = 170/170 PASS`, `M4-A.2 REAL CHROME UI RETEST = NOT_RUN`.
+- User next check: reload the extension, open the native Side Panel, confirm the first-level page opens pink → purple → white, then the three module labels rise separately from their own row boundaries.
+- Also verify: final home state is white-only, no permanent purple strip remains, `选择工作模块` and the gray rounded planning capsule are gone, and hover/focus feedback on each module is immediate purple.
+- Workbench regression check: click `商品页工作台`, return with `模块 +`, and confirm scan/filter/selection/preview/download state is still preserved.
+- M4-A image display and image download remain `PASS_USER_CONFIRMED` from the user's previous real Chrome retest; M4-A.2 did not modify those paths.
+- Do not enter M4-B, Store Tracking, AI Product Image Studio, product-data selector calibration, review collection, cloud upload, or real product-data selector work without a separate task boundary.
 
 ## M3-C.1B real Chrome JD retest recorded
 - `M3-C.1B REAL CHROME JD CLASSIFICATION RETEST = PASS_USER_CONFIRMED`.

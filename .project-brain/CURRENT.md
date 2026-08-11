@@ -1,10 +1,24 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a1-full-viewport-push-navigation-automated-pass"
+status: "m4-a2-staggered-menu-visual-fidelity-automated-pass"
 ---
 
 # 当前事实
+
+## KNOWN: M4-A.2 staggered menu visual fidelity correction (2026-08-11)
+- KNOWN: User evidence entering M4-A.2 recorded `M4-A.1 FULL-VIEWPORT STRUCTURE = IMPLEMENTED`, `IMAGE DISPLAY = PASS_USER_CONFIRMED`, and `IMAGE DOWNLOAD = PASS_USER_CONFIRMED`.
+- KNOWN: User evidence also recorded `HOME VISUAL QUALITY = FAIL_LOW_FIDELITY`, `STAGGERED COLOR REVEAL = FAIL`, `MENU ITEM REVEAL = FAIL`, `HOVER RESPONSIVENESS = FAIL`, `PERMANENT PURPLE STRIP = FAIL`, and `UNNECESSARY LARGE TITLE = FAIL`.
+- KNOWN: M4-A.2 rebuilt the first-level home page as a minimal white canvas with three module labels as the main visual hierarchy: Product Page Workbench, Store Tracking, and AI Product Image Studio.
+- KNOWN: M4-A.2 removed the production `选择工作模块` title, the gray rounded planning capsule, table-like bordered module rows, and the permanent purple home-page side strip.
+- KNOWN: M4-A.2 added temporary non-interactive reveal layers: pink `#B19EEF`, purple `#5227FF`, then final white `#FFFFFF`; the stable page is white-only with no persistent pink or purple strip.
+- KNOWN: three-layer reveal timing is `680ms`, with pink delay `0ms`, purple delay `90ms`, white delay `180ms`, and easing `cubic-bezier(0.22, 1, 0.36, 1)`.
+- KNOWN: each module label now has an independent clipping window and rises from its own row boundary; item reveal starts at `500ms`, `585ms`, and `670ms`, each with `500ms` duration.
+- KNOWN: hover and focus-visible feedback use immediate purple accent response with `140ms` duration and no artificial delay; planned modules remain fail-closed on the home page and do not enter blank feature pages.
+- KNOWN: first-open layered reveal is separate from Product Page Workbench route push; page push duration is `560ms`, preserving M4-A.1 directionality and existing workbench state.
+- KNOWN: M4-A.2 automated validation is `170/170 PASS`; focused Side Panel/M4-A animation tests are `86/86 PASS`; local controlled Chrome visual QA is `PASS`.
+- KNOWN: M4-A.2 did not modify image discovery, classification, dedupe, selection, preview, download, tab/page isolation, product-data selectors, Manifest permissions, optional host permissions, real-site access, telemetry, or remote AI.
+- UNKNOWN: `M4-A.2 REAL CHROME UI RETEST = NOT_RUN`; the user must reload the extension and confirm the real Side Panel visual behavior.
 
 ## KNOWN: M4-A.1 full-viewport push navigation correction (2026-08-11)
 - KNOWN: User confirmed M4-A real Chrome image display and image download as `PASS_USER_CONFIRMED` before this correction round.
