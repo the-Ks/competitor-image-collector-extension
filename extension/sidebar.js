@@ -90,7 +90,7 @@
   });
   const ASSISTANT_HOVER_TRANSITION_MS = 140;
   const ASSISTANT_SILK_COLORS = Object.freeze({
-    base: "#020204",
+    base: "#010103",
     primaryText: "#F4F1F6",
     secondaryText: "#918D98",
     indexAccent: "#9D8AFF",
@@ -125,41 +125,44 @@ void main() {
   vec2 p = uv - 0.5;
   p.x *= u_resolution.x / max(u_resolution.y, 1.0);
 
-  float t = u_time * 0.038;
+  float t = u_time * 0.054;
   float diagonal = p.x * 0.78 + p.y * 0.68;
   float cross = p.x * -0.64 + p.y * 1.08;
-  float sheetBend = sin(p.y * 2.70 + sin(p.x * 1.20 - t * 0.45) * 0.90 + t * 0.70) * 0.36;
-  float broadCurve = sin(cross * 1.85 + p.x * 1.25 + t * 0.88) * 0.42;
-  float lateralWarp = sin((p.x * 1.65 - p.y * 3.15) + sheetBend * 1.40 - t * 0.62) * 0.20;
-  float crossWarp = sin((p.x + p.y) * 3.40 + sin(cross * 1.55 + t * 0.22) * 1.20 - t * 0.48) * 0.15;
-  float silkAxis = diagonal + sheetBend + broadCurve + lateralWarp + crossWarp;
+  float wideUndulation = sin(p.x * -1.15 + p.y * 1.32 + t * 0.42) * 0.16;
+  float sheetBend = sin(p.y * 2.70 + sin(p.x * 1.20 - t * 0.45) * 1.08 + t * 0.70) * 0.46;
+  float broadCurve = sin(cross * 1.85 + p.x * 1.25 + t * 0.88 + wideUndulation) * 0.53;
+  float lateralWarp = sin((p.x * 1.65 - p.y * 3.15) + sheetBend * 1.74 - t * 0.62) * 0.26;
+  float crossWarp = sin((p.x + p.y) * 3.40 + sin(cross * 1.55 + t * 0.22) * 1.50 - t * 0.48) * 0.19;
+  float silkAxis = diagonal + sheetBend + broadCurve + lateralWarp + crossWarp + wideUndulation;
 
   float folds =
-    ridge(silkAxis * 4.6 + t * 0.98, 0.58) * 0.52 +
-    ridge((silkAxis + sin(cross * 2.0 + sheetBend) * 0.18) * 6.3 - t * 0.74, 0.50) * 0.32 +
-    ridge((silkAxis - p.x * 0.26 + p.y * 0.42) * 3.2 + t * 0.44, 0.64) * 0.27;
+    ridge(silkAxis * 4.6 + t * 0.98, 0.62) * 0.64 +
+    ridge((silkAxis + sin(cross * 2.0 + sheetBend + wideUndulation) * 0.23) * 6.3 - t * 0.74, 0.54) * 0.40 +
+    ridge((silkAxis - p.x * 0.26 + p.y * 0.42 + wideUndulation * 0.72) * 3.2 + t * 0.44, 0.68) * 0.34;
   float troughs =
-    ridge(silkAxis * 4.2 + 3.14159 + t * 0.74, 0.54) * 0.38 +
-    ridge((silkAxis - p.x * 0.32 + crossWarp) * 6.6 + 2.2 - t * 0.58, 0.44) * 0.22;
+    ridge(silkAxis * 4.2 + 3.14159 + t * 0.74, 0.58) * 0.47 +
+    ridge((silkAxis - p.x * 0.32 + crossWarp) * 6.6 + 2.2 - t * 0.58, 0.48) * 0.27;
 
-  float broadShade = 0.5 + 0.5 * sin(cross * 1.95 - t * 0.46 + sin(silkAxis * 1.65 + sheetBend) * 0.92);
-  float rightLight = smoothstep(-0.15, 1.0, uv.x);
-  float topSoft = smoothstep(-0.1, 0.72, uv.y) * (1.0 - smoothstep(0.8, 1.0, uv.y));
-  float textSafeShadow = 1.0 - smoothstep(0.04, 0.58, uv.x);
+  float broadShade = 0.5 + 0.5 * sin(cross * 1.78 - t * 0.54 + sin(silkAxis * 1.45 + sheetBend + wideUndulation) * 1.05);
+  float fieldLight = 0.86 + 0.14 * sin((p.x - p.y) * 1.35 + sheetBend * 0.85 + t * 0.16);
+  float topSoft = smoothstep(-0.1, 0.72, uv.y) * (1.0 - smoothstep(0.82, 1.0, uv.y));
+  float radialBody = 1.0 - smoothstep(0.46, 0.82, length((uv - 0.5) * vec2(0.92, 0.86)));
+  float cornerShade = smoothstep(0.56, 0.92, length((uv - 0.5) * vec2(0.95, 0.90)));
 
-  float luminance = 0.012;
-  luminance += broadShade * 0.062;
-  luminance += folds * (0.29 + rightLight * 0.15);
-  luminance -= troughs * 0.24;
-  luminance += topSoft * rightLight * 0.035;
-  luminance -= textSafeShadow * 0.055;
-  luminance *= 0.72 + 0.28 * smoothstep(0.0, 0.95, uv.x);
-  luminance = clamp(luminance, 0.006, 0.34);
+  float luminance = 0.009;
+  luminance += broadShade * 0.050;
+  luminance += folds * (0.36 * fieldLight);
+  luminance -= troughs * 0.30;
+  luminance += topSoft * 0.018;
+  luminance += radialBody * 0.012;
+  luminance -= cornerShade * 0.020;
+  luminance = clamp(luminance, 0.004, 0.30);
 
-  vec3 base = vec3(0.008, 0.008, 0.014);
-  vec3 coolGrey = vec3(0.58, 0.55, 0.63);
-  vec3 color = base + coolGrey * luminance;
-  color += vec3(0.015, 0.012, 0.025) * folds * rightLight;
+  vec3 base = vec3(0.004, 0.004, 0.010);
+  vec3 deepPurpleGraphite = vec3(0.40, 0.36, 0.50);
+  vec3 color = base + deepPurpleGraphite * luminance;
+  color += vec3(0.020, 0.014, 0.040) * folds * 0.42;
+  color -= vec3(0.004, 0.003, 0.007) * troughs * 0.18;
   gl_FragColor = vec4(color, 1.0);
 }
 `;
@@ -1314,15 +1317,17 @@ void main() {
       .assistant-home-page { z-index: 3; flex-direction: column; gap: clamp(20px, 4.5vh, 42px); padding: clamp(30px, 7vh, 66px) clamp(22px, 5vw, 58px) clamp(18px, 4vh, 36px); color: var(--assistant-ink); background: var(--assistant-silk-base); font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
       .assistant-silk-fallback, .assistant-silk-canvas, .assistant-readability-veil { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
       .assistant-silk-fallback { z-index: 0; background:
-        radial-gradient(ellipse at 86% 22%, rgba(145, 141, 152, .24), transparent 31%),
-        radial-gradient(ellipse at 78% 80%, rgba(96, 91, 104, .20), transparent 36%),
-        linear-gradient(138deg, #030305 0%, #16131B 31%, #040406 48%, #1E1A23 66%, #050507 100%);
+        radial-gradient(ellipse at 18% 32%, rgba(54, 47, 74, .20), transparent 38%),
+        radial-gradient(ellipse at 52% 54%, rgba(76, 66, 100, .18), transparent 44%),
+        radial-gradient(ellipse at 86% 76%, rgba(49, 43, 66, .22), transparent 36%),
+        linear-gradient(138deg, #010103 0%, #100E16 29%, #030305 51%, #15111D 72%, #020204 100%);
       }
       .assistant-silk-canvas { z-index: 1; display: block; background: var(--assistant-silk-base); }
       .assistant-home-page.is-silk-fallback .assistant-silk-canvas { display: none; }
       .assistant-readability-veil { z-index: 2; background:
-        radial-gradient(ellipse at 20% 40%, rgba(2, 2, 4, .78), transparent 42%),
-        linear-gradient(90deg, rgba(2, 2, 4, .86) 0%, rgba(2, 2, 4, .70) 38%, rgba(2, 2, 4, .28) 72%, rgba(2, 2, 4, .44) 100%);
+        radial-gradient(ellipse at 18% 40%, rgba(1, 1, 3, .22), transparent 46%),
+        radial-gradient(ellipse at 50% 50%, transparent 24%, rgba(1, 1, 3, .16) 100%),
+        linear-gradient(90deg, rgba(1, 1, 3, .18) 0%, rgba(1, 1, 3, .12) 42%, rgba(1, 1, 3, .10) 72%, rgba(1, 1, 3, .18) 100%);
       }
       .assistant-menu-panel { position: relative; z-index: 3; }
       .assistant-workbench { z-index: 1; flex-direction: column; background: radial-gradient(circle at 18% 0%, rgba(82, 39, 255, .18), transparent 34%), #090A0C; }
