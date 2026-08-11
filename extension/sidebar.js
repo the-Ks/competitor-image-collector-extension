@@ -73,19 +73,19 @@
     WORKBENCH_ACTIVE: "WORKBENCH_ACTIVE",
     TO_HOME: "TO_HOME"
   });
-  const ASSISTANT_ROUTE_TRANSITION_MS = 560;
+  const ASSISTANT_ROUTE_TRANSITION_MS = 900;
   const ASSISTANT_ROUTE_TRANSITION_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
   const ASSISTANT_REVEAL_LAYER_TIMING = Object.freeze({
-    durationMs: 680,
+    durationMs: 1360,
     pinkDelayMs: 0,
-    purpleDelayMs: 90,
-    silkDelayMs: 180,
+    purpleDelayMs: 180,
+    silkDelayMs: 360,
     easing: ASSISTANT_ROUTE_TRANSITION_EASE
   });
   const ASSISTANT_MODULE_REVEAL_TIMING = Object.freeze({
-    firstDelayMs: 500,
-    durationMs: 500,
-    staggerMs: 85,
+    firstDelayMs: 1000,
+    durationMs: 1000,
+    staggerMs: 170,
     easing: ASSISTANT_ROUTE_TRANSITION_EASE
   });
   const ASSISTANT_HOVER_TRANSITION_MS = 140;
@@ -125,30 +125,32 @@ void main() {
   vec2 p = uv - 0.5;
   p.x *= u_resolution.x / max(u_resolution.y, 1.0);
 
-  float t = u_time * 0.055;
-  float diagonal = p.x * 1.18 + p.y * 0.78;
-  float cross = p.x * -0.34 + p.y * 1.16;
-  float driftA = sin(cross * 2.1 + t * 1.7) * 0.16;
-  float driftB = sin((p.x + p.y) * 3.4 - t * 1.1) * 0.07;
-  float silkAxis = diagonal + driftA + driftB;
+  float t = u_time * 0.038;
+  float diagonal = p.x * 0.78 + p.y * 0.68;
+  float cross = p.x * -0.64 + p.y * 1.08;
+  float sheetBend = sin(p.y * 2.70 + sin(p.x * 1.20 - t * 0.45) * 0.90 + t * 0.70) * 0.36;
+  float broadCurve = sin(cross * 1.85 + p.x * 1.25 + t * 0.88) * 0.42;
+  float lateralWarp = sin((p.x * 1.65 - p.y * 3.15) + sheetBend * 1.40 - t * 0.62) * 0.20;
+  float crossWarp = sin((p.x + p.y) * 3.40 + sin(cross * 1.55 + t * 0.22) * 1.20 - t * 0.48) * 0.15;
+  float silkAxis = diagonal + sheetBend + broadCurve + lateralWarp + crossWarp;
 
   float folds =
-    ridge(silkAxis * 12.0 + t * 2.0, 0.34) * 0.34 +
-    ridge(silkAxis * 17.0 - t * 1.35 + sin(cross * 2.7) * 0.5, 0.23) * 0.22 +
-    ridge((silkAxis + p.y * 0.22) * 8.5 + t * 0.9, 0.42) * 0.18;
+    ridge(silkAxis * 4.6 + t * 0.98, 0.58) * 0.52 +
+    ridge((silkAxis + sin(cross * 2.0 + sheetBend) * 0.18) * 6.3 - t * 0.74, 0.50) * 0.32 +
+    ridge((silkAxis - p.x * 0.26 + p.y * 0.42) * 3.2 + t * 0.44, 0.64) * 0.27;
   float troughs =
-    ridge(silkAxis * 10.5 + 3.14159 + t * 1.35, 0.36) * 0.28 +
-    ridge((silkAxis - p.x * 0.18) * 15.0 + 2.2 - t, 0.22) * 0.15;
+    ridge(silkAxis * 4.2 + 3.14159 + t * 0.74, 0.54) * 0.38 +
+    ridge((silkAxis - p.x * 0.32 + crossWarp) * 6.6 + 2.2 - t * 0.58, 0.44) * 0.22;
 
-  float broadShade = 0.5 + 0.5 * sin(cross * 3.0 - t * 0.85 + sin(silkAxis * 2.2) * 0.35);
+  float broadShade = 0.5 + 0.5 * sin(cross * 1.95 - t * 0.46 + sin(silkAxis * 1.65 + sheetBend) * 0.92);
   float rightLight = smoothstep(-0.15, 1.0, uv.x);
   float topSoft = smoothstep(-0.1, 0.72, uv.y) * (1.0 - smoothstep(0.8, 1.0, uv.y));
   float textSafeShadow = 1.0 - smoothstep(0.04, 0.58, uv.x);
 
   float luminance = 0.012;
-  luminance += broadShade * 0.045;
-  luminance += folds * (0.19 + rightLight * 0.11);
-  luminance -= troughs * 0.18;
+  luminance += broadShade * 0.062;
+  luminance += folds * (0.29 + rightLight * 0.15);
+  luminance -= troughs * 0.24;
   luminance += topSoft * rightLight * 0.035;
   luminance -= textSafeShadow * 0.055;
   luminance *= 0.72 + 0.28 * smoothstep(0.0, 0.95, uv.x);
@@ -1302,7 +1304,7 @@ void main() {
       .panel { position: relative; display: flex; min-width: 0; flex: 1; flex-direction: column; overflow: hidden; border: 1px solid #30363D; border-right: 0; border-radius: 16px 0 0 16px; background: rgba(17, 20, 25, .96); box-shadow: -18px 0 54px rgba(0, 0, 0, .52); backdrop-filter: blur(16px); pointer-events: auto; }
       .shell.native-side-panel .panel { border: 0; border-radius: 0; box-shadow: none; }
       .shell.is-collapsed .panel, .shell.is-collapsed .resize-handle { display: none; }
-      .assistant-shell { --assistant-route-duration: 560ms; --assistant-route-ease: cubic-bezier(0.22, 1, 0.36, 1); --assistant-layer-duration: 680ms; --assistant-layer-purple-delay: 90ms; --assistant-layer-silk-delay: 180ms; --assistant-item-first-delay: 500ms; --assistant-item-duration: 500ms; --assistant-item-stagger: 85ms; --assistant-hover-duration: 140ms; --assistant-pink: #B19EEF; --assistant-purple: #5227FF; --assistant-silk-base: #020204; --assistant-ink: #F4F1F6; --assistant-muted: #918D98; --assistant-index: #9D8AFF; --assistant-hover: #B19EEF; position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; flex: 1; overflow: hidden; background: #090A0C; }
+      .assistant-shell { --assistant-route-duration: ${ASSISTANT_ROUTE_TRANSITION_MS}ms; --assistant-route-ease: ${ASSISTANT_ROUTE_TRANSITION_EASE}; --assistant-layer-duration: ${ASSISTANT_REVEAL_LAYER_TIMING.durationMs}ms; --assistant-layer-purple-delay: ${ASSISTANT_REVEAL_LAYER_TIMING.purpleDelayMs}ms; --assistant-layer-silk-delay: ${ASSISTANT_REVEAL_LAYER_TIMING.silkDelayMs}ms; --assistant-item-first-delay: ${ASSISTANT_MODULE_REVEAL_TIMING.firstDelayMs}ms; --assistant-item-duration: ${ASSISTANT_MODULE_REVEAL_TIMING.durationMs}ms; --assistant-item-stagger: ${ASSISTANT_MODULE_REVEAL_TIMING.staggerMs}ms; --assistant-hover-duration: ${ASSISTANT_HOVER_TRANSITION_MS}ms; --assistant-pink: ${ASSISTANT_SILK_COLORS.pinkReveal}; --assistant-purple: ${ASSISTANT_SILK_COLORS.purpleReveal}; --assistant-silk-base: ${ASSISTANT_SILK_COLORS.base}; --assistant-ink: ${ASSISTANT_SILK_COLORS.primaryText}; --assistant-muted: ${ASSISTANT_SILK_COLORS.secondaryText}; --assistant-index: ${ASSISTANT_SILK_COLORS.indexAccent}; --assistant-hover: ${ASSISTANT_SILK_COLORS.hoverAccent}; position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; flex: 1; overflow: hidden; background: #090A0C; }
       .assistant-route-page { position: absolute; inset: 0; display: flex; width: 100%; min-width: 100%; height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; transition: transform var(--assistant-route-duration) var(--assistant-route-ease); will-change: transform; }
       .assistant-route-page.is-route-inactive, .assistant-route-page[inert] { pointer-events: none; }
       .assistant-shell.is-route-transitioning .assistant-route-page { pointer-events: none; }
@@ -1336,8 +1338,6 @@ void main() {
       .assistant-shell.is-initial-entering .assistant-reveal-pink { animation: assistant-layer-reveal var(--assistant-layer-duration) var(--assistant-route-ease) 0ms both; }
       .assistant-shell.is-initial-entering .assistant-reveal-purple { animation: assistant-layer-reveal var(--assistant-layer-duration) var(--assistant-route-ease) var(--assistant-layer-purple-delay) both; }
       .assistant-shell.is-initial-entering .assistant-home-page { animation: assistant-layer-reveal var(--assistant-layer-duration) var(--assistant-route-ease) var(--assistant-layer-silk-delay) both; }
-      .assistant-menu-heading { display: block; }
-      .assistant-menu-eyebrow { margin: 0; color: var(--assistant-purple); font-size: clamp(11px, 1.7vw, 13px); font-weight: 900; letter-spacing: .04em; }
       .assistant-menu-title { display: none; }
       .assistant-menu-list { display: grid; gap: clamp(10px, 2.3vh, 20px); margin: clamp(28px, 9vh, 86px) 0 0; padding: 0; list-style: none; }
       .assistant-menu-item { position: relative; display: block; width: 100%; min-height: clamp(58px, 12vh, 112px); padding: 0; border: 0; border-radius: 0; color: var(--assistant-ink); background: transparent; text-align: left; transform: none; opacity: 1; transition: color var(--assistant-hover-duration) ease, transform var(--assistant-hover-duration) ease; transition-delay: 0ms; }
@@ -1618,11 +1618,6 @@ void main() {
     const menuPanel = element("nav");
     menuPanel.className = "assistant-menu-panel";
     menuPanel.setAttribute("aria-label", "一级模块");
-    const menuHeading = element("div");
-    menuHeading.className = "assistant-menu-heading";
-    const menuEyebrow = element("p", "电商智能助手");
-    menuEyebrow.className = "assistant-menu-eyebrow";
-    menuHeading.append(menuEyebrow);
     const menuList = element("ul");
     menuList.className = "assistant-menu-list";
     ui.menuItems = new Map();
@@ -1653,7 +1648,7 @@ void main() {
     });
     ui.plannedNote = element("p", "店铺追踪和 AI 商品图工坊处于规划中，本轮只开放商品页工作台。");
     ui.plannedNote.className = "assistant-planned-note";
-    menuPanel.append(menuHeading, menuList, ui.plannedNote);
+    menuPanel.append(menuList, ui.plannedNote);
     assistantMenu.append(silkFallback, silkCanvas, readabilityVeil, menuPanel);
     ui.silkController = createAssistantSilkController({
       root,
