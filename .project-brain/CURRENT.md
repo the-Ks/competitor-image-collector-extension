@@ -1,10 +1,22 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a5-calibration-exporter-fix-ready"
+status: "m4-a5-taobao-selector-consolidation-pass"
 ---
 
 # 当前事实
+
+## KNOWN: M4-A.5 Taobao selector candidate consolidation (2026-08-12)
+- KNOWN: Consolidation branch is `codex/m4-a5-taobao-selector-consolidation`, created from `codex/m4-a5-calibration-exporter-fix` at `d25e9910bbdc08e10851e3550f9ac9e7d2e6c74b`.
+- KNOWN: Three valid Taobao product-data calibration reports were inspected read-only outside the repository: `product-data-calibration-20260812074243.json` for product `939060516605`, `product-data-calibration-20260812074907.json` for product `750392482302`, and `product-data-calibration-20260812074928.json` for product `1055488863462`.
+- KNOWN: The old invalid pre-fix sample `product-data-calibration-20260812064701.json` remains excluded from support calculations.
+- KNOWN: `REAL_SAMPLE_OFFLINE_REPLAY = PASS`; the three valid reports replayed through candidate consolidation with `consolidatedCount = 85`, `SUPPORTED = 42`, `PARTIALLY_SUPPORTED = 36`, and `REJECTED = 7`.
+- CONFIRMED_BY_CODE: `productInfo` over-collected because section signal detection considered own tokens, ancestor tokens, and attributes with broad title/name/summary/shop/review/param patterns; params, reviews, store, recommendation, and generic title-like nodes could enter the product candidate pool.
+- CONFIRMED_BY_CODE: M4-A.5 now exposes `taobao-selector-candidate-plan.v1` and `product-data-calibration-evidence.v3` diagnostics with `candidatePlan` and `candidateResolution`; this is a candidate positioning plan, not a frozen selector.
+- CONFIRMED_BY_CODE: candidate roles include `PRODUCT_ROOT`, `PRODUCT_TITLE`, price/sales/stock/store diagnostics, `PARAMS_ROOT`, param item/name/value, `REVIEWS_ROOT`, summary, item, content, and empty state. Store fields are isolated as `STORE_FIELD`, not product titles.
+- CONFIRMED_BY_CODE: params and reviews contexts are excluded from `productInfo`, recommendation/global navigation is rejected, review identity nodes are filtered before scoring and text fingerprint export, empty-review samples support the reviews area but not review item/content selectors, and ambiguous or insufficient evidence fails closed.
+- KNOWN: `M4_A5_TAOBAO_SELECTOR_CONSOLIDATION = PASS`; `M4_A5_TAOBAO_CANDIDATE_PLAN_READY = true`; `M4_A5_TAOBAO_CANDIDATE_REAL_VALIDATION = NOT_RUN`.
+- KNOWN: `M4_A5_PRODUCT_SELECTOR_FROZEN = false`; `M4_A5_PARAMS_SELECTOR_FROZEN = false`; `M4_A5_REVIEWS_SELECTOR_FROZEN = false`; trusted product-data export remains fail-closed and M4-B remains unauthorized.
 
 ## KNOWN: M4-A.5 calibration evidence exporter fix (2026-08-12)
 - KNOWN: Fix branch is `codex/m4-a5-calibration-exporter-fix`, created from `codex/m4-a5-product-data-calibration` at `9d48c898285d4b4c7bed7f2199b07173968ead9b`.

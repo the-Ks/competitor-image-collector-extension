@@ -63,7 +63,7 @@ class FakeElement {
 }
 
 class FakeDocument {
-  constructor(elements, baseURI = "https://item.taobao.com/item.htm?id=1000123&token=hidden#frag") {
+  constructor(elements, baseURI = "https://item.taobao.com/item.htm?id=1000123&fixture=1#frag") {
     this._elements = elements;
     this.baseURI = baseURI;
     this.title = "匿名商品标题不应完整导出";
@@ -95,7 +95,7 @@ function connect(parent, child) {
   return child;
 }
 
-function makeProductDataFixture(url = "https://item.taobao.com/item.htm?id=1000123&token=hidden#frag") {
+function makeProductDataFixture(url = "https://item.taobao.com/item.htm?id=1000123&fixture=1#frag") {
   const root = new FakeElement("div", { class: "itemInfo product-summary stable-shell" }, { width: 640, height: 320 });
   const title = connect(root, new FakeElement("h1", { class: "product-title sku-name" }, { textContent: "真实标题不应写入校准证据", width: 420, height: 44 }));
   const price = connect(root, new FakeElement("div", { class: "summary-price price" }, { textContent: "¥199", width: 180, height: 32 }));
@@ -103,6 +103,66 @@ function makeProductDataFixture(url = "https://item.taobao.com/item.htm?id=10001
   connect(params, new FakeElement("li", { class: "property-row" }, { textContent: "材质 棉", width: 220, height: 24 }));
   const reviews = connect(root, new FakeElement("section", { class: "review-list comments" }, { textContent: "很好用", width: 520, height: 180 }));
   return { documentRef: new FakeDocument([root, title, price, params, ...params.children, reviews], url), root };
+}
+
+
+function flattenElements(root) {
+  const result = [];
+  function visit(node) {
+    result.push(node);
+    node.children.forEach(visit);
+  }
+  visit(root);
+  return result;
+}
+
+function makeTaobaoCandidatePlanFixture({
+  titleClass = "ItemTitle--AaBbCc12",
+  includeParams = true,
+  includeReviews = true,
+  emptyReviews = false,
+  ambiguousRoot = false,
+  missingProductEvidence = false
+} = {}) {
+  const page = new FakeElement("main", { class: "tb-page" }, { width: 980, height: 1800 });
+  const nav = connect(page, new FakeElement("nav", { class: "site-nav title" }, { textContent: "nav label", width: 800, height: 40 }));
+  const root = connect(page, new FakeElement("section", { class: missingProductEvidence ? "plain-shell" : "itemWrap--RootAbc12 rightWrap--RootXy99" }, { width: 640, height: 360 }));
+  const title = connect(root, new FakeElement("h1", { class: titleClass }, { textContent: "ANON_TITLE_ALPHA", width: 420, height: 44 }));
+  const price = connect(root, new FakeElement("div", { class: "priceText--PriceAa12 price" }, { textContent: "$123", width: 160, height: 32 }));
+  const shop = connect(page, new FakeElement("div", { class: "shopHeader--Safe01 shopName--Safe02" }, { textContent: "ANON_STORE_NAME", width: 260, height: 52 }));
+  const rec = connect(page, new FakeElement("div", { class: "recommend-card title" }, { textContent: "ANON_RECOMMENDED_ITEM", width: 220, height: 120 }));
+  if (ambiguousRoot) {
+    const secondRoot = connect(page, new FakeElement("section", { class: "itemWrap--RootBb22 rightWrap--RootCc33" }, { width: 640, height: 360 }));
+    connect(secondRoot, new FakeElement("h1", { class: "ItemTitle--DdEeFf44" }, { textContent: "ANON_TITLE_BETA", width: 420, height: 44 }));
+    connect(secondRoot, new FakeElement("div", { class: "priceText--PriceBb22 price" }, { textContent: "$456", width: 160, height: 32 }));
+  }
+  let paramsRoot = null;
+  if (includeParams) {
+    paramsRoot = connect(page, new FakeElement("section", { class: "tabDetailItem--P1 paramsInfoArea paramsWrap--P2" }, { width: 535, height: 260 }));
+    connect(paramsRoot, new FakeElement("p", { class: "tabDetailItemTitle--ParamT" }, { textContent: "ANON_PARAMS_HEADING", width: 535, height: 28 }));
+    const item = connect(paramsRoot, new FakeElement("div", { class: "generalParamsInfoItem--Row1" }, { width: 535, height: 28 }));
+    connect(item, new FakeElement("div", { class: "generalParamsInfoItemTitle--Key1" }, { textContent: "ANON_PARAM_NAME", width: 84, height: 22 }));
+    connect(item, new FakeElement("div", { class: "generalParamsInfoItemSubTitle--Value1" }, { textContent: "ANON_PARAM_VALUE", width: 360, height: 22 }));
+  }
+  let reviewsRoot = null;
+  if (includeReviews) {
+    reviewsRoot = connect(page, new FakeElement("section", { class: "Comments--R1 clearfix" }, { width: 535, height: emptyReviews ? 96 : 520 }));
+    connect(reviewsRoot, new FakeElement("div", { class: "titleWrapper--R2" }, { textContent: "ANON_REVIEWS_HEADING", width: 535, height: 28 }));
+    if (emptyReviews) {
+      const empty = connect(reviewsRoot, new FakeElement("div", { class: "empty--R3" }, { textContent: "ANON_EMPTY_STATE", width: 535, height: 54 }));
+      connect(empty, new FakeElement("span", { class: "emptyTip--R4" }, { textContent: "ANON_EMPTY_TIP", width: 160, height: 16 }));
+    } else {
+      const list = connect(reviewsRoot, new FakeElement("div", { class: "comments--R5" }, { width: 535, height: 420 }));
+      const item = connect(list, new FakeElement("article", { class: "Comment--R6 changeCommentStyle--R7" }, { width: 535, height: 180 }));
+      const contentWrapper = connect(item, new FakeElement("div", { class: "contentWrapper--R8" }, { width: 535, height: 90 }));
+      connect(contentWrapper, new FakeElement("p", { class: "content--R9" }, { textContent: "ANON_REVIEW_BODY", width: 500, height: 44 }));
+      connect(item, new FakeElement("img", { class: "comment-avatar user-profile" }, { width: 32, height: 32 }));
+    }
+  }
+  const elements = flattenElements(page);
+  const documentRef = new FakeDocument(elements, "https://item.taobao.com/item.htm?id=1000123&fixture=1#frag");
+  documentRef.title = "ANON_PAGE_TITLE";
+  return { documentRef, page, root, title, price, shop, rec, nav, paramsRoot, reviewsRoot };
 }
 
 function createDownloadChromeForProductCalibration({ url = "https://item.taobao.com/item.htm?id=1000123", report = null, firstPingMissing = true } = {}) {
@@ -245,7 +305,7 @@ test("M4-A.5 calibration reports Taobao, Tmall and JD separately without freezin
     const { documentRef } = makeProductDataFixture(url);
     const report = productCalibration.buildCalibrationReport(documentRef, { href: url }, { now: new Date("2026-08-12T00:00:00Z") });
     assert.equal(report.reportType, productCalibration.REPORT_TYPE);
-    assert.equal(report.schema_version, 2);
+    assert.equal(report.schema_version, 3);
     assert.equal(report.evidence_schema_version, productContract.EVIDENCE_PROFILE_VERSION);
     assert.equal(report.platform, platform);
     assert.equal(report.page.product_id, productId);
@@ -414,9 +474,191 @@ test("M4-A.5 calibration exporter excludes review identity and marks dynamic cla
     .find((item) => item.token === "paramsWrap--KRlYTj1h");
   assert.equal(dynamicToken?.suspectedDynamic, true);
   assert.equal(dynamicToken?.stablePrefix, "paramsWrap--");
-  assert.ok(report.sections.reviews.excludedByReason.COMMENT_IDENTITY >= 1);
+  assert.ok(report.sections.reviews.excludedByReason.REVIEW_IDENTITY_AVATAR >= 1);
   assert.equal(JSON.stringify(report.sections.reviews.evidence).includes("comment-avatar"), false);
   assert.equal(report.privacy.validation.ok, true);
+});
+
+
+test("M4-A.5 Taobao candidate plan exports v3 diagnostics without freezing selectors", () => {
+  const { documentRef } = makeTaobaoCandidatePlanFixture();
+  const report = productCalibration.buildCalibrationReport(documentRef, { href: documentRef.baseURI }, { now: new Date("2026-08-12T00:00:00Z") });
+  assert.equal(report.schema_version, 3);
+  assert.equal(report.evidence_schema_version, "product-data-calibration-evidence.v3");
+  assert.equal(report.candidatePlan.version, productCalibration.CANDIDATE_PLAN_VERSION);
+  assert.equal(report.candidatePlan.candidate_plan_ready, true);
+  assert.equal(report.candidatePlan.candidate_plan_real_validation, "NOT_RUN");
+  assert.equal(report.candidateResolution.candidate_plan_ready, true);
+  assert.equal(report.candidateResolution.productRoot.status, "SUPPORTED");
+  assert.equal(report.candidateResolution.productTitle.status, "SUPPORTED");
+  assert.equal(report.candidateResolution.productTitle.matchedClassPrefixFamilies.includes("ItemTitle--"), true);
+  assert.equal(report.calibration.real_selector_frozen, false);
+  assert.equal(report.calibration.product_selector_frozen, false);
+  assert.equal(report.calibration.params_selector_frozen, false);
+  assert.equal(report.calibration.reviews_selector_frozen, false);
+  assert.equal(report.sections.productInfo.status, productContract.SECTION_STATUS.NOT_CALIBRATED);
+  const json = JSON.stringify(report);
+  assert.equal(json.includes("ANON_TITLE_ALPHA"), false);
+  assert.equal(json.includes("ANON_PARAM_NAME"), false);
+  assert.equal(json.includes("ANON_REVIEW_BODY"), false);
+  assert.equal(report.privacy.validation.ok, true);
+});
+
+test("M4-A.5 Taobao productInfo excludes params, reviews and recommendation pollution", () => {
+  const { documentRef } = makeTaobaoCandidatePlanFixture();
+  const report = productCalibration.buildCalibrationReport(documentRef, { href: documentRef.baseURI });
+  const productTypes = report.sections.productInfo.evidence.map((item) => item.candidateType);
+  assert.equal(productTypes.includes("PARAMS_ROOT"), false);
+  assert.equal(productTypes.includes("PARAM_ITEM"), false);
+  assert.equal(productTypes.includes("PARAM_NAME"), false);
+  assert.equal(productTypes.includes("REVIEWS_ROOT"), false);
+  assert.equal(productTypes.includes("REVIEW_ITEM"), false);
+  assert.ok(report.sections.productInfo.excludedByReason.SECTION_CONTEXT_PARAMS >= 1);
+  assert.ok(report.sections.productInfo.excludedByReason.SECTION_CONTEXT_REVIEWS >= 1);
+  assert.ok(report.sections.productInfo.excludedByReason.RECOMMENDATION >= 1);
+  assert.equal(report.candidateResolution.storeField.candidateType, "STORE_FIELD");
+});
+
+test("M4-A.5 Taobao title family variants are candidates and dynamic suffixes stay diagnostic only", () => {
+  const plan = productCalibration.buildCandidatePlan("TAOBAO");
+  const titleRule = plan.roles.find((role) => role.candidateType === "PRODUCT_TITLE");
+  assert.deepEqual(titleRule.classTokenPrefixAnyOf, ["ItemTitle--", "MainTitle--", "mainTitle--"]);
+  for (const [titleClass, prefix] of [["ItemTitle--AaBbCc12", "ItemTitle--"], ["MainTitle--XyZ98765", "MainTitle--"], ["mainTitle--LongHash99", "mainTitle--"]]) {
+    const { documentRef } = makeTaobaoCandidatePlanFixture({ titleClass });
+    const report = productCalibration.buildCalibrationReport(documentRef, { href: documentRef.baseURI });
+    assert.equal(report.candidateResolution.productTitle.status, "SUPPORTED");
+    assert.deepEqual(report.candidateResolution.productTitle.matchedClassPrefixFamilies, [prefix]);
+    const dynamicToken = report.sections.productInfo.evidence.flatMap((item) => item.classTokens).find((token) => token.token === titleClass);
+    assert.equal(dynamicToken?.suspectedDynamic, true);
+    assert.equal(dynamicToken?.stablePrefix, prefix);
+  }
+});
+
+test("M4-A.5 Taobao product root resolution fails closed for ambiguous or insufficient evidence", () => {
+  const ambiguous = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ ambiguousRoot: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(ambiguous.candidateResolution.productRoot.status, "AMBIGUOUS");
+  assert.equal(ambiguous.candidateResolution.productRoot.ambiguityReason, "LOW_SCORE_MARGIN");
+
+  const insufficient = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ missingProductEvidence: true, includeParams: false, includeReviews: false }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(insufficient.candidateResolution.productRoot.status, "INSUFFICIENT_EVIDENCE");
+  assert.equal(insufficient.candidateResolution.productTitle.status, "INSUFFICIENT_EVIDENCE");
+});
+
+test("M4-A.5 Taobao params require params root and expose name/value relation", () => {
+  const fixture = makeTaobaoCandidatePlanFixture({ includeReviews: false });
+  let report = productCalibration.buildCalibrationReport(fixture.documentRef, { href: fixture.documentRef.baseURI });
+  assert.equal(report.candidateResolution.paramsRoot.status, "SUPPORTED");
+  assert.equal(report.candidateResolution.paramItems.status, "SUPPORTED");
+  assert.equal(report.candidateResolution.paramName.status, "SUPPORTED");
+  assert.equal(report.candidateResolution.paramValue.status, "SUPPORTED");
+  assert.equal(report.candidateResolution.paramItems.ancestorRoleEvidence.includes("PARAMS_ROOT"), true);
+
+  const orphan = new FakeElement("div", { class: "generalParamsInfoItem--Orphan" }, { width: 200, height: 24 });
+  connect(orphan, new FakeElement("span", { class: "generalParamsInfoItemTitle--OrphanName" }, { textContent: "ANON_PARAM_NAME", width: 80, height: 20 }));
+  connect(orphan, new FakeElement("span", { class: "generalParamsInfoItemSubTitle--OrphanValue" }, { textContent: "ANON_PARAM_VALUE", width: 120, height: 20 }));
+  const documentRef = new FakeDocument(flattenElements(orphan), "https://item.taobao.com/item.htm?id=1000123");
+  report = productCalibration.buildCalibrationReport(documentRef, { href: documentRef.baseURI });
+  assert.equal(report.candidateResolution.paramsRoot.status, "INSUFFICIENT_EVIDENCE");
+  assert.equal(report.candidateResolution.paramItems.status, "INSUFFICIENT_EVIDENCE");
+});
+
+test("M4-A.5 Taobao reviews bind root, item and content while empty reviews do not support review items", () => {
+  const withItems = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture().documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(withItems.candidateResolution.reviewsRoot.status, "SUPPORTED");
+  assert.equal(withItems.candidateResolution.reviewItems.status, "SUPPORTED");
+  assert.equal(withItems.candidateResolution.reviewContent.status, "SUPPORTED");
+  assert.equal(withItems.candidateResolution.reviewContent.ancestorRoleEvidence.includes("REVIEW_ITEM"), true);
+  assert.equal(withItems.candidateResolution.reviewsState, "PRESENT_WITH_ITEMS");
+
+  const empty = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ emptyReviews: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(empty.candidateResolution.reviewsRoot.status, "SUPPORTED");
+  assert.equal(empty.candidateResolution.reviewsEmptyState.status, "SUPPORTED");
+  assert.equal(empty.candidateResolution.reviewItems.selectedCount, 0);
+  assert.equal(empty.candidateResolution.reviewContent.selectedCount, 0);
+  assert.equal(empty.candidateResolution.reviewsState, "PRESENT_EMPTY");
+});
+
+test("M4-A.5 Taobao review identity is filtered before scoring and fingerprint export", () => {
+  const { documentRef } = makeTaobaoCandidatePlanFixture();
+  const report = productCalibration.buildCalibrationReport(documentRef, { href: documentRef.baseURI });
+  const json = JSON.stringify(report);
+  assert.ok(report.sections.reviews.excludedByReason.REVIEW_IDENTITY_AVATAR >= 1);
+  assert.equal(json.includes("comment-avatar"), false);
+  assert.equal(json.includes("user-profile"), false);
+  assert.equal(json.includes("ANON_REVIEW_BODY"), false);
+  assert.equal(report.candidateResolution.reviewItems.negativeRuleHits.includes("REVIEW_IDENTITY_AVATAR"), false);
+  assert.equal(report.privacy.validation.ok, true);
+});
+
+test("M4-A.5 Taobao consolidation counts distinct samples, dedupes repeat nodes and sorts deterministically", () => {
+  const evidence = {
+    section: "productInfo",
+    candidateType: "PRODUCT_TITLE",
+    classTokens: [{ token: "ItemTitle--AaBbCc12", stablePrefix: "ItemTitle--", suspectedDynamic: true }],
+    semanticHints: ["PRODUCT_TITLE_CANDIDATE"],
+    ancestors: [{ tokens: ["itemWrap--RootAa11"] }],
+    contextType: "PAGE_CONTENT"
+  };
+  const reports = [
+    { platform: "TAOBAO", sampleId: "sample-a", page: { product_id: "product-a" }, sections: { productInfo: { evidence: [evidence, evidence] } } },
+    { platform: "TAOBAO", sampleId: "sample-a-repeat", page: { product_id: "product-a" }, sections: { productInfo: { evidence: [evidence] } } },
+    { platform: "TAOBAO", sampleId: "sample-b", page: { product_id: "product-b" }, sections: { productInfo: { evidence: [evidence] } } },
+    { platform: "TAOBAO", sampleId: "sample-c", page: { product_id: "product-c" }, sections: { reviews: { evidence: [{
+      section: "reviews",
+      candidateType: "REVIEW_CONTENT",
+      classTokens: [{ token: "content--CcDdEe88", stablePrefix: "content--", suspectedDynamic: true }],
+      semanticHints: [],
+      ancestors: [{ tokens: ["Comment--Safe11"] }],
+      contextType: "PAGE_CONTENT"
+    }] } } }
+  ];
+  const first = productCalibration.consolidateCandidateEvidence(reports);
+  const second = productCalibration.consolidateCandidateEvidence(reports);
+  assert.deepEqual(first, second);
+  const title = first.find((item) => item.candidateType === "PRODUCT_TITLE");
+  assert.equal(title.sampleSupportCount, 2);
+  assert.deepEqual(title.supportingSampleIds, ["product-a", "product-b"]);
+  assert.equal(title.status, "SUPPORTED");
+  assert.deepEqual(title.stableClassPrefixes, ["ItemTitle--"]);
+  assert.deepEqual(title.suspectedDynamicTokens, ["ItemTitle--"]);
+  const content = first.find((item) => item.candidateType === "REVIEW_CONTENT");
+  assert.equal(content.sampleSupportCount, 1);
+  assert.equal(content.status, "PARTIALLY_SUPPORTED");
+});
+
+test("M4-A.5 candidate diagnostics use finite rule enums and keep trusted export fail-closed", () => {
+  const { documentRef } = makeTaobaoCandidatePlanFixture();
+  const report = productCalibration.buildCalibrationReport(documentRef, { href: documentRef.baseURI });
+  const ruleHits = [
+    ...report.candidateResolution.productRoot.positiveRuleHits,
+    ...report.candidateResolution.productTitle.positiveRuleHits,
+    ...report.candidateResolution.productTitle.negativeRuleHits,
+    ...report.candidateResolution.reviewContent.positiveRuleHits
+  ];
+  assert.ok(ruleHits.every((hit) => /^[A-Z0-9_]+$/.test(hit)));
+  assert.equal(report.candidateResolution.productTitle.selectedCount, 1);
+  assert.equal(report.sections.productInfo.status, productContract.SECTION_STATUS.NOT_CALIBRATED);
+  const trustedAttempt = productContract.buildProductDataExport({
+    platform: "TAOBAO",
+    pageUrl: documentRef.baseURI,
+    productId: "1000123",
+    availability: productContract.SECTION_STATUS.NOT_CALIBRATED,
+    statusReason: "PRODUCT_DATA_SELECTOR_NOT_FROZEN"
+  });
+  assert.equal(trustedAttempt.ok, false);
+  assert.equal(trustedAttempt.code, "NO_TRUSTED_PRODUCT_DATA");
 });
 
 test("M4-A.5 service worker loads product calibration bridge and preserves tab identity", async () => {

@@ -10,7 +10,7 @@
   const PRODUCT_DATA_REPORT_TYPE = "PROJECT_012_PRODUCT_DATA_EXPORT";
   const PRODUCT_DATA_EXPORT_MESSAGE_TYPE = "PROJECT_012_EXPORT_PRODUCT_DATA_REPORT";
   const ADAPTER_VERSION = "product-data-unfrozen-v1";
-  const EVIDENCE_PROFILE_VERSION = "product-data-calibration-evidence.v2";
+  const EVIDENCE_PROFILE_VERSION = "product-data-calibration-evidence.v3";
   const MAX_TEXT_LENGTH = 240;
   const MAX_PROMOTION_TEXTS = 12;
   const MAX_VISIBLE_REVIEWS = 5;
