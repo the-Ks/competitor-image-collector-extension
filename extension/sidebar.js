@@ -126,54 +126,56 @@ void main() {
   p.x *= u_resolution.x / max(u_resolution.y, 1.0);
 
   float t = u_time * 0.054;
-  float diagonal = p.x * 0.72 + p.y * 0.82;
-  float cross = p.x * -0.58 + p.y * 1.16;
-  float fabricFlow = sin(p.x * -0.74 + p.y * 0.96 + t * 0.24) * 0.18;
-  float wideUndulation = sin(p.x * -0.92 + p.y * 1.18 + t * 0.32) * 0.20;
-  float sheetBend = sin(diagonal * 1.55 + sin(cross * 1.05 - t * 0.28) * 1.25 + t * 0.46) * 0.54;
-  float broadCurve = sin((cross + sheetBend * 0.70 + fabricFlow) * 2.10 + p.x * 0.72 + t * 0.52) * 0.62;
-  float lateralWarp = sin((p.x * 1.34 - p.y * 2.44) + sheetBend * 1.92 - t * 0.42) * 0.28;
-  float crossWarp = sin((p.x + p.y) * 2.72 + sin(cross * 1.18 + t * 0.18) * 1.38 - t * 0.30) * 0.22;
-  float silkAxis = diagonal + sheetBend + broadCurve + lateralWarp + crossWarp + wideUndulation + fabricFlow;
+  float diagonal = p.x * 0.54 + p.y * 0.94;
+  float cross = p.x * -0.82 + p.y * 0.62;
+  float fabricFlow = sin(p.x * -0.42 + p.y * 0.74 + t * 0.18) * 0.18;
+  float longDrape = sin(diagonal * 0.82 + sin(cross * 0.72 - t * 0.16) * 1.35 + t * 0.20) * 0.74;
+  float broadSwell = sin((diagonal + longDrape * 0.42) * 1.42 - cross * 0.20 + t * 0.24) * 0.68;
+  float sheetBend = sin((diagonal + broadSwell * 0.36) * 1.72 + sin(cross * 0.86 - t * 0.18) * 1.18 + t * 0.28) * 0.58;
+  float broadCurve = sin((cross + sheetBend * 0.82 + fabricFlow) * 1.72 + p.x * 0.46 + t * 0.30) * 0.66;
+  float lateralWarp = sin((p.x * 1.06 - p.y * 2.08) + sheetBend * 1.76 - t * 0.26) * 0.26;
+  float crossWarp = sin((p.x + p.y) * 2.18 + sin(cross * 0.96 + t * 0.14) * 1.18 - t * 0.22) * 0.20;
+  float silkAxis = diagonal + longDrape + sheetBend + broadCurve + lateralWarp + crossWarp + broadSwell + fabricFlow;
 
-  float primaryFold = ridge(silkAxis * 3.25 + t * 0.52, 0.70) * 0.72;
-  float secondaryFold = ridge((silkAxis + sin(cross * 1.55 + sheetBend + fabricFlow) * 0.28) * 5.10 - t * 0.46, 0.58) * 0.46;
-  float foldShoulder = ridge((silkAxis - p.x * 0.18 + p.y * 0.34 + wideUndulation * 0.68) * 2.55 + t * 0.28, 0.74) * 0.30;
+  float primaryFold = ridge(silkAxis * 2.20 + t * 0.30, 0.78) * 0.86;
+  float secondaryFold = ridge((silkAxis + sin(cross * 1.16 + sheetBend + fabricFlow) * 0.22) * 3.85 - t * 0.28, 0.62) * 0.48;
+  float foldShoulder = ridge((silkAxis - p.x * 0.12 + p.y * 0.28 + broadSwell * 0.58) * 2.05 + t * 0.16, 0.80) * 0.34;
   float folds = primaryFold + secondaryFold + foldShoulder;
   float troughs =
-    ridge(silkAxis * 3.10 + 3.14159 + t * 0.38, 0.60) * 0.52 +
-    ridge((silkAxis - p.x * 0.24 + crossWarp) * 5.45 + 2.2 - t * 0.36, 0.50) * 0.30;
+    ridge(silkAxis * 2.12 + 3.14159 + t * 0.22, 0.62) * 0.58 +
+    ridge((silkAxis - p.x * 0.18 + crossWarp) * 4.15 + 2.2 - t * 0.22, 0.52) * 0.34;
 
-  float ridgeSlope = 0.5 + 0.5 * sin(silkAxis * 3.25 + t * 0.52 + 1.5708);
-  float broadShade = 0.5 + 0.5 * sin(cross * 1.45 - t * 0.30 + sin(silkAxis * 1.05 + sheetBend + wideUndulation) * 1.10);
-  float fieldLight = 0.84 + 0.16 * sin((p.x - p.y) * 1.12 + sheetBend * 0.72 + t * 0.10);
-  float wovenThreadA = 0.5 + 0.5 * sin((diagonal + fabricFlow * 0.42) * 88.0 + broadCurve * 3.0);
-  float wovenThreadB = 0.5 + 0.5 * sin((cross + wideUndulation * 0.36) * 124.0 - sheetBend * 2.4);
-  float wovenThreads = (wovenThreadA * 0.62 + wovenThreadB * 0.38 - 0.5) * 0.018;
-  float directionalGrain = sin(diagonal * 146.0 + cross * 3.0) * sin(cross * 118.0 - diagonal * 2.0) * 0.006;
-  float silverGlance = pow(clamp(primaryFold * 0.74 + secondaryFold * 0.34 + ridgeSlope * 0.24 - troughs * 0.30, 0.0, 1.0), 1.55);
+  float ridgeSlope = 0.5 + 0.5 * sin(silkAxis * 2.20 + t * 0.30 + 1.5708);
+  float broadShade = 0.5 + 0.5 * sin(cross * 1.02 - t * 0.16 + sin(silkAxis * 0.82 + sheetBend + broadSwell) * 1.18);
+  float fieldLight = 0.82 + 0.18 * sin((p.x - p.y) * 0.92 + sheetBend * 0.68 + t * 0.06);
+  float wovenThreadA = 0.5 + 0.5 * sin((diagonal + fabricFlow * 0.36) * 96.0 + broadCurve * 2.6);
+  float wovenThreadB = 0.5 + 0.5 * sin((cross + broadSwell * 0.30) * 138.0 - sheetBend * 2.0);
+  float wovenThreads = (wovenThreadA * 0.64 + wovenThreadB * 0.36 - 0.5) * 0.016;
+  float directionalGrain = sin(diagonal * 156.0 + cross * 2.6) * sin(cross * 126.0 - diagonal * 1.7) * 0.005;
+  float silverGlance = pow(clamp(primaryFold * 0.58 + secondaryFold * 0.30 + ridgeSlope * 0.26 + broadShade * 0.10 - troughs * 0.28, 0.0, 1.0), 1.72);
   float topSoft = smoothstep(-0.1, 0.72, uv.y) * (1.0 - smoothstep(0.82, 1.0, uv.y));
   float radialBody = 1.0 - smoothstep(0.46, 0.82, length((uv - 0.5) * vec2(0.92, 0.86)));
   float cornerShade = smoothstep(0.56, 0.92, length((uv - 0.5) * vec2(0.95, 0.90)));
 
-  float luminance = 0.010;
-  luminance += broadShade * 0.045;
-  luminance += folds * (0.30 * fieldLight);
+  float luminance = 0.008;
+  luminance += broadShade * 0.052;
+  luminance += folds * (0.25 * fieldLight);
+  luminance += silverGlance * 0.030;
   luminance += wovenThreads + directionalGrain;
-  luminance -= troughs * 0.32;
-  luminance += topSoft * 0.018;
-  luminance += radialBody * 0.010;
-  luminance -= cornerShade * 0.024;
-  luminance = clamp(luminance, 0.004, 0.34);
+  luminance -= troughs * 0.34;
+  luminance += topSoft * 0.014;
+  luminance += radialBody * 0.008;
+  luminance -= cornerShade * 0.026;
+  luminance = clamp(luminance, 0.003, 0.32);
 
-  vec3 base = vec3(0.003, 0.003, 0.006);
-  vec3 graphite = vec3(0.34, 0.35, 0.39);
-  vec3 silverHighlight = vec3(0.78, 0.76, 0.82);
-  vec3 coolVioletReflection = vec3(0.10, 0.08, 0.16);
+  vec3 base = vec3(0.002, 0.002, 0.004);
+  vec3 graphite = vec3(0.28, 0.29, 0.32);
+  vec3 silverHighlight = vec3(0.72, 0.72, 0.76);
+  vec3 coolVioletReflection = vec3(0.055, 0.048, 0.080);
   vec3 color = base + graphite * luminance;
-  color += silverHighlight * silverGlance * 0.16;
-  color += coolVioletReflection * (foldShoulder * 0.025 + broadShade * 0.012);
-  color -= vec3(0.006, 0.006, 0.009) * troughs * 0.16;
+  color += silverHighlight * silverGlance * 0.18;
+  color += coolVioletReflection * (foldShoulder * 0.010 + broadShade * 0.006);
+  color -= vec3(0.007, 0.007, 0.010) * troughs * 0.17;
   gl_FragColor = vec4(color, 1.0);
 }
 `;
@@ -1318,7 +1320,7 @@ void main() {
       .panel { position: relative; display: flex; min-width: 0; flex: 1; flex-direction: column; overflow: hidden; border: 1px solid #30363D; border-right: 0; border-radius: 16px 0 0 16px; background: rgba(17, 20, 25, .96); box-shadow: -18px 0 54px rgba(0, 0, 0, .52); backdrop-filter: blur(16px); pointer-events: auto; }
       .shell.native-side-panel .panel { border: 0; border-radius: 0; box-shadow: none; }
       .shell.is-collapsed .panel, .shell.is-collapsed .resize-handle { display: none; }
-      .assistant-shell { --assistant-route-duration: ${ASSISTANT_ROUTE_TRANSITION_MS}ms; --assistant-route-ease: ${ASSISTANT_ROUTE_TRANSITION_EASE}; --assistant-layer-duration: ${ASSISTANT_REVEAL_LAYER_TIMING.durationMs}ms; --assistant-layer-purple-delay: ${ASSISTANT_REVEAL_LAYER_TIMING.purpleDelayMs}ms; --assistant-layer-silk-delay: ${ASSISTANT_REVEAL_LAYER_TIMING.silkDelayMs}ms; --assistant-item-first-delay: ${ASSISTANT_MODULE_REVEAL_TIMING.firstDelayMs}ms; --assistant-item-duration: ${ASSISTANT_MODULE_REVEAL_TIMING.durationMs}ms; --assistant-item-stagger: ${ASSISTANT_MODULE_REVEAL_TIMING.staggerMs}ms; --assistant-hover-duration: ${ASSISTANT_HOVER_TRANSITION_MS}ms; --assistant-pink: ${ASSISTANT_SILK_COLORS.pinkReveal}; --assistant-purple: ${ASSISTANT_SILK_COLORS.purpleReveal}; --assistant-silk-base: ${ASSISTANT_SILK_COLORS.base}; --assistant-ink: ${ASSISTANT_SILK_COLORS.primaryText}; --assistant-muted: ${ASSISTANT_SILK_COLORS.secondaryText}; --assistant-index: ${ASSISTANT_SILK_COLORS.indexAccent}; --assistant-hover: ${ASSISTANT_SILK_COLORS.hoverAccent}; --studio-bg: #F6F4EF; --studio-surface: #FFFDF9; --studio-surface-soft: #EFEEE8; --studio-ink: #1B1B1B; --studio-muted: #6F6A62; --studio-border: #DDDAD4; --studio-divider: #ECE9E4; --studio-accent: #4E4566; --studio-accent-soft: #F0ECF8; --studio-success: #2F7A55; --studio-warning: #9B632B; --studio-error: #B44646; --status-error-text: #B42318; --status-success-text: #18794E; --status-neutral-text: #4F4F4F; --studio-shadow: 0 14px 34px rgba(31, 28, 24, .08); position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; flex: 1; overflow: hidden; background: #090A0C; }
+      .assistant-shell { --assistant-route-duration: ${ASSISTANT_ROUTE_TRANSITION_MS}ms; --assistant-route-ease: ${ASSISTANT_ROUTE_TRANSITION_EASE}; --assistant-layer-duration: ${ASSISTANT_REVEAL_LAYER_TIMING.durationMs}ms; --assistant-layer-purple-delay: ${ASSISTANT_REVEAL_LAYER_TIMING.purpleDelayMs}ms; --assistant-layer-silk-delay: ${ASSISTANT_REVEAL_LAYER_TIMING.silkDelayMs}ms; --assistant-item-first-delay: ${ASSISTANT_MODULE_REVEAL_TIMING.firstDelayMs}ms; --assistant-item-duration: ${ASSISTANT_MODULE_REVEAL_TIMING.durationMs}ms; --assistant-item-stagger: ${ASSISTANT_MODULE_REVEAL_TIMING.staggerMs}ms; --assistant-hover-duration: ${ASSISTANT_HOVER_TRANSITION_MS}ms; --assistant-pink: ${ASSISTANT_SILK_COLORS.pinkReveal}; --assistant-purple: ${ASSISTANT_SILK_COLORS.purpleReveal}; --assistant-silk-base: ${ASSISTANT_SILK_COLORS.base}; --assistant-ink: ${ASSISTANT_SILK_COLORS.primaryText}; --assistant-muted: ${ASSISTANT_SILK_COLORS.secondaryText}; --assistant-index: ${ASSISTANT_SILK_COLORS.indexAccent}; --assistant-hover: ${ASSISTANT_SILK_COLORS.hoverAccent}; --studio-bg: #07080B; --studio-surface: #0D0F14; --studio-surface-soft: #14171D; --studio-ink: #F2F3F5; --studio-muted: #B3B7C0; --studio-subtle: #7F858F; --studio-border: rgba(255, 255, 255, .10); --studio-divider: rgba(255, 255, 255, .08); --studio-accent: #687083; --studio-accent-soft: #1C2028; --studio-success: #54D18B; --studio-warning: #E4B56B; --studio-error: #FF7A7A; --status-error-text: #FF7A7A; --status-success-text: #54D18B; --status-neutral-text: #A8ADB7; --studio-shadow: 0 18px 42px rgba(0, 0, 0, .38); position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; flex: 1; overflow: hidden; background: #07080B; }
       .assistant-route-page { position: absolute; inset: 0; display: flex; width: 100%; min-width: 100%; height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; transition: transform var(--assistant-route-duration) var(--assistant-route-ease); will-change: transform; }
       .assistant-route-page.is-route-inactive, .assistant-route-page[inert] { pointer-events: none; }
       .assistant-shell.is-route-transitioning .assistant-route-page { pointer-events: none; }
@@ -1341,7 +1343,7 @@ void main() {
         linear-gradient(90deg, rgba(1, 1, 3, .18) 0%, rgba(1, 1, 3, .12) 42%, rgba(1, 1, 3, .10) 72%, rgba(1, 1, 3, .18) 100%);
       }
       .assistant-menu-panel { position: relative; z-index: 3; }
-      .assistant-workbench { z-index: 1; flex-direction: column; color: var(--studio-ink); color-scheme: light; background: var(--studio-bg); }
+      .assistant-workbench { z-index: 1; flex-direction: column; color: var(--studio-ink); color-scheme: dark; background: var(--studio-bg); }
       .assistant-menu-toggle { position: static; flex: 0 0 auto; border-color: var(--studio-border); color: var(--studio-ink); background: var(--studio-surface); }
       .assistant-menu-toggle[hidden] { display: none; }
       .assistant-menu-toggle:hover:not(:disabled), .assistant-menu-toggle:focus-visible { border-color: var(--studio-accent); background: var(--studio-accent-soft); }
@@ -1402,7 +1404,7 @@ void main() {
       button.accent { color: #FFFFFF; border-color: var(--studio-success); background: var(--studio-success); }
       button.is-popping:not(:disabled) { animation: button-pop var(--motion-base) var(--motion-pop); }
       button:disabled { cursor: not-allowed; opacity: .45; }
-      button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid rgba(78, 69, 102, .26); outline-offset: 2px; }
+      button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid rgba(168, 173, 183, .28); outline-offset: 2px; }
       .workspace { display: flex; min-height: 0; flex: 1; overflow: hidden; }
       .results { min-width: 0; flex: 1 1 auto; overflow: auto; padding: 18px 20px 24px; background: var(--studio-bg); }
       .product-summary { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; margin-bottom: 14px; padding: 12px; border: 1px solid var(--studio-border); border-radius: 14px; background: var(--studio-surface); }
@@ -1420,9 +1422,9 @@ void main() {
       .results-heading h3, .filter-panel h3 { margin: 0; color: var(--studio-ink); font-size: 15px; }
       .filter-toggle { position: relative; }
       .filter-toggle.is-active { border-color: var(--studio-accent); background: var(--studio-accent-soft); }
-      .filter-toggle.has-active-filters { padding-right: 20px; border-color: rgba(47, 122, 85, .72); color: var(--studio-success); }
+      .filter-toggle.has-active-filters { padding-right: 20px; border-color: rgba(84, 209, 139, .66); color: var(--studio-success); }
       .filter-toggle.has-active-filters::after { content: ""; position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--studio-success); box-shadow: none; }
-      .annotation-toggle.is-active { border-color: var(--studio-success); color: var(--studio-success); background: #EEF7F1; }
+      .annotation-toggle.is-active { border-color: var(--studio-success); color: var(--studio-success); background: rgba(84, 209, 139, .12); }
       .annotation-summary { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 12px; color: var(--studio-muted); font-size: 11px; }
       .annotation-summary strong { color: var(--studio-ink); }
       .annotation-grid { column-width: 190px; column-count: auto; column-gap: 10px; }
@@ -1438,7 +1440,7 @@ void main() {
       .annotation-details .annotation-manual { color: var(--studio-success); font-weight: 700; }
       .annotation-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px 10px 10px; }
       .annotation-label { min-height: 30px; padding: 0 6px; color: var(--studio-muted); background: var(--studio-surface-soft); font-size: 10px; }
-      .annotation-label.is-active { border-color: var(--studio-success); color: var(--studio-success); background: #EEF7F1; }
+      .annotation-label.is-active { border-color: var(--studio-success); color: var(--studio-success); background: rgba(84, 209, 139, .12); }
       .jd-calibration-panel { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--studio-border); border-radius: 14px; background: var(--studio-surface); }
       .jd-calibration-panel h4 { margin: 0; color: var(--studio-ink); font-size: 15px; }
       .jd-calibration-panel p { margin: 0; color: var(--studio-muted); font-size: 12px; line-height: 1.55; }
@@ -1464,7 +1466,7 @@ void main() {
       .group.is-collapsed .group-body { overflow: hidden; pointer-events: none; }
       .drop-hint { display: none; margin: 0 0 8px; color: var(--studio-muted); font-size: 10px; }
       .workbench-groups.is-dragging .drop-hint { display: block; }
-      .workbench-groups.is-dragging .group-heading { border-color: rgba(78, 69, 102, .55); }
+      .workbench-groups.is-dragging .group-heading { border-color: rgba(104, 112, 131, .62); }
       .grid { column-width: 132px; column-count: auto; column-gap: 6px; overflow: visible; }
       .accordion-grid { column-width: auto; column-count: initial; }
       .horizontal-gallery { display: grid; width: 100%; gap: 6px; overflow: visible; column-width: auto; column-count: initial; }
@@ -1477,7 +1479,6 @@ void main() {
       .horizontal-gallery .thumb { height: clamp(132px, 24vw, 216px); overflow: hidden; }
       .horizontal-gallery .thumb img { width: 100%; height: 100%; object-fit: cover; object-position: center; transition: filter var(--motion-fast) var(--motion-ease); }
       .masonry-grid { column-width: 132px; column-count: auto; column-gap: 6px; overflow: visible; }
-      .masonry-grid.detail-masonry { column-width: 320px; }
       .masonry-grid .card { --masonry-transform-origin: center center; display: inline-block; width: 100%; margin: 0 0 6px; transform-origin: var(--masonry-transform-origin); transition-property: transform, filter; transition-duration: var(--motion-zoom), var(--motion-fast); transition-timing-function: var(--motion-ease); }
       .masonry-grid .card.is-masonry-left { --masonry-transform-origin: left top; }
       .masonry-grid .card.is-masonry-right { --masonry-transform-origin: right top; }
@@ -1498,18 +1499,18 @@ void main() {
       .card-checkbox { width: 20px; height: 20px; margin: 0; accent-color: var(--studio-success); pointer-events: auto; cursor: pointer; }
       .selection-indicator { position: absolute; top: 8px; left: 8px; display: grid; width: 22px; height: 22px; place-items: center; border: 1px solid var(--studio-success); border-radius: 50%; color: #FFFFFF; background: var(--studio-success); font-size: 15px; font-weight: 900; line-height: 1; opacity: 0; pointer-events: none; transition: opacity 140ms ease; }
       .card.is-selected .selection-indicator { opacity: 1; }
-      .preview-button { display: grid; width: 30px; min-width: 30px; height: 30px; min-height: 30px; padding: 0; place-items: center; border-color: var(--studio-border); border-radius: 50%; color: var(--studio-ink); background: rgba(255, 253, 249, .88); font-size: 18px; line-height: 1; pointer-events: auto; }
+      .preview-button { display: grid; width: 30px; min-width: 30px; height: 30px; min-height: 30px; padding: 0; place-items: center; border-color: var(--studio-border); border-radius: 50%; color: var(--studio-ink); background: rgba(13, 15, 20, .92); font-size: 18px; line-height: 1; pointer-events: auto; }
       .preview-button:hover:not(:disabled) { border-color: var(--studio-accent); background: var(--studio-accent-soft); }
       .thumb { display: block; min-height: 0; overflow: visible; background: transparent; }
       .thumb img { display: block; width: 100%; height: auto; max-height: none; transition: filter 140ms ease; }
       .card:hover .thumb img, .card:focus-within .thumb img { filter: brightness(1.06); }
       .thumb-fallback { padding: 12px 8px; color: var(--studio-muted); font-size: 10px; text-align: center; }
-      .card-info { position: absolute; z-index: 1; right: 0; bottom: 0; left: 0; display: grid; gap: 3px; padding: 28px 9px 9px; color: var(--studio-ink); background: linear-gradient(180deg, transparent, rgba(255, 253, 249, .94) 42%); pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 140ms ease, visibility 140ms ease; }
+      .card-info { position: absolute; z-index: 1; right: 0; bottom: 0; left: 0; display: grid; gap: 3px; padding: 28px 9px 9px; color: var(--studio-ink); background: linear-gradient(180deg, transparent, rgba(8, 9, 12, .95) 42%); pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 140ms ease, visibility 140ms ease; }
       .card:hover .card-info, .card:focus .card-info, .card:focus-within .card-info { pointer-events: auto; opacity: 1; visibility: visible; }
       .card-category { color: var(--studio-ink); font-size: 11px; font-weight: 800; }
       .card-meta, .card-reason { margin: 0; color: var(--studio-muted); font-size: 10px; line-height: 1.45; }
       .card-reason { color: var(--studio-warning); }
-      .empty { padding: 38px 16px; border: 1px dashed var(--studio-border); border-radius: 12px; color: var(--studio-muted); background: rgba(255, 253, 249, .62); text-align: center; }
+      .empty { padding: 38px 16px; border: 1px dashed var(--studio-border); border-radius: 12px; color: var(--studio-muted); background: rgba(20, 23, 29, .58); text-align: center; }
       .filter-panel { width: 0px; min-width: 0; flex: 0 0 auto; overflow: hidden; border-left: 1px solid transparent; background: var(--studio-surface); pointer-events: none; transition: width var(--motion-drawer) var(--motion-ease), border-color var(--motion-drawer) var(--motion-ease); }
       .workspace.is-filter-open .filter-panel { width: var(--drawer-width); border-left-color: var(--studio-divider); pointer-events: auto; }
       .filter-panel-inner { width: var(--drawer-width); height: 100%; overflow: auto; padding: 18px; opacity: 0; transform: translateX(100%); transition: opacity 900ms var(--motion-ease), transform var(--motion-drawer) var(--motion-ease); }
@@ -1536,15 +1537,15 @@ void main() {
       .check-field span { min-width: 0; flex: 1; overflow: visible; white-space: normal; }
       .check-field input[type=checkbox] { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; accent-color: var(--studio-success); cursor: pointer; }
       .warning { margin: 0 0 12px; color: var(--studio-warning); font-size: 11px; }
-      .notice { position: absolute; z-index: 3; top: 14px; left: 50%; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 28px); padding: 9px 12px; border: 1px solid var(--studio-border); border-radius: 999px; color: var(--status-neutral-text); background: rgba(255, 253, 249, .98); box-shadow: var(--studio-shadow); font-weight: 600; transform: translateX(-50%); pointer-events: auto; animation: notice-in 180ms ease-out; }
-      .notice.success { border-color: rgba(24, 121, 78, .42); color: var(--status-success-text); background: rgba(241, 249, 244, .98); }
-      .notice.warning { margin: 0; border-color: rgba(79, 79, 79, .30); color: var(--status-neutral-text); background: rgba(255, 253, 249, .98); }
-      .notice.error { margin: 0; border-color: rgba(180, 35, 24, .42); color: var(--status-error-text); background: rgba(255, 242, 242, .98); }
+      .notice { position: absolute; z-index: 3; top: 14px; left: 50%; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 28px); padding: 9px 12px; border: 1px solid var(--studio-border); border-radius: 999px; color: var(--status-neutral-text); background: rgba(13, 15, 20, .98); box-shadow: var(--studio-shadow); font-weight: 600; transform: translateX(-50%); pointer-events: auto; animation: notice-in 180ms ease-out; }
+      .notice.success { border-color: rgba(84, 209, 139, .48); color: var(--status-success-text); background: rgba(14, 30, 22, .98); }
+      .notice.warning { margin: 0; border-color: rgba(168, 173, 183, .30); color: var(--status-neutral-text); background: rgba(13, 15, 20, .98); }
+      .notice.error { margin: 0; border-color: rgba(255, 122, 122, .48); color: var(--status-error-text); background: rgba(36, 18, 20, .98); }
       .notice.error.is-shaking { animation: notice-in 180ms var(--motion-ease), error-shake 360ms var(--motion-ease); }
       .notice-message { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .notice[hidden], .notice-close[hidden] { display: none; }
       .notice-close { min-width: 24px; min-height: 24px; padding: 0; border-radius: 50%; }
-      .save-bar { justify-content: flex-end; padding: 10px 18px; border-top: 1px solid var(--studio-divider); background: rgba(255, 253, 249, .96); pointer-events: auto; }
+      .save-bar { justify-content: flex-end; padding: 10px 18px; border-top: 1px solid var(--studio-divider); background: rgba(7, 8, 11, .96); pointer-events: auto; }
       .particle-layer { position: absolute; z-index: 4; inset: 0; overflow: hidden; pointer-events: none; }
       .success-particle { position: absolute; right: 24px; bottom: 18px; width: 6px; height: 6px; border-radius: 50%; background: var(--studio-success); opacity: 0; transform: translate(0, 0) scale(.7); animation: success-particle 700ms var(--motion-ease) forwards; }
       .success-particle:nth-child(2n) { background: var(--studio-accent); }

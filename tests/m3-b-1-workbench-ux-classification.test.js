@@ -1356,8 +1356,8 @@ test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实�
   assert.match(source, /object-fit: contain/);
   assert.match(source, /event\.stopPropagation\(\)/);
   assert.match(source, /key === "Escape"/);
-  assert.match(source, /--studio-success: #2F7A55;/);
-  assert.match(source, /#090A0C/);
+  assert.match(source, /--studio-success: #54D18B;/);
+  assert.match(source, /#07080B/);
   assert.match(source, /category: candidate\.category/);
   assert.match(source, /height: auto; max-height: none; transition: filter 140ms ease/);
   assert.doesNotMatch(source, /transition:\s*all/);
@@ -2076,19 +2076,20 @@ test("M4-A.3 procedural silk background uses local canvas/WebGL without video or
   assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /broadCurve/);
   assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /lateralWarp/);
   assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /crossWarp/);
-  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /wideUndulation/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /longDrape/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /broadSwell/);
   assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /fabricFlow/);
-  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /sheetBend[\s\S]*\* 0\.54;/);
-  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /broadCurve[\s\S]*\* 0\.62;/);
-  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /lateralWarp[\s\S]*\* 0\.28;/);
-  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /crossWarp[\s\S]*\* 0\.22;/);
-  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /primaryFold = ridge\(silkAxis \* 3\.25 \+ t \* 0\.52, 0\.70\) \* 0\.72/);
-  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /troughs =[\s\S]*ridge\(silkAxis \* 3\.10 \+ 3\.14159 \+ t \* 0\.38, 0\.60\) \* 0\.52/);
-  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /luminance \+= folds \* \(0\.30 \* fieldLight\);/);
-  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /luminance -= troughs \* 0\.32;/);
-  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /vec3 base = vec3\(0\.003, 0\.003, 0\.006\);/);
-  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /vec3 graphite = vec3\(0\.34, 0\.35, 0\.39\);/);
-  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /vec3 silverHighlight = vec3\(0\.78, 0\.76, 0\.82\);/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /sheetBend[\s\S]*\* 0\.58;/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /broadCurve[\s\S]*\* 0\.66;/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /lateralWarp[\s\S]*\* 0\.26;/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /crossWarp[\s\S]*\* 0\.20;/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /primaryFold = ridge\(silkAxis \* 2\.20 \+ t \* 0\.30, 0\.78\) \* 0\.86/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /troughs =[\s\S]*ridge\(silkAxis \* 2\.12 \+ 3\.14159 \+ t \* 0\.22, 0\.62\) \* 0\.58/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /luminance \+= folds \* \(0\.25 \* fieldLight\);/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /luminance -= troughs \* 0\.34;/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /vec3 base = vec3\(0\.002, 0\.002, 0\.004\);/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /vec3 graphite = vec3\(0\.28, 0\.29, 0\.32\);/);
+  assert.match(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /vec3 silverHighlight = vec3\(0\.72, 0\.72, 0\.76\);/);
   assert.doesNotMatch(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /deepPurpleGraphite/);
   assert.doesNotMatch(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /rightLight/);
   assert.doesNotMatch(sidebar.ASSISTANT_SILK_FRAGMENT_SHADER, /textSafeShadow/);
@@ -2106,10 +2107,12 @@ test("M4-A.3 procedural silk background uses local canvas/WebGL without video or
   assert.doesNotMatch(source, forbiddenRuntimeCodePattern);
 });
 
-test("M4-A.4R2 silk material adds broad silver folds and directional woven grain without adding assets", () => {
+test("M4-A.4R3 silk material emphasizes broad black-silver fabric folds without adding assets", () => {
   const shader = sidebar.ASSISTANT_SILK_FRAGMENT_SHADER;
   const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
   assert.match(shader, /float t = u_time \* 0\.054;/);
+  assert.match(shader, /longDrape/);
+  assert.match(shader, /broadSwell/);
   assert.match(shader, /primaryFold/);
   assert.match(shader, /secondaryFold/);
   assert.match(shader, /foldShoulder/);
@@ -2118,7 +2121,7 @@ test("M4-A.4R2 silk material adds broad silver folds and directional woven grain
   assert.match(shader, /wovenThreadA/);
   assert.match(shader, /wovenThreadB/);
   assert.match(shader, /directionalGrain/);
-  assert.match(shader, /coolVioletReflection \* \(foldShoulder \* 0\.025 \+ broadShade \* 0\.012\)/);
+  assert.match(shader, /coolVioletReflection \* \(foldShoulder \* 0\.010 \+ broadShade \* 0\.006\)/);
   assert.doesNotMatch(shader, /deepPurpleGraphite|rightLight|textSafeShadow/);
   assert.doesNotMatch(source, /<video|\.mp4|\.webm|\.gif|createImageBitmap|new Image\(|url\(['"]?https?:\/\//i);
   assert.match(source, /createAssistantSilkController/);
@@ -2126,7 +2129,7 @@ test("M4-A.4R2 silk material adds broad silver folds and directional woven grain
   assert.match(source, /drawFrame\(ASSISTANT_SILK_RENDERING\.staticFrameTimeSeconds \* 1000, true\)/);
 });
 
-test("M4-A.4R2 DETAIL uses scoped 320px readable masonry column target without renderer or DOM changes", () => {
+test("M4-A.4R3 DETAIL restores R1 masonry density without renderer or DOM changes", () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
   const masonryRule = source.match(/\.masonry-grid \{[^}]*\}/)?.[0] || "";
   const detailMasonryRule = source.match(/\.masonry-grid\.detail-masonry \{[^}]*\}/)?.[0] || "";
@@ -2137,28 +2140,58 @@ test("M4-A.4R2 DETAIL uses scoped 320px readable masonry column target without r
   assert.match(masonryRule, /column-width: 132px;/);
   assert.match(masonryRule, /column-count: auto;/);
   assert.match(masonryRule, /column-gap: 6px;/);
-  assert.match(detailMasonryRule, /column-width: 320px;/);
-  assert.doesNotMatch(detailMasonryRule, /column-count|display:\s*grid|display:\s*flex|grid-template-columns|min-width|height|aspect-ratio|object-fit/);
-  assert.doesNotMatch(source, /\.masonry-grid\.other-masonry \{[^}]*column-width: 320px/);
+  assert.equal(detailMasonryRule, "");
+  assert.doesNotMatch(source, /\.masonry-grid\.detail-masonry\s*\{/);
+  assert.doesNotMatch(source, /\.masonry-grid\.(detail|other)-masonry\s*\{[^}]*column-width: 320px/);
   assert.match(masonryImageRule, /width: 100%;[\s\S]*height: auto;[\s\S]*object-fit: initial;/);
   assert.doesNotMatch(masonryImageRule, /height:\s*100%|object-fit:\s*cover|object-fit:\s*contain|aspect-ratio/);
 });
 
-test("M4-A.4R2 top notice uses statusType-driven semantic text color tokens", () => {
+test("M4-A.4R3 workbench uses dark tokens while preserving layout selectors", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
+  const workbenchRule = source.match(/\.assistant-workbench \{[^}]*\}/)?.[0] || "";
+  const routePageRule = source.match(/\.assistant-route-page \{[^}]*\}/)?.[0] || "";
+  const headerRule = source.match(/\.header \{[^}]*\}/)?.[0] || "";
+  const resultsRule = source.match(/\.results \{[^}]*\}/)?.[0] || "";
+  const cardInfoRule = source.match(/\.card-info \{[^}]*\}/)?.[0] || "";
+  const filterPanelRule = source.match(/\.filter-panel \{[^}]*\}/)?.[0] || "";
+
+  assert.match(source, /--studio-bg: #07080B;/);
+  assert.match(source, /--studio-surface: #0D0F14;/);
+  assert.match(source, /--studio-surface-soft: #14171D;/);
+  assert.match(source, /--studio-ink: #F2F3F5;/);
+  assert.match(source, /--studio-muted: #B3B7C0;/);
+  assert.match(source, /--studio-border: rgba\(255, 255, 255, \.10\);/);
+  assert.match(source, /\.assistant-shell \{[\s\S]*background: #07080B;/);
+  assert.match(workbenchRule, /color-scheme: dark;/);
+  assert.match(workbenchRule, /background: var\(--studio-bg\);/);
+  assert.match(headerRule, /display: grid;/);
+  assert.match(headerRule, /background: var\(--studio-surface\);/);
+  assert.match(resultsRule, /background: var\(--studio-bg\);/);
+  assert.match(filterPanelRule, /width: 0px;[\s\S]*background: var\(--studio-surface\);/);
+  assert.match(cardInfoRule, /rgba\(8, 9, 12, \.95\)/);
+  assert.match(routePageRule, /transition: transform var\(--assistant-route-duration\) var\(--assistant-route-ease\);/);
+  assert.doesNotMatch(source, /--studio-bg: #F6F4EF|--studio-surface: #FFFDF9|--studio-surface-soft: #EFEEE8|--studio-accent-soft: #F0ECF8|#EEF7F1|rgba\(255, 253, 249|rgba\(241, 249, 244|rgba\(255, 242, 242/);
+});
+
+test("M4-A.4R3 top notice uses statusType-driven dark semantic text color tokens", () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
   const noticeRule = source.match(/\.notice \{[^}]*\}/)?.[0] || "";
   const successRule = source.match(/\.notice\.success \{[^}]*\}/)?.[0] || "";
   const warningRule = source.match(/\.notice\.warning \{[^}]*\}/)?.[0] || "";
   const errorRule = source.match(/\.notice\.error \{[^}]*\}/)?.[0] || "";
 
-  assert.match(source, /--status-error-text: #B42318;/);
-  assert.match(source, /--status-success-text: #18794E;/);
-  assert.match(source, /--status-neutral-text: #4F4F4F;/);
+  assert.match(source, /--status-error-text: #FF7A7A;/);
+  assert.match(source, /--status-success-text: #54D18B;/);
+  assert.match(source, /--status-neutral-text: #A8ADB7;/);
   assert.match(noticeRule, /color: var\(--status-neutral-text\);/);
+  assert.match(noticeRule, /background: rgba\(13, 15, 20, \.98\);/);
   assert.match(noticeRule, /font-weight: 600;/);
   assert.match(successRule, /color: var\(--status-success-text\);/);
+  assert.match(successRule, /background: rgba\(14, 30, 22, \.98\);/);
   assert.match(warningRule, /color: var\(--status-neutral-text\);/);
   assert.match(errorRule, /color: var\(--status-error-text\);/);
+  assert.match(errorRule, /background: rgba\(36, 18, 20, \.98\);/);
   assert.match(source, /ui\.notice\.className = "notice" \+ \(state\.statusType \? " " \+ state\.statusType : ""\)/);
   assert.match(source, /ui\.notice\.setAttribute\("data-status-type", state\.statusType \|\| "neutral"\);/);
   assert.doesNotMatch(source, /state\.status\.(?:includes|match|indexOf)|RegExp\([^)]*state\.status|statusType[\s\S]{0,120}state\.status\.(?:includes|match|indexOf)/);

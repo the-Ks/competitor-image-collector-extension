@@ -1409,7 +1409,7 @@ test("M4-A.3 home route reveals layered silk menu with staggered text and stable
   });
 });
 
-test("M4-A.4R2 silk material renders readable black silver fabric across production viewport sizes", { timeout: 45000 }, async (t) => {
+test("M4-A.4R3 silk material renders readable black silver fabric across production viewport sizes", { timeout: 45000 }, async (t) => {
   const run = await withChrome(async (cdp) => ({
     width1366: await runSilkMaterialProbe(cdp, 1366, 768),
     width1910: await runSilkMaterialProbe(cdp, 1910, 1068),

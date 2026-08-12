@@ -1,10 +1,18 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m4-a4r2-silk-detail-readability-status-colors-local-pass"
+status: "m4-a4r3-dark-workbench-detail-rollback-local-pass"
 ---
 
 # 下一步
+## M4-A.4R3 Dark Workbench / DETAIL rollback: waiting for real Chrome retest (2026-08-12)
+
+- Current status: `M4_A4R3_IMPLEMENTATION_COMPLETE`, `M4_A4R3_DETAIL_PRESENTATION = RESTORED_TO_R1`, `M4_A4R3_WORKBENCH_THEME = DARK_UNIFIED`, `M4_A4R3_AUTOMATED_QA = 183/183 PASS`, `M4_A4R3_REAL_CHROME_RETEST = NOT_RUN`, `M4_A4R3_REMOTE_PUSH = NOT_RUN_BY_DESIGN`.
+- User next check: reload the extension, open the native Side Panel, and confirm DETAIL browsing density is back to the M4-A.4R1 masonry feel with no forced 320px DETAIL column enlargement.
+- Also verify: first-level homepage reads as black/silver silk with broad fabric folds rather than purple fog; then enter `商品页工作台` and confirm the second-level Workbench is now a coherent dark/near-black interface without large cream/white surfaces.
+- Regression check: MAIN remains the original accordion gallery; DETAIL/OTHER remain CSS-columns masonry; selection, preview, download, filters, annotation mode, route push/return, and notices still behave as before.
+- Do not push this R3 branch. Do not enter M4-B, Store Tracking, AI Product Image Studio, product-data selector calibration, metadata relocation, or new visual restructuring without a separate task boundary.
+
 ## M4-A.4R2 Targeted silk / DETAIL readability / status color repairs: waiting for real Chrome retest (2026-08-11)
 
 - Current status: `M4_A4R2_IMPLEMENTATION_COMPLETE`, `M4_A4R2_LOCAL_VISUAL_QA = PASS_LOCAL_CHROME_SCREENSHOT_SAMPLING`, `M4_A4R2_AUTOMATED_QA = 182/182 PASS`, `M4_A4R2_REAL_CHROME_RETEST = NOT_RUN`, `M4_A4R2_REMOTE_PUSH = NOT_RUN_BY_DESIGN`.

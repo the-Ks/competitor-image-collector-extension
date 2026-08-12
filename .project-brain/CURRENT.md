@@ -1,11 +1,27 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a4r2-silk-detail-readability-status-colors-local-pass"
+status: "m4-a4r3-dark-workbench-detail-rollback-local-pass"
 ---
 
 # 当前事实
 
+## KNOWN: M4-A.4R3 dark Workbench and DETAIL rollback (2026-08-12)
+- KNOWN: `M4-A.4R1 BASE HEAD = 4c575cc264fccb443ce94f131270ec91089bef67`.
+- KNOWN: `M4-A.4R2 HEAD = 5b671e25937ee8f43338f2b3e11ecb64152c23e1`; R2 was not accepted by the user. `M4-A.4R2 DETAIL READABILITY RESULT = REJECTED_BY_USER`; `M4-A.4R2 HOMEPAGE SILK RESULT = STILL_NOT_ACCEPTED`; `M4-A.4R2 STATUS SEMANTICS = RETAINED`; `M4-A.4R2 OVERALL ACCEPTANCE = NOT_ACCEPTED`; `M4-A.4R2 REMOTE PUSH = NOT_RUN_BY_DESIGN`.
+- KNOWN: `M4-A.4R3 FORK POINT = 5b671e25937ee8f43338f2b3e11ecb64152c23e1`; branch `codex/m4-a4r3-dark-workbench-detail-rollback`.
+- KNOWN: `M4-A.4R3 DETAIL PRESENTATION = RESTORED_TO_R1`; the rejected `.masonry-grid.detail-masonry { column-width: 320px; }` rule was removed. DETAIL and OTHER again share `.masonry-grid { column-width: 132px; column-count: auto; column-gap: 6px; overflow: visible; }`.
+- KNOWN: `M4-A.4R3 INDIVIDUAL_SMALL_IMAGE_ENLARGEMENT = NOT_IMPLEMENTED_BY_DESIGN`; no second small-image renderer, size-based filter, fixed height, aspect ratio, crop, Grid/Flex replacement, or image object mutation was added.
+- KNOWN: MAIN still uses `renderHorizontalGallery()` with `.horizontal-gallery.main-accordion` and `.gallery-row` flex rows. DETAIL/OTHER still use `renderMasonryGrid()` and CSS columns.
+- KNOWN: `M4-A.4R3 HOMEPAGE SILK = REFINED_FRAGMENT_SHADER_ONLY`; `float t = u_time * 0.054`, canvas DOM/count, WebGL init, RAF, pause/resume, resize, 900ms route transition, and reduced-motion behavior remain unchanged.
+- KNOWN: `M4-A.4R3 WORKBENCH THEME = DARK_UNIFIED`; Workbench visual tokens now use near-black surfaces: `--studio-bg #07080B`, `--studio-surface #0D0F14`, `--studio-surface-soft #14171D`, `--studio-ink #F2F3F5`, `--studio-muted #B3B7C0`, and translucent white borders/dividers.
+- KNOWN: R2 status model is retained. Dark status colors are `--status-error-text #FF7A7A`, `--status-success-text #54D18B`, and `--status-neutral-text #A8ADB7`; mapping still comes from `state.statusType`, not message-text keyword matching.
+- KNOWN: `M4-A.4R3 AUTOMATED QA = 183/183 PASS` via `node --test tests\*.js`; focused validation also passed: `tests/m3-b-1-workbench-ux-classification.test.js = 77/77 PASS`, `tests/m3-b-side-panel-animation-interpolation.test.js = 22/22 PASS`.
+- KNOWN: `M4-A.4R3 LOCAL VISUAL QA = PASS_LOCAL_CHROME_TEST_HARNESS`; local isolated Chrome probes covered homepage silk material at `1366x768`, `1910x1068`, `1920x1080` and route/gallery behavior at `320px`, `480px`, `805px`.
+- UNKNOWN: `M4-A.4R3 REAL CHROME RETEST = NOT_RUN`; Codex did not control real Chrome or access real ecommerce pages in this round.
+- KNOWN: `M4-A.4R3 REMOTE PUSH = NOT_RUN_BY_DESIGN`.
+- KNOWN: `METADATA_RELOCATION = DEFERRED_TO_STRUCTURE_SAFE_FOLLOWUP`.
+- KNOWN: `NEXT = WAITING_FOR_M4_A4R3_REAL_CHROME_RETEST`.
 ## KNOWN: M4-A.4R2 targeted silk, DETAIL readability, and status color repairs (2026-08-11)
 - KNOWN: `M4-A.4R2 BASE = 4c575cc264fccb443ce94f131270ec91089bef67`; branch is `codex/m4-a4r2-silk-detail-readability-status-colors`, created from `codex/m4-a4r1-restore-original-gallery-structure`.
 - KNOWN: M4-A.4R2 scope is `THREE_TARGETED_REPAIRS_ONLY`: homepage silk material fidelity, DETAIL minimum readable masonry column target, and top notice semantic text colors.
