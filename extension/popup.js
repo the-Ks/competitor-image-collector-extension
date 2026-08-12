@@ -1,43 +1,61 @@
+const projectCore = typeof module !== "undefined" && module.exports
+  ? require("./core.js")
+  : globalThis.Project012Core;
+const {
+  buildDownloadFilename,
+  classifyCandidate,
+  classifyReport,
+  discoverPageImages,
+  getEffectiveDimension,
+  getLocalDatePath,
+  getReliableExtension,
+  sanitizeFilename
+} = projectCore;
+
 const state = {
   activeTab: null,
   report: null,
   candidates: [],
   selected: new Set(),
-  showSuspicious: true
+  showSuspicious: false
 };
 
 const ui = {};
 
-document.addEventListener("DOMContentLoaded", () => {
-  ui.scanButton = document.getElementById("scanButton");
-  ui.saveButton = document.getElementById("saveButton");
-  ui.selectAllButton = document.getElementById("selectAllButton");
-  ui.clearAllButton = document.getElementById("clearAllButton");
-  ui.selectUsefulButton = document.getElementById("selectUsefulButton");
-  ui.showSuspiciousCheckbox = document.getElementById("showSuspiciousCheckbox");
-  ui.resultGrid = document.getElementById("resultGrid");
-  ui.pageContext = document.getElementById("pageContext");
-  ui.statusMessage = document.getElementById("statusMessage");
-  ui.discoveredCount = document.getElementById("discoveredCount");
-  ui.uniqueCount = document.getElementById("uniqueCount");
-  ui.suspiciousCount = document.getElementById("suspiciousCount");
-  ui.selectedCount = document.getElementById("selectedCount");
+if (typeof document !== "undefined" && document.addEventListener) {
+  document.addEventListener("DOMContentLoaded", () => {
+    ui.scanButton = document.getElementById("scanButton");
+    ui.openSidebarButton = document.getElementById("openSidebarButton");
+    ui.saveButton = document.getElementById("saveButton");
+    ui.selectAllButton = document.getElementById("selectAllButton");
+    ui.clearAllButton = document.getElementById("clearAllButton");
+    ui.selectUsefulButton = document.getElementById("selectUsefulButton");
+    ui.showSuspiciousCheckbox = document.getElementById("showSuspiciousCheckbox");
+    ui.resultGrid = document.getElementById("resultGrid");
+    ui.pageContext = document.getElementById("pageContext");
+    ui.statusMessage = document.getElementById("statusMessage");
+    ui.discoveredCount = document.getElementById("discoveredCount");
+    ui.uniqueCount = document.getElementById("uniqueCount");
+    ui.suspiciousCount = document.getElementById("suspiciousCount");
+    ui.selectedCount = document.getElementById("selectedCount");
 
-  ui.scanButton.addEventListener("click", scanCurrentPage);
-  ui.saveButton.addEventListener("click", saveSelectedImages);
-  ui.selectAllButton.addEventListener("click", selectAllVisible);
-  ui.clearAllButton.addEventListener("click", clearSelection);
-  ui.selectUsefulButton.addEventListener("click", selectNonSuspicious);
-  ui.showSuspiciousCheckbox.addEventListener("change", () => {
-    state.showSuspicious = ui.showSuspiciousCheckbox.checked;
-    renderCandidates();
+    ui.scanButton.addEventListener("click", scanCurrentPage);
+    ui.openSidebarButton.addEventListener("click", openSidebar);
+    ui.saveButton.addEventListener("click", saveSelectedImages);
+    ui.selectAllButton.addEventListener("click", selectAllVisible);
+    ui.clearAllButton.addEventListener("click", clearSelection);
+    ui.selectUsefulButton.addEventListener("click", selectNonSuspicious);
+    ui.showSuspiciousCheckbox.addEventListener("change", () => {
+      state.showSuspicious = ui.showSuspiciousCheckbox.checked;
+      renderCandidates();
+    });
+
+    updateControls();
   });
-
-  updateControls();
-});
+}
 
 async function scanCurrentPage() {
-  setStatus("正在读取当前活动页面……");
+  setStatus("正在打开 Chrome Side Panel……");
   setBusy(true);
 
   try {
@@ -46,26 +64,13 @@ async function scanCurrentPage() {
       throw new Error("没有可扫描的当前活动页面。");
     }
     if (isRestrictedPage(tab.url)) {
-      throw new Error("当前页面不允许按需注入脚本，请改用普通 HTTP/HTTPS 网页。");
+      throw new Error("当前页面不支持打开图片工作台，请打开普通网页后重试。");
     }
 
-    const results = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: discoverPageImages
-    });
-    const result = results && results[0] ? results[0].result : null;
-    if (!result) {
-      throw new Error("页面没有返回扫描结果。");
-    }
-
+    await injectWorkbench(tab, true);
     state.activeTab = tab;
-    state.report = result;
-    state.candidates = Array.isArray(result.candidates) ? result.candidates : [];
-    state.selected.clear();
-    ui.pageContext.textContent = getTabContext(tab, result);
-    renderCounts();
-    renderCandidates();
-    setStatus("扫描完成：发现 " + result.totalOccurrences + " 次资源，去重后 " + result.uniqueCount + " 个候选。", "success");
+    ui.pageContext.textContent = getTabContext(tab, null);
+    setStatus("Chrome Side Panel 已打开，请在面板中点击重新扫描。", "success");
   } catch (error) {
     state.report = null;
     state.candidates = [];
@@ -76,6 +81,64 @@ async function scanCurrentPage() {
   } finally {
     setBusy(false);
   }
+}
+
+async function openSidebar() {
+  setStatus("正在打开 Chrome Side Panel……");
+  setBusy(true);
+
+  try {
+    const tab = await getActiveTab();
+    if (!tab || typeof tab.id !== "number") {
+      throw new Error("没有可注入的当前活动页面。");
+    }
+    if (isRestrictedPage(tab.url)) {
+      throw new Error("当前页面不支持打开图片工作台，请打开普通网页后重试。");
+    }
+
+    await injectWorkbench(tab, false);
+    state.activeTab = tab;
+    ui.pageContext.textContent = getTabContext(tab, null);
+    setStatus("图片工作台已打开。", "success");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "图片工作台打开失败。", "error");
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function openSidePanelForTab(tabId) {
+  if (!chrome.sidePanel || typeof chrome.sidePanel.open !== "function") {
+    throw new Error("当前 Chrome 不支持原生 Side Panel。");
+  }
+  const result = chrome.sidePanel.open({ tabId });
+  if (result && typeof result.then === "function") {
+    await result;
+  }
+}
+
+async function injectWorkbench(tab, scanAfterOpen) {
+  await openSidePanelForTab(tab.id);
+  if (scanAfterOpen) {
+    const acknowledgement = { accepted: true, nativeSidePanel: true };
+    clearPopupState();
+    if (globalThis.window && typeof globalThis.window.close === "function") {
+      globalThis.window.close();
+    }
+    return acknowledgement;
+  }
+  return { accepted: true, nativeSidePanel: true };
+}
+
+function clearPopupState() {
+  state.report = null;
+  state.candidates = [];
+  state.selected.clear();
+  renderCounts();
+  if (ui.resultGrid) {
+    renderCandidates();
+  }
+  setStatus("", "");
 }
 
 async function saveSelectedImages() {
@@ -173,22 +236,26 @@ function isRestrictedPage(url) {
 }
 
 function setBusy(isBusy) {
-  ui.scanButton.disabled = isBusy;
-  ui.saveButton.disabled = isBusy || state.selected.size === 0;
-  ui.selectAllButton.disabled = isBusy || state.candidates.length === 0;
-  ui.clearAllButton.disabled = isBusy || state.candidates.length === 0;
-  ui.selectUsefulButton.disabled = isBusy || state.candidates.length === 0;
+  if (ui.scanButton) ui.scanButton.disabled = isBusy;
+  if (ui.openSidebarButton) {
+    ui.openSidebarButton.disabled = isBusy;
+  }
+  if (ui.saveButton) ui.saveButton.disabled = isBusy || state.selected.size === 0;
+  if (ui.selectAllButton) ui.selectAllButton.disabled = isBusy || state.candidates.length === 0;
+  if (ui.clearAllButton) ui.clearAllButton.disabled = isBusy || state.candidates.length === 0;
+  if (ui.selectUsefulButton) ui.selectUsefulButton.disabled = isBusy || state.candidates.length === 0;
 }
 
 function updateControls() {
   const hasCandidates = state.candidates.length > 0;
-  ui.saveButton.disabled = state.selected.size === 0;
-  ui.selectAllButton.disabled = !hasCandidates;
-  ui.clearAllButton.disabled = !hasCandidates;
-  ui.selectUsefulButton.disabled = !hasCandidates;
+  if (ui.saveButton) ui.saveButton.disabled = state.selected.size === 0;
+  if (ui.selectAllButton) ui.selectAllButton.disabled = !hasCandidates;
+  if (ui.clearAllButton) ui.clearAllButton.disabled = !hasCandidates;
+  if (ui.selectUsefulButton) ui.selectUsefulButton.disabled = !hasCandidates;
 }
 
 function setStatus(message, type) {
+  if (!ui.statusMessage) return;
   ui.statusMessage.textContent = message;
   ui.statusMessage.classList.toggle("is-error", type === "error");
   ui.statusMessage.classList.toggle("is-success", type === "success");
@@ -196,10 +263,10 @@ function setStatus(message, type) {
 
 function renderCounts() {
   const report = state.report;
-  ui.discoveredCount.textContent = report ? String(report.totalOccurrences) : "0";
-  ui.uniqueCount.textContent = report ? String(report.uniqueCount) : "0";
-  ui.suspiciousCount.textContent = report ? String(report.suspiciousCount) : "0";
-  ui.selectedCount.textContent = String(state.selected.size);
+  if (ui.discoveredCount) ui.discoveredCount.textContent = report ? String(report.totalOccurrences) : "0";
+  if (ui.uniqueCount) ui.uniqueCount.textContent = report ? String(report.uniqueCount) : "0";
+  if (ui.suspiciousCount) ui.suspiciousCount.textContent = report ? String(report.suspiciousCount) : "0";
+  if (ui.selectedCount) ui.selectedCount.textContent = String(state.selected.size);
 }
 
 function getVisibleCandidates() {
@@ -256,7 +323,7 @@ function createCandidateCard(candidate) {
 
   const badge = document.createElement("span");
   badge.className = "candidate-badge";
-  badge.textContent = candidate.suspicious ? "疑似无意义" : candidate.sourceType;
+  badge.textContent = candidate.suspicious ? "低质量图片" : (candidate.category || "图片");
   header.append(checkbox, badge);
 
   const thumbWrap = document.createElement("div");
@@ -298,66 +365,15 @@ function createCandidateCard(candidate) {
 
 function formatCandidateMeta(candidate) {
   const dimensions = formatDimensions(candidate);
-  const occurrence = "出现 " + candidate.occurrenceCount + " 次";
-  const sourceCount = "来源 " + candidate.sources.length + " 个";
-  const download = candidate.downloadPossible ? "可尝试下载" : "不保证可下载";
-  return [dimensions, occurrence, sourceCount, download].filter(Boolean).join(" · ");
+  const format = candidate.format || projectCore.getCandidateFormat(candidate);
+  const hostname = candidate.hostname || projectCore.getCandidateHostname(candidate);
+  return [dimensions, format, hostname].filter(Boolean).join(" · ");
 }
 
 function formatDimensions(candidate) {
   const width = candidate.renderedWidth || candidate.naturalWidth;
   const height = candidate.renderedHeight || candidate.naturalHeight;
   return width && height ? width + "×" + height : "尺寸未知";
-}
-
-function getLocalDatePath() {
-  const now = new Date();
-  const year = String(now.getFullYear());
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return year + "-" + month + "-" + day;
-}
-
-function buildDownloadFilename(candidate, index, datePath) {
-  const fallbackStem = "image";
-  let originalName = "";
-  let pathname = "";
-
-  try {
-    const url = new URL(candidate.absoluteUrl);
-    pathname = url.pathname;
-    originalName = decodeURIComponent(pathname.split("/").pop() || "");
-  } catch (error) {
-    originalName = "";
-  }
-
-  const safeName = sanitizeFilename(originalName || fallbackStem);
-  const extension = getReliableExtension(safeName) || getReliableExtension(pathname);
-  const stem = sanitizeFilename(extension ? safeName.slice(0, -extension.length) : safeName) || fallbackStem;
-  const timestamp = new Date().toISOString().replace(/[-:.TZ]/g, "").slice(0, 14);
-  const suffix = "_" + timestamp + "_" + String(index + 1);
-  return "competitor-images/" + datePath + "/" + stem + suffix + extension;
-}
-
-function sanitizeFilename(value) {
-  const cleaned = String(value || "")
-    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/[. ]+$/g, "");
-  if (!cleaned || /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i.test(cleaned)) {
-    return "image";
-  }
-  return cleaned.slice(0, 100);
-}
-
-function getReliableExtension(value) {
-  const match = String(value || "").match(/\.([a-z0-9]{1,5})$/i);
-  if (!match) {
-    return "";
-  }
-  const extension = match[1].toLowerCase();
-  return /^(avif|bmp|gif|ico|jpe?g|png|svg|tiff?|webp)$/.test(extension) ? "." + extension : "";
 }
 
 function startDownload(options) {
@@ -401,310 +417,18 @@ async function waitForDownload(downloadId) {
   return { state: "unknown", error: "等待下载状态超时" };
 }
 
-function discoverPageImages() {
-  const candidates = new Map();
-  const lazyAttributeNames = new Set([
-    "data-src",
-    "data-original",
-    "data-lazy",
-    "data-lazy-src",
-    "data-ks-lazyload",
-    "data-lazyload"
-  ]);
-  const imageExtensions = /(?:avif|bmp|gif|ico|jpe?g|png|svg|tiff?|webp)(?:[?#]|$)/i;
-  const allowedProtocols = new Set(["http:", "https:", "data:", "blob:", "file:"]);
-
-  function toFiniteNumber(value) {
-    const number = Number(value);
-    return Number.isFinite(number) ? Math.round(number) : null;
-  }
-
-  function readAttribute(element, name) {
-    return element && typeof element.getAttribute === "function"
-      ? element.getAttribute(name)
-      : null;
-  }
-
-  function elementMetadata(element) {
-    const tagName = element && element.tagName ? element.tagName.toLowerCase() : "document";
-    const rect = element && typeof element.getBoundingClientRect === "function"
-      ? element.getBoundingClientRect()
-      : null;
-    return {
-      tagName,
-      alt: readAttribute(element, "alt"),
-      title: readAttribute(element, "title"),
-      ariaLabel: readAttribute(element, "aria-label"),
-      naturalWidth: element && "naturalWidth" in element ? toFiniteNumber(element.naturalWidth) : null,
-      naturalHeight: element && "naturalHeight" in element ? toFiniteNumber(element.naturalHeight) : null,
-      renderedWidth: rect ? toFiniteNumber(rect.width) : null,
-      renderedHeight: rect ? toFiniteNumber(rect.height) : null
-    };
-  }
-
-  function resolveUrl(rawValue) {
-    const raw = String(rawValue || "").trim();
-    if (!raw) {
-      return null;
-    }
-    let url;
-    try {
-      url = new URL(raw, document.baseURI);
-    } catch (error) {
-      return null;
-    }
-    if (!allowedProtocols.has(url.protocol)) {
-      return null;
-    }
-    if (url.protocol === "data:" && !/^data:image\//i.test(url.href)) {
-      return null;
-    }
-    return url;
-  }
-
-  function looksLikeImageValue(rawValue, force) {
-    const value = String(rawValue || "").trim();
-    if (!value) {
-      return false;
-    }
-    if (force || /^data:image\//i.test(value) || /^(?:blob:|https?:|file:|\/\/|\/|\.{1,2}\/)/i.test(value)) {
-      return true;
-    }
-    return imageExtensions.test(value) || /(?:image|img|photo|picture|avatar|thumbnail|original|lazy|zoom|big)/i.test(value);
-  }
-
-  function splitSrcset(value) {
-    return String(value || "")
-      .trim()
-      .split(/,\s*(?=(?:https?:|\/\/|\/|\.{1,2}\/|data:|blob:))/i)
-      .map((item) => item.trim())
-      .filter(Boolean)
-      .map((item) => item.split(/\s+/)[0])
-      .filter(Boolean);
-  }
-
-  function extractCssUrls(value) {
-    const urls = [];
-    const pattern = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi;
-    let match;
-    while ((match = pattern.exec(String(value || "")) !== null)) {
-      const raw = match[1] || match[2] || match[3] || "";
-      if (raw.trim()) {
-        urls.push(raw.trim());
-      }
-    }
-    return urls;
-  }
-
-  function isPreviewSupported(url) {
-    return ["http:", "https:", "data:", "blob:"].includes(url.protocol);
-  }
-
-  function isDownloadPossible(url) {
-    return ["http:", "https:", "data:", "blob:", "file:"].includes(url.protocol);
-  }
-
-  function addCandidate(rawValue, sourceType, element, attributeName, scope, force) {
-    if (!looksLikeImageValue(rawValue, force)) {
-      return;
-    }
-    const url = resolveUrl(rawValue);
-    if (!url) {
-      return;
-    }
-
-    const metadata = elementMetadata(element);
-    const source = {
-      sourceType,
-      tagName: metadata.tagName,
-      attributeName: attributeName || null,
-      rawValue: String(rawValue).trim(),
-      scope
-    };
-    const existing = candidates.get(url.href);
-
-    if (existing) {
-      existing.occurrenceCount += 1;
-      if (!existing.alt && metadata.alt) {
-        existing.alt = metadata.alt;
-      }
-      if (!existing.title && metadata.title) {
-        existing.title = metadata.title;
-      }
-      if (!existing.ariaLabel && metadata.ariaLabel) {
-        existing.ariaLabel = metadata.ariaLabel;
-      }
-      existing.naturalWidth = Math.max(existing.naturalWidth || 0, metadata.naturalWidth || 0) || null;
-      existing.naturalHeight = Math.max(existing.naturalHeight || 0, metadata.naturalHeight || 0) || null;
-      existing.renderedWidth = Math.max(existing.renderedWidth || 0, metadata.renderedWidth || 0) || null;
-      existing.renderedHeight = Math.max(existing.renderedHeight || 0, metadata.renderedHeight || 0) || null;
-      const sourceKey = JSON.stringify(source);
-      if (!existing.sources.some((item) => JSON.stringify(item) === sourceKey)) {
-        existing.sources.push(source);
-      }
-      return;
-    }
-
-    candidates.set(url.href, {
-      absoluteUrl: url.href,
-      rawValue: String(rawValue).trim(),
-      sourceType,
-      tagName: metadata.tagName,
-      attributeName: attributeName || null,
-      alt: metadata.alt,
-      title: metadata.title,
-      ariaLabel: metadata.ariaLabel,
-      naturalWidth: metadata.naturalWidth,
-      naturalHeight: metadata.naturalHeight,
-      renderedWidth: metadata.renderedWidth,
-      renderedHeight: metadata.renderedHeight,
-      occurrenceCount: 1,
-      suspicious: false,
-      suspiciousReasons: [],
-      previewSupported: isPreviewSupported(url),
-      downloadPossible: isDownloadPossible(url),
-      scope,
-      sources: [source]
-    });
-  }
-
-  function addSrcset(value, sourceType, element, attributeName, scope) {
-    splitSrcset(value).forEach((rawValue) => {
-      addCandidate(rawValue, sourceType, element, attributeName, scope, true);
-    });
-  }
-
-  function inspectElement(element, scope) {
-    const tagName = element && element.tagName ? element.tagName.toLowerCase() : "";
-    if (!tagName) {
-      return;
-    }
-
-    if (tagName === "img") {
-      addCandidate(readAttribute(element, "src"), "img-src", element, "src", scope, true);
-      addCandidate(element.currentSrc, "img-currentSrc", element, "currentSrc", scope, true);
-      addSrcset(readAttribute(element, "srcset"), "img-srcset", element, "srcset", scope);
-    }
-
-    if (tagName === "source") {
-      addSrcset(readAttribute(element, "srcset"), "picture-source-srcset", element, "srcset", scope);
-    }
-
-    if (tagName === "video") {
-      addCandidate(readAttribute(element, "poster"), "video-poster", element, "poster", scope, true);
-    }
-
-    if (tagName === "image") {
-      addCandidate(readAttribute(element, "href"), "svg-image-href", element, "href", scope, true);
-      addCandidate(readAttribute(element, "xlink:href"), "svg-image-xlink:href", element, "xlink:href", scope, true);
-      try {
-        addCandidate(element.getAttributeNS("http://www.w3.org/1999/xlink", "href"), "svg-image-xlink:href", element, "xlink:href", scope, true);
-      } catch (error) {
-        // Some SVG implementations do not expose getAttributeNS.
-      }
-    }
-
-    if (tagName === "meta") {
-      const property = (readAttribute(element, "property") || "").toLowerCase();
-      const name = (readAttribute(element, "name") || "").toLowerCase();
-      if (property === "og:image") {
-        addCandidate(readAttribute(element, "content"), "meta-og:image", element, "content", scope, true);
-      }
-      if (name === "twitter:image") {
-        addCandidate(readAttribute(element, "content"), "meta-twitter:image", element, "content", scope, true);
-      }
-    }
-
-    if (element.attributes) {
-      Array.from(element.attributes).forEach((attribute) => {
-        const attributeName = attribute.name.toLowerCase();
-        if (!attributeName.startsWith("data-")) {
-          return;
-        }
-        if (attributeName === "data-srcset") {
-          addSrcset(attribute.value, "lazy-data-srcset", element, attribute.name, scope);
-          return;
-        }
-        if (lazyAttributeNames.has(attributeName) || /(?:src|image|original|lazy|zoom|big)/i.test(attributeName)) {
-          addCandidate(attribute.value, "lazy-data-attribute", element, attribute.name, scope, false);
-        }
-      });
-    }
-
-    try {
-      const computedStyle = window.getComputedStyle(element);
-      extractCssUrls(computedStyle.backgroundImage).forEach((rawValue) => {
-        addCandidate(rawValue, "css-background", element, "background-image", scope, true);
-      });
-      extractCssUrls(window.getComputedStyle(element, "::before").backgroundImage).forEach((rawValue) => {
-        addCandidate(rawValue, "pseudo-before", element, "::before background-image", scope, true);
-      });
-      extractCssUrls(window.getComputedStyle(element, "::after").backgroundImage).forEach((rawValue) => {
-        addCandidate(rawValue, "pseudo-after", element, "::after background-image", scope, true);
-      });
-    } catch (error) {
-      // Computed style is not available for every document node.
-    }
-  }
-
-  function scanRoot(root, scope) {
-    if (!root || typeof root.querySelectorAll !== "function") {
-      return;
-    }
-    Array.from(root.querySelectorAll("*")).forEach((element) => {
-      inspectElement(element, scope);
-      if (element.shadowRoot) {
-        scanRoot(element.shadowRoot, "open-shadow-root");
-      }
-    });
-  }
-
-  function classifyCandidate(candidate) {
-    const reasons = [];
-    const searchable = [
-      candidate.absoluteUrl,
-      candidate.alt,
-      candidate.title,
-      candidate.ariaLabel,
-      candidate.sourceType,
-      candidate.sources.map((source) => source.attributeName || "").join(" ")
-    ].filter(Boolean).join(" ");
-    const smallWidth = (candidate.naturalWidth || candidate.renderedWidth || 0) <= 48;
-    const smallHeight = (candidate.naturalHeight || candidate.renderedHeight || 0) <= 48;
-    const tinyWidth = (candidate.naturalWidth || candidate.renderedWidth || 0) > 0 &&
-      (candidate.naturalWidth || candidate.renderedWidth || 0) <= 4;
-    const tinyHeight = (candidate.naturalHeight || candidate.renderedHeight || 0) > 0 &&
-      (candidate.naturalHeight || candidate.renderedHeight || 0) <= 4;
-
-    if (tinyWidth && tinyHeight) {
-      reasons.push("疑似追踪像素");
-    }
-    if (/(?:tracking|pixel|beacon|spacer|transparent|1x1|analytics)/i.test(searchable)) {
-      reasons.push("URL或属性疑似追踪资源");
-    }
-    if (/(?:icon|logo|button|badge|avatar|close|menu)/i.test(searchable) && smallWidth && smallHeight) {
-      reasons.push("疑似图标或小型控件");
-    }
-    if (/(?:css-background|pseudo-)/.test(candidate.sourceType) && smallWidth && smallHeight) {
-      reasons.push("疑似装饰图");
-    }
-    return Array.from(new Set(reasons));
-  }
-
-  scanRoot(document, "document");
-  const resultCandidates = Array.from(candidates.values()).map((candidate) => {
-    candidate.suspiciousReasons = classifyCandidate(candidate);
-    candidate.suspicious = candidate.suspiciousReasons.length > 0;
-    return candidate;
-  });
-
-  return {
-    pageTitle: document.title || "",
-    pageUrl: location.href,
-    pageHost: location.host || "",
-    totalOccurrences: resultCandidates.reduce((total, candidate) => total + candidate.occurrenceCount, 0),
-    uniqueCount: resultCandidates.length,
-    suspiciousCount: resultCandidates.filter((candidate) => candidate.suspicious).length,
-    candidates: resultCandidates
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    ...projectCore,
+    classifyCandidate,
+    classifyReport,
+    discoverPageImages,
+    getEffectiveDimension,
+    getReliableExtension,
+    sanitizeFilename,
+    injectWorkbench,
+    isRestrictedPage,
+    openSidePanelForTab,
+    state
   };
 }

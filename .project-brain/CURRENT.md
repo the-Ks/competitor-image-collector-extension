@@ -1,10 +1,483 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m1-closed-frontend-only"
+status: "m4-a4r5-route-focus-accessibility-closed"
 ---
 
 # 当前事实
+
+## KNOWN: M4-A.4R5 route focus accessibility repair (2026-08-12)
+- KNOWN: User confirmed `M4_A4R4_REAL_CHROME_RETEST = PASS` and `M4_A4R4_OVERALL_ACCEPTANCE = PASS` before R5 began.
+- KNOWN: R4 real Chrome acceptance covers MAIN non-first selection no longer jumping the active showcase back to the first image, DETAIL whole-card selection, clear green selected outline and `已选` badge, `预览` opening the corresponding image without changing selection, normal first-level vertical structure, retained homepage, retained dark Workbench theme, and retained DETAIL density.
+- KNOWN: User observed Chrome's accessibility warning once when entering the Product Page Workbench from the first-level home route and once when returning home: `Blocked aria-hidden on an element because its descendant retained focus.`
+- CONFIRMED_BY_CODE: before R5, route render directly applied `aria-hidden="true"` and `inert` to the old route page after transform updates, while the old page could still contain `document.activeElement`.
+- INFERRED: the real Chrome warning was caused by route focus remaining in the old page when that page was hidden from assistive technology.
+- KNOWN: R5 branch is `codex/m4-a4r5-route-focus-accessibility`, created from `d2aa17ff57a5ecbe10daf6aaed54fa4d507c4fdc`.
+- KNOWN: R5 keeps the 900ms route transition and retains `aria-hidden` plus `inert`; it changes the sequencing so the target route page is made accessible first, focus moves to an existing target with `focus({ preventScroll: true })`, and only then the old route page is hidden.
+- KNOWN: Entering the Workbench moves focus to the existing Workbench back button. Returning home restores focus to the original Product Page Workbench menu button, with fallback to the first home menu button if the original button is unavailable.
+- KNOWN: R5 did not change MAIN/DETAIL renderers, selected-card styling, preview protocol, download protocol, image discovery, classification, dedupe, ordering, adapters, activeTab/Service Worker bridge, scan bridge, Manifest permissions, optional hosts, homepage shader, `u_time * 0.054`, canvas lifecycle, dark Workbench theme, or layout structure.
+- KNOWN: `M4_A4R5_IMPLEMENTATION_COMPLETE`; R5 production implementation does not need further modification.
+- KNOWN: `M4_A4R5_FOCUS_TRANSFER = PASS`; local fixture records no simulated `aria-hidden` focus warnings across enter, return, and five repeated route round trips.
+- KNOWN: `M4_A4R5_LOCAL_FIXTURE_QA = PASS`; focused Workbench/classification test is `81/81 PASS`.
+- KNOWN: `M4_A4R5_AUTOMATED_QA = 187/187 PASS`.
+- KNOWN: `M4_A4R5_REAL_CHROME_RETEST = PASS`; on 2026-08-12 the user explicitly confirmed "全部通过" after clearing old errors and repeating `首页 -> 商品页工作台 -> 首页` five times in real Chrome.
+- KNOWN: Real Chrome retest produced no new `Blocked aria-hidden on an element because its descendant retained focus.` warning; focus stayed on the current visible route page.
+- KNOWN: 900ms route animation, scroll position, white-flash boundary, MAIN non-first selection, DETAIL whole-card selection, `已选` state, `预览`, and R4-accepted behavior did not regress in the user retest.
+- KNOWN: Previous push from `90853dd6a9eedebea6c2b378773087bd01f16dd0` failed because Git could not connect to `github.com:443`; this closeout will retry pushing after a pure documentation commit.
+- KNOWN: `M4_A4R5_OVERALL_ACCEPTANCE = PASS`.
+- KNOWN: `M4_A4R5_CLOSED = YES`; `NEXT = WAITING_FOR_USER_NEXT_STAGE_DECISION`.
+
+## KNOWN: M4-A.4R4 home structure rollback and selection visibility (2026-08-12)
+- KNOWN: User real Chrome recording confirmed the `a23a1e9c2ea48f10d030726166ad5e7f836382e9` interaction fixes for MAIN and DETAIL: selecting a non-first MAIN image keeps that image as the active showcase after render, and clicking a DETAIL card body/info area toggles selection without requiring a precise `.thumb` click.
+- KNOWN: User real Chrome recording also confirmed `a23a1e9c2ea48f10d030726166ad5e7f836382e9` introduced a first-level directory regression: the previous information hierarchy was replaced with a left large panel, divider, and oversized right-side labels, causing clipping, excess blank space, and lower readability in the Side Panel width.
+- KNOWN: M4-A.4R4 branch is `codex/m4-a4r4-home-structure-selection-visibility`, created from `a23a1e9c2ea48f10d030726166ad5e7f836382e9`.
+- KNOWN: R4 locally restored the first-level menu CSS structure from parent baseline `338c8a3f2aada1a3e7e5735b5e5c023d3c0dd2a5`: `.assistant-home-page` spacing/padding, `.assistant-menu-panel` flex column, `.assistant-menu-list` vertical spacing, original label/index sizing, planned note bottom positioning, and the narrow-width menu media rule.
+- KNOWN: R4 removed the `a23a1e9c` split-menu CSS regression: no `.assistant-menu-panel::before`, no `.assistant-menu-panel::after`, no `minmax(220px, .92fr) minmax(360px, 1fr)` menu grid, and no `clamp(48px, 9.8vw, 116px)` oversized label rule.
+- KNOWN: R4 preserved the already user-verified `galleryActiveKeys` state, MAIN active-card persistence, and DETAIL non-interactive card-body selection behavior from `a23a1e9c`.
+- KNOWN: R4 did not modify the `预览` control DOM/CSS/text/display timing from `a23a1e9c`; tests confirm preview opens the corresponding image and does not toggle selection.
+- KNOWN: R4 strengthened selected image visibility with card-level `is-selected`, `aria-pressed=true`, selected aria-label prefix, 3px green outline, inset green border/glow, light green background, and a persistent visible `已选` badge rendered only for selected cards.
+- KNOWN: R4 did not change image discovery, classification, dedupe, ordering, adapters, activeTab/Service Worker bridge, scan bridge, download protocol, Manifest permissions, optional hosts, remote resources, telemetry, or privacy boundaries.
+- KNOWN: `M4-A.4R4 FOCUSED QA = 79/79 PASS`; `M4-A.4R4 FULL AUTOMATED QA = 185/185 PASS`; JavaScript syntax check passed for `24` files.
+- KNOWN: `M4-A.4R4 REAL CHROME RETEST = PASS`; user confirmed the restored first-level vertical structure, MAIN active showcase persistence, DETAIL whole-card selection, selected-card green outline/`已选` badge, `预览` behavior, homepage, dark Workbench theme, and DETAIL density all passed in real Chrome.
+- KNOWN: `M4-A.4R4 REMOTE PUSH = NOT_RUN_BY_DESIGN`.
+- KNOWN: R4 is superseded by R5 route-focus accessibility repair for the current active follow-up.
+
+## KNOWN: M4-A.4R3 real Chrome feedback fixes (2026-08-12)
+- KNOWN: User real Chrome feedback after `338c8a3f2aada1a3e7e5735b5e5c023d3c0dd2a5` reported four remaining issues: first-level directory still visually far from the provided reference, MAIN selection turned green but the expanded/showcase image jumped back to the first image, DETAIL image click did not respond, and MAIN/DETAIL preview icon meaning was unclear.
+- KNOWN: The first-level home page was adjusted toward the provided reference as a split composition: left black-silk material panel, center divider line, and oversized right-side module labels.
+- KNOWN: MAIN gallery active-image state is now persisted per category and row across rerenders, so selecting a non-first MAIN image no longer lets the default first card reclaim the active showcase state.
+- KNOWN: Candidate-card click selection now applies to the non-interactive card body, not only the `.thumb` element, so DETAIL card info/overlay areas also toggle selection while buttons, inputs, selects, and links remain excluded.
+- KNOWN: Preview affordance changed from the unclear symbol button to explicit text `预览`; the existing preview overlay protocol remains unchanged.
+- KNOWN: This feedback round did not change image discovery, classification, dedupe, ordering, adapters, activeTab/Service Worker bridge, scan bridge, download protocol, Manifest permissions, optional hosts, remote resources, telemetry, or privacy boundaries.
+- KNOWN: `M4-A.4R3 FEEDBACK AUTOMATED QA = 185/185 PASS` via `node --test tests\*.js`; focused Workbench/classification test is `79/79 PASS`; JavaScript syntax check passed for `24` files.
+- UNKNOWN: `M4-A.4R3 FEEDBACK REAL CHROME RETEST = NOT_RUN`; the user still needs to reload the extension and verify the corrected first-level layout, MAIN active image persistence, DETAIL click selection, and `预览` button in the real Side Panel.
+- KNOWN: `M4-A.4R3 FEEDBACK REMOTE PUSH = NOT_RUN_BY_DESIGN`.
+- KNOWN: `NEXT = WAITING_FOR_M4_A4R3_FEEDBACK_REAL_CHROME_RETEST`.
+
+## KNOWN: M4-A.4R3 dark Workbench and DETAIL rollback (2026-08-12)
+- KNOWN: `M4-A.4R1 BASE HEAD = 4c575cc264fccb443ce94f131270ec91089bef67`.
+- KNOWN: `M4-A.4R2 HEAD = 5b671e25937ee8f43338f2b3e11ecb64152c23e1`; R2 was not accepted by the user. `M4-A.4R2 DETAIL READABILITY RESULT = REJECTED_BY_USER`; `M4-A.4R2 HOMEPAGE SILK RESULT = STILL_NOT_ACCEPTED`; `M4-A.4R2 STATUS SEMANTICS = RETAINED`; `M4-A.4R2 OVERALL ACCEPTANCE = NOT_ACCEPTED`; `M4-A.4R2 REMOTE PUSH = NOT_RUN_BY_DESIGN`.
+- KNOWN: `M4-A.4R3 FORK POINT = 5b671e25937ee8f43338f2b3e11ecb64152c23e1`; branch `codex/m4-a4r3-dark-workbench-detail-rollback`.
+- KNOWN: `M4-A.4R3 DETAIL PRESENTATION = RESTORED_TO_R1`; the rejected `.masonry-grid.detail-masonry { column-width: 320px; }` rule was removed. DETAIL and OTHER again share `.masonry-grid { column-width: 132px; column-count: auto; column-gap: 6px; overflow: visible; }`.
+- KNOWN: `M4-A.4R3 INDIVIDUAL_SMALL_IMAGE_ENLARGEMENT = NOT_IMPLEMENTED_BY_DESIGN`; no second small-image renderer, size-based filter, fixed height, aspect ratio, crop, Grid/Flex replacement, or image object mutation was added.
+- KNOWN: MAIN still uses `renderHorizontalGallery()` with `.horizontal-gallery.main-accordion` and `.gallery-row` flex rows. DETAIL/OTHER still use `renderMasonryGrid()` and CSS columns.
+- KNOWN: `M4-A.4R3 HOMEPAGE SILK = REFINED_FRAGMENT_SHADER_ONLY`; `float t = u_time * 0.054`, canvas DOM/count, WebGL init, RAF, pause/resume, resize, 900ms route transition, and reduced-motion behavior remain unchanged.
+- KNOWN: `M4-A.4R3 WORKBENCH THEME = DARK_UNIFIED`; Workbench visual tokens now use near-black surfaces: `--studio-bg #07080B`, `--studio-surface #0D0F14`, `--studio-surface-soft #14171D`, `--studio-ink #F2F3F5`, `--studio-muted #B3B7C0`, and translucent white borders/dividers.
+- KNOWN: R2 status model is retained. Dark status colors are `--status-error-text #FF7A7A`, `--status-success-text #54D18B`, and `--status-neutral-text #A8ADB7`; mapping still comes from `state.statusType`, not message-text keyword matching.
+- KNOWN: `M4-A.4R3 AUTOMATED QA = 183/183 PASS` via `node --test tests\*.js`; focused validation also passed: `tests/m3-b-1-workbench-ux-classification.test.js = 77/77 PASS`, `tests/m3-b-side-panel-animation-interpolation.test.js = 22/22 PASS`.
+- KNOWN: `M4-A.4R3 LOCAL VISUAL QA = PASS_LOCAL_CHROME_TEST_HARNESS`; local isolated Chrome probes covered homepage silk material at `1366x768`, `1910x1068`, `1920x1080` and route/gallery behavior at `320px`, `480px`, `805px`.
+- UNKNOWN: `M4-A.4R3 REAL CHROME RETEST = NOT_RUN`; Codex did not control real Chrome or access real ecommerce pages in this round.
+- KNOWN: `M4-A.4R3 REMOTE PUSH = NOT_RUN_BY_DESIGN`.
+- KNOWN: `METADATA_RELOCATION = DEFERRED_TO_STRUCTURE_SAFE_FOLLOWUP`.
+- KNOWN: `NEXT = WAITING_FOR_M4_A4R3_REAL_CHROME_RETEST`.
+## KNOWN: M4-A.4R2 targeted silk, DETAIL readability, and status color repairs (2026-08-11)
+- KNOWN: `M4-A.4R2 BASE = 4c575cc264fccb443ce94f131270ec91089bef67`; branch is `codex/m4-a4r2-silk-detail-readability-status-colors`, created from `codex/m4-a4r1-restore-original-gallery-structure`.
+- KNOWN: M4-A.4R2 scope is `THREE_TARGETED_REPAIRS_ONLY`: homepage silk material fidelity, DETAIL minimum readable masonry column target, and top notice semantic text colors.
+- KNOWN: M4-A.4R1 gallery structure recovery is retained and frozen. MAIN still routes through `renderHorizontalGallery()` with `horizontal-gallery main-accordion` and `.gallery-row` flex accordion rows.
+- KNOWN: DETAIL/OTHER still route through `renderMasonryGrid()` and CSS columns. R2 only scopes `column-width: 320px` to `.masonry-grid.detail-masonry`; the base `.masonry-grid` remains `column-width: 132px`, `column-count: auto`, and `column-gap: 6px`.
+- KNOWN: DETAIL images keep natural dimensions with `width: 100%`, `height: auto`, and `object-fit: initial`; R2 did not add fixed heights, aspect-ratio, cropping, Grid/Flex replacement, or fixed column-count breakpoints.
+- KNOWN: homepage silk remains the existing single WebGL canvas path. R2 only changed fragment shader material math: wider low-frequency folds, graphite/silver highlight basis, directional woven grain, and restrained violet reflection.
+- KNOWN: `float t = u_time * 0.054` is unchanged. Canvas DOM/count/size rules, WebGL init, uniforms, RAF, pause/resume, resize behavior, route push timing, 900ms route transition, and reduced-motion behavior are unchanged.
+- KNOWN: top notice colors now come from existing `state.statusType`, not message text matching: error uses `--status-error-text: #B42318`, success uses `--status-success-text: #18794E`, neutral/warning uses `--status-neutral-text: #4F4F4F`; notice font weight is `600`.
+- KNOWN: M4-A.4R2 did not change image discovery, classification, dedupe, ordering, candidate identity, selectors, adapters, download protocol, preview logic, activeTab/Service Worker bridge, scan bridge, Manifest, permissions, optional hosts, remote resources, telemetry, or privacy boundaries.
+- KNOWN: baseline pre-edit automation was `178/178 PASS`; post-edit full automation is `182/182 PASS` via `node --test tests\*.js`.
+- KNOWN: local production Side Panel visual QA used isolated local Chrome screenshot sampling at `1366×768`, `1910×1068`, and `1920×1080`; result is `M4_A4R2_LOCAL_VISUAL_QA = PASS_LOCAL_CHROME_SCREENSHOT_SAMPLING`.
+- UNKNOWN: `M4_A4R2_REAL_CHROME_RETEST = NOT_RUN`; Codex did not control real Chrome or access real ecommerce pages in this round.
+- KNOWN: `M4_A4R2_REMOTE_PUSH = NOT_RUN_BY_DESIGN`.
+- KNOWN: `METADATA_RELOCATION = DEFERRED_TO_STRUCTURE_SAFE_FOLLOWUP`.
+- KNOWN: `NEXT = WAITING_FOR_M4_A4R2_REAL_CHROME_RETEST`.
+
+## KNOWN: M4-A.4R1 restore original gallery structure with limited light skin (2026-08-11)
+- KNOWN: `M4-A.3R2 BASE HEAD = a5080c0b13850ff7e8a59310c1ebfc3ec6ccff9a`; `M4-A.3R2 = CLOSED`; `M4-A.3R2 REAL CHROME RETEST = PASS_BY_USER_ACCEPTANCE`.
+- KNOWN: `M4-A.4 FAILED HEAD = c66fb2b1f7b1d1a5ae449ee9eb17f0a381235cbc`; user real Chrome retest recorded `M4-A.4 REAL CHROME RETEST = FAIL_BY_USER_ACCEPTANCE`; failure reason is `SEVERE_PRESENTATION_STRUCTURE_REGRESSION`.
+- KNOWN: the failed M4-A.4 branch `codex/m4-a4-workbench-visual-unification` is retained for forensic reference and was not merged, cherry-picked, reverted, reset, deleted, or pushed during M4-A.4R1.
+- KNOWN: M4-A.4R1 branch is `codex/m4-a4r1-restore-original-gallery-structure`, created from `a5080c0b13850ff7e8a59310c1ebfc3ec6ccff9a`; strategy is `RESTORE_FROM_LAST_GOOD_BASE_NOT_PATCH_FAILED_BRANCH`.
+- KNOWN: safe baseline structure remains the production contract: MAIN renders via `renderHorizontalGallery()` as `horizontal-gallery main-accordion` with `.gallery-row` flex rows and `.gallery-card`; DETAIL/OTHER render via `renderMasonryGrid()` as `masonry-grid detail-masonry/other-masonry` with `.masonry-card`.
+- KNOWN: M4-A.4R1 did not change image discovery, classification, dedupe, ordering, candidate identity, selectors, adapters, download protocol, activeTab/Service Worker bridge, Manifest permissions, optional host permissions, homepage shader, route timings, or WebGL lifecycle.
+- KNOWN: M4-A.4R1 applies only surface-level light Workbench tokens: `--studio-bg`, `--studio-surface`, `--studio-surface-soft`, `--studio-ink`, `--studio-muted`, `--studio-border`, `--studio-divider`, `--studio-accent`, `--studio-accent-soft`, `--studio-success`, `--studio-warning`, `--studio-error`, and `--studio-shadow`.
+- KNOWN: failed M4-A.4 layout ideas explicitly rejected in R1 tests include `240px` unified card target width, 14px generic grid gap, maximum 3-column gallery, 320px forced single column, 805px forced 3-column grid, MAIN/DETAIL shared card grid, masonry grid replacement, fixed 5:3 thumbnails, and static metadata blocks.
+- KNOWN: metadata relocation is deferred: `METADATA_RELOCATION = DEFERRED_TO_STRUCTURE_SAFE_FOLLOWUP`; R1 keeps `.card-head` and `.card-info` absolute/hover-visible to avoid breaking the approved gallery geometry.
+- KNOWN: local fixture QA for R1 covered 320px, 480px, and 805px widths; MAIN remained the approved accordion model, DETAIL remained the approved masonry model, `750×450 DETAIL` stayed `DETAIL` and remained selectable, previewable, and included in the download message.
+- KNOWN: M4-A.4R1 automated QA result is `178/178 PASS`; focused Side Panel structure/animation regression result is `94/94 PASS`; JS syntax checks passed for all `extension/*.js` and `tests/*.js`; JSON parse, Manifest permission, sensitive API, selector/classification, and shader/route lifecycle boundary checks passed after refined comparison.
+- UNKNOWN: `M4-A.4R1 REAL CHROME RETEST = NOT_RUN`; Codex did not control Chrome or access real ecommerce pages in this round.
+- KNOWN: `M4-A.4R1 REMOTE PUSH = NOT_RUN_BY_DESIGN`; this round is local-only until the user performs real Chrome retest.
+
+## KNOWN: M4-A.3R2 full-frame silk tuning (2026-08-11)
+- KNOWN: M4-A.3R2 started from `e256b9e8658091cd58414e03b42661b1652a54d3` on `codex/m4-a3r-real-visual-tempo-correction`, then created `codex/m4-a3r2-full-frame-silk-tuning`.
+- KNOWN: user real Chrome review entering this round is `M4-A.3R REAL CHROME REVIEW = FAIL_SILK_COVERAGE_MOTION_PRESENCE`.
+- KNOWN: user screen recording `D:\25308\Videos\屏幕录制\屏幕录制 2026-08-11 142543.mp4` was readable; size `13609980` bytes; SHA-256 `9D0081FF3EC6666FA445F23D4E28ED20CCACDD4EB02B8B279C679EAFF84D3808`.
+- KNOWN: M4-A.3R2 removes the shader's strong right-side bias (`rightLight`), left text-area darkening (`textSafeShadow`), and old left-to-right luminance attenuation, and reworks the readability veil from a strong left mask into a low-opacity full-frame tonal overlay.
+- KNOWN: first-level silk time progression changed from `u_time * 0.038` to `u_time * 0.054`, within the required `0.052-0.056` range.
+- KNOWN: first-level silk base changed from `#020204` to `#010103`; shader base changed to `vec3(0.004, 0.004, 0.010)` with deep purple graphite ridge material and deeper troughs.
+- KNOWN: spatial fields were strengthened and widened: `sheetBend 0.46`, `broadCurve 0.53`, `lateralWarp 0.26`, `crossWarp 0.19`, added `wideUndulation 0.16`, fold weights `0.64/0.40/0.34`, and trough weights `0.47/0.27`.
+- KNOWN: reveal, module text, route push, hover/focus timing, image workbench paths, product-data paths, adapters, Manifest, and permissions were not intentionally changed.
+- KNOWN: local controlled Chrome screenshot QA generated T+0/T+3/T+6/T+9/T+12 frames outside the repository; result is `M4-A.3R2 LOCAL VISUAL QA = PASS` for left-top, left-middle, center, right-middle, and right-bottom coverage.
+- KNOWN: M4-A.3R2 automation is `175/175 PASS`; JavaScript syntax checks passed for all `extension/*.js` and `tests/*.js`.
+- UNKNOWN: `M4-A.3R2 REAL CHROME RETEST = NOT_RUN`; the user must reload the extension and confirm the real Side Panel visual behavior.
+
+## KNOWN: M4-A.3R real visual tempo correction (2026-08-11)
+- KNOWN: M4-A.3R started from `3121758fba1fbff2a471e38bef71bef13160b5c4` on `codex/m4-a3-procedural-silk-background`, then created `codex/m4-a3r-real-visual-tempo-correction`.
+- KNOWN: user real Chrome review entering this round is `M4-A.3 USER REAL CHROME REVIEW = FAIL_VISUAL_TEMPO_AND_SILK_PRESENCE`.
+- KNOWN: user screenshot `C:\Users\25308\AppData\Local\Temp\codex-clipboard-bc30bbb6-baa2-43b3-9a4b-e3f18bfd0d88.png` was readable; size `342946` bytes; SHA-256 `93E29A00512B4FC5C7E4521D64984454BE99626C7763088C2DBB375BC14324CD`.
+- KNOWN: user screen recording `D:\25308\Videos\屏幕录制\屏幕录制 2026-08-11 133328.mp4` was readable; size `11141177` bytes; SHA-256 `98A30A8C73B7795B59D76238508E42D570D70A02117479DAC0A6571AE11634C3`.
+- KNOWN: the recording begins after the first pink/purple opening, so it is evidence for stable background, hover, Workbench entry/return, and real visual tempo feedback, not proof that first reveal already passed in real Chrome.
+- KNOWN: M4-A.3R removes the visible first-level top-left `电商智能助手` label from the production home page and does not replace it with a new generic slogan, logo, capsule, or placeholder.
+- KNOWN: reveal layer timing is now `1360ms`, with pink delay `0ms`, purple delay `180ms`, silk home delay `360ms`, and easing `cubic-bezier(0.22, 1, 0.36, 1)`.
+- KNOWN: module text reveal now starts at `1000/1170/1340ms`, lasts `1000ms`, keeps independent clipping windows, and keeps `translateY(112%) -> 0`.
+- KNOWN: Workbench route push is now `900ms` and keeps the existing direction: home `0 -> -100%`, Workbench `100% -> 0`; return reverses that direction.
+- KNOWN: hover/focus remains immediate at `140ms` with no transition delay; planned modules remain fail-closed and do not enter blank pages.
+- KNOWN: the silk shader keeps `float t = u_time * 0.038` and does not increase background time speed; visibility was increased through lower-frequency `sheetBend`, `broadCurve`, `lateralWarp`, `crossWarp`, wider ridge widths, stronger fold highlights, and deeper troughs.
+- KNOWN: local controlled Chrome visual QA generated V1-V20 screenshots plus T+0/T+4/T+8/T+12 comparison frames outside the repository; result is `M4-A.3R LOCAL VISUAL QA = PASS`.
+- KNOWN: local T+0/T+4/T+8/T+12 background comparison showed mean absolute differences of `2.37`, `4.85`, and `7.30`; mean brightness drift stayed small, supporting visible shape movement rather than simple brightness breathing.
+- KNOWN: focused Side Panel/M4-A validation after this correction is `91/91 PASS`; full automation result must be read from the final M4-A.3R report for the latest total.
+- KNOWN: M4-A.3R did not modify image discovery, classification, dedupe, selection, preview, download, tab/page isolation, product-data selectors, Manifest permissions, optional host permissions, real-site access, telemetry, or remote AI.
+- UNKNOWN: `M4-A.3R REAL CHROME RETEST = NOT_RUN`; the user must reload the extension and confirm the real Side Panel visual behavior.
+
+## KNOWN: M4-A.3 procedural black silk background (2026-08-11)
+- KNOWN: M4-A.3 started from `dc903810f8c281df45d0129fd7f354e45a1794fc` on `codex/m4-a2-staggered-menu-visual-fidelity`, then created `codex/m4-a3-procedural-silk-background`.
+- KNOWN: reference video `D:\25308\Videos\屏幕录制\屏幕录制 2026-08-11 122303.mp4` was readable; size `12242373` bytes; SHA-256 `FFB97DBAB8BF5368CD300723D5C3DA143A2EA8C406C235652D2C0FB106EB17EB`.
+- KNOWN: local frame analysis showed low-contrast black/grey silk with broad diagonal/curved folds, soft highlights, no bright white hotspots, and large dark areas; extracted frames stayed outside the repository.
+- KNOWN: M4-A.3 changed the first-level final background from white to a local WebGL-generated black silk surface. Opening sequence is pink `#B19EEF` -> purple `#5227FF` -> procedural silk home surface; no production video, bitmap texture, Base64 frame, CDN, remote font, remote shader, or new runtime dependency was added.
+- KNOWN: final home colors are base `#020204`, primary text `#F4F1F6`, secondary text `#918D98`, index accent `#9D8AFF`, and hover/focus accent `#B19EEF`.
+- KNOWN: canvas structure is home-only and non-interactive: `silk fallback -> silk canvas -> readability veil -> menu content`; canvas is `aria-hidden`, `role=presentation`, `tabIndex=-1`, and `pointer-events:none`.
+- KNOWN: rendering is throttled to target `30fps`, caps DPR at `1.5`, pauses when the document is hidden or the Workbench is stable, resumes when returning home, and uses a static black/grey fallback if WebGL is unavailable or context is lost.
+- KNOWN: M4-A.2 menu typography, independent clipping windows, `500/585/670ms` stagger, `560ms` page push, planned module fail-closed behavior, and workbench state preservation remain in place.
+- KNOWN: local controlled Chrome visual QA captured T0-T18 states and is `PASS`; temporary screenshots/scripts remained outside the repository.
+- KNOWN: focused Side Panel/M4-A animation validation is `91/91 PASS`; full automation is `175/175 PASS`.
+- KNOWN: M4-A.3 did not modify image discovery, classification, dedupe, selection, preview, download, tab/page isolation, product-data selectors, Manifest permissions, optional host permissions, real-site access, telemetry, or remote AI.
+- UNKNOWN: `M4-A.3 REAL CHROME UI RETEST = NOT_RUN`; the user must reload the extension and confirm the real Side Panel visual behavior.
+## KNOWN: M4-A.2 staggered menu visual fidelity correction (2026-08-11)
+- KNOWN: User evidence entering M4-A.2 recorded `M4-A.1 FULL-VIEWPORT STRUCTURE = IMPLEMENTED`, `IMAGE DISPLAY = PASS_USER_CONFIRMED`, and `IMAGE DOWNLOAD = PASS_USER_CONFIRMED`.
+- KNOWN: User evidence also recorded `HOME VISUAL QUALITY = FAIL_LOW_FIDELITY`, `STAGGERED COLOR REVEAL = FAIL`, `MENU ITEM REVEAL = FAIL`, `HOVER RESPONSIVENESS = FAIL`, `PERMANENT PURPLE STRIP = FAIL`, and `UNNECESSARY LARGE TITLE = FAIL`.
+- KNOWN: M4-A.2 rebuilt the first-level home page as a minimal white canvas with three module labels as the main visual hierarchy: Product Page Workbench, Store Tracking, and AI Product Image Studio.
+- KNOWN: M4-A.2 removed the production `选择工作模块` title, the gray rounded planning capsule, table-like bordered module rows, and the permanent purple home-page side strip.
+- KNOWN: M4-A.2 added temporary non-interactive reveal layers: pink `#B19EEF`, purple `#5227FF`, then final white `#FFFFFF`; the stable page is white-only with no persistent pink or purple strip.
+- KNOWN: three-layer reveal timing is `680ms`, with pink delay `0ms`, purple delay `90ms`, white delay `180ms`, and easing `cubic-bezier(0.22, 1, 0.36, 1)`.
+- KNOWN: each module label now has an independent clipping window and rises from its own row boundary; item reveal starts at `500ms`, `585ms`, and `670ms`, each with `500ms` duration.
+- KNOWN: hover and focus-visible feedback use immediate purple accent response with `140ms` duration and no artificial delay; planned modules remain fail-closed on the home page and do not enter blank feature pages.
+- KNOWN: first-open layered reveal is separate from Product Page Workbench route push; page push duration is `560ms`, preserving M4-A.1 directionality and existing workbench state.
+- KNOWN: M4-A.2 automated validation is `170/170 PASS`; focused Side Panel/M4-A animation tests are `86/86 PASS`; local controlled Chrome visual QA is `PASS`.
+- KNOWN: M4-A.2 did not modify image discovery, classification, dedupe, selection, preview, download, tab/page isolation, product-data selectors, Manifest permissions, optional host permissions, real-site access, telemetry, or remote AI.
+- UNKNOWN: `M4-A.2 REAL CHROME UI RETEST = NOT_RUN`; the user must reload the extension and confirm the real Side Panel visual behavior.
+
+## KNOWN: M4-A.1 full-viewport push navigation correction (2026-08-11)
+- KNOWN: User confirmed M4-A real Chrome image display and image download as `PASS_USER_CONFIRMED` before this correction round.
+- KNOWN: User confirmed M4-A real Chrome UI retest failed on full-viewport coverage, visual layer continuity, first-level/second-level push navigation, transition smoothness, and `模块 +` overlap with `技术详情`; status is `M4-A REAL CHROME UI RETEST = FAIL_REQUIRES_M4_A1_FIX`.
+- KNOWN: M4-A.1 replaced the old half-width overlay menu with full-viewport route pages for first-level navigation and Product Page Workbench.
+- KNOWN: M4-A.1 route states are `INITIAL_ENTERING`, `HOME_ACTIVE`, `TO_WORKBENCH`, `WORKBENCH_ACTIVE`, and `TO_HOME`; both pages use full-width absolute positioning and transform-only push navigation.
+- KNOWN: `模块 +` is now a normal workbench header action that returns to the first-level page and no longer uses absolute top-right positioning.
+- KNOWN: M4-A.1 automated validation is `162/162 PASS`; focused Side Panel/M4-A and animation tests are `78/78 PASS`; all extension and test JavaScript syntax checks passed.
+- KNOWN: M4-A.1 local controlled Chrome visual QA is `PASS`; generated screenshots stayed outside the repository and verified full width, no horizontal overflow, and no header action overlap.
+- KNOWN: M4-A.1 did not modify image discovery, classification, dedupe, selection, preview, download, tab/page isolation, product-data selectors, Manifest permissions, optional hosts, real-site access, telemetry, or remote AI.
+- UNKNOWN: `M4-A.1 REAL CHROME UI RETEST = NOT_RUN`; the user must reload the extension and confirm the real Side Panel UI.
+
+## KNOWN: M4-A ecommerce assistant product workbench (2026-08-11)
+- KNOWN: M4-A started from dd2b577faa77de1ed5ee265099b83cc5fc8af76c on codex/m4-a-ecommerce-assistant-product-workbench.
+- KNOWN: Side Panel now has a first-level Ecommerce Assistant product shell with three modules: Product Page Workbench, Store Tracking planned, and AI Product Image Studio planned.
+- KNOWN: only Product Page Workbench is open in M4-A. Planned modules show non-operational planning notices and do not enter blank functional pages.
+- KNOWN: Product Page Workbench has image material and product data tabs. Existing image classification, filtering, annotation, preview, and download controls remain in the image material workflow or folded technical details.
+- KNOWN: product data UI and export protocol are structural only. PRODUCT_DATA_SELECTOR = NOT_FROZEN; Taobao/Tmall/JD product title, price, parameters, and reviews are UNKNOWN / NOT_CALIBRATED.
+- KNOWN: product data snapshots are cleared on scan start, scan failure, clear results, and JD read-only calibration mode to prevent stale product data from crossing page generations.
+- KNOWN: automated validation for this state is 157/157 PASS via node test; focused M4-A tests cover navigation, tab switching, fail-closed product data empty states, stale snapshot clearing, and safe export protocol.
+- KNOWN: Manifest permissions are unchanged: activeTab, scripting, downloads, sidePanel; optional hosts remain unchanged from the previous branch state; no host_permissions were added.
+- KNOWN: M4-A did not implement store tracking, AI image studio, formal product data selectors, full review collection, remote AI, telemetry, or real browser/site operations.
+- UNKNOWN: M4-A real Chrome Side Panel UI retest is NOT_RUN; next confirmation must be performed by the user in the real extension.
+
+## KNOWN: M3-C.1B JD selector freeze and formal image classification (2026-08-10)
+- KNOWN: four read-only JD DOM calibration JSON exports were verified locally with distinct SHA-256 hashes and distinct anonymous fingerprints; no raw JSON was copied into the repository.
+- KNOWN: M3-C.1A exported valid_sample_count remains 0, while M3-C.1B records reviewed_evidence_sample_count = 4 and required_evidence_sample_count = 3 for manual offline selector review.
+- KNOWN: JD selector profile is now FROZEN as jd-selector-profile-v1; product category coverage remains UNKNOWN.
+- KNOWN: frozen MAIN evidence uses img.zoom-img under main-img / image-area / image-zoom-container / stage, plus thumbnail img.image under image-carousel / thumbnails / vertical / item.
+- KNOWN: frozen DETAIL evidence uses img descendants under detail-main; DETAIL may be zero until user scroll loads JD detail content.
+- KNOWN: JD recommendation, SKU/value, shop/header/avatar/Q&A/floating UI evidence remains OTHER or low-quality exclusion; this is not based on size-only heuristics, product id, full URL, XPath, nth-child, title, or category text.
+- KNOWN: JD formal scan now routes through Service Worker -> scan-bridge -> content-bridge -> JD_IMAGE_ADAPTER, and JD downloads use stale tab/page identity isolation like Taobao/Tmall.
+- KNOWN: Manifest remains activeTab, scripting, downloads, sidePanel with optional hosts Taobao, Tmall, and https://item.jd.com/*; no host_permissions were added.
+- KNOWN: automated validation for this state is 151/151 PASS via node --test tests/*.js; focused JD/Side Panel regression is 80/80 PASS; extension/*.js syntax check passed.
+- KNOWN: user confirmed `M3-C.1B REAL CHROME JD CLASSIFICATION RETEST = PASS_USER_CONFIRMED`; real Chrome result was `MAIN = 5`, `DETAIL_BEFORE_SCROLL = 0`, and `DETAIL_AFTER_SCROLL = 6` after manual scrolling and rescan.
+- KNOWN: user confirmed `M3-C.1B REAL CHROME JD DOWNLOAD RETEST = PASS_USER_CONFIRMED`; `JD DOWNLOAD COUNT = NOT_RECORDED` because the specific selected/downloaded image count was not provided.
+- KNOWN: `SAME_TAB_NAVIGATION MANUAL RETEST = NOT_RUN`; automated stale tab/page isolation tests remain PASS and must not be recorded as a manual same-tab navigation retest.
+- UNKNOWN: JD whole-site generality is not claimed; the confirmed manual scope is the user-reported real Chrome JD retest above.
+## KNOWN：M3-C.1A 淘宝/天猫下载来源热修复（2026-08-10）
+
+- KNOWN：用户已在真实 Chrome 中完成京东 M3-C.1A 风控误报热修复复测：当前平台 `JD`，当前模式 `京东只读 DOM 校准`，权限状态 `GRANTED`，校准状态 `READY_FOR_EXPORT`，Selector 冻结为 `否`，并成功导出 `jd_dom_calibration_report.v1.20260810063123.json`。
+- KNOWN：用户已人工核验该京东 JSON：`schema_version = 1`、`stage = M3-C.1A_JD_READONLY_DOM_CALIBRATION`、`page_type = JD_PRODUCT_UNCALIBRATED`、`host = item.jd.com`、`pathname_pattern = /:file.html`、`risk_state = NONE_DETECTED`、`privacy.validation.ok = true`、`privacy.truncated = false`、`image_candidate_counts.total_image_elements = 101`、`sampled_count = 101`、`visible_count = 72`、`candidate_groups = 20`、`image_candidates = 101`。
+- KNOWN：该京东真实样本仅记录为 `M3-C.1A RISK DETECTION HOTFIX REAL CHROME RETEST = PASS`、`REAL JD DOM CALIBRATION = SAMPLE_EXPORTED_PENDING_MULTI_SAMPLE_ANALYSIS`、`JD candidate_export_count = 1`、`JD report valid_sample_count = 0`、`REAL JD SELECTOR FROZEN = false`；不得据此冻结 selector 或开始 `M3-C.1B`。
+- KNOWN：同一轮真实 Chrome 发现淘宝/天猫下载回归：淘宝页面可正确识别为 `TAOBAO / 淘宝页面适配`，可产生 `MAIN 5`、`DETAIL 15`，图片预览、分组和选择正常；用户选择 5 张主图后点击“保存选中图片”返回“下载请求缺少页面来源。”；用户报告天猫存在同类问题。
+- KNOWN：下载回归根因是原生 Side Panel 的图片下载消息只携带候选图片列表，没有显式页面来源；`service-worker.js` 的下载消息监听仍沿用网页内容脚本时代的 `sender.tab.id` 来源假设，而原生 Side Panel 的 `chrome.runtime.sendMessage()` sender 不包含页面 tab。
+- KNOWN：本轮修复将下载来源协议改为 `message.source`，由 Side Panel 仅从已接受扫描快照生成，包含内部运行时使用的 `tabId`、可选 `windowId`、`pageUrl`、`platform`、`scanGeneration`；不会把完整页面 URL 写入日志、错误提示或第二大脑。
+- KNOWN：Service Worker 下载前验证 `message.source`：缺失来源继续 fail closed；平台必须为淘宝或天猫且与来源 URL 匹配；当前活动 tab 必须等于来源 `tabId`；当前页面 identity 必须仍等于扫描快照；平台不匹配、切换标签页或同 tab 导航后均拒绝下载并要求重新扫描。
+- KNOWN：京东只读校准结果继续不生成正式 `MAIN` / `DETAIL` / `OTHER` 图片下载候选；本轮未修改京东正式分类、京东 selector、京东报告 schema、淘宝/天猫分类 selector、PING → 注入 → PING → SCAN 顺序或 Manifest 权限。
+- KNOWN：自动化验证记录为 `141/141 PASS`；新增覆盖淘宝/天猫保存消息携带合法来源、Service Worker 合法淘宝/天猫下载、下载数量匹配、未选择图片不请求下载、来源缺失/平台不匹配/跨标签页/导航变化拒绝、迟到扫描不覆盖新来源、JD 校准不产生下载候选。
+- KNOWN：`TAOBAO/TMALL DOWNLOAD HOTFIX AUTOMATED TEST = 141/141 PASS`；`TAOBAO/TMALL DOWNLOAD HOTFIX REAL CHROME RETEST = NOT_RUN`。
+
+## KNOWN：M3-C.1A 京东风控误报热修复（2026-08-10）
+
+- KNOWN：用户首次真实京东校准发现阻塞缺陷：正常 `https://item.jd.com/*` 商品页中主图、缩略图、商品标题、价格、SKU、店铺和加入购物车均正常显示；Side Panel 显示 `JD`、`京东只读 DOM 校准`、权限 `GRANTED`、校准状态 `READY`、有效样本 `0/3`、Selector 冻结 `否`。
+- KNOWN：点击扫描后返回“当前京东页面可能处于登录、验证或风控状态，已停止只读校准。”，采样元素和可见元素均为 `0`；该真实样本不得计入有效样本。
+- KNOWN：该真实发现记录为 `M3-C.1A REAL JD DOM CALIBRATION = BLOCKED_BY_FALSE_POSITIVE_RISK_DETECTION`、`valid_sample_count = 0`、`real_selector_frozen = false`、`REAL CHROME REGRESSION = NOT_RUN`。
+- KNOWN：根因是旧 `jd-calibration.js` 风控检测对前 300 个结构节点的 `id/class/name/type/role` 中任一 `login/passport/captcha/verify/slider/risk/auth` token 直接拦截，未结合可见性、覆盖层、URL 接管状态或正常商品内容证据，导致正常页头/通用登录入口等 token 可误判为风控页。
+- KNOWN：本轮热修复后，风控判断改为多信号评估：明确登录接管 URL、可见验证码/安全验证主体、可见风险覆盖层、以及商品核心内容缺失或被覆盖才拦截；正常商品页存在可见商品图片和标题/价格/SKU/购买等结构证据时，不因普通登录入口、非阻断验证文本或隐藏模板关键词拦截。
+- KNOWN：本轮仍不实现京东正式图片适配器，不冻结 selector，不进入 `M3-C.1B`，不生成正式 `MAIN` / `DETAIL` / `OTHER` 图片结果，不访问真实网站或真实 Chrome。
+- KNOWN：自动化验证已更新为 `136/136 PASS`，新增覆盖正常登录入口不拦截、非阻断验证文本不拦截、隐藏风险节点不拦截、登录接管页/可见验证码/可见风险覆盖层继续拦截、商品 DOM 被验证码覆盖时继续拦截、COLLECT 仍只产出匿名校准证据且不产生正式分类结果。
+
+## KNOWN：M3-C.1A 京东只读 DOM 校准准备（2026-08-10）
+
+- KNOWN：本轮从 `a3821297a3f7942ef0f174d0d90ac05e9b69128a` 新建 `codex/m3-c1-jd-dom-calibration` 分支后实施；M3-B 文档收口提交已由用户手动推送成功，本轮未重复提交该文档收口。
+- KNOWN：Manifest 当前权限为 `activeTab`、`scripting`、`downloads`、`sidePanel`；`optional_host_permissions` 为 `*://*.taobao.com/*`、`*://*.tmall.com/*`、`https://item.jd.com/*`；仍无 `host_permissions`。
+- KNOWN：平台权限组已拆分为 `TAOBAO_TMALL` 与 `JD`；京东组仅服务 `https://item.jd.com/*` 的只读 DOM 校准，不影响淘宝/天猫自动扫描授权状态。
+- KNOWN：京东商品页在 Side Panel 中进入 `JD_READONLY_DOM_CALIBRATION`，不进入正式 `MAIN`、`DETAIL`、`OTHER` 图片结果，不调用正式图片扫描 provider，不启用下载候选。
+- KNOWN：京东只读校准由 Service Worker 注入独立 `jd-calibration.js`，执行 `PING → 注入 jd-calibration.js → PING → COLLECT`；淘宝/天猫正式扫描链路和 `scan-bridge.js` 的 PING → 注入 → PING → SCAN 顺序未改动。
+- KNOWN：Side Panel 直接在用户点击“允许京东只读校准”时请求 JD optional host permission；初始化、标签切换和页面刷新只查询状态，不自动弹权限框。
+- KNOWN：京东校准报告只保留匿名化 DOM 结构证据、尺寸、可见性、属性名、host、路径模式、计数和哈希；不保存完整 URL、完整 HTML、完整页面文本、Cookie、Token、LocalStorage、SessionStorage 或浏览器 Profile。
+- KNOWN：自动化验证结果为 `128/128 PASS`；全部扩展和测试 JavaScript 语法检查通过；Manifest 权限检查和生产敏感 API 扫描通过。
+- KNOWN：状态记录为 `M3-C.1A_JD_READONLY_DOM_CALIBRATION = IMPLEMENTED / AUTOMATED PASS`、`JD_CALIBRATION_WORKFLOW_READY`、`REAL_JD_DOM_CALIBRATION = NOT_RUN`、`REAL_CHROME_REGRESSION = NOT_RUN`、`REAL_JD_SELECTOR_FROZEN = false`、`target_valid_sample_count = 3`、`valid_sample_count = 0`。
+- UNKNOWN：真实京东 MAIN/DETAIL/OTHER selector、推荐区排除规则、跨商品通用性和京东正式适配器规则仍需等待用户导出至少 3 份真实校准样本后再判断。
+
+## KNOWN：Side Panel 可选主机授权自动扫描回归修复（2026-08-10）
+
+- KNOWN：基于 `83f44e4fcbee277b3e7f99a65cb97b69fe2475a4` 的真实 Chrome 复验事实：淘宝商品页点击扩展图标并授权后可扫描，天猫商品页点击扩展图标并授权后也可扫描；因此淘宝/天猫适配器与图片提取能力不是本轮根因。
+- KNOWN：同一真实复验同时确认三项回归：一次授权后新淘宝/天猫商品页仍需再次点击扩展图标；Google 等普通 HTTPS 页面被误归类为 `RESTRICTED_URL` 且主状态暴露技术码；MAIN 主图 hover 到第 3 张后鼠标移出会回到第 1 张。
+- KNOWN：持久授权根因是旧实现只按当前页面请求单个 optional origin，且未在 `permissions.request()` 成功后用 `permissions.contains()` 验证淘宝和天猫两个 origin 是否均已授予；`activeTab` 临时授权掩盖了持久授权未完整生效的问题。
+- KNOWN：本轮把淘宝/天猫 optional origin 收敛到 `platform.js` 的 `AUTOSCAN_OPTIONAL_HOST_PERMISSIONS`，工具栏入口和 Side Panel 授权按钮均一次请求 `*://*.taobao.com/*` 与 `*://*.tmall.com/*`，并用 `contains()` 区分 `GRANTED`、`PARTIAL`、`DENIED`、`NONE`。
+- KNOWN：Side Panel 新增“允许淘宝/天猫自动扫描”入口；该按钮的点击处理链直接调用 `chrome.permissions.request()`，成功且两个 origin 均经 `contains()` 验证后立即触发当前页扫描；拒绝或部分授权不会扫描、不会循环弹窗。
+- KNOWN：Service Worker 重建后不依赖内存布尔值恢复持久权限状态，而是在扫描当前淘宝/天猫商品页时重新通过 Chrome permissions API 检查当前 origin；普通 HTTPS 非商品页先返回 `UNSUPPORTED_PAGE` 且不注入，浏览器内部页才返回 `RESTRICTED_URL`。
+- KNOWN：Side Panel 用户主状态只显示中文用户文案，`RESTRICTED_URL`、`UNSUPPORTED_PAGE`、`ACTIVE_TAB_ACCESS_MISSING` 等技术码与诊断信息保留在错误对象字段中，不拼进主界面 `message`。
+- KNOWN：MAIN 主图复位根因是 `gallery-row` 的 `pointerleave`/`focusout` 事件调用 `restoreDefaultGalleryCard(row)`；本轮移除该离开复位事件，行内当前激活卡片保持到用户 hover/focus 另一张，或新扫描/重新渲染后重新初始化。
+- KNOWN：本轮未修改淘宝/天猫分类规则、图片发现、去重、排序、下载协议、平台适配器、PING → 注入 → PING → SCAN 顺序，也未进入“超宽图片缩小时保持足够可视高度”视觉任务。
+- KNOWN：自动化验证：聚焦工作台测试 `44/44 PASS`，完整 `node --test tests\*.js` 为 `115/115 PASS`；全部 `extension/*.js` 与 `tests/*.js` 语法检查通过；Manifest 权限检查、生产敏感 API 扫描与 `git diff --check` 均通过。
+- KNOWN：用户已在真实 Chrome 中完成本轮回归复验并确认“全部通过”：淘宝/天猫只授权一次即可自动跟随扫描，新商品页无需再次点击扩展图标，刷新、标签页切换和重新打开 Side Panel 后仍可扫描，普通网页不再显示技术码，浏览器内部页提示正确，MAIN 保持最后一次悬停图片，快速页面切换没有旧结果覆盖。
+- KNOWN：M3-B 历史状态更新为 `M3-B IMPLEMENTED`、`M3-B AUTOMATED TEST = 115/115 PASS`、`M3-B REAL CHROME MANUAL TEST = PASS`、`M3-B PUSH = SUCCESS`、`REMOTE SYNC = 0a7dd78a3812d7d13edc22d1f99fa23571cb899c`。
+- KNOWN：本次真实 Chrome PASS 仅覆盖用户明确确认的 Side Panel 可选主机授权、自动扫描、普通页面提示、MAIN 预览保持和迟到结果隔离回归；不自动声明淘宝/天猫全站所有页面结构、所有下载场景或后续新分支回归均已通过。
+
+## KNOWN：Side Panel 淘宝/天猫可选主机授权与自动扫描（2026-08-10）
+
+- 用户已授权本轮从 `a070b39eabe823d29b7287bf6806b8db64d3ce68` 继续实施：增加淘宝/天猫 `optional_host_permissions`、完成首次用户授权入口、完成 Side Panel 初始化/标签切换/页面刷新后的自动扫描、修复“重新扫描”未授权状态、隔离旧标签页和旧 URL 的迟到结果。
+- 本轮 Manifest 权限边界更新为：`permissions` 仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`；新增且仅新增 `optional_host_permissions` 为 `*://*.taobao.com/*` 和 `*://*.tmall.com/*`；仍无 `host_permissions`。
+- 首次用户授权入口由工具栏点击触发：`chrome.action.onClicked(tab)` 继续使用点击事件提供的准确 `tab.id` 建立短生命周期 activeTab 扫描上下文，并同时为淘宝/天猫页面发起可选主机权限请求；打开原生 Side Panel 不等待无关异步操作。
+- Side Panel 的扫描、重新扫描、初始化自动扫描、标签切换自动扫描和页面刷新完成后的自动扫描均通过 runtime 消息进入 Service Worker；页面注入和 PING → 注入 → PING → SCAN 桥接流程仍由 Service Worker/scan-bridge 统一执行。
+- “重新扫描”在 activeTab 上下文过期但用户已授予淘宝/天猫可选主机权限时，可通过当前活动标签页和可选主机权限继续扫描；无 activeTab 上下文且无可选主机权限时仍安全返回 `ACTIVE_TAB_ACCESS_MISSING`。
+- 旧标签页或旧 URL 的迟到扫描结果通过两层机制隔离：Side Panel 使用扫描 generation 丢弃已被清空或新扫描替代的结果；Service Worker 在扫描返回后复核 tab/window/page identity，若页面已切换或 URL 已变化则返回 `STALE_SCAN_RESULT`。
+- 本轮没有修改淘宝/天猫分类规则、图片发现规则、去重规则、排序、下载协议、Side Panel 视觉高度任务、平台适配器或 PING → 注入 → PING → SCAN 顺序。
+- 自动化验证记录为 `112/112 PASS`；新增/调整测试覆盖可选主机权限、首次授权入口、初始化/标签切换/刷新自动扫描、重新扫描授权回退、迟到结果隔离、Manifest 权限边界和既有天猫分类回归。
+- 真实 Chrome 对本轮可选主机权限自动扫描链路的重新复验已由用户确认 `MANUAL PASS`；不得将该历史 PASS 自动继承为后续新分支的真实 Chrome 回归通过。
+
+## KNOWN：Side Panel 动画 CSS 自定义变量作用域修复（2026-08-08）
+- 用户已在真实 Chrome Side Panel DevTools 中确认调试对象为 `chrome-extension://.../side-panel...`；`matchMedia("(prefers-reduced-motion: reduce)").matches` 为 `false`，因此本轮不再把瞬时跳变归因于 reduced-motion。
+- 用户真实 DevTools 证据：`ARTICLE.card.gallery-card` 的 `transition-property` 为 `flex-grow, filter`，但 `transition-duration` 为 `0s`、`transition-timing-function` 回退为浏览器默认 `ease`；`root`、`body` 和 card 上的 `--motion-fast`、`--motion-gallery`、`--motion-ease`、`--motion-drawer` 均为空字符串。
+- 共同根因已更新为：`extension/sidebar.js` 通过 `documentRef.createElement("style")` 向普通 Side Panel document 注入样式，但动画 token 只定义在 `:host`；普通 document 没有 Shadow DOM host，`:host` 不匹配任何元素，导致 `var(--motion-*)` 无法解析，相关 transition duration/easing 声明无效并回退到 `0s/ease`。
+- 本轮最小修复：将同一组自定义属性抽为单一 `SIDEBAR_CUSTOM_PROPERTIES`，同时提供给 `:root` 与原 `:host`；保留 `:host { all: initial; color-scheme: dark; ... }` 中的非动画声明，不把 `all: initial` 施加到普通 document 根节点。
+- 本轮没有调整动画时长、缓动曲线、动画属性、最终布局尺寸、hover/focus/pointer 逻辑、分类/排序/去重/选择/筛选/下载逻辑、Manifest、Service Worker 或平台适配器。
+- 自动化验证新增普通 document 真实 `createSidebar().mount()` 样式注入路径；隔离 Chromium computed style 证明 `documentElement`、`body` 和 card 均可取得 `--motion-*`，MAIN、DETAIL/OTHER 和筛选抽屉均产生 running transition 与非端点中间值；动画重点测试 `16/16 PASS`，完整回归 `node --test tests\*.js` -> `108/108 PASS`。
+- 需要修正上一轮归因：隔离测试中的动画与缓动采样不能证明真实 Side Panel 取得了动画变量；真实 Side Panel computed style 证明主要根因不是缓动前冲，而是变量未生效导致 duration 回退为 `0s`。
+- 用户真实 Chrome 重新加载扩展并重新打开 Side Panel 后完成视觉复验：`MANUAL PASS`。修复前动画变量为空，`transition-duration` 回退为 `0s`；修复后用户确认动画已有连续变化过程，不再瞬间完成。
+
+## KNOWN：Side Panel 用户触发布局动效保留（2026-08-08）
+- 用户提供真实 Side Panel 录屏 `20260808-0728-08.5483223.mp4`；本轮仅只读分析录屏，没有访问真实电商页面、没有控制用户浏览器、没有读取 Cookie/Token/浏览器 Profile。
+- 录屏取证结论：筛选抽屉、`MAIN` 手风琴和 `DETAIL`/`OTHER` 悬浮/重排均存在中间帧，但实际视觉变化仍偏弱、偏集中，用户反馈“一帧秒变”成立为主观观感问题，不是简单“完全没有帧”。
+- 本轮最终修复选择：`prefers-reduced-motion: reduce` 下不再压缩用户主动触发的布局动画；继续保留完整布局时长：`MAIN` 900ms、`DETAIL`/`OTHER` 820ms、筛选抽屉 1000ms、画廊重排 FLIP 900ms、分组折叠 520ms；reduced-motion 仅禁用成功粒子、错误抖动和通知入场等装饰动画。
+- 自动化验证：reduced-motion 路径现在明确断言 MAIN、瀑布流悬浮、筛选抽屉和画廊重排仍使用完整布局时长并产生可观察动画；焦点动画测试 `10/10 PASS`，工作台交互测试 `37/37 PASS`，完整回归 `node --test tests\*.js` -> `102/102 PASS`。
+- 该轮录屏分析本身不是人工通过证据；后续用户重新加载扩展并重新打开真实 Side Panel 后，视觉复验已更新为 `MANUAL PASS`。
+
+## KNOWN：Side Panel 动画时长延长（2026-08-08）
+- 用户在 FLIP 重排修复后要求“时间再长一点试试”；本轮仅延长现有 Side Panel 展示层动画时长，不修改最终布局、分类规则、扫描桥、activeTab 授权、下载协议、Manifest 权限或平台适配器。
+- 实际参数：`MAIN` 手风琴 `--motion-gallery: 900ms`；`DETAIL`/`OTHER` 瀑布流 hover `--motion-zoom: 820ms`；筛选抽屉 `--motion-drawer: 1000ms`，内部 opacity 为 `900ms`；画廊重排 FLIP `--motion-layout: 900ms`；分组折叠 `--motion-group: 520ms`。
+- 自动化验证：焦点动画测试 `tests\m3-b-side-panel-animation-interpolation.test.js` -> `10/10 PASS`；工作台交互测试 `tests\m3-b-1-workbench-ux-classification.test.js` -> `37/37 PASS`；完整回归 `node --test tests\*.js` -> `102/102 PASS`。
+- 真实 Chrome 重新加载后的视觉复验已在后续确认中更新为 `MANUAL PASS`；通过证据来自用户重新加载扩展后的真实 Side Panel 观察。
+
+## KNOWN：Side Panel 画廊重排 FLIP 动画修复（2026-08-08）
+- 用户提供真实 Chrome 录屏 `20260808-0601-50.0889183.mp4`；Codex 本轮仅只读分析录屏，没有访问真实电商页面、没有控制用户浏览器、没有读取 Cookie/Token/浏览器 Profile。
+- 录屏取证结论：`MAIN`、`DETAIL`、`OTHER` 的 hover/展开已经能看到部分连续中间帧；但筛选或分类切换导致的画廊内容重排仍存在接近瞬间换版的硬切感，主要发生在同一批候选重新排布时。
+- 根因确认：既有动画测试覆盖了单卡 `flex-grow`、单卡 `transform` 和筛选抽屉宽度插值，但 `render()` 在普通筛选、选择、人工分类等路径中会 `ui.groups.replaceChildren()` 重建分组 DOM，浏览器缺少旧位置到新位置的位移过渡，只能直接显示最终布局。
+- 本轮最小修复：在候选卡片上增加 `data-layout-key`，渲染前记录旧卡片位置，渲染后对仍存在或重新出现的候选卡片执行 FLIP 位移动画；正常模式使用 `--motion-layout: 900ms`，当前 reduced-motion 策略不再压缩用户触发的布局动画，仅禁用装饰动画。
+- 本轮未修改淘宝/天猫分类规则、图片发现、URL 去重、排序、扫描桥、activeTab 授权、下载协议、Manifest 权限或平台适配器。
+- 自动化验证：新增/扩展 Chrome 隔离动画采样，覆盖画廊重排 FLIP transform 中间帧；`node --test tests\*.js` -> `102/102 PASS`；全部 `extension/*.js` 与 `tests/*.js` 语法检查 PASS。
+- Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`；无 `host_permissions`、无 `optional_host_permissions`。
+- 真实 Chrome 重新加载后的最终视觉复验已在后续确认中更新为 `MANUAL PASS`；本地自动化仍仅作为机制证据。
+
+## KNOWN：Side Panel 可见动画插值修复（2026-08-08）
+
+- 用户基于 `3df9074fa2b282df56f04ddce9de5602b50cbacc` 版本完成真实 Chrome 复验：最终静态布局正确；动画过程 `MANUAL FAIL`；总体视觉复验 `MANUAL FAIL`。
+- 失败表现为：`MAIN` 缺少可见连续宽度变化；`DETAIL`/`OTHER` 缺少可见连续浮层缩放；筛选抽屉缺少约 750ms 右侧推入过程；三类交互主要呈现起点和终点，观感卡顿、跳状态。
+- 本轮本地隔离 Chrome `151.0.7922.76` 诊断确认：no-preference 下 `prefers-reduced-motion` 未触发，三类 transition 均真实创建，duration 未被压缩为 0；共同问题是公共缓动 `cubic-bezier(0.22, 1, 0.36, 1)` 过度前冲，且 `DETAIL`/`OTHER` transform 仅 `380ms`，有效视觉变化过度集中在动画早段。
+- 本轮最小修复：`MAIN` 继续使用无框 `flex-grow` 手风琴，但 `--motion-gallery` 调整为 `700ms`；`DETAIL`/`OTHER` 继续使用无框瀑布流与 `transform: scale(1.32)`，但 `--motion-zoom` 调整为 `600ms`；公共缓动调整为 `cubic-bezier(0.25, 0.1, 0.25, 1)`；筛选抽屉保持 `width: 0px -> var(--drawer-width)`、内部 `translateX/opacity` 机制不变但使用同一更均匀缓动。
+- 本轮移除 Chrome-only Side Panel 中 `pointerenter/pointerleave` 与 `mouseenter/mouseleave` 的重复 hover 监听，只保留 pointer 与键盘 focus 路径，避免同一交互二次启动状态切换。
+- 本轮未修改淘宝/天猫或其他平台适配器、图片发现、分类、排序、去重、URL、选择、筛选语义、下载协议、Manifest、Service Worker、scan bridge 或 content bridge。
+- 修改前完整测试：`92/92 PASS`；新增隔离 Chrome 动画采样测试：`9/9 PASS`；最终完整自动化：`101/101 PASS`。
+- 动画机制自动化验证：`AUTOMATED PASS`。
+- 真实 Chrome 再次视觉复验：后续已由用户确认更新为 `MANUAL PASS`。
+
+## KNOWN：Side Panel 图片工作台二次动画校准（2026-08-08）
+
+- 本轮只修改 Side Panel 图片工作台展示层的抽屉与画廊动画机制，以及直接相关测试和第二大脑记录；未修改分类、图片发现、去重、排序、URL、选择、下载协议、Manifest 或平台适配器。
+- 用户基于 `e4fda31c7ca35344c8bd7da7d4396e66ec9783f0` 版本的真实 Chrome 视觉复验确认：真实 Chrome 视觉复验为 `MANUAL FAIL`。
+- 失败原因记录为：`MAIN` 使用固定 `56px/124px` 或 `92px/176px` 宽度模型，图片数量不足时右侧大面积留空；`MAIN` 依赖内部图片 `scale()` 而不是图片面板本身参与宽度分配，破坏手风琴效果；`DETAIL` 长图被 `object-fit: contain` 塞进固定高度横向预览区后变成难辨认细条；仍有可见卡片背景、边框、阴影和图片外留白；筛选抽屉没有真实可见地播放约 750ms 过渡。
+- 用户最终确认的展示方案已实现：`MAIN` 使用无框手风琴画廊；`DETAIL` 和 `OTHER` 使用无框紧凑瀑布流；筛选抽屉约 750ms 从右侧推入，并通过外壳宽度逐渐压缩图片结果区。
+- `MAIN` 当前使用单一可插值布局属性 `flex-grow`：普通面板为 `--gallery-flex-grow: 1`，展开面板为 `4`，少量图片场景展开为 `3.4`，单张场景保持 `1`；`flex-basis: 0`、`min-width: 0`，每个 `.gallery-row` 始终占满 `100%` 可用宽度，不再使用固定像素宽度端点。
+- `MAIN` 图片面板本身参与宽度重新分配；内部图片使用 `width: 100%`、`height: 100%`、`object-fit: cover`，不再通过内部 `scale()` 制造展开效果；`.gallery-row` 保持 `overflow: hidden`，避免图片浮到相邻面板上方。
+- `MAIN` 仍保持逐行独立状态模型：每行第一张默认展开，hover/focus 只切换当前行，离开当前行后只恢复该行第一张；切换只更新稳定节点 class，不调用完整 `render()`、不写 `innerHTML`、不重建图片节点。
+- `DETAIL` 和 `OTHER` 当前使用 `.masonry-grid` 的 CSS 多列瀑布流，`column-width: 132px`、`column-gap: 6px`；图片使用 `width: 100%`、`height: auto`，保持自然比例，不再作为横向手风琴或固定高度 `contain` 预览。
+- `DETAIL`/`OTHER` 悬浮或键盘聚焦时只对当前透明图片单元做浮层 `transform: scale(1.32)`，不改变瀑布流真实布局尺寸、不推动相邻图片；同一网格内切换 hover 会清理旧 `is-masonry-hover`。
+- 瀑布流边缘放大方向在真实布局可用时按 `getBoundingClientRect()` 中的图片中心位置判断左/中/右；测试环境或无布局矩形时回退到稳定索引与列数近似，避免靠边图片优先向面板外扩张。
+- 分组折叠兼容性保持：折叠/展开过程中 `.group-body` 使用高度与 `overflow: hidden` 控制动画，`transitionend` 后展开态恢复 `height: auto` 与 `overflow: visible`，允许 `DETAIL`/`OTHER` 悬浮图适度视觉溢出；不使用 `display:none` 或删除 DOM。
+- 筛选抽屉外壳保持稳定 DOM，关闭端点为 `width: 0px`，打开端点为 `width: var(--drawer-width)`；不使用 `width:auto`，也不同时动画 `max-width` 或 `flex-basis`。内部内容固定目标宽度并同步 `translateX(100%) -> translateX(0)` 与 `opacity: 0 -> 1`。
+- 筛选按钮只调用 `setFilterDrawerOpen()` 切换稳定节点状态，不触发完整图片区 `render()`；抽屉外壳、抽屉内部、图片分组和图片卡片节点在快速开关过程中保持同一对象。
+- 本轮自动化验证：修改前完整测试为 `91/91 PASS`；新增 1 个 DOM 交互测试；重点测试 `node --test tests\m3-b-1-workbench-ux-classification.test.js` 为 `37/37 PASS`；当前完整测试 `node --test tests\*.js` 为 `92/92 PASS`。
+- 动画机制：`AUTOMATED PASS`。
+- 真实 Chrome 二次视觉复验：后续已由用户确认更新为 `MANUAL PASS`。
+- Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无 `host_permissions` 或 `optional_host_permissions`。
+
+## KNOWN：Side Panel 图片工作台真实动画复验（2026-08-08）
+
+- 用户真实 Chrome 复验结论：重新加载扩展并重新打开 Side Panel 后，动画现在确实存在连续变化过程，不再瞬间跳到终态；记录为 `MANUAL PASS`。
+- 该 `MANUAL PASS` 仅覆盖本轮 Side Panel 动画 CSS token 作用域修复后的真实视觉复验，不代表后续新动画需求或所有浏览器环境均已覆盖。
+
+## KNOWN：M3-B.2D 淘宝富文本详情图新结构校准（2026-08-07）
+
+- 用户提供的淘宝人工标注报告已只读核验：`taobao-image-labels-20260807093342.json`，大小 `79423` bytes，SHA-256 为 `2DDB9498ADE750E689DA052BDE550CC788CF78A8CD4E2D76AF3DBE2B20730ADC`；原始 JSON 未修改、未纳入仓库。
+- 报告包含 55 条候选：修复前自动分类为 `MAIN` 5、`DETAIL` 0、`OTHER` 50；人工标注为 `MAIN` 5、`DETAIL` 14、`NOISE` 33、`UNKNOWN` 3。
+- 已确认根因：M3-B.2B 的详情正向规则只覆盖 `descV8-singleImage-image` 结构，缺少 `richImg + descV8-richtext` 和 `richImg + hlg_list_*` 详情富文本结构；另有一张 `descV8-singleImage-image` 漏判，是因为此前对淘宝系 `!!<数字>-tps-<宽>-<高>` URL 的阻断过宽，淘宝详情结构证据被 URL 规则覆盖。
+- 已实现最小修复：`extension/taobao-adapter.js` 中的淘宝系共享分类器新增 `richImg + descV8-richtext` 与 `richImg + hlg_list_*` 详情证据；`richImg` 单独出现仍不判 `DETAIL`；推荐模块 `recommend--*` 负向证据先于详情正向规则。
+- 当前 `tps` 规则已收窄：淘宝 `item.taobao.com` 不再因 URL 命中 `tps` 而单独覆盖完整详情结构证据；天猫 `tmall.com` 仍保留 M3-B.2C 封板所需的平台素材保护，天猫已验收样本不降级。
+- 已新增/调整匿名化结构测试，覆盖富文本详情、动态 `hlg_list_*`、孤立 `richImg`、推荐模块误判保护、淘宝旧主图/详情规则、天猫封板主图/详情/推荐回归和 Manifest 权限边界。
+- 自动化验证结果为 `84/84 PASS`；修改前测试数量为 `82`，本轮新增测试数量为 `2`。Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无 `host_permissions` 或 `optional_host_permissions`。
+- 本轮未访问真实淘宝/天猫页面、未控制 Chrome、未执行真实下载、未读取 Cookie/Token/LocalStorage/SessionStorage/浏览器 Profile。
+- 用户已重新加载插件并复验此前两个淘宝 `DETAIL` 失败商品；两个商品目前均能正常取得详情图，原先 `DETAIL` 全部落入 `OTHER` 的问题未再出现，当前未发现新的图片分类问题。M3-B.2D 真实淘宝复验记录为 `MANUAL PASS`，适用边界仅为此前两个 `DETAIL` 失败商品的修复回归通过。
+- 本次收尾已定位并处理 Side Panel 中的无文字开关：该控件实际用途为普通模式下“包含低质量图片”，通过 `ui.showSuspicious` 的 `change` 事件切换 `state.showSuspicious`，不是标注模式或报告导出的入口。根因是窄 Side Panel 下 checkbox 与文字的排列不够稳健，容易只剩右侧开关可见；最终处理为保留功能，恢复稳定可见中文标签和 `aria-label`，并新增自动化覆盖其可见标签、可访问名称、普通模式低质量显示和标注模式独立入口。
+- 本轮未修改淘宝/天猫分类生产规则、图片发现、去重、排序、下载协议或 Manifest 权限。
+
+## UNKNOWN / NOT_RUN：M3-B.2D
+
+- Side Panel 无文字开关修复后的真实界面重新加载确认：`NOT_RUN`。自动化可证明 DOM、事件链和可访问名称，不能替代用户在真实 Chrome 中确认视觉显示。
+- 淘宝全站永久通用性：`NOT CLAIMED`。当前 `MANUAL PASS` 不代表所有淘宝店铺、版本、DOM 结构或全部 `OTHER` 候选均已逐张确认。
+- 用户未重新逐张确认 M3-B.2D 标注报告中的 `14 DETAIL / 33 NOISE / 3 UNKNOWN` 全部边界；文档只能记录两个原失败商品均已恢复详情图识别，用户当前未发现误分类。
+
+## KNOWN：M3-B.2C 天猫分类真实人工验收封板（2026-08-07）
+- 代码实施提交 `8a492efdc4d89a0c62e1a8fb760b9cfa196b0ccf` 已完成：`TMALL_IMAGE_ADAPTER` 保持独立 `TMALL` 身份并复用淘宝系同构结构分类器；本地自动化为 `82/82 PASS`，Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无 `host_permissions` 或 `optional_host_permissions`。
+- 用户已在真实 Chrome 的原天猫商品页完成复验；该事实来自用户人工验收，不是 Codex 本轮控制浏览器或重新访问真实网站。
+- 原天猫商品页最终正确基准为：`MAIN` 5 张、`DETAIL` 17 张、跨商品推荐保持 `OTHER`。
+- 旧报告中记录的 16 张详情图是人工首次标注时漏数 1 张；重新逐张比对后，17 张全部属于当前商品真实详情图。这不是代码误判，也不需要修改分类规则。
+- 用户随后更换 3 个新的天猫商品链接测试，3 个新商品的主图分类均正确、详情图分类均正确，未发现新的误分类。
+- 本轮人工验证样本总数为 4 个真实天猫商品：原校准商品 1 个 + 新增商品 3 个。
+- 状态更新为：天猫主图分类 `MANUAL PASS`；天猫详情图分类 `MANUAL PASS`；天猫推荐商品排除 `MANUAL PASS`；天猫跨商品通用性 `MANUAL PASS（4个真实商品样本）`；`M3-B.2C` 为 `MANUAL PASS`。
+- 适用边界：`MANUAL PASS` 仅代表当前 4 个真实天猫商品样本通过，不代表天猫全站所有店铺、版本和页面结构均已覆盖。后续遇到新 DOM 结构或新分类错误时，应作为独立校准任务处理，不能把当前规则描述为全站永久通用。
+- 淘宝现有验收状态保持不变；本轮不宣布整个 M3-B 或插件生产可用。
+
+## KNOWN：M3-B.2B 淘宝图片分类首次校准（2026-08-07）
+
+- 用户提供的人工标注报告已只读核验：文件大小 `92159` bytes，SHA-256 为 `148e1cc9fa3667ff5b48e051ae9ef18d21027304ff70cb81474782e462864529`；原报告未修改，也未纳入仓库。
+- 本轮人工验收状态更新为：activeTab 授权入口 `MANUAL PASS`；真实 Chrome 重新扫描 `MANUAL PASS`；M3-B.2A 标注模式 `MANUAL PASS`；真实 JSON 标注导出 `MANUAL PASS`；真实淘宝分类 `MANUAL FAILED`，进入首次校准；真实淘宝噪声过滤 `MANUAL FAILED`，进入首次校准。
+- 报告包含 61 条候选记录、5 张人工主图（`#009–#013`）、13 张人工详情图（`#022–#034`）、25 张人工噪声和 18 张暂不确定；当前自动分类为 61 张 `OTHER`。移除用户名、密码、query 和 fragment 后，安全 URL 为 60 个唯一值，唯一重复组为 `#016/#017`。
+- M3-B.2B 初版高精度淘宝分类：主图必须同时命中 `thumbnailPic--*`、祖先 `thumbnailItem--*` 和祖先 `thumbnails--*`；详情图必须命中 `descV8-singleImage-image`、详情容器组合和商品详情根区域；当时命中 `!!<数字>-tps-<宽>-<高>` 平台素材路径时保持 `OTHER`。M3-B.2D 后，淘宝详情结构内的 `tps` URL 不再被该 URL 规则单独覆盖，天猫仍按 M3-B.2C 封板边界保留平台素材保护。
+- `mainPicImageEl`、`mainPic--*`、缩放背景、`valueItemImg--*` 和缺少完整组合证据的候选不因尺寸或长宽比进入 `MAIN`/`DETAIL`；#035 的平台素材保护不按整个 CDN 域名排除。
+- 通用发现已按去除用户名、密码、query 和 fragment 后的精确安全 URL 去重；保留首个下载 URL，合并 `sources`、`occurrenceCount` 和可用尺寸，不激进合并不同路径变体。
+- 已增加淘宝页面 UI 语义的现有低质量标记覆盖；普通模式仍由现有疑似候选隐藏机制隐藏明确 UI 素材，全部候选/标注模式仍保留完整候选。`leftAvatar--` 对应的人工暂不确定样本不被本轮单独提升为明确噪声。
+- 自动化验证实际为 `76/76 PASS`；Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无新增主机权限、远程脚本或敏感数据读取。
+
+## INFERRED：M3-B.2B 当前实现边界
+
+- 当前规则是基于一份真实商品页人工标注和脱敏 DOM 证据的首次校准，不足以证明淘宝跨商品通用性。
+- 下一次真实复验需要确认原商品页的 #009–#013、#022–#034、#035、#014/#015 和 #036–#048 结果是否与本地规则一致；复验通过后再选择 2–3 个不同淘宝商品页验证通用性。
+
+## UNKNOWN / NOT_RUN：M3-B.2B
+
+- 淘宝首次校准在原真实商品页的 Chrome 复验：`NOT_RUN`。
+- 淘宝跨商品通用性：`NOT_VERIFIED`。
+- M2、M3-A、M3-B 和 M3-B.1 既有人工验收未因本轮自动化结果改变；M3-B.1 仍为 `IMPLEMENTED / MANUAL ACCEPTANCE FAILED`。
+
+## KNOWN：M3-B.2A 淘宝全量候选图片人工标注模式（2026-08-07）
+
+- 用户真实 Chrome 人工验收已确认：重新加载扩展并在淘宝商品页扫描后，Side Panel 显示 `当前平台：TAOBAO`、`当前模式：淘宝页面适配`、`主图：0张`、`详情图：0张`、`其他/未分类：44张`，且未再出现 `ACTIVE_TAB_ACCESS_MISSING`。
+- 因此状态更新为：activeTab 授权入口 `MANUAL PASS`；真实 Chrome 重新扫描 `MANUAL PASS`；真实淘宝分类 `MANUAL FAILED`；真实淘宝噪声过滤 `MANUAL FAILED`。截图中已出现淘宝 Logo 等明显噪声图，但本轮不修分类和噪声规则。
+- 本轮只新增面向人工校准的“全部候选 / 标注模式”：在现有原生 Side Panel 图片工作台中按当前扫描结果原始顺序显示全部唯一候选，不受 `MAIN`/`DETAIL`/`OTHER` 自动分组和右侧普通筛选隐藏影响。
+- 每个候选在当前扫描结果内获得稳定编号 `#001`、`#002`、`#003`……；默认人工标注为 `UNKNOWN` / “暂不确定”，可互斥改为 `MAIN` / “主图”、`DETAIL` / “详情图”、`NOISE` / “噪声/排除”。人工标注与下载勾选相互独立，不触发下载。
+- 标注报告导出使用现有 `downloads` 权限，经 Service Worker 下载 JSON；报告包含全部候选，并导出 `candidateId`、`displayIndex`、`manualLabel`、`automaticCategory`、自然尺寸、来源域名、脱敏图片 URL、发现来源摘要和结构性 DOM 证据。
+- 导出的 `safeImageUrl` 和页面 URL 移除用户名、密码、query 和 fragment；`domEvidence` 只保留标签名、属性名、必要 class/id/role/context 摘要、scope、尺寸和 occurrenceCount，不导出完整 HTML、完整页面文本、Cookie、Token、LocalStorage、SessionStorage 或浏览器 Profile。
+- 自动化验证结果：M2/M3-A/M3-B/M3-B.1/M3-B.2A 回归合计 `68/68 PASS`；Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无 `host_permissions` 或 `optional_host_permissions`。
+- 用户已在真实 Chrome 中完成标注模式打开、候选逐项人工标注和 JSON 报告导出，M3-B.2A 标注模式与真实 JSON 标注导出为 `MANUAL PASS`；淘宝分类与噪声过滤仍为 `MANUAL FAILED`，不得宣布通过。
+
+## KNOWN：M3-B.1 第 5 轮 activeTab 授权入口修复（2026-08-07）
+
+- 用户真实 Chrome 人工验收已确认：第 4 轮重新加载扩展后，淘宝页不再显示“不支持扫描”，而是显示“当前页面暂未获得按需扫描授权。（ACTIVE_TAB_ACCESS_MISSING）/ Cannot access contents of the page...”。这证明活动标签页识别 `PASS`、受限页面判断修复 `PASS`，但 activeTab 临时授权入口 `FAIL`，脚本注入 `BLOCKED`，content bridge 扫描 `NOT_RUN`。
+- 本轮根因确认：旧实现依赖 `chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })` 打开原生 Side Panel，再由 `side-panel.js` 后续自行执行活动标签页查询、脚本注入和页面消息；该链路能识别标签页，但后续扫描不处在工具栏点击的 activeTab 授权上下文中。
+- 本轮实现改为唯一工具栏入口 `chrome.action.onClicked(tab)`：Service Worker 直接使用点击事件提供的 `tab.id` 建立短生命周期内存授权上下文，并立即调用 `chrome.sidePanel.open({ tabId })`；同时显式设置 `openPanelOnActionClick: false`，避免持久声明式入口继续竞争。
+- `extension/scan-bridge.js` 已接入正式运行链路，由经典 MV3 Service Worker 通过 `importScripts("scan-bridge.js")` 加载；Service Worker 负责授权目标验证、PING、按依赖顺序注入、二次 PING 和 SCAN；Side Panel 不再直接调用 `chrome.scripting.executeScript` 或 `chrome.tabs.sendMessage`。
+- 扫描桥注入顺序保持为：`core.js`、`platform.js`、`structured-adapter.js`、`adapters.js`、`taobao-adapter.js`、`tmall-adapter.js`、`content-bridge.js`。
+- 自动化验证结果：M2/M3-A/M3-B/M3-B.1 回归合计 `64/64 PASS`；Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无 `host_permissions` 或 `optional_host_permissions`，action 无 `default_popup`。
+- 原生 Side Panel 布局：`MANUAL PASS`；活动标签页识别：`MANUAL PASS`；activeTab 授权入口修复：`AUTOMATED PASS` 且后续真实 Chrome 复验为 `MANUAL PASS`；真实 Chrome 重新扫描：`MANUAL PASS`；真实淘宝分类为 `MANUAL FAILED`；真实淘宝噪声过滤为 `MANUAL FAILED`；M3-B.1 仍为 `IMPLEMENTED / MANUAL ACCEPTANCE FAILED`，不得关闭。
+
+## KNOWN：M3-B.1 第 4 轮 Side Panel 扫描桥接修复（2026-08-06）
+
+- 用户真实 Chrome 人工验收已确认：原生 Side Panel 打开 `PASS`，网页与 Side Panel 真实并排 `PASS`，Side Panel 到当前淘宝页面扫描 `FAIL`。
+- 用户已排除普通操作问题：关闭 Side Panel、保持淘宝商品页为当前页面、重新点击插件图标打开 Side Panel、点击“重新扫描”后，仍显示“不支持扫描 / 当前平台：UNKNOWN / 尚未连接当前页面”。
+- 本轮只修复 Side Panel → 当前活动标签页 → content bridge → 图片扫描结果链路，没有修改原生 Side Panel 布局、淘宝分类规则、噪声过滤、下载协议、Manifest 权限或其他平台能力。
+- 已确认的生产根因：`extension/side-panel.js` 旧实现使用 `chrome.tabs.query({ active: true, currentWindow: true })`，在 Side Panel 环境可能取错当前窗口；同时 `tab.url` 缺失会被 `isRestrictedPage()` 直接判为受限页，导致普通 HTTP/HTTPS 页面被误报为“不支持扫描”。
+- 本轮实现改为优先使用 `chrome.tabs.query({ active: true, lastFocusedWindow: true })` 取得有效 `tab.id`；`tab.url` 缺失不再直接判为受限页；明确执行 `PING → 注入依赖脚本 → PING → SCAN` 握手流程。
+- 内容桥新增 `PROJECT_012_CONTENT_BRIDGE_PING`，并在 PING/SCAN 中区分 `TAB_NOT_FOUND`、`RESTRICTED_URL`、`ACTIVE_TAB_ACCESS_MISSING`、`INJECTION_FAILED`、`BRIDGE_UNREACHABLE`、`BRIDGE_DEPENDENCY_MISSING`、`SCAN_FAILED`。
+- 自动化验证结果：M2/M3-A/M3-B/M3-B.1 回归合计 `60/60 PASS`；Manifest 权限仍为 `activeTab`、`scripting`、`downloads`、`sidePanel`，无 `host_permissions`。
+- 真实 Chrome 重新扫描仍为 `NOT_RUN`；真实淘宝分类仍为 `FAILED/NOT_RUN`；真实淘宝噪声过滤仍为 `FAILED/NOT_RUN`；M3-B.1 状态仍为 `IMPLEMENTED / MANUAL ACCEPTANCE FAILED`，不得关闭。
+
+## KNOWN：产品方向迁移（2026-08-05）
+
+- 项目 012 的正式产品方向已迁移为面向国内及跨境主流电商平台的运营侧边栏插件。
+- 长期架构方向是“通用核心 + 平台适配器 + 通用兜底”。
+- 当前工作台界面形态已采用 Chrome 原生 Side Panel；上一轮网页内注入侧边浮窗实现已被 M3-B.1 第 3 轮迁移取代。
+- 第一个核心模块是图片采集；平台按优先级逐步接入，不要求第一版同时支持全部平台。
+- 旧的“普通网页通用图片抓取工具”定位被新的产品方向取代，但现有 M1/M2 通用能力作为技术基础和通用兜底保留。
+- 本次仅完成文档方向迁移，没有实现平台适配器、商品页识别或侧边浮窗。
+
+## KNOWN：当前 M2 状态
+
+- M2 生产代码已实现，Node 内置自动化测试 `18/18` 通过。
+- M2 的 Popup 完整人工交互、真实商品页复验、下载逐项确认和真实误判边界仍为 `NOT_RUN`，M2 尚未正式关闭。
+
+## KNOWN：M3-A 冻结状态（2026-08-06）
+
+- 首个电商化开发里程碑已冻结为：`M3-A：页面侧边浮窗基础框架 + 平台识别 + 平台适配器接口 + 通用兜底接入`。
+- 在冻结记录创建时，M3-A 只冻结范围、验收条件、非目标和风险；实现工作随后获得授权并已单独记录。
+- M3-A 要保留旧 Popup 可用性，并复用 M1 的发现、去重、选择、本地下载和 M2 疑似杂图标记能力。
+- 第一平台、平台选择器和适配器具体方法名仍为 `UNKNOWN`；M3-A 首轮已采用 `open` Shadow DOM，但长期最终界面隔离方式仍需后续验证。
+
+## KNOWN：M3-A 首轮实现状态（2026-08-06）
+
+- M3-A 首轮代码已实现：共享核心、页面平台识别、适配器注册/回退、普通 DOM 宿主 + `open` Shadow DOM 侧边浮窗，以及 Service Worker 下载消息边界。
+- 旧 Popup 仍保留，且通过 `extension/core.js` 复用图片发现、M2 分类和下载命名核心；本次没有实现任何真实平台专属图片适配器。
+- Manifest 仍为 Manifest V3，权限仍只有 `activeTab`、`scripting`、`downloads`；新增的后台入口仅为本地 `service-worker.js`。
+- Node 自动化测试共 `29/29` 通过，其中原 M2 测试 `18/18`，新增 M3-A 测试 `11/11`；JavaScript 语法检查、Manifest 解析、权限和敏感边界离线检查均通过。
+- M3-A 尚未关闭；Chrome、Fixture 页面、普通商品页、受限页面和真实下载的人工验证仍为 `NOT_RUN`。M2 仍开放，原有 M2 人工复验不得借本次实现自动关闭。
+
+## KNOWN：M3-B 上一轮实现状态（2026-08-06，已被 M3-B.1 原生 Side Panel 迁移覆盖）
+
+- M3-B 代码已实现：Popup 的“扫描当前页面”会按用户手势注入或复用图片工作台并请求扫描；工作台为 Shadow DOM 隔离的大型双栏工作区，左侧按 `MAIN`、`DETAIL`、`OTHER` 分组，右侧提供确定性 AND 筛选。
+- 淘宝是本阶段唯一实现的平台适配器，至少处理 `item.taobao.com`；适配器只依据明确主图/详情 DOM 区域证据分类，无法证明的候选归入 `OTHER`。未命中、拒绝或异常时回退通用发现并保留 warning；其他平台没有新增专属适配器。
+- M2 低质量标记继续由共享核心处理；工作台默认隐藏低质量候选，用户可以打开“包含低质量图片”并继续手动选择。M1 的去重、下载命名和 Service Worker 下载消息边界未改为上传或服务端链路。
+- 已在代码层修复两项 M3-A 缺陷：首次打开工作台立即根据 URL 显示平台；受限页面错误位于 Popup 主要操作区并使用 `role="status"`/`aria-live`。
+- Manifest 仍为 Manifest V3，权限仍只有 `activeTab`、`scripting`、`downloads`；本次未读取或上传 Cookie、Token、LocalStorage、SessionStorage 或浏览器 Profile。
+- 本地 Node 自动化测试当前共 `40/40` 通过：M2 `18/18`、M3-A `11/11`、M3-B 新增 `11/11`；JavaScript 语法、Manifest JSON、权限和 `git diff --check` 检查通过。
+- M3-B 尚未关闭；新版本 Chrome、Fixture、受限页面和真实淘宝商品页人工验证全部为 `NOT_RUN`。M2 和 M3-A 仍保持开放，不能用本轮自动化结果替代人工验收。
+
+## KNOWN：M3-B.1 第 3 轮原生 Side Panel 实现状态（2026-08-06）
+
+- M3-B.1 的工作台已迁移到 Chrome 原生 Side Panel：Manifest 新增 `sidePanel` 权限和 `side_panel.default_path = "side-panel.html"`，action 不再配置 `default_popup`；Service Worker 配置工具栏点击打开 Side Panel。
+- 网页固定覆盖层、网页宿主、网页 Shadow DOM 工作台和网页 resize/collapse 控件不再是当前入口；旧 `popup.html`/`popup.js` 文件保留为迁移期间代码资产，不作为工具栏默认入口。
+- Side Panel 在用户点击“重新扫描”后，按需使用 `scripting` 注入幂等 `content-bridge.js`，通过消息返回现有 core、淘宝/天猫适配器或通用回退结果；标签页切换或当前标签页 URL 变化会清空旧候选。
+- 淘宝继续处理 `item.taobao.com`，天猫适配器仅处理 `detail.tmall.com`；主图和详情图只接受明确 DOM 证据，无证据候选进入 `OTHER`，低质量候选只标记/默认隐藏，不永久删除。
+- Side Panel 内保留暗色工作台、`MAIN`/`DETAIL`/`OTHER` 三组、筛选、图片整图选择、悬浮选择框和预览、持久选中标记、六方向双向拖拽、`classificationSource: "MANUAL"`、M2 质量标记和 Service Worker 本地下载边界。
+- 空闲通知完全隐藏；扫描/下载状态使用顶部通知，错误可关闭，成功/警告按当前生命周期自动隐藏；选择数量进入 `保存选中图片（N）` 按钮。
+- 本轮 Node 自动化共 `57/57 PASS`：M2 `18/18`、M3-A `11/11`、M3-B `11/11`、M3-B.1 迁移与交互测试 `17/17`；相关 JavaScript 语法、Manifest、权限、安全边界和 `git diff --check` 离线验证需以本轮报告的实际执行结果为准。
+- M3-B.1 状态仍为 `IMPLEMENTED / MANUAL ACCEPTANCE FAILED`；M2、M3-A、M3-B、M3-B.1 均保持开放。
+- 真实 Chrome Side Panel/Fixture 交互仍为 `NOT_RUN`；真实淘宝分类准确性仍记录为 `FAILED/NOT_RUN`，不得将离线自动化结果写成真实页面通过。
+
+## INFERRED：M3-B.1 证据边界
+
+- 本地淘宝/天猫 Fixture 和 mock 测试能证明当前证据选择器、分类优先级、回退、去重和交互状态逻辑；不能证明真实平台不同版本 DOM 的分类完整率。
+- 低质量标记使用来源上下文、语义属性、来源类型和 M2 尺寸信号，是可恢复的质量提示，不是图片价值的最终判断。
+
+## UNKNOWN / NOT_RUN：M3-B.1
+
+- 真实淘宝主图、详情图、Logo、推荐图和广告的分类准确性：`FAILED` / `NOT_RUN`，没有新的真实页面证据支持通过。
+- 真实天猫主图、详情图和其他图片的分类准确性：`UNKNOWN` / `NOT_RUN`。
+- Chrome 原生 Side Panel 的打开、网页缩小、Chrome 宽度控制、关闭恢复、暗色界面、长图瀑布流、六方向拖拽、顶部通知、扫描通信、受限页面错误和真实下载反馈：`NOT_RUN`。
+- 动态懒加载、跨域 iframe、closed Shadow DOM、CSP、防盗链、大量图片性能和其他网站兼容性：`NOT_RUN`。
 
 ## KNOWN：当前正式项目范围
 
@@ -72,6 +545,18 @@ status: "m1-closed-frontend-only"
 - 已知限制已记录：结果中仍有 15×14、16×16 的装饰性小图，Popup 显示疑似无意义图片为 0，说明极小装饰图可能漏判。
 - 四项标准均已满足，M1 于 2026-08-05 正式关闭；该结论不扩展为所有网页、所有图片来源或所有下载场景均已验证。
 
+## KNOWN：M2 已实现，等待人工复验（2026-08-05）
+
+- M1 已通过 PR #1 合并到 `main`；本次新建分支 `codex/m2-image-quality-hardening`，基于 `origin/main` 合并提交 `bc5d0efd8232a91a9ca65cfe10277bb40cbf2ceb`。
+- M2 目标是通用图片候选质量加固，针对真实商品页发现的 15×14、16×16 装饰性小图进入候选且疑似图片计数为 0 的限制。
+- M2 冻结确定性尺寸标记规则：有效原生宽高均为正数且均不大于 24 时，增加“疑似极小装饰图”标记；原生尺寸缺失时回退渲染尺寸，尺寸未知或不完整时不适用该规则。
+- M2 只标记、不永久删除；保留显示/隐藏疑似图片、手动选择、M1 去重和本地下载能力；不使用 AI，不读取或上传敏感登录信息。
+- M2 已按 DEC-004 实现：生产代码位于 `extension/popup.js` 的 `getEffectiveDimension`、`classifyCandidate` 和 `classifyReport`；有效原生尺寸优先，缺失或无效时逐轴回退到渲染尺寸，宽高均为正数且均不大于 24 时追加“疑似极小装饰图”原因。
+- 新规则只增加疑似标记，不从候选集合删除图片；现有 URL 规范化、去重、选择和本地下载字段语义未改变。
+- 已新增 `tests/m2-image-quality.test.js`，使用 Node 内置 `node:test` 和 `assert/strict`，直接导入生产分类函数。
+- M2 代码和测试提交为 `57a8dfc`（`feat(extension): mark tiny decorative image candidates`），已推送到 `origin/codex/m2-image-quality-hardening`。
+- 本地自动化和离线检查已通过；M2 尚未关闭，Popup 完整人工交互、真实商品页复验和真实下载复验仍待用户控制完成。
+
 ## KNOWN：当前仓库状态
 
 - 本次 M1 关闭任务开始时 Git 根目录为 D:/work/012。
@@ -114,5 +599,11 @@ status: "m1-closed-frontend-only"
 - 图片发现完整率、滚动后动态创建的懒加载图片，以及每一种来源在真实页面中的准确率。
 - 登录页和验证码页兼容性、风控表现、大量图片页面性能和其他网站兼容性。
 - HTTP 上传、链接监控等后续插件功能。
+
+## NOT_RUN：M2 等待人工复验
+
+- Chrome 中 Popup 的显示/隐藏疑似图片、全选、仅选非疑似图片和数量同步完整人工回归。
+- M1 原有自动化回归测试；当前仓库没有独立的既有 M1 自动化测试入口。
+- 用户控制的真实商品页小尺寸装饰图标记、正常图片筛选选择和 3 张图片下载复验。
 
 本文件不读取或引入其他项目的技术细节、路径或历史事实。

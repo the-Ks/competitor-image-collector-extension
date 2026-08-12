@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>Project 012 Tmall Adapter Fixture</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 24px; }
+      #J_UlThumb, #detail, #recommendations { margin: 18px 0; padding: 12px; border: 1px solid #dce7e8; }
+      #J_ImgBooth, #J_UlThumb img, #detail img, #recommendations img { width: 180px; height: 120px; object-fit: contain; margin: 4px; }
+    </style>
+  </head>
+  <body>
+    <h1>Tmall adapter local fixture</h1>
+    <section data-project012-region="gallery" aria-label="天猫商品主图区域">
+      <img id="J_ImgBooth" alt="天猫商品主图" src="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='800' height='800'%3E%3Crect width='800' height='800' fill='%23167d8d'/%3E%3C/svg%3E">
+      <ul id="J_UlThumb">
+        <li><img alt="天猫主图缩略图" data-src="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='800' height='800'%3E%3Crect width='800' height='800' fill='%23d2763f'/%3E%3C/svg%3E"></li>
+      </ul>
+    </section>
+    <section id="detail" aria-label="天猫商品详情区域">
+      <img alt="天猫详情图" data-original="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='750' height='1200'%3E%3Crect width='750' height='1200' fill='%2395c7c9'/%3E%3C/svg%3E">
+    </section>
+    <section id="recommendations" aria-label="推荐区域">
+      <img class="recommend-card" alt="推荐图片" src="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='300' height='300'%3E%3Ccircle cx='150' cy='150' r='140' fill='%23b9a4d2'/%3E%3C/svg%3E">
+    </section>
+  </body>
+</html>

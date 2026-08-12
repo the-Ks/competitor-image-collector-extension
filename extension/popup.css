@@ -80,6 +80,10 @@ h1 {
   flex-wrap: wrap;
 }
 
+.action-panel .status-message {
+  flex-basis: 100%;
+}
+
 .button {
   min-height: 34px;
   padding: 0 12px;
@@ -109,6 +113,11 @@ h1 {
 .button-accent {
   color: #ffffff;
   background: #d2763f;
+}
+
+.button-secondary {
+  color: #245a68;
+  background: #dceff1;
 }
 
 .button-small {
