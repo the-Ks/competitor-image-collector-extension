@@ -1,10 +1,22 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a4r3-dark-workbench-detail-rollback-local-pass"
+status: "m4-a4r3-feedback-fixes-local-pass"
 ---
 
 # 当前事实
+
+## KNOWN: M4-A.4R3 real Chrome feedback fixes (2026-08-12)
+- KNOWN: User real Chrome feedback after `338c8a3f2aada1a3e7e5735b5e5c023d3c0dd2a5` reported four remaining issues: first-level directory still visually far from the provided reference, MAIN selection turned green but the expanded/showcase image jumped back to the first image, DETAIL image click did not respond, and MAIN/DETAIL preview icon meaning was unclear.
+- KNOWN: The first-level home page was adjusted toward the provided reference as a split composition: left black-silk material panel, center divider line, and oversized right-side module labels.
+- KNOWN: MAIN gallery active-image state is now persisted per category and row across rerenders, so selecting a non-first MAIN image no longer lets the default first card reclaim the active showcase state.
+- KNOWN: Candidate-card click selection now applies to the non-interactive card body, not only the `.thumb` element, so DETAIL card info/overlay areas also toggle selection while buttons, inputs, selects, and links remain excluded.
+- KNOWN: Preview affordance changed from the unclear symbol button to explicit text `预览`; the existing preview overlay protocol remains unchanged.
+- KNOWN: This feedback round did not change image discovery, classification, dedupe, ordering, adapters, activeTab/Service Worker bridge, scan bridge, download protocol, Manifest permissions, optional hosts, remote resources, telemetry, or privacy boundaries.
+- KNOWN: `M4-A.4R3 FEEDBACK AUTOMATED QA = 185/185 PASS` via `node --test tests\*.js`; focused Workbench/classification test is `79/79 PASS`; JavaScript syntax check passed for `24` files.
+- UNKNOWN: `M4-A.4R3 FEEDBACK REAL CHROME RETEST = NOT_RUN`; the user still needs to reload the extension and verify the corrected first-level layout, MAIN active image persistence, DETAIL click selection, and `预览` button in the real Side Panel.
+- KNOWN: `M4-A.4R3 FEEDBACK REMOTE PUSH = NOT_RUN_BY_DESIGN`.
+- KNOWN: `NEXT = WAITING_FOR_M4_A4R3_FEEDBACK_REAL_CHROME_RETEST`.
 
 ## KNOWN: M4-A.4R3 dark Workbench and DETAIL rollback (2026-08-12)
 - KNOWN: `M4-A.4R1 BASE HEAD = 4c575cc264fccb443ce94f131270ec91089bef67`.

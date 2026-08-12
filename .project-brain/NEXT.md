@@ -1,10 +1,19 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m4-a4r3-dark-workbench-detail-rollback-local-pass"
+status: "m4-a4r3-feedback-fixes-local-pass"
 ---
 
 # 下一步
+## M4-A.4R3 feedback fixes: waiting for real Chrome retest (2026-08-12)
+
+- Current status: `M4-A.4R3 FEEDBACK FIXES = IMPLEMENTED`, `M4-A.4R3 FEEDBACK AUTOMATED QA = 185/185 PASS`, `M4-A.4R3 FEEDBACK REAL CHROME RETEST = NOT_RUN`, `M4-A.4R3 FEEDBACK REMOTE PUSH = NOT_RUN_BY_DESIGN`.
+- User next check: reload the extension, open the native Side Panel, and compare the first-level page with the reference direction: left black-silk panel, center divider, and oversized right-side directory text.
+- Workbench interaction check: enter `商品页工作台`, select a non-first MAIN image and confirm the expanded/showcase image remains on that selected image after the green selection state appears.
+- DETAIL interaction check: click a DETAIL image card body or metadata area and confirm it toggles selection; click the explicit `预览` button and confirm the preview overlay opens.
+- Regression check: scan, filters, annotation mode, download, activeTab bridge, classification, dedupe/order, and existing MAIN/DETAIL renderer contracts should remain unchanged.
+- Do not push this R3 feedback branch unless separately authorized. Do not enter M4-B, Store Tracking, AI Product Image Studio, product-data selector calibration, metadata relocation, or new visual restructuring without a separate task boundary.
+
 ## M4-A.4R3 Dark Workbench / DETAIL rollback: waiting for real Chrome retest (2026-08-12)
 
 - Current status: `M4_A4R3_IMPLEMENTATION_COMPLETE`, `M4_A4R3_DETAIL_PRESENTATION = RESTORED_TO_R1`, `M4_A4R3_WORKBENCH_THEME = DARK_UNIFIED`, `M4_A4R3_AUTOMATED_QA = 183/183 PASS`, `M4_A4R3_REAL_CHROME_RETEST = NOT_RUN`, `M4_A4R3_REMOTE_PUSH = NOT_RUN_BY_DESIGN`.

@@ -1,7 +1,7 @@
 ---
 type: project-brain-report
 project: "012"
-status: "m4-a4r3-dark-workbench-detail-rollback-local-pass"
+status: "m4-a4r3-feedback-fixes-local-pass"
 ---
 
 # M4-A.4R3 Dark Workbench and DETAIL Rollback Verification
@@ -112,13 +112,43 @@ status: "m4-a4r3-dark-workbench-detail-rollback-local-pass"
 - `M4_A4R3_REMOTE_PUSH = NOT_RUN_BY_DESIGN`.
 - `NEXT = WAITING_FOR_M4_A4R3_REAL_CHROME_RETEST`.
 
+## Feedback fix addendum (2026-08-12)
+
+### User real Chrome feedback entering the addendum
+
+- User reported that the first-level directory still had a large visual gap versus the provided reference.
+- User reported that after clicking a MAIN image, the card turned green but the expanded/showcase image jumped back to the first image.
+- User reported that DETAIL image click did not respond.
+- User reported that the preview icon in MAIN/DETAIL was not clear enough and suggested explicit `预览` text or double-click preview.
+
+### Addendum fixes
+
+- First-level home composition now follows the reference direction more closely: a left black-silk material panel, center divider, and oversized right-side directory typography.
+- MAIN active showcase state is persisted by category and gallery row across rerenders, so selection rerender no longer resets the active card to the first default item.
+- DETAIL and other candidate cards now toggle selection from any non-interactive card body area; interactive controls still stop propagation and keep their original behavior.
+- Preview control text changed from the symbol button to explicit `预览`, while the existing preview overlay protocol, aria label, and title remain intact.
+
+### Addendum boundary audit
+
+- No image discovery, classification, dedupe, ordering, candidate identity, selectors, adapters, activeTab, Service Worker, scan bridge, PING/injection/SCAN order, download protocol, Manifest, permissions, optional hosts, remote resources, telemetry, or privacy boundary was changed.
+- No Cookie, Token, LocalStorage, SessionStorage, browser Profile, real ecommerce website, real Chrome control, remote AI, or network resource was accessed or added.
+- Double-click preview was not added because the explicit `预览` text resolved the unclear affordance with lower interaction risk.
+
+### Addendum validation
+
+- Focused Workbench/classification test: `node --test tests\m3-b-1-workbench-ux-classification.test.js` -> `79/79 PASS`.
+- Full automation: `node --test tests\*.js` -> `185/185 PASS`.
+- JavaScript syntax check: all `extension/*.js` and `tests/*.js` -> `24/24 PASS`.
+- `M4-A.4R3 FEEDBACK REAL CHROME RETEST = NOT_RUN`; this addendum records local implementation and automated validation only.
+
 ## Short real Chrome retest steps
 
 1. Reload the extension in `chrome://extensions/`.
 2. Open the native Side Panel.
-3. Confirm the first-level homepage silk reads as black/graphite/silver fabric with broad folds, not purple fog.
+3. Confirm the first-level page resembles the reference direction: left black-silk panel, center divider, oversized right-side directory labels.
 4. Enter `商品页工作台`.
-5. Confirm the second-level Workbench is dark/near-black without large cream or white surfaces.
-6. Scan a known product page or use an existing result and confirm MAIN still uses the accordion gallery.
-7. Confirm DETAIL browsing density is back to the R1 masonry feel and no longer globally enlarged by a 320px DETAIL column target.
-8. Check selection, preview, filters, annotation mode, save/download, notices, route return, and reduced-motion expectations as applicable.
+5. Scan a known product page or use an existing result and confirm MAIN still uses the accordion gallery.
+6. Select a non-first MAIN image and confirm the expanded/showcase image remains on that selected image after the green selection state appears.
+7. Click a DETAIL image card body or metadata area and confirm it toggles selection.
+8. Click the explicit `预览` button and confirm the preview overlay opens.
+9. Check filters, annotation mode, save/download, notices, route return, and reduced-motion expectations as applicable.

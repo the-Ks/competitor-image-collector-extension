@@ -1704,6 +1704,44 @@ test("M4-A.4R1 fixture 保留横向 DETAIL 的选择、预览和下载入口", a
   assert.equal(sentMessages[0].candidates[0].category, "DETAIL");
 });
 
+test("M4-A.4R3 feedback keeps active MAIN after selection and makes DETAIL click/preview explicit", () => {
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+  const shadowRoot = new UiElement("shadow-root", documentRef);
+  instance.mount(shadowRoot);
+  const items = [
+    candidate({ absoluteUrl: "https://img.example.test/main-feedback-1.webp", category: "MAIN", previewSupported: true }),
+    candidate({ absoluteUrl: "https://img.example.test/main-feedback-2.webp", category: "MAIN", previewSupported: true }),
+    candidate({ absoluteUrl: "https://img.example.test/detail-feedback-1.webp", category: "DETAIL", naturalWidth: 750, naturalHeight: 450, previewSupported: true })
+  ];
+  instance.state.candidates = items;
+  instance.state.report = { candidates: items };
+  instance.render();
+
+  const mainRow = findByClass(findByClass(shadowRoot, "main-accordion"), "gallery-row");
+  const mainCards = findAllByClass(mainRow, "gallery-card");
+  mainCards[1].dispatch("pointerenter");
+  findByClass(mainCards[1], "thumb").dispatch("click");
+  assert.equal(instance.state.selected.has(items[1].absoluteUrl), true);
+
+  const refreshedMainRow = findByClass(findByClass(shadowRoot, "main-accordion"), "gallery-row");
+  const refreshedMainCards = findAllByClass(refreshedMainRow, "gallery-card");
+  assert.equal(onlyActiveGalleryCard(refreshedMainRow).getAttribute("data-layout-key"), items[1].absoluteUrl);
+  assert.equal(hasClass(refreshedMainCards[0], "is-gallery-default"), true, "首张仍是默认项，但不抢回当前展示图");
+
+  const detailCard = findAllByClass(findByClass(shadowRoot, "detail-masonry"), "masonry-card")[0];
+  findByClass(detailCard, "card-info").dispatch("click");
+  assert.equal(instance.state.selected.has(items[2].absoluteUrl), true);
+  const refreshedDetailCard = findAllByClass(findByClass(shadowRoot, "detail-masonry"), "masonry-card")[0];
+  assert.equal(hasClass(refreshedDetailCard, "is-selected"), true);
+
+  const previewButton = findByClass(refreshedDetailCard, "preview-button");
+  assert.equal(previewButton.textContent, "预览");
+  previewButton.dispatch("click");
+  assert.equal(findByClass(shadowRoot, "preview-overlay").hidden, false);
+  assert.equal(findByClass(shadowRoot, "preview-image").src, items[2].absoluteUrl);
+});
+
 test("M4-A.4R1 本地 fixture 在 320、480、805px 保持原响应画廊模型", () => {
   const cases = [
     { width: 320, mainPerRow: 4, mainRowSizes: [4, 4, 2], masonryColumns: "1" },
@@ -1994,6 +2032,17 @@ test("M4-A.2 removes low-fidelity home title, gray capsule, border list and perm
   assert.doesNotMatch(source, /\.assistant-home-page::before/);
   assert.doesNotMatch(source, /\.assistant-menu-item \{[^}]*border-bottom:/);
   assert.doesNotMatch(source, /\.assistant-planned-note \{[^}]*background: #F3F4F6/);
+});
+
+test("M4-A.4R3 feedback home menu uses split silk panel and oversized right-side labels", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
+  assert.match(source, /\.assistant-home-page \{[^}]*padding: 0;[^}]*background: var\(--assistant-silk-base\);/);
+  assert.match(source, /\.assistant-menu-panel \{[^}]*display: grid;[^}]*grid-template-columns: minmax\(220px, \.92fr\) minmax\(360px, 1fr\);/);
+  assert.match(source, /\.assistant-menu-panel::before \{[^}]*grid-column: 1;[^}]*min-height: min\(74vh, 620px\);/);
+  assert.match(source, /\.assistant-menu-panel::after \{[^}]*width: 1px;[^}]*linear-gradient\(180deg, transparent,/);
+  assert.match(source, /\.assistant-menu-list \{[^}]*grid-column: 2;[^}]*grid-row: 1;/);
+  assert.match(source, /\.assistant-menu-label \{[^}]*font-size: clamp\(48px, 9\.8vw, 116px\);[^}]*letter-spacing: -\.10em;/);
+  assert.match(source, /\.assistant-menu-panel \{ grid-template-columns: 1fr; grid-template-rows: auto 1fr auto;/);
 });
 
 test("M4-A.3 layered reveal timing uses overlapping pink, purple and silk full-viewport layers", () => {

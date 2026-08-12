@@ -799,6 +799,7 @@ void main() {
       showSuspicious: true,
       filterDrawerOpen: false,
       collapsedGroups: getDefaultCollapsedGroups(),
+      galleryActiveKeys: new Map(),
       draggingUrl: null,
       draggingCategory: null,
       dragOverCategory: null,
@@ -1327,7 +1328,7 @@ void main() {
       .assistant-reveal-layer { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 100%; transform: translate3d(100%, 0, 0); will-change: transform; pointer-events: none; }
       .assistant-reveal-pink { z-index: 1; background: var(--assistant-pink); }
       .assistant-reveal-purple { z-index: 2; background: var(--assistant-purple); }
-      .assistant-home-page { z-index: 3; flex-direction: column; gap: clamp(20px, 4.5vh, 42px); padding: clamp(30px, 7vh, 66px) clamp(22px, 5vw, 58px) clamp(18px, 4vh, 36px); color: var(--assistant-ink); background: var(--assistant-silk-base); font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+      .assistant-home-page { z-index: 3; flex-direction: column; gap: 0; padding: 0; color: var(--assistant-ink); background: var(--assistant-silk-base); font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
       .assistant-silk-fallback, .assistant-silk-canvas, .assistant-readability-veil { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
       .assistant-silk-fallback { z-index: 0; background:
         radial-gradient(ellipse at 18% 32%, rgba(54, 47, 74, .20), transparent 38%),
@@ -1348,7 +1349,9 @@ void main() {
       .assistant-menu-toggle[hidden] { display: none; }
       .assistant-menu-toggle:hover:not(:disabled), .assistant-menu-toggle:focus-visible { border-color: var(--studio-accent); background: var(--studio-accent-soft); }
       .assistant-menu { margin: 0; }
-      .assistant-menu-panel { display: flex; width: 100%; min-height: 100%; flex-direction: column; }
+      .assistant-menu-panel { display: grid; width: 100%; min-height: 100%; grid-template-columns: minmax(220px, .92fr) minmax(360px, 1fr); grid-template-rows: minmax(0, 1fr) auto; column-gap: clamp(22px, 4vw, 56px); align-items: center; padding: clamp(18px, 3.2vw, 42px); background: linear-gradient(90deg, rgba(1, 1, 3, .02) 0%, rgba(1, 1, 3, .10) 46%, rgba(1, 1, 3, .54) 47%, rgba(1, 1, 3, .74) 100%); }
+      .assistant-menu-panel::before { content: ""; grid-column: 1; grid-row: 1 / span 2; align-self: stretch; min-height: min(74vh, 620px); border: 1px solid rgba(255, 255, 255, .16); border-radius: clamp(18px, 2vw, 28px); background: linear-gradient(145deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .018) 42%, rgba(0, 0, 0, .20)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 -28px 70px rgba(0, 0, 0, .34), 0 28px 70px rgba(0, 0, 0, .36); pointer-events: none; }
+      .assistant-menu-panel::after { content: ""; grid-column: 1; grid-row: 1 / span 2; justify-self: end; align-self: stretch; width: 1px; margin-right: calc(clamp(22px, 4vw, 56px) * -0.5); background: linear-gradient(180deg, transparent, rgba(255, 255, 255, .52) 16%, rgba(255, 255, 255, .68) 52%, rgba(255, 255, 255, .24) 86%, transparent); opacity: .82; pointer-events: none; }
       @keyframes assistant-layer-reveal { from { transform: translate3d(100%, 0, 0); } to { transform: translate3d(0, 0, 0); } }
       @keyframes assistant-module-rise { from { transform: translate3d(0, 112%, 0); } to { transform: translate3d(0, 0, 0); } }
       @keyframes assistant-index-rise { from { opacity: 0; transform: translate3d(0, 112%, 0); } to { opacity: 1; transform: translateY(.35em); } }
@@ -1357,15 +1360,15 @@ void main() {
       .assistant-shell.is-initial-entering .assistant-reveal-purple { animation: assistant-layer-reveal var(--assistant-layer-duration) var(--assistant-route-ease) var(--assistant-layer-purple-delay) both; }
       .assistant-shell.is-initial-entering .assistant-home-page { animation: assistant-layer-reveal var(--assistant-layer-duration) var(--assistant-route-ease) var(--assistant-layer-silk-delay) both; }
       .assistant-menu-title { display: none; }
-      .assistant-menu-list { display: grid; gap: clamp(10px, 2.3vh, 20px); margin: clamp(28px, 9vh, 86px) 0 0; padding: 0; list-style: none; }
-      .assistant-menu-item { position: relative; display: block; width: 100%; min-height: clamp(58px, 12vh, 112px); padding: 0; border: 0; border-radius: 0; color: var(--assistant-ink); background: transparent; text-align: left; transform: none; opacity: 1; transition: color var(--assistant-hover-duration) ease, transform var(--assistant-hover-duration) ease; transition-delay: 0ms; }
+      .assistant-menu-list { display: grid; grid-column: 2; grid-row: 1; gap: clamp(12px, 2.8vh, 26px); margin: 0; padding: 0; list-style: none; }
+      .assistant-menu-item { position: relative; display: block; width: 100%; min-height: clamp(74px, 13.2vh, 138px); padding: 0; border: 0; border-radius: 0; color: var(--assistant-ink); background: transparent; text-align: left; transform: none; opacity: 1; transition: color var(--assistant-hover-duration) ease, transform var(--assistant-hover-duration) ease; transition-delay: 0ms; }
       .assistant-menu-item:hover:not(:disabled), .assistant-menu-item:focus-visible { color: var(--assistant-hover); background: transparent; transform: none; }
       .assistant-menu-item:focus-visible { outline-color: rgba(177, 158, 239, .56); }
-      .assistant-module-title-row { display: inline-flex; max-width: 100%; align-items: flex-start; gap: clamp(7px, 1.4vw, 12px); white-space: nowrap; }
+      .assistant-module-title-row { display: inline-flex; max-width: 100%; align-items: flex-start; gap: clamp(8px, 1.5vw, 16px); white-space: nowrap; }
       .assistant-module-reveal-window { display: block; max-width: 100%; overflow: hidden; padding-bottom: .07em; }
       .assistant-module-reveal-content { display: inline-block; transform: translate3d(0, 0, 0); transition: color var(--assistant-hover-duration) ease; transition-delay: 0ms; will-change: transform; }
-      .assistant-menu-label { display: inline-block; color: currentColor; font-size: clamp(34px, 9.8vw, 82px); font-weight: 950; letter-spacing: -.08em; line-height: .98; }
-      .assistant-menu-index { color: var(--assistant-index); font-size: clamp(11px, 1.9vw, 15px); font-weight: 900; line-height: 1; transform: translateY(.35em); transition: color var(--assistant-hover-duration) ease, opacity var(--assistant-hover-duration) ease; transition-delay: 0ms; }
+      .assistant-menu-label { display: inline-block; color: currentColor; font-size: clamp(48px, 9.8vw, 116px); font-weight: 1000; letter-spacing: -.10em; line-height: .88; }
+      .assistant-menu-index { color: var(--assistant-index); font-size: clamp(12px, 2.4vw, 19px); font-weight: 900; line-height: 1; transform: translateY(.35em); transition: color var(--assistant-hover-duration) ease, opacity var(--assistant-hover-duration) ease; transition-delay: 0ms; }
       .assistant-menu-status { display: block; margin-top: clamp(2px, .8vh, 6px); color: var(--assistant-muted); font-size: clamp(10px, 1.6vw, 12px); font-weight: 800; letter-spacing: .02em; transition: color var(--assistant-hover-duration) ease, opacity var(--assistant-hover-duration) ease; transition-delay: 0ms; }
       .assistant-menu-item:hover:not(:disabled) .assistant-menu-index, .assistant-menu-item:focus-visible .assistant-menu-index, .assistant-menu-item:hover:not(:disabled) .assistant-menu-status, .assistant-menu-item:focus-visible .assistant-menu-status { color: var(--assistant-hover); opacity: 1; }
       .assistant-shell.is-initial-entering .assistant-module-reveal-content { transform: translate3d(0, 112%, 0); animation: assistant-module-rise var(--assistant-item-duration) var(--assistant-route-ease) both; }
@@ -1377,7 +1380,7 @@ void main() {
       .assistant-shell.is-initial-entering .assistant-menu-list > li:nth-child(1) .assistant-menu-index, .assistant-shell.is-initial-entering .assistant-menu-list > li:nth-child(1) .assistant-menu-status { animation-delay: var(--assistant-item-first-delay); }
       .assistant-shell.is-initial-entering .assistant-menu-list > li:nth-child(2) .assistant-menu-index, .assistant-shell.is-initial-entering .assistant-menu-list > li:nth-child(2) .assistant-menu-status { animation-delay: calc(var(--assistant-item-first-delay) + var(--assistant-item-stagger)); }
       .assistant-shell.is-initial-entering .assistant-menu-list > li:nth-child(3) .assistant-menu-index, .assistant-shell.is-initial-entering .assistant-menu-list > li:nth-child(3) .assistant-menu-status { animation-delay: calc(var(--assistant-item-first-delay) + var(--assistant-item-stagger) * 2); }
-      .assistant-planned-note { margin: auto 0 0; max-width: 62ch; padding: 0; border: 0; border-radius: 0; color: var(--assistant-muted); background: transparent; font-size: clamp(11px, 1.7vw, 12px); line-height: 1.6; }
+      .assistant-planned-note { grid-column: 2; grid-row: 2; margin: clamp(14px, 3vh, 26px) 0 0; max-width: 62ch; padding: 0; border: 0; border-radius: 0; color: var(--assistant-muted); background: transparent; font-size: clamp(11px, 1.7vw, 12px); line-height: 1.6; }
       .assistant-back { min-height: 28px; padding: 0; border: 0; color: #C6CCD4; background: transparent; font-size: 12px; }
       .assistant-back:hover:not(:disabled) { color: #F1F3F5; background: transparent; transform: none; }
       .handle { align-self: center; min-width: 54px; min-height: 48px; padding: 0 10px; border: 1px solid #30363D; border-right: 0; border-radius: 14px 0 0 14px; color: #F1F3F5; background: #111419; cursor: pointer; font: inherit; font-weight: 700; pointer-events: auto; }
@@ -1499,7 +1502,7 @@ void main() {
       .card-checkbox { width: 20px; height: 20px; margin: 0; accent-color: var(--studio-success); pointer-events: auto; cursor: pointer; }
       .selection-indicator { position: absolute; top: 8px; left: 8px; display: grid; width: 22px; height: 22px; place-items: center; border: 1px solid var(--studio-success); border-radius: 50%; color: #FFFFFF; background: var(--studio-success); font-size: 15px; font-weight: 900; line-height: 1; opacity: 0; pointer-events: none; transition: opacity 140ms ease; }
       .card.is-selected .selection-indicator { opacity: 1; }
-      .preview-button { display: grid; width: 30px; min-width: 30px; height: 30px; min-height: 30px; padding: 0; place-items: center; border-color: var(--studio-border); border-radius: 50%; color: var(--studio-ink); background: rgba(13, 15, 20, .92); font-size: 18px; line-height: 1; pointer-events: auto; }
+      .preview-button { display: grid; min-width: 44px; height: 28px; min-height: 28px; padding: 0 10px; place-items: center; border-color: var(--studio-border); border-radius: 999px; color: var(--studio-ink); background: rgba(13, 15, 20, .92); font-size: 12px; font-weight: 800; line-height: 1; pointer-events: auto; }
       .preview-button:hover:not(:disabled) { border-color: var(--studio-accent); background: var(--studio-accent-soft); }
       .thumb { display: block; min-height: 0; overflow: visible; background: transparent; }
       .thumb img { display: block; width: 100%; height: auto; max-height: none; transition: filter 140ms ease; }
@@ -1561,7 +1564,7 @@ void main() {
       @keyframes error-shake { 0%, 100% { transform: translateX(-50%); } 18% { transform: translateX(calc(-50% - 5px)); } 36% { transform: translateX(calc(-50% + 5px)); } 54% { transform: translateX(calc(-50% - 3px)); } 72% { transform: translateX(calc(-50% + 3px)); } }
       @keyframes success-particle { 0% { opacity: 0; transform: translate(0, 0) scale(.7); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--particle-x, -18px), var(--particle-y, -42px)) scale(.2); } }
       @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } .assistant-route-page, .assistant-menu-item, .assistant-module-reveal-content { transition-duration: 1ms !important; transition-delay: 0ms !important; } .assistant-shell.is-initial-entering .assistant-reveal-layer, .assistant-shell.is-initial-entering .assistant-home-page, .assistant-shell.is-initial-entering .assistant-module-reveal-content, .assistant-shell.is-initial-entering .assistant-menu-index, .assistant-shell.is-initial-entering .assistant-menu-status { animation-duration: 1ms !important; animation-delay: 0ms !important; } .assistant-shell.is-initial-entering .assistant-module-reveal-content { transform: translate3d(0, 0, 0) !important; } .assistant-shell.is-initial-entering .assistant-menu-index, .assistant-shell.is-initial-entering .assistant-menu-status { opacity: 1 !important; } .success-particle { display: none !important; animation: none !important; } .notice.error.is-shaking { animation: none !important; } .notice { animation: none !important; } }
-      @media (max-width: 760px) { :host { --drawer-width: 260px; } .shell { width: calc(100vw - 8px); } .assistant-home-page { padding: clamp(26px, 7vh, 56px) 18px 24px; } .assistant-menu-list { margin-top: clamp(24px, 8vh, 64px); } .results { overflow: auto; padding-right: 14px; padding-left: 14px; } .horizontal-gallery .card.is-gallery-active { --gallery-flex-grow: 3.2; } .masonry-grid { column-width: 118px; } }
+      @media (max-width: 760px) { :host { --drawer-width: 260px; } .shell { width: calc(100vw - 8px); } .assistant-menu-panel { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; padding: clamp(18px, 6vw, 30px); } .assistant-menu-panel::before { grid-column: 1; grid-row: 1; min-height: clamp(150px, 28vh, 260px); } .assistant-menu-panel::after { display: none; } .assistant-menu-list { grid-column: 1; grid-row: 2; margin-top: clamp(22px, 6vh, 46px); } .assistant-planned-note { grid-column: 1; grid-row: 3; } .assistant-menu-item { min-height: clamp(58px, 10.5vh, 92px); } .assistant-menu-label { font-size: clamp(40px, 14vw, 72px); } .results { overflow: auto; padding-right: 14px; padding-left: 14px; } .horizontal-gallery .card.is-gallery-active { --gallery-flex-grow: 3.2; } .masonry-grid { column-width: 118px; } }
       @media (max-width: 480px) { .header { grid-template-columns: 1fr; padding: 16px 16px 14px; } .header-actions { justify-content: flex-start; width: 100%; } .advanced-actions-body { right: auto; left: 0; max-width: calc(100vw - 36px); } }
       @media (max-width: 360px) { .header-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .header-actions > button, .header-actions > .advanced-actions { width: 100%; min-width: 0; } .advanced-actions summary { width: 100%; text-align: center; } }
     `;
@@ -2066,6 +2069,35 @@ void main() {
       return { perRow, rows };
     }
 
+    function rememberGalleryActiveKey(category, rowIndex, key) {
+      if (!category || !Number.isInteger(rowIndex) || !key) {
+        return;
+      }
+      const categoryKey = String(category);
+      if (!state.galleryActiveKeys.has(categoryKey)) {
+        state.galleryActiveKeys.set(categoryKey, new Map());
+      }
+      state.galleryActiveKeys.get(categoryKey).set(rowIndex, key);
+    }
+
+    function rememberGalleryActiveFromCard(card) {
+      const category = card?.getAttribute?.("data-gallery-category");
+      const rowIndex = Number(card?.getAttribute?.("data-row-index"));
+      const key = card?.getAttribute?.("data-layout-key");
+      if (Number.isInteger(rowIndex)) {
+        rememberGalleryActiveKey(category, rowIndex, key);
+      }
+    }
+
+    function getGalleryActiveKey(category, rowIndex, rowItems) {
+      const categoryKey = String(category);
+      const remembered = state.galleryActiveKeys.get(categoryKey)?.get(rowIndex);
+      if (remembered && rowItems.some((candidate) => candidate.absoluteUrl === remembered)) {
+        return remembered;
+      }
+      return rowItems[0]?.absoluteUrl || "";
+    }
+
     function activateGalleryCard(row, card) {
       if (!row || !card) {
         return;
@@ -2075,6 +2107,7 @@ void main() {
       });
       card.classList.add("is-gallery-active");
       row.classList.add("is-row-active");
+      rememberGalleryActiveFromCard(card);
     }
 
     function restoreDefaultGalleryCard(row) {
@@ -2107,8 +2140,9 @@ void main() {
       return false;
     }
 
-    function wireGalleryCard(row, card, isDefault, rowIndex, itemIndex, rowSize) {
+    function wireGalleryCard(row, card, isDefault, isActive, rowIndex, itemIndex, rowSize) {
       card.classList.add("gallery-card");
+      card.setAttribute("data-gallery-category", row.getAttribute("data-gallery-category") || "");
       card.setAttribute("data-row-index", String(rowIndex));
       card.setAttribute("data-row-item-index", String(itemIndex));
       if (rowSize === 1) {
@@ -2121,7 +2155,10 @@ void main() {
         card.classList.add("is-row-middle");
       }
       if (isDefault) {
-        card.classList.add("is-gallery-default", "is-gallery-active");
+        card.classList.add("is-gallery-default");
+      }
+      if (isActive) {
+        card.classList.add("is-gallery-active");
       }
       card.addEventListener("pointerenter", () => activateGalleryCard(row, card));
       card.addEventListener("focusin", () => activateGalleryCard(row, card));
@@ -2672,13 +2709,14 @@ void main() {
       checkbox.setAttribute("aria-label", "选择此图片");
       checkbox.addEventListener("click", (event) => event.stopPropagation());
       checkbox.addEventListener("change", () => {
+        rememberGalleryActiveFromCard(card);
         toggleCandidate(state, candidate.absoluteUrl, checkbox.checked);
         render();
       });
       const selectionIndicator = element("span", "✓");
       selectionIndicator.className = "selection-indicator";
       selectionIndicator.setAttribute("aria-hidden", "true");
-      const previewButton = element("button", "⌕");
+      const previewButton = element("button", "预览");
       previewButton.className = "preview-button";
       previewButton.type = "button";
       previewButton.setAttribute("aria-label", "预览图片");
@@ -2728,9 +2766,7 @@ void main() {
         if (event.target?.closest?.("button, input, select, a")) {
           return;
         }
-        if (event.target !== thumb && !event.target?.closest?.(".thumb")) {
-          return;
-        }
+        rememberGalleryActiveFromCard(card);
         toggleCandidate(state, candidate.absoluteUrl, !state.selected.has(candidate.absoluteUrl));
         render();
       });
@@ -2739,6 +2775,7 @@ void main() {
           return;
         }
         event.preventDefault();
+        rememberGalleryActiveFromCard(card);
         toggleCandidate(state, candidate.absoluteUrl, !state.selected.has(candidate.absoluteUrl));
         render();
       });
@@ -2904,9 +2941,11 @@ void main() {
         row.className = "gallery-row";
         row.setAttribute("data-row-index", String(rowIndex));
         row.setAttribute("data-row-size", String(rowItems.length));
+        row.setAttribute("data-gallery-category", category);
+        const activeKey = getGalleryActiveKey(category, rowIndex, rowItems);
         rowItems.forEach((candidate, itemIndex) => {
           const card = renderCandidate(candidate, category);
-          wireGalleryCard(row, card, itemIndex === 0, rowIndex, itemIndex, rowItems.length);
+          wireGalleryCard(row, card, itemIndex === 0, candidate.absoluteUrl === activeKey, rowIndex, itemIndex, rowItems.length);
           row.appendChild(card);
         });
         gallery.appendChild(row);
@@ -3324,6 +3363,7 @@ void main() {
       state.candidates = [];
       state.downloadSource = null;
       state.selected.clear();
+      state.galleryActiveKeys.clear();
       clearManualLabels(state);
       state.collapsedGroups = getDefaultCollapsedGroups();
       state.activeTabId = null;
@@ -3357,6 +3397,7 @@ void main() {
               state.candidates = [];
               state.downloadSource = null;
               state.selected.clear();
+              state.galleryActiveKeys.clear();
               clearManualLabels(state);
               state.productData = createEmptyProductData({
                 platform: "JD",
@@ -3411,6 +3452,7 @@ void main() {
           statusReason: "PRODUCT_DATA_SELECTOR_NOT_FROZEN"
         });
         state.selected.clear();
+        state.galleryActiveKeys.clear();
         refreshFilterOptions();
         updateStatus("扫描完成，已整理图片结果。", state.warnings.length > 0 ? "warning" : "success");
         if (state.statusType === "success" && state.candidates.length > 0) {
@@ -3424,6 +3466,7 @@ void main() {
         state.candidates = [];
         state.downloadSource = null;
         state.selected.clear();
+        state.galleryActiveKeys.clear();
         state.activeTabId = null;
         state.pageContext = "";
         state.productData = createEmptyProductData({
@@ -3541,6 +3584,7 @@ void main() {
           statusReason: "JD_READONLY_DOM_CALIBRATION_ONLY"
         });
         state.selected.clear();
+        state.galleryActiveKeys.clear();
         clearManualLabels(state);
         refreshFilterOptions();
         updateStatus("京东校准样本已生成，请导出 JSON 后提供给下一轮校准。", "success");
@@ -3690,6 +3734,7 @@ void main() {
       state.candidates = [];
       state.downloadSource = null;
       state.selected.clear();
+      state.galleryActiveKeys.clear();
       clearManualLabels(state);
       state.collapsedGroups = getDefaultCollapsedGroups();
       state.activeTabId = null;
