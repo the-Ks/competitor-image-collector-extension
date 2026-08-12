@@ -15,6 +15,12 @@
     if (!root.Project012JdSelectorProfile) {
       importScripts("jd-selector-profile.js");
     }
+    if (!root.Project012ProductDataContract) {
+      importScripts("product-data-contract.js");
+    }
+    if (!root.Project012ProductDataCalibration) {
+      importScripts("product-data-calibration.js");
+    }
   }
   const api = factory();
   if (typeof module !== "undefined" && module.exports) {
@@ -41,11 +47,20 @@
   const jdSelectorProfile = typeof module !== "undefined" && module.exports
     ? require("./jd-selector-profile.js")
     : globalThis.Project012JdSelectorProfile;
+  const productDataContract = typeof module !== "undefined" && module.exports
+    ? require("./product-data-contract.js")
+    : globalThis.Project012ProductDataContract;
+  const productDataCalibration = typeof module !== "undefined" && module.exports
+    ? require("./product-data-calibration.js")
+    : globalThis.Project012ProductDataCalibration;
   const MESSAGE_TYPE = core.DOWNLOAD_MESSAGE_TYPE;
   const ANNOTATION_EXPORT_MESSAGE_TYPE = core.ANNOTATION_EXPORT_MESSAGE_TYPE;
   const SCAN_AUTHORIZED_TAB_MESSAGE_TYPE = "PROJECT_012_SCAN_AUTHORIZED_TAB";
   const JD_CALIBRATION_MESSAGE_TYPE = jdCalibration.REQUEST_MESSAGE_TYPE;
   const JD_CALIBRATION_EXPORT_MESSAGE_TYPE = jdCalibration.EXPORT_MESSAGE_TYPE;
+  const PRODUCT_DATA_CALIBRATION_MESSAGE_TYPE = productDataCalibration.REQUEST_MESSAGE_TYPE;
+  const PRODUCT_DATA_CALIBRATION_EXPORT_MESSAGE_TYPE = productDataCalibration.EXPORT_MESSAGE_TYPE;
+  const PRODUCT_DATA_EXPORT_MESSAGE_TYPE = productDataContract.PRODUCT_DATA_EXPORT_MESSAGE_TYPE;
   const PAGE_STATUS_MESSAGE_TYPE = jdCalibration.PAGE_STATUS_MESSAGE_TYPE;
   const OPTIONAL_HOST_PERMISSIONS = platformApi.AUTOSCAN_OPTIONAL_HOST_PERMISSIONS;
   const JD_OPTIONAL_HOST_PERMISSIONS = platformApi.JD_CALIBRATION_OPTIONAL_HOST_PERMISSIONS;
@@ -724,6 +739,133 @@
     };
   }
 
+  async function calibrateCurrentProductDataTab(chromeApi) {
+    const target = await resolveAuthorizedScanTarget(chromeApi);
+    const tab = target.tab;
+    const platform = platformApi.identifyPlatform(tab.url || "");
+    if (!productDataCalibration.isSupportedProductPage(platform, tab.url || "")) {
+      throw productDataCalibration.createProductDataCalibrationError(
+        "UNSUPPORTED_PRODUCT_PAGE",
+        "当前页面不是已支持的商品页，不能生成商品数据校准证据。",
+        platform.platform || platformApi.UNKNOWN_PLATFORM
+      );
+    }
+    const report = await productDataCalibration.calibrateTab(chromeApi, tab);
+    await assertScanTargetStillCurrent(chromeApi, target);
+    return {
+      ok: true,
+      report,
+      tabId: tab.id,
+      pageTitle: typeof tab.title === "string" ? tab.title : ""
+    };
+  }
+
+  function buildProductDataCalibrationReportFilename(now = new Date()) {
+    return productDataCalibration.buildCalibrationReportFilename(now);
+  }
+
+  function buildProductDataReportFilename(now = new Date()) {
+    return productDataContract.buildProductDataExportFilename(now);
+  }
+
+  function isValidProductDataCalibrationExportMessage(message) {
+    return Boolean(
+      message &&
+      message.type === PRODUCT_DATA_CALIBRATION_EXPORT_MESSAGE_TYPE &&
+      message.report &&
+      message.report.reportType === productDataCalibration.REPORT_TYPE &&
+      message.report.privacy?.validation?.ok === true &&
+      core.isSafeRelativeFilename(message.filename || buildProductDataCalibrationReportFilename()) &&
+      /\.json$/i.test(message.filename || ".json")
+    );
+  }
+
+  function isValidProductDataExportMessage(message) {
+    return Boolean(
+      message &&
+      message.type === PRODUCT_DATA_EXPORT_MESSAGE_TYPE &&
+      message.report &&
+      message.report.reportType === productDataContract.PRODUCT_DATA_REPORT_TYPE &&
+      productDataContract.validateExportPrivacy(message.report).ok === true &&
+      productDataContract.hasTrustedIdentity(message.report) === true &&
+      productDataContract.hasExportableSection(message.report) === true &&
+      message.report.availability === productDataContract.SECTION_STATUS.READY &&
+      core.isSafeRelativeFilename(message.filename || buildProductDataReportFilename()) &&
+      /\.json$/i.test(message.filename || ".json")
+    );
+  }
+
+  async function downloadJsonReport(message, chromeApi, fallbackFilename, invalidMessage, unsupportedMessage) {
+    const filename = message?.filename || fallbackFilename;
+    if (!chromeApi?.downloads || typeof chromeApi.downloads.download !== "function") {
+      return { ok: false, error: unsupportedMessage };
+    }
+    let reportJson;
+    try {
+      reportJson = JSON.stringify(message.report, null, 2);
+    } catch (_error) {
+      return { ok: false, error: "JSON 报告无法序列化。" };
+    }
+    if (!reportJson || reportJson.length > 5 * 1024 * 1024) {
+      return { ok: false, error: "JSON 报告内容为空或过大。" };
+    }
+    if (!core.isSafeRelativeFilename(filename) || !/\.json$/i.test(filename)) {
+      return { ok: false, error: invalidMessage };
+    }
+    const downloadId = await invokeChromeMethod(
+      chromeApi.downloads.download.bind(chromeApi.downloads),
+      [{
+        url: "data:application/json;charset=utf-8," + encodeURIComponent(reportJson),
+        filename,
+        conflictAction: "uniquify",
+        saveAs: false
+      }],
+      chromeApi.runtime
+    );
+    if (!Number.isInteger(downloadId)) {
+      throw new Error("浏览器未返回有效的 JSON 报告下载编号。");
+    }
+    return { ok: true, downloadId, filename };
+  }
+
+  async function downloadProductDataCalibrationReport(message, chromeApi) {
+    const filename = message?.filename || buildProductDataCalibrationReportFilename();
+    const checkedMessage = { ...message, filename };
+    if (!isValidProductDataCalibrationExportMessage(checkedMessage)) {
+      return { ok: false, error: "商品数据校准报告导出请求格式无效或隐私校验未通过。" };
+    }
+    const privacy = productDataCalibration.validateReportPrivacy(checkedMessage.report);
+    if (!privacy.ok) {
+      return { ok: false, error: "商品数据校准报告隐私校验未通过。", violations: privacy.violations };
+    }
+    return downloadJsonReport(
+      checkedMessage,
+      chromeApi,
+      filename,
+      "商品数据校准报告导出请求格式无效。",
+      "当前扩展上下文不支持本地下载商品数据校准报告。"
+    );
+  }
+
+  async function downloadProductDataReport(message, chromeApi) {
+    const filename = message?.filename || buildProductDataReportFilename();
+    const checkedMessage = { ...message, filename };
+    if (!isValidProductDataExportMessage(checkedMessage)) {
+      return { ok: false, error: "商品数据导出请求格式无效或隐私校验未通过。" };
+    }
+    const privacy = productDataContract.validateExportPrivacy(checkedMessage.report);
+    if (!privacy.ok) {
+      return { ok: false, error: "商品数据导出隐私校验未通过。", violations: privacy.violations };
+    }
+    return downloadJsonReport(
+      checkedMessage,
+      chromeApi,
+      filename,
+      "商品数据导出请求格式无效。",
+      "当前扩展上下文不支持本地下载商品数据。"
+    );
+  }
+
   async function waitForDownload(chromeApi, downloadId, options = {}) {
     const maxAttempts = Number.isInteger(options.maxAttempts) ? options.maxAttempts : 80;
     const delayMs = Number.isInteger(options.delayMs) ? options.delayMs : 250;
@@ -1014,7 +1156,10 @@
         ANNOTATION_EXPORT_MESSAGE_TYPE,
         PAGE_STATUS_MESSAGE_TYPE,
         JD_CALIBRATION_MESSAGE_TYPE,
-        JD_CALIBRATION_EXPORT_MESSAGE_TYPE
+        JD_CALIBRATION_EXPORT_MESSAGE_TYPE,
+        PRODUCT_DATA_CALIBRATION_MESSAGE_TYPE,
+        PRODUCT_DATA_CALIBRATION_EXPORT_MESSAGE_TYPE,
+        PRODUCT_DATA_EXPORT_MESSAGE_TYPE
       ];
       if (!message || !knownMessageTypes.includes(message.type)) {
         return false;
@@ -1048,6 +1193,24 @@
           .catch((error) => sendResponse({ ok: false, error: error.message }));
         return true;
       }
+      if (message.type === PRODUCT_DATA_CALIBRATION_MESSAGE_TYPE) {
+        calibrateCurrentProductDataTab(chromeApi)
+          .then(sendResponse)
+          .catch((error) => sendResponse(productDataCalibration.toErrorResponse(error)));
+        return true;
+      }
+      if (message.type === PRODUCT_DATA_CALIBRATION_EXPORT_MESSAGE_TYPE) {
+        downloadProductDataCalibrationReport(message, chromeApi)
+          .then(sendResponse)
+          .catch((error) => sendResponse({ ok: false, error: error.message }));
+        return true;
+      }
+      if (message.type === PRODUCT_DATA_EXPORT_MESSAGE_TYPE) {
+        downloadProductDataReport(message, chromeApi)
+          .then(sendResponse)
+          .catch((error) => sendResponse({ ok: false, error: error.message }));
+        return true;
+      }
       if (message.type === ANNOTATION_EXPORT_MESSAGE_TYPE) {
         downloadAnnotationReport(message, chromeApi)
           .then(sendResponse)
@@ -1067,13 +1230,21 @@
     JD_CALIBRATION_EXPORT_MESSAGE_TYPE,
     JD_CALIBRATION_MESSAGE_TYPE,
     PAGE_STATUS_MESSAGE_TYPE,
+    PRODUCT_DATA_CALIBRATION_EXPORT_MESSAGE_TYPE,
+    PRODUCT_DATA_CALIBRATION_MESSAGE_TYPE,
+    PRODUCT_DATA_EXPORT_MESSAGE_TYPE,
     SCAN_AUTHORIZED_TAB_MESSAGE_TYPE,
     buildJdCalibrationReportFilename,
+    buildProductDataCalibrationReportFilename,
+    buildProductDataReportFilename,
+    calibrateCurrentProductDataTab,
     calibrateCurrentJdTab,
     clearAuthorizedScanContext,
     containsJdCalibrationPermission,
     downloadAnnotationReport,
     downloadJdCalibrationReport,
+    downloadProductDataCalibrationReport,
+    downloadProductDataReport,
     downloadSelected,
     getCurrentPageStatus,
     getJdCalibrationPermissionState,
@@ -1085,6 +1256,8 @@
     containsOptionalHostPermission,
     invokeChromeMethod,
     isValidJdCalibrationExportMessage,
+    isValidProductDataCalibrationExportMessage,
+    isValidProductDataExportMessage,
     isValidDownloadCandidate,
     normalizeDownloadSource,
     JD_OPTIONAL_HOST_PERMISSIONS,

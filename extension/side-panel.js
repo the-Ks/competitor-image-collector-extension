@@ -10,6 +10,9 @@
   const JD_PAGE_STATUS_MESSAGE_TYPE = "PROJECT_012_GET_PAGE_STATUS";
   const JD_CALIBRATION_MESSAGE_TYPE = "PROJECT_012_REQUEST_JD_CALIBRATION";
   const JD_CALIBRATION_EXPORT_MESSAGE_TYPE = "PROJECT_012_EXPORT_JD_CALIBRATION_REPORT";
+  const PRODUCT_DATA_CALIBRATION_MESSAGE_TYPE = "PROJECT_012_REQUEST_PRODUCT_DATA_CALIBRATION";
+  const PRODUCT_DATA_CALIBRATION_EXPORT_MESSAGE_TYPE = "PROJECT_012_EXPORT_PRODUCT_DATA_CALIBRATION_REPORT";
+  const PRODUCT_DATA_EXPORT_MESSAGE_TYPE = "PROJECT_012_EXPORT_PRODUCT_DATA_REPORT";
   const AUTOSCAN_OPTIONAL_HOST_PERMISSIONS = platformApi.AUTOSCAN_OPTIONAL_HOST_PERMISSIONS || [];
   const JD_CALIBRATION_OPTIONAL_HOST_PERMISSIONS = platformApi.JD_CALIBRATION_OPTIONAL_HOST_PERMISSIONS || [];
   const state = {
@@ -136,6 +139,48 @@
     throw createScanRequestError(
       response?.code || "JD_CALIBRATION_EXPORT_FAILED",
       response?.error || "京东校准报告导出失败。",
+      response?.diagnostic || response?.violations
+    );
+  }
+
+  async function requestProductDataCalibration(chromeApi = state.chromeApi) {
+    const response = await sendRuntimeMessage({ type: PRODUCT_DATA_CALIBRATION_MESSAGE_TYPE }, chromeApi);
+    if (response && response.ok === true && response.report) {
+      return response;
+    }
+    throw createScanRequestError(
+      response?.code || "PRODUCT_DATA_CALIBRATION_FAILED",
+      response?.error || "商品数据只读校准失败。",
+      response?.diagnostic
+    );
+  }
+
+  async function exportProductDataCalibrationReport(report, chromeApi = state.chromeApi) {
+    const response = await sendRuntimeMessage({
+      type: PRODUCT_DATA_CALIBRATION_EXPORT_MESSAGE_TYPE,
+      report
+    }, chromeApi);
+    if (response && response.ok === true) {
+      return response;
+    }
+    throw createScanRequestError(
+      response?.code || "PRODUCT_DATA_CALIBRATION_EXPORT_FAILED",
+      response?.error || "商品数据校准证据导出失败。",
+      response?.diagnostic || response?.violations
+    );
+  }
+
+  async function exportProductDataReport(report, chromeApi = state.chromeApi) {
+    const response = await sendRuntimeMessage({
+      type: PRODUCT_DATA_EXPORT_MESSAGE_TYPE,
+      report
+    }, chromeApi);
+    if (response && response.ok === true) {
+      return response;
+    }
+    throw createScanRequestError(
+      response?.code || "PRODUCT_DATA_EXPORT_FAILED",
+      response?.error || "商品数据导出失败。",
       response?.diagnostic || response?.violations
     );
   }
@@ -309,6 +354,9 @@
       jdCalibrationProvider: () => requestJdCalibration(chromeApi),
       jdPermissionProvider: () => requestJdCalibrationPermission(chromeApi),
       pageStatusProvider: () => getCurrentPageStatus(chromeApi),
+      productDataCalibrationExportProvider: (report) => exportProductDataCalibrationReport(report, chromeApi),
+      productDataCalibrationProvider: () => requestProductDataCalibration(chromeApi),
+      productDataExportProvider: (report) => exportProductDataReport(report, chromeApi),
       scanProvider: () => requestAuthorizedScan(chromeApi)
     });
     state.instance.mount(rootElement);
@@ -322,6 +370,9 @@
     JD_CALIBRATION_EXPORT_MESSAGE_TYPE,
     JD_CALIBRATION_MESSAGE_TYPE,
     JD_PAGE_STATUS_MESSAGE_TYPE,
+    PRODUCT_DATA_CALIBRATION_EXPORT_MESSAGE_TYPE,
+    PRODUCT_DATA_CALIBRATION_MESSAGE_TYPE,
+    PRODUCT_DATA_EXPORT_MESSAGE_TYPE,
     clearIfActiveTabChanged,
     containsOriginPermission,
     createScanRequestError,
@@ -338,6 +389,9 @@
     requestJdCalibration,
     requestJdCalibrationPermission,
     exportJdCalibrationReport,
+    requestProductDataCalibration,
+    exportProductDataCalibrationReport,
+    exportProductDataReport,
     schedulePanelScan,
     state
   };

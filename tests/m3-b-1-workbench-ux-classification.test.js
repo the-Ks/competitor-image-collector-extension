@@ -2810,10 +2810,10 @@ test("M4-A 商品数据未校准时失败关闭，不伪造标题价格参数或
   const exportButton = findByClass(rootElement, "product-data-export");
   assert.equal(productDataPanel.hidden, false);
   assert.equal(exportButton.disabled, true);
-  assert.match(textTree(productDataPanel), /当前商品数据选择器未校准/);
-  assert.match(textTree(productDataPanel), /当前商品页面未提供可见的参数信息/);
-  assert.match(textTree(productDataPanel), /当前商品或当前页面未展示评论信息/);
-  assert.match(textTree(productDataPanel), /暂无可导出的商品数据/);
+  assert.match(textTree(productDataPanel), /区块状态未校准/);
+  assert.match(textTree(productDataPanel), /等待真实页面校准样本/);
+  assert.match(textTree(productDataPanel), /导出校准证据/);
+  assert.match(textTree(productDataPanel), /商品数据 JSON 需等待真实 selector 冻结/);
   assert.equal(sidebar.hasTrustedProductData(instance.state.productData), false);
 });
 
@@ -2866,9 +2866,35 @@ test("M4-A 商品数据导出协议只接受可信快照并限制评论脱敏输
 
   state.productData = sidebar.createEmptyProductData({
     platform: "JD",
+    pageUrl: "https://item.jd.com/123456789012.html?token=hidden#frag",
+    productId: "123456789012",
     generation: 7,
     availability: sidebar.PRODUCT_DATA_STATUS.READY,
     evidenceProfileVersion: "product-data-fixture-v1",
+    sections: {
+      productInfo: {
+        status: sidebar.PRODUCT_DATA_STATUS.READY,
+        reasonCode: "FIXTURE_READY",
+        fields: {
+          title: "Fixture product",
+          currentPrice: "99.00"
+        }
+      },
+      params: {
+        status: sidebar.PRODUCT_DATA_STATUS.PARTIAL,
+        reasonCode: "FIXTURE_READY",
+        params: [
+          { name: "材质", value: "棉", status: sidebar.PRODUCT_DATA_STATUS.READY }
+        ]
+      },
+      reviews: {
+        status: sidebar.PRODUCT_DATA_STATUS.PARTIAL,
+        reasonCode: "VISIBLE_REVIEWS_ONLY",
+        visibleItems: [
+          { content: "review-0", dateText: "2026-08-01", skuText: "sku-0" }
+        ]
+      }
+    },
     summary: {
       title: "Fixture product",
       currentPrice: "99.00",
@@ -2896,8 +2922,8 @@ test("M4-A 商品数据导出协议只接受可信快照并限制评论脱敏输
   assert.equal(built.report.summary.title, "Fixture product");
   assert.equal(Object.prototype.hasOwnProperty.call(built.report.summary, "thumbnailUrl"), false);
   assert.deepEqual(built.report.attributes, [{ label: "材质", value: "棉" }]);
-  assert.equal(built.report.reviews.length, sidebar.PRODUCT_REVIEW_LIMIT);
-  assert.equal(built.report.reviews[0].nickname, "用***");
+  assert.equal(built.report.reviews.length, 1);
+  assert.equal(Object.prototype.hasOwnProperty.call(built.report.reviews[0], "nickname"), false);
   assert.equal(JSON.stringify(built.report).includes("private-preview"), false);
 });
 

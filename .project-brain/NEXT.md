@@ -1,10 +1,19 @@
 ---
 type: project-brain-next
 project: "012"
-status: "waiting-for-user-next-stage-decision"
+status: "waiting-for-manual-calibration-exports"
 ---
 
 # 下一步
+## M4-A.5 product data calibration: waiting for manual calibration exports (2026-08-12)
+
+- Current status: `M4_A5_DATA_CONTRACT = PASS`, `M4_A5_CALIBRATION_PIPELINE = READY`, `M4_A5_AUTOMATED_QA = 196/196 PASS`, `M4_A5_EXPORT = BLOCKED_UNTIL_TRUSTED_DATA`.
+- Real Chrome status: `M4_A5_TAOBAO_REAL_CALIBRATION = NOT_RUN`, `M4_A5_TMALL_REAL_CALIBRATION = NOT_RUN`, `M4_A5_JD_REAL_CALIBRATION = NOT_RUN`.
+- Selector status: `M4_A5_PRODUCT_SELECTOR_FROZEN = false`, `M4_A5_PARAMS_SELECTOR_FROZEN = false`, `M4_A5_REVIEWS_SELECTOR_FROZEN = false`; no real product-data selector is frozen from synthetic fixture evidence.
+- User next action: reload the extension, open two Taobao product pages, two Tmall product pages, and two JD product pages, scan manually, open the Product Data tab, click `导出校准证据`, and provide the exported JSON files for selector analysis.
+- Keep the distinction: image module is complete and user-accepted; product-data module is calibration-ready only. Do not record product-data real extraction as PASS until real calibration reports are reviewed and selectors are frozen.
+- `M4_B = NOT_AUTHORIZED`; do not start Store Tracking, AI Product Image Studio, backend snapshots, alerts, cloud upload, or any other M4-B work without a separate task boundary.
+
 ## M4-A.4R5 route focus accessibility repair: closed by real Chrome acceptance (2026-08-12)
 
 - Current status: `M4_A4R5_IMPLEMENTATION_COMPLETE`, `M4_A4R5_FOCUS_TRANSFER = PASS`, `M4_A4R5_LOCAL_FIXTURE_QA = PASS`, `M4_A4R5_AUTOMATED_QA = 187/187 PASS`, `M4_A4R5_REAL_CHROME_RETEST = PASS`, `M4_A4R5_OVERALL_ACCEPTANCE = PASS`, `M4_A4R5_CLOSED = YES`.

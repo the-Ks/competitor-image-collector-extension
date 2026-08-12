@@ -21,6 +21,9 @@
   const jdApi = typeof module !== "undefined" && module.exports
     ? require("./jd-adapter.js")
     : root.Project012JdAdapter;
+  const productDataApi = typeof module !== "undefined" && module.exports
+    ? require("./product-data-contract.js")
+    : root.Project012ProductDataContract;
 
   const CATEGORY = core.IMAGE_CATEGORIES;
   const CATEGORY_LABELS = Object.freeze({
@@ -183,11 +186,15 @@ void main() {
     IMAGES: "IMAGES",
     DATA: "DATA"
   });
-  const PRODUCT_DATA_STATUS = Object.freeze({
+  const PRODUCT_DATA_STATUS = productDataApi?.SECTION_STATUS || Object.freeze({
     NOT_CALIBRATED: "NOT_CALIBRATED",
     NOT_VISIBLE: "NOT_VISIBLE",
     NOT_AVAILABLE: "NOT_AVAILABLE",
-    READY: "READY"
+    NOT_PRESENT: "NOT_PRESENT",
+    PARTIAL: "PARTIAL",
+    READY: "READY",
+    AMBIGUOUS: "AMBIGUOUS",
+    BLOCKED: "BLOCKED"
   });
   const TOP_LEVEL_MODULES = Object.freeze([
     { id: ASSISTANT_ROUTE.PRODUCT_WORKBENCH, index: "01", label: "商品页工作台", status: "已开放" },
@@ -212,13 +219,21 @@ void main() {
   ].join("; ") + ";";
 
   function createEmptyProductData(overrides = {}) {
+    if (productDataApi?.createEmptyProductDataSnapshot) {
+      return productDataApi.createEmptyProductDataSnapshot({
+        platform: platformApi.UNKNOWN_PLATFORM,
+        ...overrides
+      });
+    }
     return {
+      schemaVersion: "product-data.v1",
       platform: platformApi.UNKNOWN_PLATFORM,
       pageIdentity: "",
       generation: 0,
       summary: {},
       attributes: [],
       reviews: [],
+      sections: {},
       availability: PRODUCT_DATA_STATUS.NOT_CALIBRATED,
       evidenceProfileVersion: "product-data-not-frozen",
       statusReason: "PRODUCT_DATA_SELECTOR_NOT_FROZEN",
@@ -648,6 +663,9 @@ void main() {
   }
 
   function hasTrustedProductData(productData) {
+    if (productDataApi?.isTrustedProductDataExportable?.(productData)) {
+      return true;
+    }
     if (!productData || productData.availability !== PRODUCT_DATA_STATUS.READY) {
       return false;
     }
@@ -660,6 +678,18 @@ void main() {
 
   function buildProductDataExport(state, options = {}) {
     const productData = state?.productData || createEmptyProductData();
+    if (productDataApi?.buildProductDataExport) {
+      const built = productDataApi.buildProductDataExport(productData, options);
+      if (built.ok) {
+        return built;
+      }
+      const legacyTrusted = productData?.availability === PRODUCT_DATA_STATUS.READY &&
+        hasTrustedProductData(productData) &&
+        !productData.sections;
+      if (!legacyTrusted) {
+        return built;
+      }
+    }
     if (!hasTrustedProductData(productData)) {
       return {
         ok: false,
@@ -694,11 +724,17 @@ void main() {
       report: {
         reportType: "PROJECT_012_PRODUCT_DATA_EXPORT",
         schemaVersion: 1,
+        schema_version: 1,
         exportedAt: exportedAt.toISOString(),
         platform: productData.platform || platformApi.UNKNOWN_PLATFORM,
+        pageUrl: productDataApi?.getCanonicalUrl ? productDataApi.getCanonicalUrl(productData.pageUrl || "") : "",
+        canonicalUrl: productDataApi?.getCanonicalUrl ? productDataApi.getCanonicalUrl(productData.canonicalUrl || productData.pageUrl || "") : "",
+        productId: safeProductDataText(productData.productId),
+        adapterVersion: productData.adapterVersion || "product-data-legacy-fixture",
         generation: Number.isInteger(productData.generation) ? productData.generation : 0,
         availability: productData.availability,
         evidenceProfileVersion: productData.evidenceProfileVersion || "product-data-not-frozen",
+        sections: productData.sections || {},
         summary,
         attributes,
         reviews
@@ -1893,6 +1929,10 @@ void main() {
     ui.exportProductData.type = "button";
     ui.exportProductData.className = "product-data-export";
     ui.exportProductData.setAttribute("aria-label", "导出当前可信商品数据");
+    ui.exportProductCalibration = element("button", "导出校准证据");
+    ui.exportProductCalibration.type = "button";
+    ui.exportProductCalibration.className = "product-data-export product-data-calibration-export";
+    ui.exportProductCalibration.setAttribute("aria-label", "导出当前页面的匿名商品数据校准证据");
     ui.productDataExportNote = element("p", "暂无可导出的商品数据");
     ui.productDataExportNote.className = "product-data-export-note";
 
@@ -3182,7 +3222,7 @@ void main() {
       }
     }
 
-    function renderProductDataRows(container, rows, emptyText) {
+  function renderProductDataRows(container, rows, emptyText) {
       container.replaceChildren();
       const validRows = Array.isArray(rows)
         ? rows.map((item) => ({ label: safeProductDataText(item?.label), value: safeProductDataText(item?.value) })).filter((item) => item.label && item.value)
@@ -3203,6 +3243,40 @@ void main() {
         row.append(label, value);
         container.appendChild(row);
       });
+    }
+
+    function getProductSection(productData, sectionName) {
+      return productData?.sections?.[sectionName] || {};
+    }
+
+    function getSectionStatusLabel(section) {
+      const status = section?.status || PRODUCT_DATA_STATUS.NOT_CALIBRATED;
+      const labels = {
+        [PRODUCT_DATA_STATUS.NOT_CALIBRATED]: "未校准",
+        [PRODUCT_DATA_STATUS.NOT_PRESENT]: "页面未展示",
+        [PRODUCT_DATA_STATUS.NOT_VISIBLE]: "当前不可见",
+        [PRODUCT_DATA_STATUS.NOT_AVAILABLE]: "当前不可用",
+        [PRODUCT_DATA_STATUS.PARTIAL]: "部分可信",
+        [PRODUCT_DATA_STATUS.READY]: "可信",
+        [PRODUCT_DATA_STATUS.AMBIGUOUS]: "存在歧义",
+        [PRODUCT_DATA_STATUS.BLOCKED]: "已阻止"
+      };
+      return labels[status] || status;
+    }
+
+    function getSectionReasonLabel(section) {
+      const reason = safeProductDataText(section?.reasonCode);
+      if (!reason) {
+        return "";
+      }
+      const labels = {
+        PRODUCT_DATA_SELECTOR_NOT_FROZEN: "等待真实页面校准样本",
+        SCAN_PENDING: "扫描进行中",
+        SCAN_FAILED: "扫描失败",
+        RESULTS_CLEARED: "结果已清空",
+        JD_READONLY_DOM_CALIBRATION_ONLY: "京东只读校准模式"
+      };
+      return labels[reason] || reason;
     }
 
     function renderProductReviews(container, reviews) {
@@ -3253,7 +3327,7 @@ void main() {
       ui.productReviewsBody = makeSection("评论", true);
       const actions = element("div");
       actions.className = "product-data-actions";
-      actions.append(ui.exportProductData, ui.productDataExportNote);
+      actions.append(ui.exportProductCalibration, ui.exportProductData, ui.productDataExportNote);
       ui.productDataPanel.appendChild(actions);
     }
 
@@ -3261,7 +3335,12 @@ void main() {
       ensureProductDataSections();
       const productData = state.productData || createEmptyProductData();
       const summary = productData.summary || {};
+      const productInfoSection = getProductSection(productData, "productInfo");
+      const paramsSection = getProductSection(productData, "params");
+      const reviewsSection = getProductSection(productData, "reviews");
       renderProductDataRows(ui.productRelatedBody, [
+        { label: "区块状态", value: getSectionStatusLabel(productInfoSection) },
+        { label: "状态说明", value: getSectionReasonLabel(productInfoSection) },
         { label: "标题", value: summary.title },
         { label: "当前价格", value: summary.currentPrice },
         { label: "原价", value: summary.originalPrice },
@@ -3275,11 +3354,28 @@ void main() {
         { label: "评分", value: summary.rating },
         { label: "评论数量", value: summary.reviewCount }
       ], "当前商品数据选择器未校准，未从页面提取可信商品相关信息");
-      renderProductDataRows(ui.productAttributesBody, productData.attributes, "当前商品页面未提供可见的参数信息");
-      renderProductReviews(ui.productReviewsBody, productData.reviews);
+      renderProductDataRows(ui.productAttributesBody, [
+        { label: "区块状态", value: getSectionStatusLabel(paramsSection) },
+        { label: "状态说明", value: getSectionReasonLabel(paramsSection) },
+        ...(Array.isArray(productData.attributes) ? productData.attributes : [])
+      ], "当前商品页面未提供可见的参数信息");
+      const reviewRows = [];
+      const reviewStatus = getSectionStatusLabel(reviewsSection);
+      const reviewReason = getSectionReasonLabel(reviewsSection);
+      if (reviewStatus) {
+        reviewRows.push({ text: "区块状态：" + reviewStatus });
+      }
+      if (reviewReason) {
+        reviewRows.push({ text: "状态说明：" + reviewReason });
+      }
+      reviewRows.push(...(Array.isArray(productData.reviews) ? productData.reviews : []));
+      renderProductReviews(ui.productReviewsBody, reviewRows);
       const exportable = hasTrustedProductData(productData);
       ui.exportProductData.disabled = state.busy || !exportable;
-      ui.productDataExportNote.textContent = exportable ? "仅导出当前 generation 中已校准的可信字段" : "暂无可导出的商品数据";
+      ui.exportProductCalibration.disabled = state.busy || !options.productDataCalibrationProvider || !options.productDataCalibrationExportProvider;
+      ui.productDataExportNote.textContent = exportable
+        ? "仅导出当前 generation 中已校准的可信字段"
+        : "商品数据 JSON 需等待真实 selector 冻结；当前可先导出匿名校准证据";
     }
 
     function setWorkbenchTab(tab) {
@@ -3795,9 +3891,60 @@ void main() {
         render();
         return built;
       }
-      updateStatus("商品数据导出协议已准备，但当前无已校准导出通道。", "warning");
+      if (typeof options.productDataExportProvider !== "function") {
+        updateStatus("商品数据导出协议已准备，但当前无已校准导出通道。", "warning");
+        render();
+        return built;
+      }
+      state.busy = true;
+      updateStatus("正在导出商品数据 JSON……");
       render();
-      return built;
+      try {
+        const response = await options.productDataExportProvider(built.report);
+        if (!response || response.ok !== true) {
+          throw new Error(response?.error || "商品数据导出请求未被确认。");
+        }
+        updateStatus("商品数据已请求保存：" + (response.filename || "product-data.json"), "success");
+        return { ...built, response };
+      } catch (error) {
+        updateStatus(error instanceof Error ? error.message : "商品数据导出失败。", "error");
+        return null;
+      } finally {
+        state.busy = false;
+        render();
+      }
+    }
+
+    async function exportProductDataCalibrationEvidence() {
+      stopNoticeTimer();
+      if (typeof options.productDataCalibrationProvider !== "function" ||
+        typeof options.productDataCalibrationExportProvider !== "function") {
+        updateStatus("当前扩展上下文不支持商品数据校准证据导出。", "error");
+        render();
+        return null;
+      }
+      state.busy = true;
+      updateStatus("正在生成匿名商品数据校准证据……");
+      render();
+      try {
+        const response = await options.productDataCalibrationProvider();
+        const report = response?.report || response;
+        if (!report || report.reportType !== "PROJECT_012_PRODUCT_DATA_CALIBRATION_REPORT") {
+          throw new Error("商品数据校准证据格式无效。");
+        }
+        const exportResponse = await options.productDataCalibrationExportProvider(report);
+        if (!exportResponse || exportResponse.ok !== true) {
+          throw new Error(exportResponse?.error || "商品数据校准证据导出请求未被确认。");
+        }
+        updateStatus("商品数据校准证据已请求保存：" + (exportResponse.filename || "product-data-calibration.json"), "success");
+        return { report, response: exportResponse };
+      } catch (error) {
+        updateStatus(error instanceof Error ? error.message : "商品数据校准证据导出失败。", "error");
+        return null;
+      } finally {
+        state.busy = false;
+        render();
+      }
     }
     function updateFilter(name, value) {
       state.filters[name] = value;
@@ -3880,6 +4027,7 @@ void main() {
     ui.rescan.addEventListener("click", () => { playButtonPop(ui.rescan); scan(); });
     ui.annotationToggle.addEventListener("click", () => { playButtonPop(ui.annotationToggle); state.annotationMode = !state.annotationMode; render(); });
     ui.exportAnnotations.addEventListener("click", () => { playButtonPop(ui.exportAnnotations); exportAnnotationReport(); });
+    ui.exportProductCalibration.addEventListener("click", () => { playButtonPop(ui.exportProductCalibration); exportProductDataCalibrationEvidence(); });
     ui.exportProductData.addEventListener("click", () => { playButtonPop(ui.exportProductData); exportProductData(); });
     ui.filterToggle.addEventListener("click", () => {
       playButtonPop(ui.filterToggle);
@@ -3919,6 +4067,7 @@ void main() {
       setWidth: applyWidth,
       render,
       exportAnnotationReport,
+      exportProductDataCalibrationEvidence,
       exportJdCalibrationReport,
       exportProductData,
       getSilkMetrics: () => ui.silkController?.getMetrics?.() || null,

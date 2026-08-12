@@ -1,10 +1,41 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a4r5-route-focus-accessibility-closed"
+status: "m4-a5-product-data-calibration-ready"
 ---
 
 # 当前事实
+
+## KNOWN: M4-A.5 product data calibration framework (2026-08-12)
+- KNOWN: M4-A.5 branch is `codex/m4-a5-product-data-calibration`, created from stable `main` / `origin/main` at `49971faafa29c7d8beca025ddd9c193836eda61c`.
+- KNOWN: `REMOTE_REFRESH = FAILED_NETWORK`; `git fetch origin` could not refresh GitHub over `github.com:443`, but local `main`, `origin/main`, HEAD, and clean worktree matched the required baseline before local development continued.
+- KNOWN: PR #2 and M4-A image workspace remain closed: image discovery, Taobao/Tmall/JD image classification, MAIN accordion, DETAIL/OTHER masonry, selection, `已选`, preview, local image download, route focus, and homepage/workbench visual behavior were not intentionally changed by M4-A.5.
+- CONFIRMED_BY_CODE: existing product data UI before M4-A.5 was placeholder/fail-closed only: product info, params, and reviews showed uncalibrated empty states and trusted product-data export was blocked.
+- KNOWN: M4-A.5 adds platform-neutral `product-data.v1` contract and `PROJECT_012_PRODUCT_DATA_EXPORT` report boundary in `extension/product-data-contract.js`.
+- KNOWN: contract fields cover `schemaVersion`, `scanId`, `scannedAt`, `platform`, `adapterVersion`, `pageUrl`, `canonicalUrl`, `productId`, `pageTitle`, `generation`, independent section statuses, product info fields, ordered params, visible-review summary/items, and validation diagnostics.
+- KNOWN: product-data section status values are `NOT_CALIBRATED`, `NOT_PRESENT`, `PARTIAL`, `READY`, `AMBIGUOUS`, `BLOCKED`, plus compatibility values `NOT_VISIBLE` and `NOT_AVAILABLE`.
+- KNOWN: params are an ordered array, so duplicate parameter names are preserved rather than overwritten by object keys.
+- KNOWN: reviews are limited to current visible review data and summary fields; reviewer identity such as nickname, user ID, and avatar is not collected or exported by the contract.
+- KNOWN: M4-A.5 adds read-only calibration bridge `extension/product-data-calibration.js` with evidence report type `PROJECT_012_PRODUCT_DATA_CALIBRATION_REPORT` and stage `M4-A.5_PRODUCT_DATA_CALIBRATION`.
+- KNOWN: calibration injection order is `platform.js`, `product-data-contract.js`, `product-data-calibration.js`; it is separate from image scan bridge and does not change PING -> injection -> PING -> SCAN image ordering.
+- KNOWN: calibration evidence is anonymous/structural: host, safe canonical URL, pathname pattern, product id when safely derivable, page title length/fingerprint, candidate counts, section signal counts, stable class/id/role/attribute names, visible counts, and section evidence summaries.
+- KNOWN: calibration evidence explicitly excludes Cookie, Token, Authorization, request headers, LocalStorage, SessionStorage, browser Profile, full DOM, `innerHTML`, `outerHTML`, full page text, hidden field text, comment user identity, telemetry, remote upload, and remote AI.
+- KNOWN: Service Worker now handles product data calibration/export messages through the same authorized tab/window/page identity guard used by the Side Panel, and rejects stale tab/URL/generation results.
+- KNOWN: Side Panel Product Data tab now exposes `导出校准证据`; `导出商品数据` remains fail-closed until a trusted product identity and at least one calibrated data section are available.
+- KNOWN: `M4_A5_DATA_CONTRACT = PASS`.
+- KNOWN: `M4_A5_CALIBRATION_PIPELINE = READY`.
+- KNOWN: `M4_A5_TAOBAO_REAL_CALIBRATION = NOT_RUN`.
+- KNOWN: `M4_A5_TMALL_REAL_CALIBRATION = NOT_RUN`.
+- KNOWN: `M4_A5_JD_REAL_CALIBRATION = NOT_RUN`.
+- KNOWN: `M4_A5_PRODUCT_SELECTOR_FROZEN = false`.
+- KNOWN: `M4_A5_PARAMS_SELECTOR_FROZEN = false`.
+- KNOWN: `M4_A5_REVIEWS_SELECTOR_FROZEN = false`.
+- KNOWN: `M4_A5_EXPORT = BLOCKED_UNTIL_TRUSTED_DATA`.
+- KNOWN: `M4_A5_AUTOMATED_QA = 196/196 PASS`.
+- KNOWN: JavaScript syntax checks for all `extension/*.js` and `tests/*.js` passed; Manifest JSON and permission contract passed with permissions `activeTab`, `scripting`, `downloads`, `sidePanel`, no `host_permissions`, and existing optional hosts only.
+- KNOWN: `M4_A5_OVERALL = WAITING_FOR_MANUAL_CALIBRATION`.
+- KNOWN: `M4_B = NOT_AUTHORIZED`.
+- KNOWN: `NEXT = WAITING_FOR_MANUAL_CALIBRATION_EXPORTS`.
 
 ## KNOWN: M4-A.4R5 route focus accessibility repair (2026-08-12)
 - KNOWN: User confirmed `M4_A4R4_REAL_CHROME_RETEST = PASS` and `M4_A4R4_OVERALL_ACCEPTANCE = PASS` before R5 began.
