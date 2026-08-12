@@ -1,10 +1,25 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a4r3-feedback-fixes-local-pass"
+status: "m4-a4r4-home-structure-selection-visibility-local-pass"
 ---
 
 # 当前事实
+
+## KNOWN: M4-A.4R4 home structure rollback and selection visibility (2026-08-12)
+- KNOWN: User real Chrome recording confirmed the `a23a1e9c2ea48f10d030726166ad5e7f836382e9` interaction fixes for MAIN and DETAIL: selecting a non-first MAIN image keeps that image as the active showcase after render, and clicking a DETAIL card body/info area toggles selection without requiring a precise `.thumb` click.
+- KNOWN: User real Chrome recording also confirmed `a23a1e9c2ea48f10d030726166ad5e7f836382e9` introduced a first-level directory regression: the previous information hierarchy was replaced with a left large panel, divider, and oversized right-side labels, causing clipping, excess blank space, and lower readability in the Side Panel width.
+- KNOWN: M4-A.4R4 branch is `codex/m4-a4r4-home-structure-selection-visibility`, created from `a23a1e9c2ea48f10d030726166ad5e7f836382e9`.
+- KNOWN: R4 locally restored the first-level menu CSS structure from parent baseline `338c8a3f2aada1a3e7e5735b5e5c023d3c0dd2a5`: `.assistant-home-page` spacing/padding, `.assistant-menu-panel` flex column, `.assistant-menu-list` vertical spacing, original label/index sizing, planned note bottom positioning, and the narrow-width menu media rule.
+- KNOWN: R4 removed the `a23a1e9c` split-menu CSS regression: no `.assistant-menu-panel::before`, no `.assistant-menu-panel::after`, no `minmax(220px, .92fr) minmax(360px, 1fr)` menu grid, and no `clamp(48px, 9.8vw, 116px)` oversized label rule.
+- KNOWN: R4 preserved the already user-verified `galleryActiveKeys` state, MAIN active-card persistence, and DETAIL non-interactive card-body selection behavior from `a23a1e9c`.
+- KNOWN: R4 did not modify the `预览` control DOM/CSS/text/display timing from `a23a1e9c`; tests confirm preview opens the corresponding image and does not toggle selection.
+- KNOWN: R4 strengthened selected image visibility with card-level `is-selected`, `aria-pressed=true`, selected aria-label prefix, 3px green outline, inset green border/glow, light green background, and a persistent visible `已选` badge rendered only for selected cards.
+- KNOWN: R4 did not change image discovery, classification, dedupe, ordering, adapters, activeTab/Service Worker bridge, scan bridge, download protocol, Manifest permissions, optional hosts, remote resources, telemetry, or privacy boundaries.
+- KNOWN: `M4-A.4R4 FOCUSED QA = 79/79 PASS`; `M4-A.4R4 FULL AUTOMATED QA = 185/185 PASS`; JavaScript syntax check passed for `24` files.
+- UNKNOWN: `M4-A.4R4 REAL CHROME RETEST = NOT_RUN`; user still needs to reload the extension and verify the restored first-level directory structure and stronger selected-card state in real Chrome.
+- KNOWN: `M4-A.4R4 REMOTE PUSH = NOT_RUN_BY_DESIGN`.
+- KNOWN: `NEXT = WAITING_FOR_M4_A4R4_REAL_CHROME_RETEST`.
 
 ## KNOWN: M4-A.4R3 real Chrome feedback fixes (2026-08-12)
 - KNOWN: User real Chrome feedback after `338c8a3f2aada1a3e7e5735b5e5c023d3c0dd2a5` reported four remaining issues: first-level directory still visually far from the provided reference, MAIN selection turned green but the expanded/showcase image jumped back to the first image, DETAIL image click did not respond, and MAIN/DETAIL preview icon meaning was unclear.

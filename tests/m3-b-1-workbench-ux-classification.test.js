@@ -1337,7 +1337,8 @@ test("原生 Side Panel 工作台保留原比例图片和单一顶部通知实�
   assert.match(layoutShiftRule, /transition: none !important;/);
   assert.match(layoutAnimateRule, /transform var\(--motion-layout\)/);
   assert.match(layoutAnimateRule, /opacity var\(--motion-layout\)/);
-  assert.match(selectedRule, /outline: 2px solid var\(--studio-success\);/);
+  assert.match(selectedRule, /outline: 3px solid var\(--studio-success\);/);
+  assert.match(selectedRule, /box-shadow: inset 0 0 0 2px rgba\(84, 209, 139, \.96\)/);
   assert.ok(source.indexOf(".card:focus-visible { outline: 2px solid var(--studio-accent);") < source.indexOf(".card.is-selected"), "选中态描边优先于键盘焦点描边");
   assert.match(source, /\.gallery-row\.is-row-active \{ z-index: 3; \}/);
   assert.match(source, /\.masonry-grid \.card\.is-masonry-left \{ --masonry-transform-origin: left top; \}/);
@@ -1704,7 +1705,7 @@ test("M4-A.4R1 fixture 保留横向 DETAIL 的选择、预览和下载入口", a
   assert.equal(sentMessages[0].candidates[0].category, "DETAIL");
 });
 
-test("M4-A.4R3 feedback keeps active MAIN after selection and makes DETAIL click/preview explicit", () => {
+test("M4-A.4R4 keeps active MAIN, DETAIL card click, preview boundary and selected badge", () => {
   const documentRef = new UiDocument();
   const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
   const shadowRoot = new UiElement("shadow-root", documentRef);
@@ -1728,16 +1729,32 @@ test("M4-A.4R3 feedback keeps active MAIN after selection and makes DETAIL click
   const refreshedMainCards = findAllByClass(refreshedMainRow, "gallery-card");
   assert.equal(onlyActiveGalleryCard(refreshedMainRow).getAttribute("data-layout-key"), items[1].absoluteUrl);
   assert.equal(hasClass(refreshedMainCards[0], "is-gallery-default"), true, "首张仍是默认项，但不抢回当前展示图");
+  assert.equal(hasClass(refreshedMainCards[1], "is-selected"), true);
+  assert.equal(refreshedMainCards[1].getAttribute("aria-pressed"), "true");
+  assert.match(refreshedMainCards[1].getAttribute("aria-label"), /^已选，图片候选：主图/);
+  assert.equal(findByClass(refreshedMainCards[1], "selection-indicator").textContent, "已选");
+  assert.equal(findByClass(refreshedMainCards[0], "selection-indicator"), null);
 
   const detailCard = findAllByClass(findByClass(shadowRoot, "detail-masonry"), "masonry-card")[0];
+  const detailPreviewBeforeSelection = findByClass(detailCard, "preview-button");
+  assert.equal(detailPreviewBeforeSelection.textContent, "预览");
+  detailPreviewBeforeSelection.dispatch("click");
+  assert.equal(instance.state.selected.has(items[2].absoluteUrl), false, "预览只打开预览，不切换选择");
+  assert.equal(findByClass(shadowRoot, "preview-overlay").hidden, false);
+  assert.equal(findByClass(shadowRoot, "preview-image").src, items[2].absoluteUrl);
+
   findByClass(detailCard, "card-info").dispatch("click");
   assert.equal(instance.state.selected.has(items[2].absoluteUrl), true);
   const refreshedDetailCard = findAllByClass(findByClass(shadowRoot, "detail-masonry"), "masonry-card")[0];
   assert.equal(hasClass(refreshedDetailCard, "is-selected"), true);
+  assert.equal(refreshedDetailCard.getAttribute("aria-pressed"), "true");
+  assert.match(refreshedDetailCard.getAttribute("aria-label"), /^已选，图片候选：详情图/);
+  assert.equal(findByClass(refreshedDetailCard, "selection-indicator").textContent, "已选");
 
   const previewButton = findByClass(refreshedDetailCard, "preview-button");
   assert.equal(previewButton.textContent, "预览");
   previewButton.dispatch("click");
+  assert.equal(instance.state.selected.has(items[2].absoluteUrl), true, "选中后点击预览不反向取消选择");
   assert.equal(findByClass(shadowRoot, "preview-overlay").hidden, false);
   assert.equal(findByClass(shadowRoot, "preview-image").src, items[2].absoluteUrl);
 });
@@ -2034,15 +2051,33 @@ test("M4-A.2 removes low-fidelity home title, gray capsule, border list and perm
   assert.doesNotMatch(source, /\.assistant-planned-note \{[^}]*background: #F3F4F6/);
 });
 
-test("M4-A.4R3 feedback home menu uses split silk panel and oversized right-side labels", () => {
+test("M4-A.4R4 restores parent home menu structure and rejects split oversized layout", () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "extension", "sidebar.js"), "utf8");
-  assert.match(source, /\.assistant-home-page \{[^}]*padding: 0;[^}]*background: var\(--assistant-silk-base\);/);
-  assert.match(source, /\.assistant-menu-panel \{[^}]*display: grid;[^}]*grid-template-columns: minmax\(220px, \.92fr\) minmax\(360px, 1fr\);/);
-  assert.match(source, /\.assistant-menu-panel::before \{[^}]*grid-column: 1;[^}]*min-height: min\(74vh, 620px\);/);
-  assert.match(source, /\.assistant-menu-panel::after \{[^}]*width: 1px;[^}]*linear-gradient\(180deg, transparent,/);
-  assert.match(source, /\.assistant-menu-list \{[^}]*grid-column: 2;[^}]*grid-row: 1;/);
-  assert.match(source, /\.assistant-menu-label \{[^}]*font-size: clamp\(48px, 9\.8vw, 116px\);[^}]*letter-spacing: -\.10em;/);
-  assert.match(source, /\.assistant-menu-panel \{ grid-template-columns: 1fr; grid-template-rows: auto 1fr auto;/);
+  assert.match(source, /\.assistant-home-page \{[^}]*gap: clamp\(20px, 4\.5vh, 42px\);[^}]*padding: clamp\(30px, 7vh, 66px\)/);
+  assert.match(source, /\.assistant-menu-panel \{ display: flex; width: 100%; min-height: 100%; flex-direction: column; \}/);
+  assert.match(source, /\.assistant-menu-list \{ display: grid; gap: clamp\(10px, 2\.3vh, 20px\); margin: clamp\(28px, 9vh, 86px\) 0 0;/);
+  assert.match(source, /\.assistant-menu-label \{[^}]*font-size: clamp\(34px, 9\.8vw, 82px\);[^}]*letter-spacing: -\.08em;/);
+  assert.match(source, /\.assistant-planned-note \{ margin: auto 0 0;/);
+  assert.match(source, /@media \(max-width: 760px\)/);
+  assert.match(source, /\.assistant-home-page \{ padding: clamp\(26px, 7vh, 56px\) 18px 24px; \}/);
+  assert.match(source, /\.assistant-menu-list \{ margin-top: clamp\(24px, 8vh, 64px\); \}/);
+  assert.doesNotMatch(source, /\.assistant-menu-panel::before/);
+  assert.doesNotMatch(source, /\.assistant-menu-panel::after/);
+  assert.doesNotMatch(source, /grid-template-columns: minmax\(220px, \.92fr\) minmax\(360px, 1fr\)/);
+  assert.doesNotMatch(source, /font-size: clamp\(48px, 9\.8vw, 116px\)/);
+
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  instance.mount(rootElement);
+  const menuButtons = findAllByClass(rootElement, "assistant-menu-item");
+  assert.deepEqual(menuButtons.map((button) => button.getAttribute("data-module-id")), [
+    sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH,
+    sidebar.ASSISTANT_ROUTE.STORE_TRACKING_PLANNED,
+    sidebar.ASSISTANT_ROUTE.AI_IMAGE_STUDIO_PLANNED
+  ]);
+  assert.deepEqual(menuButtons.map((button) => findByClass(button, "assistant-menu-label").textContent), ["商品页工作台", "店铺追踪", "AI 商品图工坊"]);
+  assert.deepEqual(menuButtons.map((button) => findByClass(button, "assistant-menu-index").textContent), ["01", "02", "03"]);
 });
 
 test("M4-A.3 layered reveal timing uses overlapping pink, purple and silk full-viewport layers", () => {

@@ -1,10 +1,18 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m4-a4r3-feedback-fixes-local-pass"
+status: "m4-a4r4-home-structure-selection-visibility-local-pass"
 ---
 
 # 下一步
+## M4-A.4R4 home structure rollback and selection visibility: waiting for real Chrome retest (2026-08-12)
+
+- Current status: `M4-A.4R4 IMPLEMENTED`, `M4-A.4R4 FOCUSED QA = 79/79 PASS`, `M4-A.4R4 FULL AUTOMATED QA = 185/185 PASS`, `M4-A.4R4 REAL CHROME RETEST = NOT_RUN`, `M4-A.4R4 REMOTE PUSH = NOT_RUN_BY_DESIGN`.
+- User next check: reload the extension, open the native Side Panel, and confirm the first-level page returned to the previous vertical information hierarchy without the split left-panel / oversized right-label layout.
+- Selection check: enter `商品页工作台`, select MAIN and DETAIL candidates, and confirm selected cards have an obvious green full-card state plus visible `已选` badge when not hovering.
+- Regression check: confirm a non-first MAIN selection still remains the active showcase after render, DETAIL card body/info click still toggles selection, and `预览` still opens preview without changing selection.
+- Do not push this R4 branch unless separately authorized. Do not enter M4-B, Store Tracking, AI Product Image Studio, product-data selector calibration, metadata relocation, classification changes, or download/scan changes without a separate task boundary.
+
 ## M4-A.4R3 feedback fixes: waiting for real Chrome retest (2026-08-12)
 
 - Current status: `M4-A.4R3 FEEDBACK FIXES = IMPLEMENTED`, `M4-A.4R3 FEEDBACK AUTOMATED QA = 185/185 PASS`, `M4-A.4R3 FEEDBACK REAL CHROME RETEST = NOT_RUN`, `M4-A.4R3 FEEDBACK REMOTE PUSH = NOT_RUN_BY_DESIGN`.
