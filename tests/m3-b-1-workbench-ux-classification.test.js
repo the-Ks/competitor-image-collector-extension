@@ -202,6 +202,17 @@ class UiElement {
   }
 
   setAttribute(name, value) {
+    if (
+      name === "aria-hidden" &&
+      String(value) === "true" &&
+      this.ownerDocument?.activeElement &&
+      this.contains(this.ownerDocument.activeElement)
+    ) {
+      this.ownerDocument.ariaHiddenFocusWarnings.push({
+        element: this,
+        activeElement: this.ownerDocument.activeElement
+      });
+    }
     this.attributes.set(name, String(value));
   }
 
@@ -241,9 +252,11 @@ class UiElement {
     return event;
   }
 
-  focus() {
+  focus(options) {
     if (this.ownerDocument) this.ownerDocument.activeElement = this;
     this.focused = true;
+    this.lastFocusOptions = options || null;
+    this.ownerDocument?.focusHistory.push({ element: this, options: options || null });
   }
 
   closest(selector) {
@@ -296,6 +309,9 @@ class UiDocument {
     this.documentElement = new UiElement("html", this);
     this.listeners = new Map();
     this.activeElement = null;
+    this.focusHistory = [];
+    this.ariaHiddenFocusWarnings = [];
+    this.scrollY = 0;
   }
 
   createElement(tagName) {
@@ -339,6 +355,40 @@ function setAssistantRouteSettled(instance, routeState = sidebar.ASSISTANT_ROUTE
     ? sidebar.ASSISTANT_ROUTE.HOME
     : sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
   instance.render();
+}
+
+function withFakeTimers(run) {
+  const previousSetTimeout = global.setTimeout;
+  const previousClearTimeout = global.clearTimeout;
+  const timers = [];
+  global.setTimeout = (callback, delay) => {
+    const timer = { callback, delay, cleared: false, ran: false };
+    timers.push(timer);
+    return timer;
+  };
+  global.clearTimeout = (timer) => {
+    if (timer) timer.cleared = true;
+  };
+  const flushNext = () => {
+    const timer = timers.find((item) => !item.cleared && !item.ran);
+    assert.ok(timer, "expected a pending timer");
+    timer.ran = true;
+    timer.callback();
+    return timer;
+  };
+  const flushDelay = (delay) => {
+    const timer = timers.find((item) => !item.cleared && !item.ran && item.delay === delay);
+    assert.ok(timer, "expected a pending timer with delay " + delay);
+    timer.ran = true;
+    timer.callback();
+    return timer;
+  };
+  try {
+    return run({ timers, flushNext, flushDelay });
+  } finally {
+    global.setTimeout = previousSetTimeout;
+    global.clearTimeout = previousClearTimeout;
+  }
 }
 
 function findButtonByText(node, text) {
@@ -2014,7 +2064,11 @@ test("M4-A.1 route layout model uses full-viewport push positions", () => {
   assert.equal(toHome.homeTransform, "translate3d(0, 0, 0)");
   assert.equal(toHome.workbenchTransform, "translate3d(100%, 0, 0)");
   assert.equal(home.homeInteractive, true);
+  assert.equal(toWorkbench.homeInteractive, false);
+  assert.equal(toWorkbench.workbenchInteractive, true);
   assert.equal(workbench.workbenchInteractive, true);
+  assert.equal(toHome.homeInteractive, true);
+  assert.equal(toHome.workbenchInteractive, false);
 });
 
 test("M4-A.1 production CSS defines full viewport route pages and no absolute module toggle", () => {
@@ -2521,6 +2575,95 @@ test("M4-A.1 route transition ignores repeated clicks without duplicating pages"
   assert.equal(findAllByClass(rootElement, "assistant-home-page").length, 1);
   assert.equal(findAllByClass(rootElement, "assistant-workbench").length, 1);
 });
+
+test("M4-A.4R5 transfers route focus before hiding old aria pages", () => withFakeTimers(({ timers, flushDelay }) => {
+  const documentRef = new UiDocument();
+  documentRef.defaultView.scrollY = 64;
+  const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  instance.mount(rootElement);
+  setAssistantRouteSettled(instance, sidebar.ASSISTANT_ROUTE_STATE.HOME_ACTIVE);
+  documentRef.ariaHiddenFocusWarnings = [];
+  documentRef.focusHistory = [];
+
+  const productButton = findAllByClass(rootElement, "assistant-menu-item")[0];
+  const homePage = findByClass(rootElement, "assistant-home-page");
+  const workbenchPage = findByClass(rootElement, "assistant-workbench");
+  productButton.focus();
+  productButton.dispatch("click");
+
+  const enterTimer = timers.find((timer) => !timer.cleared && !timer.ran && timer.delay === sidebar.ASSISTANT_ROUTE_TRANSITION_MS);
+  const backHome = findByClass(rootElement, "assistant-back");
+  assert.equal(instance.state.assistant.routeState, sidebar.ASSISTANT_ROUTE_STATE.TO_WORKBENCH);
+  assert.equal(enterTimer.delay, sidebar.ASSISTANT_ROUTE_TRANSITION_MS);
+  assert.equal(documentRef.activeElement, backHome);
+  assert.deepEqual(backHome.lastFocusOptions, { preventScroll: true });
+  assert.equal(homePage.getAttribute("aria-hidden"), "true");
+  assert.equal(homePage.inert, true);
+  assert.equal(workbenchPage.getAttribute("aria-hidden"), "false");
+  assert.equal(workbenchPage.inert, false);
+  assert.equal(homePage.contains(documentRef.activeElement), false);
+  assert.equal(documentRef.ariaHiddenFocusWarnings.length, 0);
+  assert.equal(documentRef.defaultView.scrollY, 64);
+
+  flushDelay(sidebar.ASSISTANT_ROUTE_TRANSITION_MS);
+  assert.equal(instance.state.assistant.routeState, sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE);
+  assert.equal(documentRef.activeElement, backHome);
+  assert.equal(homePage.getAttribute("aria-hidden"), "true");
+  assert.equal(workbenchPage.getAttribute("aria-hidden"), "false");
+
+  backHome.dispatch("click");
+  const returnTimer = timers.find((timer) => !timer.cleared && !timer.ran && timer.delay === sidebar.ASSISTANT_ROUTE_TRANSITION_MS);
+  assert.equal(instance.state.assistant.routeState, sidebar.ASSISTANT_ROUTE_STATE.TO_HOME);
+  assert.equal(returnTimer.delay, sidebar.ASSISTANT_ROUTE_TRANSITION_MS);
+  assert.equal(documentRef.activeElement, productButton);
+  assert.deepEqual(productButton.lastFocusOptions, { preventScroll: true });
+  assert.equal(homePage.getAttribute("aria-hidden"), "false");
+  assert.equal(homePage.inert, false);
+  assert.equal(workbenchPage.getAttribute("aria-hidden"), "true");
+  assert.equal(workbenchPage.inert, true);
+  assert.equal(workbenchPage.contains(documentRef.activeElement), false);
+  assert.equal(documentRef.ariaHiddenFocusWarnings.length, 0);
+  assert.equal(documentRef.defaultView.scrollY, 64);
+
+  flushDelay(sidebar.ASSISTANT_ROUTE_TRANSITION_MS);
+  assert.equal(instance.state.assistant.routeState, sidebar.ASSISTANT_ROUTE_STATE.HOME_ACTIVE);
+  assert.equal(documentRef.activeElement, productButton);
+  assert.equal(instance.state.assistant.routeReturnFocus, null);
+}));
+
+test("M4-A.4R5 repeated route round trips leave focus on the visible page", () => withFakeTimers(({ flushDelay }) => {
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  instance.mount(rootElement);
+  setAssistantRouteSettled(instance, sidebar.ASSISTANT_ROUTE_STATE.HOME_ACTIVE);
+  documentRef.ariaHiddenFocusWarnings = [];
+
+  const productButton = findAllByClass(rootElement, "assistant-menu-item")[0];
+  const homePage = findByClass(rootElement, "assistant-home-page");
+  const workbenchPage = findByClass(rootElement, "assistant-workbench");
+  for (let index = 0; index < 5; index += 1) {
+    productButton.focus();
+    productButton.dispatch("click");
+    flushDelay(sidebar.ASSISTANT_ROUTE_TRANSITION_MS);
+    const backHome = findByClass(rootElement, "assistant-back");
+    assert.equal(instance.state.assistant.routeState, sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE);
+    assert.equal(documentRef.activeElement, backHome);
+    assert.equal(homePage.contains(documentRef.activeElement), false);
+    assert.equal(homePage.getAttribute("aria-hidden"), "true");
+    assert.equal(workbenchPage.getAttribute("aria-hidden"), "false");
+
+    backHome.dispatch("click");
+    flushDelay(sidebar.ASSISTANT_ROUTE_TRANSITION_MS);
+    assert.equal(instance.state.assistant.routeState, sidebar.ASSISTANT_ROUTE_STATE.HOME_ACTIVE);
+    assert.equal(documentRef.activeElement, productButton);
+    assert.equal(workbenchPage.contains(documentRef.activeElement), false);
+    assert.equal(homePage.getAttribute("aria-hidden"), "false");
+    assert.equal(workbenchPage.getAttribute("aria-hidden"), "true");
+  }
+  assert.equal(documentRef.ariaHiddenFocusWarnings.length, 0);
+}));
 
 test("M4-A.1 reduced motion completes route changes synchronously", () => {
   const previousMatchMedia = global.matchMedia;

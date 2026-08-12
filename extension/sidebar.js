@@ -264,7 +264,7 @@ void main() {
           homeTransform: "translate3d(-100%, 0, 0)",
           workbenchTransform: "translate3d(0, 0, 0)",
           homeInteractive: false,
-          workbenchInteractive: false,
+          workbenchInteractive: true,
           homeVisible: true,
           workbenchVisible: true,
           transitioning: true
@@ -283,7 +283,7 @@ void main() {
         return {
           homeTransform: "translate3d(0, 0, 0)",
           workbenchTransform: "translate3d(100%, 0, 0)",
-          homeInteractive: false,
+          homeInteractive: true,
           workbenchInteractive: false,
           homeVisible: true,
           workbenchVisible: true,
@@ -2447,6 +2447,58 @@ void main() {
       state.assistant.routeTimer = null;
     }
 
+    function isRouteFocusTarget(element, page) {
+      return Boolean(
+        element &&
+        typeof element.focus === "function" &&
+        page &&
+        typeof page.contains === "function" &&
+        page.contains(element) &&
+        element.hidden !== true
+      );
+    }
+
+    function getWorkbenchRouteFocusTarget() {
+      return isRouteFocusTarget(ui.backHome, ui.workbenchRoot) ? ui.backHome : null;
+    }
+
+    function getHomeRouteFocusTarget() {
+      const returnFocus = state.assistant.routeReturnFocus;
+      if (isRouteFocusTarget(returnFocus, ui.assistantMenu)) {
+        return returnFocus;
+      }
+      return getFirstMenuButton();
+    }
+
+    function focusRouteTarget(target) {
+      if (!target || typeof target.focus !== "function") {
+        return false;
+      }
+      try {
+        target.focus({ preventScroll: true });
+      } catch (_error) {
+        target.focus();
+      }
+      return documentRef.activeElement === target;
+    }
+
+    function pageContainsActiveElement(page) {
+      const activeElement = documentRef.activeElement;
+      return Boolean(
+        activeElement &&
+        page &&
+        typeof page.contains === "function" &&
+        page.contains(activeElement)
+      );
+    }
+
+    function transferRouteFocusBeforeHiding(sourcePage, targetElement) {
+      if (!pageContainsActiveElement(sourcePage)) {
+        return false;
+      }
+      return focusRouteTarget(targetElement);
+    }
+
     function finishAssistantRouteTransition(expectedState, finalState, focusTarget) {
       if (state.assistant.routeState !== expectedState) {
         return;
@@ -2454,9 +2506,11 @@ void main() {
       clearAssistantRouteTimer();
       state.assistant.routeState = finalState;
       state.assistant.routeBusy = false;
-      state.assistant.routeReturnFocus = null;
       render();
-      focusTarget?.focus?.();
+      focusRouteTarget(focusTarget);
+      if (finalState === ASSISTANT_ROUTE_STATE.HOME_ACTIVE) {
+        state.assistant.routeReturnFocus = null;
+      }
     }
 
     function scheduleAssistantRouteCompletion(expectedState, finalState, focusTarget, overrideDelay = null) {
@@ -2487,20 +2541,22 @@ void main() {
       );
     }
 
-    function startAssistantRouteTransition(routeState, finalState, targetRoute, focusTarget) {
+    function startAssistantRouteTransition(routeState, finalState, targetRoute, focusTarget, returnFocusTarget) {
       if (state.assistant.routeBusy) {
         return false;
       }
       state.assistant.route = targetRoute;
       state.assistant.routeState = routeState;
       state.assistant.routeBusy = true;
-      state.assistant.routeReturnFocus = focusTarget || null;
+      if (returnFocusTarget) {
+        state.assistant.routeReturnFocus = returnFocusTarget;
+      }
       render();
       scheduleAssistantRouteCompletion(routeState, finalState, focusTarget || null);
       return true;
     }
 
-    function navigateAssistant(route) {
+    function navigateAssistant(route, sourceElement) {
       if (state.assistant.routeBusy) {
         return false;
       }
@@ -2512,7 +2568,8 @@ void main() {
           ASSISTANT_ROUTE_STATE.TO_WORKBENCH,
           ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE,
           ASSISTANT_ROUTE.PRODUCT_WORKBENCH,
-          ui.backHome
+          getWorkbenchRouteFocusTarget(),
+          isRouteFocusTarget(sourceElement, ui.assistantMenu) ? sourceElement : getFirstMenuButton()
         );
       }
       if (route === ASSISTANT_ROUTE.STORE_TRACKING_PLANNED || route === ASSISTANT_ROUTE.AI_IMAGE_STUDIO_PLANNED) {
@@ -2534,7 +2591,7 @@ void main() {
         ASSISTANT_ROUTE_STATE.TO_HOME,
         ASSISTANT_ROUTE_STATE.HOME_ACTIVE,
         ASSISTANT_ROUTE.HOME,
-        getFirstMenuButton()
+        getHomeRouteFocusTarget()
       );
     }
     function handleGlobalKeydown(event) {
@@ -3242,6 +3299,25 @@ void main() {
       }
     }
 
+    function syncRoutePageAccessibility(routeLayout) {
+      const homeIsTarget = routeLayout.homeInteractive && !routeLayout.workbenchInteractive;
+      const workbenchIsTarget = routeLayout.workbenchInteractive && !routeLayout.homeInteractive;
+      if (homeIsTarget) {
+        applyRoutePageAccessibility(ui.assistantMenu, true);
+        transferRouteFocusBeforeHiding(ui.workbenchRoot, getHomeRouteFocusTarget());
+        applyRoutePageAccessibility(ui.workbenchRoot, false);
+        return;
+      }
+      if (workbenchIsTarget) {
+        applyRoutePageAccessibility(ui.workbenchRoot, true);
+        transferRouteFocusBeforeHiding(ui.assistantMenu, getWorkbenchRouteFocusTarget());
+        applyRoutePageAccessibility(ui.assistantMenu, false);
+        return;
+      }
+      applyRoutePageAccessibility(ui.assistantMenu, routeLayout.homeInteractive);
+      applyRoutePageAccessibility(ui.workbenchRoot, routeLayout.workbenchInteractive);
+    }
+
     function render() {
       const layoutSnapshot = collectLayoutSnapshot();
       const isJdMode = state.mode === JD_CALIBRATION_MODE && isJdCalibrationPageStatus(state.jdCalibration.pageStatus);
@@ -3272,8 +3348,7 @@ void main() {
       ui.workbenchRoot.className = "assistant-route-page assistant-workbench";
       ui.assistantMenu.style.transform = routeLayout.homeTransform;
       ui.workbenchRoot.style.transform = routeLayout.workbenchTransform;
-      applyRoutePageAccessibility(ui.assistantMenu, routeLayout.homeInteractive);
-      applyRoutePageAccessibility(ui.workbenchRoot, routeLayout.workbenchInteractive);
+      syncRoutePageAccessibility(routeLayout);
       ui.silkController?.update?.({
         visible: routeLayout.homeVisible,
         animate: routeLayout.homeVisible && !prefersReducedRouteMotion()
@@ -3792,7 +3867,7 @@ void main() {
     ui.menuItems.forEach((button, route) => {
       button.addEventListener("click", () => {
         playButtonPop(button);
-        navigateAssistant(route);
+        navigateAssistant(route, button);
       });
     });
     ui.imageTab.addEventListener("click", () => { playButtonPop(ui.imageTab); setWorkbenchTab(PRODUCT_WORKBENCH_TAB.IMAGES); });

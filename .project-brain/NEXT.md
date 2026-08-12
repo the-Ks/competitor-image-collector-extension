@@ -1,17 +1,24 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m4-a4r4-home-structure-selection-visibility-local-pass"
+status: "m4-a4r5-route-focus-accessibility-local-pass"
 ---
 
 # 下一步
-## M4-A.4R4 home structure rollback and selection visibility: waiting for real Chrome retest (2026-08-12)
+## M4-A.4R5 route focus accessibility repair: waiting for real Chrome retest (2026-08-12)
 
-- Current status: `M4-A.4R4 IMPLEMENTED`, `M4-A.4R4 FOCUSED QA = 79/79 PASS`, `M4-A.4R4 FULL AUTOMATED QA = 185/185 PASS`, `M4-A.4R4 REAL CHROME RETEST = NOT_RUN`, `M4-A.4R4 REMOTE PUSH = NOT_RUN_BY_DESIGN`.
-- User next check: reload the extension, open the native Side Panel, and confirm the first-level page returned to the previous vertical information hierarchy without the split left-panel / oversized right-label layout.
-- Selection check: enter `商品页工作台`, select MAIN and DETAIL candidates, and confirm selected cards have an obvious green full-card state plus visible `已选` badge when not hovering.
-- Regression check: confirm a non-first MAIN selection still remains the active showcase after render, DETAIL card body/info click still toggles selection, and `预览` still opens preview without changing selection.
-- Do not push this R4 branch unless separately authorized. Do not enter M4-B, Store Tracking, AI Product Image Studio, product-data selector calibration, metadata relocation, classification changes, or download/scan changes without a separate task boundary.
+- Current status: `M4_A4R5_IMPLEMENTATION_COMPLETE`, `M4_A4R5_FOCUS_TRANSFER = AUTOMATED PASS`, focused Workbench/classification test `81/81 PASS`, full automated QA `187/187 PASS`, `M4_A4R5_REAL_CHROME_RETEST = NOT_RUN`.
+- R4 acceptance has been recorded as `M4_A4R4_REAL_CHROME_RETEST = PASS` and `M4_A4R4_OVERALL_ACCEPTANCE = PASS`.
+- User next check: reload the extension, open the native Side Panel, enter `商品页工作台`, return to the first-level page, and repeat several times while checking the extension errors page for absence of `Blocked aria-hidden on an element because its descendant retained focus.`
+- Keyboard/focus check: when entering the Workbench, focus should move to the existing Workbench back control; when returning home, focus should return to the Product Page Workbench menu entry.
+- Regression check: confirm the 900ms route animation remains, there is no scroll jump or white flash, and R4-approved MAIN selection, DETAIL selection, selected badge, `预览`, dark Workbench, and DETAIL density remain unchanged.
+- Do not enter M4-B, Store Tracking, AI Product Image Studio, product-data selector calibration, metadata relocation, classification changes, scan/download changes, or new visual tasks without a separate task boundary.
+
+## M4-A.4R4 home structure rollback and selection visibility: passed by user real Chrome retest (2026-08-12)
+
+- Current status: `M4-A.4R4 REAL CHROME RETEST = PASS`, `M4-A.4R4 OVERALL ACCEPTANCE = PASS`.
+- User-confirmed pass items: first-level vertical information hierarchy, MAIN active showcase persistence, DETAIL whole-card selection, green selected outline and `已选` badge, `预览` opening the corresponding image without changing selection, homepage retention, dark Workbench retention, and DETAIL density retention.
+- R4 is now a recorded acceptance baseline for R5; no separate R4 implementation work remains in this task.
 
 ## M4-A.4R3 feedback fixes: waiting for real Chrome retest (2026-08-12)
 

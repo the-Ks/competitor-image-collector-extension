@@ -1,10 +1,25 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a4r4-home-structure-selection-visibility-local-pass"
+status: "m4-a4r5-route-focus-accessibility-local-pass"
 ---
 
 # 当前事实
+
+## KNOWN: M4-A.4R5 route focus accessibility repair (2026-08-12)
+- KNOWN: User confirmed `M4_A4R4_REAL_CHROME_RETEST = PASS` and `M4_A4R4_OVERALL_ACCEPTANCE = PASS` before R5 began.
+- KNOWN: R4 real Chrome acceptance covers MAIN non-first selection no longer jumping the active showcase back to the first image, DETAIL whole-card selection, clear green selected outline and `已选` badge, `预览` opening the corresponding image without changing selection, normal first-level vertical structure, retained homepage, retained dark Workbench theme, and retained DETAIL density.
+- KNOWN: User observed Chrome's accessibility warning once when entering the Product Page Workbench from the first-level home route and once when returning home: `Blocked aria-hidden on an element because its descendant retained focus.`
+- CONFIRMED_BY_CODE: before R5, route render directly applied `aria-hidden="true"` and `inert` to the old route page after transform updates, while the old page could still contain `document.activeElement`.
+- INFERRED: the real Chrome warning was caused by route focus remaining in the old page when that page was hidden from assistive technology.
+- KNOWN: R5 branch is `codex/m4-a4r5-route-focus-accessibility`, created from `d2aa17ff57a5ecbe10daf6aaed54fa4d507c4fdc`.
+- KNOWN: R5 keeps the 900ms route transition and retains `aria-hidden` plus `inert`; it changes the sequencing so the target route page is made accessible first, focus moves to an existing target with `focus({ preventScroll: true })`, and only then the old route page is hidden.
+- KNOWN: Entering the Workbench moves focus to the existing Workbench back button. Returning home restores focus to the original Product Page Workbench menu button, with fallback to the first home menu button if the original button is unavailable.
+- KNOWN: R5 did not change MAIN/DETAIL renderers, selected-card styling, preview protocol, download protocol, image discovery, classification, dedupe, ordering, adapters, activeTab/Service Worker bridge, scan bridge, Manifest permissions, optional hosts, homepage shader, `u_time * 0.054`, canvas lifecycle, dark Workbench theme, or layout structure.
+- KNOWN: `M4_A4R5_FOCUS_TRANSFER = AUTOMATED PASS`; local fixture records no simulated `aria-hidden` focus warnings across enter, return, and five repeated route round trips.
+- KNOWN: Focused Workbench/classification test is `81/81 PASS`; full automated QA after R5 is `187/187 PASS`.
+- UNKNOWN: `M4_A4R5_REAL_CHROME_RETEST = NOT_RUN`; Codex has not controlled real Chrome or accessed real ecommerce pages in this round.
+- KNOWN: `NEXT = WAITING_FOR_M4_A4R5_REAL_CHROME_RETEST`.
 
 ## KNOWN: M4-A.4R4 home structure rollback and selection visibility (2026-08-12)
 - KNOWN: User real Chrome recording confirmed the `a23a1e9c2ea48f10d030726166ad5e7f836382e9` interaction fixes for MAIN and DETAIL: selecting a non-first MAIN image keeps that image as the active showcase after render, and clicking a DETAIL card body/info area toggles selection without requiring a precise `.thumb` click.
@@ -17,9 +32,9 @@ status: "m4-a4r4-home-structure-selection-visibility-local-pass"
 - KNOWN: R4 strengthened selected image visibility with card-level `is-selected`, `aria-pressed=true`, selected aria-label prefix, 3px green outline, inset green border/glow, light green background, and a persistent visible `已选` badge rendered only for selected cards.
 - KNOWN: R4 did not change image discovery, classification, dedupe, ordering, adapters, activeTab/Service Worker bridge, scan bridge, download protocol, Manifest permissions, optional hosts, remote resources, telemetry, or privacy boundaries.
 - KNOWN: `M4-A.4R4 FOCUSED QA = 79/79 PASS`; `M4-A.4R4 FULL AUTOMATED QA = 185/185 PASS`; JavaScript syntax check passed for `24` files.
-- UNKNOWN: `M4-A.4R4 REAL CHROME RETEST = NOT_RUN`; user still needs to reload the extension and verify the restored first-level directory structure and stronger selected-card state in real Chrome.
+- KNOWN: `M4-A.4R4 REAL CHROME RETEST = PASS`; user confirmed the restored first-level vertical structure, MAIN active showcase persistence, DETAIL whole-card selection, selected-card green outline/`已选` badge, `预览` behavior, homepage, dark Workbench theme, and DETAIL density all passed in real Chrome.
 - KNOWN: `M4-A.4R4 REMOTE PUSH = NOT_RUN_BY_DESIGN`.
-- KNOWN: `NEXT = WAITING_FOR_M4_A4R4_REAL_CHROME_RETEST`.
+- KNOWN: R4 is superseded by R5 route-focus accessibility repair for the current active follow-up.
 
 ## KNOWN: M4-A.4R3 real Chrome feedback fixes (2026-08-12)
 - KNOWN: User real Chrome feedback after `338c8a3f2aada1a3e7e5735b5e5c023d3c0dd2a5` reported four remaining issues: first-level directory still visually far from the provided reference, MAIN selection turned green but the expanded/showcase image jumped back to the first image, DETAIL image click did not respond, and MAIN/DETAIL preview icon meaning was unclear.
