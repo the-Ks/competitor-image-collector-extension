@@ -1,10 +1,32 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a5-product-data-calibration-ready"
+status: "m4-a5-calibration-exporter-fix-ready"
 ---
 
 # 当前事实
+
+## KNOWN: M4-A.5 calibration evidence exporter fix (2026-08-12)
+- KNOWN: Fix branch is `codex/m4-a5-calibration-exporter-fix`, created from `codex/m4-a5-product-data-calibration` at `9d48c898285d4b4c7bed7f2199b07173968ead9b`.
+- KNOWN: First user-exported Taobao product-data calibration file was received as a read-only diagnostic sample: `product-data-calibration-20260812064701.json`; SHA-256 was `2A9216E167DFC62484EFD9A5B6C810287A0A083B37F001CD7CE1669CD03C0BC3`.
+- KNOWN: First Taobao sample facts: `platform = TAOBAO`, `productId = 939060516605`, `sampled = 500`, old `visible = 0`, old `truncated = true`, `privacy.validation.ok = true`, and `real_selector_frozen = false`.
+- KNOWN: `FIRST_TAOBAO_EXPORT_RECEIVED = YES`; `FIRST_TAOBAO_EXPORT_VALID = false`; `TAOBAO_VALID_CALIBRATION_SAMPLE_COUNT = 0`.
+- CONFIRMED_BY_CODE: old exporter used `querySelectorAll("*").slice(0, 500)`, so the first 500 DOM nodes could be consumed by document head and Taobao global navigation before product body, params, and reviews were adequately inspected.
+- CONFIRMED_BY_CODE: old visibility logic used one ambiguous `visible` concept and treated viewport/layout/style conditions together; it also used `Number(style.opacity) === 0`, which treats an empty inline opacity value as `0` in fixture-like style objects.
+- KNOWN: exporter evidence schema is upgraded to `product-data-calibration-evidence.v2`.
+- KNOWN: visibility semantics are now split into `inDocument`, `cssRendered`, and `inViewport`; offscreen but rendered elements are `cssRendered = true` and `inViewport = false`, not hidden.
+- KNOWN: hidden evidence reasons use bounded enums such as `DISPLAY_NONE`, `VISIBILITY_HIDDEN`, `HIDDEN_ATTRIBUTE`, `ARIA_HIDDEN_ANCESTOR`, `NO_LAYOUT_BOX`, `DETACHED`, `NON_RENDERED_TAG`, and `OPACITY_ZERO`; no full style text is exported.
+- KNOWN: traversal budget and export evidence budget are separated: traversal budget is `5000`, export evidence budget is `500`, and each section keeps its own evidence cap and truncation/risk fields.
+- KNOWN: product info, params, and reviews now have independent stats: `examinedCount`, `candidateCount`, `renderedCount`, `inViewportCount`, `hiddenCount`, `exportedCount`, `truncated`, `traversalTruncated`, `traversalRisk`, `excludedCount`, and `excludedByReason`.
+- KNOWN: global navigation, non-rendered tags, recommendation areas, and review identity nodes are excluded from effective evidence before ranking; section evidence is scored after traversal so top navigation cannot exhaust product/params/review budgets.
+- KNOWN: final evidence includes privacy-safe `opaqueTextFingerprint`, `textShape`, bounded `semanticHints`, candidate type, finite structure evidence, and `suspectedDynamic` class-token markers; it still does not export full product text, full DOM, full HTML, full comments, raw identity nodes, Cookie, Token, Storage, headers, browser Profile, telemetry, or remote upload.
+- KNOWN: user workflow remains unchanged: open product page -> plugin auto scans -> open `商品数据` -> click `导出校准证据`; no extra `扫描当前商品页` button was added.
+- KNOWN: `M4_A5_CALIBRATION_EXPORTER_FIX = PASS`.
+- KNOWN: `M4_A5_CALIBRATION_REEXPORT_READY = true`.
+- KNOWN: `M4_A5_AUTOMATED_QA = 202/202 PASS`.
+- KNOWN: `M4_A5_TAOBAO_REAL_CALIBRATION = NOT_RUN`; no new real Chrome export was reviewed after the fix in this round.
+- KNOWN: `M4_A5_PRODUCT_SELECTOR_FROZEN = false`; `M4_A5_PARAMS_SELECTOR_FROZEN = false`; `M4_A5_REVIEWS_SELECTOR_FROZEN = false`.
+- KNOWN: `M4_B = NOT_AUTHORIZED`; `NEXT = WAITING_FOR_TAOBAO_REEXPORT`.
 
 ## KNOWN: M4-A.5 product data calibration framework (2026-08-12)
 - KNOWN: M4-A.5 branch is `codex/m4-a5-product-data-calibration`, created from stable `main` / `origin/main` at `49971faafa29c7d8beca025ddd9c193836eda61c`.

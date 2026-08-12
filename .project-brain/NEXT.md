@@ -1,16 +1,25 @@
 ---
 type: project-brain-next
 project: "012"
-status: "waiting-for-manual-calibration-exports"
+status: "waiting-for-taobao-reexport"
 ---
 
 # 下一步
-## M4-A.5 product data calibration: waiting for manual calibration exports (2026-08-12)
+## M4-A.5 calibration exporter fix: waiting for Taobao re-export (2026-08-12)
+
+- Current status: `M4_A5_CALIBRATION_EXPORTER_FIX = PASS`, `M4_A5_CALIBRATION_REEXPORT_READY = true`, `M4_A5_AUTOMATED_QA = 202/202 PASS`.
+- First Taobao export remains an invalid diagnostic sample: `FIRST_TAOBAO_EXPORT_RECEIVED = YES`, `FIRST_TAOBAO_EXPORT_VALID = false`, `M4_A5_TAOBAO_VALID_SAMPLE_COUNT = 0`.
+- Real selector status remains frozen false: `M4_A5_PRODUCT_SELECTOR_FROZEN = false`, `M4_A5_PARAMS_SELECTOR_FROZEN = false`, `M4_A5_REVIEWS_SELECTOR_FROZEN = false`.
+- User next action is only the same Taobao product re-export: reload the extension, open or refresh Taobao product `939060516605`, wait for automatic scan, open `商品数据`, click `导出校准证据`, and provide the new JSON for review.
+- Pause the remaining planned Taobao/Tmall/JD product-data calibration samples until the re-exported Taobao JSON is manually checked.
+- `M4_B = NOT_AUTHORIZED`; do not start Store Tracking, AI Product Image Studio, backend snapshots, alerts, cloud upload, or other M4-B work.
+
+## M4-A.5 product data calibration: superseded by exporter fix gate (2026-08-12)
 
 - Current status: `M4_A5_DATA_CONTRACT = PASS`, `M4_A5_CALIBRATION_PIPELINE = READY`, `M4_A5_AUTOMATED_QA = 196/196 PASS`, `M4_A5_EXPORT = BLOCKED_UNTIL_TRUSTED_DATA`.
 - Real Chrome status: `M4_A5_TAOBAO_REAL_CALIBRATION = NOT_RUN`, `M4_A5_TMALL_REAL_CALIBRATION = NOT_RUN`, `M4_A5_JD_REAL_CALIBRATION = NOT_RUN`.
 - Selector status: `M4_A5_PRODUCT_SELECTOR_FROZEN = false`, `M4_A5_PARAMS_SELECTOR_FROZEN = false`, `M4_A5_REVIEWS_SELECTOR_FROZEN = false`; no real product-data selector is frozen from synthetic fixture evidence.
-- User next action: reload the extension, open two Taobao product pages, two Tmall product pages, and two JD product pages, scan manually, open the Product Data tab, click `导出校准证据`, and provide the exported JSON files for selector analysis.
+- Previous multi-sample collection plan is paused by the first Taobao export failure. Do not collect the remaining Taobao/Tmall/JD product-data samples until the same Taobao product `939060516605` is re-exported with the fixed evidence schema and manually checked.
 - Keep the distinction: image module is complete and user-accepted; product-data module is calibration-ready only. Do not record product-data real extraction as PASS until real calibration reports are reviewed and selectors are frozen.
 - `M4_B = NOT_AUTHORIZED`; do not start Store Tracking, AI Product Image Studio, backend snapshots, alerts, cloud upload, or any other M4-B work without a separate task boundary.
 

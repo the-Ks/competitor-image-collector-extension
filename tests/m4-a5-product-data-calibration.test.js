@@ -17,6 +17,8 @@ class FakeElement {
     this.attributes = Array.from(this._attributes, ([name, value]) => ({ name, value }));
     this.parentElement = options.parentElement || null;
     this.parentNode = this.parentElement;
+    this.ownerDocument = options.ownerDocument || null;
+    this.isConnected = options.isConnected ?? true;
     this.children = [];
     this.style = options.style || {};
     this.textContent = options.textContent || "";
@@ -33,8 +35,16 @@ class FakeElement {
     return this._attributes.has(name) ? this._attributes.get(name) : null;
   }
 
+  hasAttribute(name) {
+    return this._attributes.has(name);
+  }
+
   getBoundingClientRect() {
-    return this._rect;
+    return {
+      ...this._rect,
+      right: this._rect.right ?? (this._rect.left || 0) + this._rect.width,
+      bottom: this._rect.bottom ?? (this._rect.top || 0) + this._rect.height
+    };
   }
 
   querySelectorAll(selector) {
@@ -57,6 +67,13 @@ class FakeDocument {
     this._elements = elements;
     this.baseURI = baseURI;
     this.title = "匿名商品标题不应完整导出";
+    this.defaultView = { innerWidth: 1024, innerHeight: 768 };
+    this.documentElement = {
+      contains: (element) => this._elements.includes(element)
+    };
+    this._elements.forEach((element) => {
+      element.ownerDocument = this;
+    });
   }
 
   querySelectorAll(selector) {
@@ -73,6 +90,7 @@ class FakeDocument {
 function connect(parent, child) {
   child.parentElement = parent;
   child.parentNode = parent;
+  child.ownerDocument = parent.ownerDocument || child.ownerDocument;
   parent.children.push(child);
   return child;
 }
@@ -227,6 +245,8 @@ test("M4-A.5 calibration reports Taobao, Tmall and JD separately without freezin
     const { documentRef } = makeProductDataFixture(url);
     const report = productCalibration.buildCalibrationReport(documentRef, { href: url }, { now: new Date("2026-08-12T00:00:00Z") });
     assert.equal(report.reportType, productCalibration.REPORT_TYPE);
+    assert.equal(report.schema_version, 2);
+    assert.equal(report.evidence_schema_version, productContract.EVIDENCE_PROFILE_VERSION);
     assert.equal(report.platform, platform);
     assert.equal(report.page.product_id, productId);
     assert.equal(report.page.canonical_url.includes("?"), false);
@@ -235,6 +255,118 @@ test("M4-A.5 calibration reports Taobao, Tmall and JD separately without freezin
     assert.equal(report.sections.params.status, productContract.SECTION_STATUS.NOT_CALIBRATED);
     assert.equal(report.sections.reviews.status, productContract.SECTION_STATUS.NOT_CALIBRATED);
   });
+});
+
+test("M4-A.5 calibration exporter separates cssRendered from viewport visibility", () => {
+  const belowViewport = new FakeElement("h1", { class: "product-title sku-name" }, {
+    textContent: "完整商品标题不应出现在报告中",
+    rect: { width: 360, height: 40, top: 1200, left: 20 }
+  });
+  const documentRef = new FakeDocument([belowViewport]);
+  const report = productCalibration.buildCalibrationReport(documentRef, { href: documentRef.baseURI }, { now: new Date("2026-08-12T00:00:00Z") });
+  const evidence = report.sections.productInfo.evidence[0];
+  assert.equal(report.element_counts.renderedCount, 1);
+  assert.equal(report.element_counts.inViewportCount, 0);
+  assert.equal(report.element_counts.hiddenCount, 0);
+  assert.equal(Object.prototype.hasOwnProperty.call(report.element_counts, "visible"), false);
+  assert.equal(evidence.visibility.cssRendered, true);
+  assert.equal(evidence.visibility.inViewport, false);
+  assert.equal(evidence.visibleMeaning, "cssRendered");
+  assert.equal(JSON.stringify(report).includes("完整商品标题不应出现在报告中"), false);
+});
+
+test("M4-A.5 calibration exporter records finite hidden reasons without treating all offscreen nodes as hidden", () => {
+  const ariaParent = new FakeElement("div", { "aria-hidden": "true" }, { width: 300, height: 40 });
+  const ariaChild = connect(ariaParent, new FakeElement("div", { class: "product-title" }, { textContent: "隐藏标题", width: 200, height: 30 }));
+  const hiddenCases = [
+    new FakeElement("div", { class: "product-title" }, { style: { display: "none" }, textContent: "display none", width: 200, height: 30 }),
+    new FakeElement("div", { class: "product-title" }, { style: { visibility: "hidden" }, textContent: "visibility hidden", width: 200, height: 30 }),
+    new FakeElement("div", { class: "product-title", hidden: "" }, { textContent: "hidden attr", width: 200, height: 30 }),
+    ariaChild,
+    new FakeElement("div", { class: "product-title" }, { isConnected: false, textContent: "detached", width: 200, height: 30 }),
+    new FakeElement("div", { class: "product-title" }, { textContent: "no layout", width: 0, height: 0 })
+  ];
+  const report = productCalibration.buildCalibrationReport(new FakeDocument([ariaParent, ...hiddenCases]), { href: "https://item.taobao.com/item.htm?id=1000123" });
+  const excluded = report.sections.productInfo.excludedByReason;
+  assert.ok(excluded.DISPLAY_NONE >= 1);
+  assert.ok(excluded.VISIBILITY_HIDDEN >= 1);
+  assert.ok(excluded.HIDDEN_ATTRIBUTE >= 1);
+  assert.ok(excluded.ARIA_HIDDEN_ANCESTOR >= 1);
+  assert.ok(excluded.DETACHED >= 1);
+  assert.ok(excluded.NO_LAYOUT_BOX >= 1);
+  assert.equal(report.sections.productInfo.exportedCount, 0);
+});
+
+test("M4-A.5 calibration exporter scores after traversal so front-loaded navigation cannot exhaust evidence", () => {
+  const elements = [];
+  for (let index = 0; index < 620; index += 1) {
+    elements.push(new FakeElement("li", { class: "site-nav price J_SiteNavOpenShop", role: index === 0 ? "navigation" : "" }, {
+      textContent: "导航",
+      rect: { width: 60, height: 32, top: index % 12, left: index % 30 }
+    }));
+  }
+  elements.push(new FakeElement("h1", { class: "product-title sku-name" }, {
+    textContent: "匿名商品标题用于生成指纹",
+    rect: { width: 420, height: 44, top: 840, left: 16 }
+  }));
+  elements.push(new FakeElement("div", { class: "summary-price price" }, {
+    textContent: "￥199",
+    rect: { width: 160, height: 36, top: 900, left: 16 }
+  }));
+  elements.push(new FakeElement("section", { class: "attributes-list product-params paramsWrap--KRlYTj1h" }, {
+    textContent: "材质 棉",
+    rect: { width: 480, height: 120, top: 1400, left: 16 }
+  }));
+  elements.push(new FakeElement("section", { class: "review-list comments" }, {
+    textContent: "评论区域",
+    rect: { width: 480, height: 120, top: 1800, left: 16 }
+  }));
+  const report = productCalibration.buildCalibrationReport(new FakeDocument(elements), { href: "https://item.taobao.com/item.htm?id=939060516605" });
+  assert.ok(report.element_counts.examinedCount > 500);
+  assert.equal(report.element_counts.traversalBudget, 5000);
+  assert.ok(report.sections.productInfo.excludedByReason.GLOBAL_NAVIGATION >= 600);
+  assert.ok(report.sections.productInfo.evidence.some((item) => item.semanticHints.includes("PRODUCT_TITLE_CANDIDATE")));
+  assert.equal(report.sections.productInfo.evidence.some((item) => item.contextType === "GLOBAL_NAVIGATION"), false);
+  assert.ok(report.sections.params.exportedCount > 0);
+  assert.ok(report.sections.reviews.exportedCount > 0);
+});
+
+test("M4-A.5 calibration exporter distinguishes traversal truncation from evidence truncation", () => {
+  const elements = [];
+  for (let index = 0; index < 5010; index += 1) {
+    elements.push(new FakeElement("div", { class: index % 2 ? "product-title" : "product-params" }, {
+      textContent: "匿名结构",
+      width: 120,
+      height: 24
+    }));
+  }
+  const report = productCalibration.buildCalibrationReport(new FakeDocument(elements), { href: "https://item.taobao.com/item.htm?id=1000123" });
+  assert.equal(report.element_counts.traversalBudget, 5000);
+  assert.equal(report.element_counts.traversalTruncated, true);
+  assert.equal(report.sections.productInfo.traversalTruncated, true);
+  assert.equal(report.sections.productInfo.traversalRisk, "SECTION_MAY_BE_INCOMPLETE");
+  assert.equal(report.sections.productInfo.truncated, true);
+  assert.equal(report.sections.params.traversalTruncated, true);
+});
+
+test("M4-A.5 calibration exporter gives product info, params and reviews independent budgets", () => {
+  const elements = [];
+  for (let index = 0; index < 80; index += 1) {
+    elements.push(new FakeElement("div", { class: "product-title price" }, { textContent: "商品信息", width: 220, height: 32 }));
+  }
+  for (let index = 0; index < 40; index += 1) {
+    elements.push(new FakeElement("li", { class: "product-params property-row" }, { textContent: "参数", width: 220, height: 24 }));
+  }
+  for (let index = 0; index < 40; index += 1) {
+    elements.push(new FakeElement("article", { class: "review-list comment-item" }, { textContent: "评论", width: 220, height: 60 }));
+  }
+  const report = productCalibration.buildCalibrationReport(new FakeDocument(elements), { href: "https://item.taobao.com/item.htm?id=1000123" });
+  assert.equal(report.sections.productInfo.exportedCount, 24);
+  assert.equal(report.sections.productInfo.truncated, true);
+  assert.equal(report.sections.params.exportedCount, 24);
+  assert.equal(report.sections.params.truncated, true);
+  assert.equal(report.sections.reviews.exportedCount, 24);
+  assert.equal(report.sections.reviews.truncated, true);
 });
 
 test("M4-A.5 calibration evidence is privacy-safe and exports no full DOM or full text", () => {
@@ -253,8 +385,38 @@ test("M4-A.5 calibration evidence is privacy-safe and exports no full DOM or ful
   assert.equal(json.includes("完整评论 DOM 不应导出"), false);
   assert.equal(json.includes("<article>"), false);
   assert.equal(json.includes("token=hidden"), false);
+  assert.match(json, /opaqueTextFingerprint/);
+  assert.match(json, /textShape/);
+  assert.match(json, /semanticHints/);
   assert.ok(report.sections.productInfo.visibleCandidateElementCount > 0);
   assert.equal(report.sections.reviews.status, productContract.SECTION_STATUS.NOT_CALIBRATED);
+});
+
+test("M4-A.5 calibration exporter excludes review identity and marks dynamic class candidates", () => {
+  const params = new FakeElement("section", { class: "product-params paramsWrap--KRlYTj1h" }, {
+    textContent: "材质 棉",
+    width: 360,
+    height: 80
+  });
+  const reviewList = new FakeElement("section", { class: "review-list comments" }, {
+    textContent: "评论结构",
+    width: 360,
+    height: 120
+  });
+  const avatar = connect(reviewList, new FakeElement("img", { class: "comment-avatar user-profile review" }, {
+    textContent: "",
+    width: 32,
+    height: 32
+  }));
+  const report = productCalibration.buildCalibrationReport(new FakeDocument([params, reviewList, avatar]), { href: "https://item.taobao.com/item.htm?id=1000123" });
+  const dynamicToken = report.sections.params.evidence
+    .flatMap((item) => item.classTokens)
+    .find((item) => item.token === "paramsWrap--KRlYTj1h");
+  assert.equal(dynamicToken?.suspectedDynamic, true);
+  assert.equal(dynamicToken?.stablePrefix, "paramsWrap--");
+  assert.ok(report.sections.reviews.excludedByReason.COMMENT_IDENTITY >= 1);
+  assert.equal(JSON.stringify(report.sections.reviews.evidence).includes("comment-avatar"), false);
+  assert.equal(report.privacy.validation.ok, true);
 });
 
 test("M4-A.5 service worker loads product calibration bridge and preserves tab identity", async () => {
