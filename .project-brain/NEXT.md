@@ -1,17 +1,17 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m4-a4r5-route-focus-accessibility-local-pass"
+status: "waiting-for-user-next-stage-decision"
 ---
 
 # 下一步
-## M4-A.4R5 route focus accessibility repair: waiting for real Chrome retest (2026-08-12)
+## M4-A.4R5 route focus accessibility repair: closed by real Chrome acceptance (2026-08-12)
 
-- Current status: `M4_A4R5_IMPLEMENTATION_COMPLETE`, `M4_A4R5_FOCUS_TRANSFER = AUTOMATED PASS`, focused Workbench/classification test `81/81 PASS`, full automated QA `187/187 PASS`, `M4_A4R5_REAL_CHROME_RETEST = NOT_RUN`.
-- R4 acceptance has been recorded as `M4_A4R4_REAL_CHROME_RETEST = PASS` and `M4_A4R4_OVERALL_ACCEPTANCE = PASS`.
-- User next check: reload the extension, open the native Side Panel, enter `商品页工作台`, return to the first-level page, and repeat several times while checking the extension errors page for absence of `Blocked aria-hidden on an element because its descendant retained focus.`
-- Keyboard/focus check: when entering the Workbench, focus should move to the existing Workbench back control; when returning home, focus should return to the Product Page Workbench menu entry.
-- Regression check: confirm the 900ms route animation remains, there is no scroll jump or white flash, and R4-approved MAIN selection, DETAIL selection, selected badge, `预览`, dark Workbench, and DETAIL density remain unchanged.
+- Current status: `M4_A4R5_IMPLEMENTATION_COMPLETE`, `M4_A4R5_FOCUS_TRANSFER = PASS`, `M4_A4R5_LOCAL_FIXTURE_QA = PASS`, `M4_A4R5_AUTOMATED_QA = 187/187 PASS`, `M4_A4R5_REAL_CHROME_RETEST = PASS`, `M4_A4R5_OVERALL_ACCEPTANCE = PASS`, `M4_A4R5_CLOSED = YES`.
+- User confirmed "全部通过" on 2026-08-12 after clearing old errors and repeating `首页 -> 商品页工作台 -> 首页` five times in real Chrome.
+- No new retained-focus `aria-hidden` warning appeared; focus stayed on the visible route page; 900ms animation, scroll position, white-flash boundary, MAIN/DETAIL selection, `已选`, and `预览` remained normal.
+- Previous push from `90853dd6a9eedebea6c2b378773087bd01f16dd0` failed because Git could not connect to `github.com:443`; this closeout records acceptance locally and retries pushing the current R5 branch once.
+- `NEXT = WAITING_FOR_USER_NEXT_STAGE_DECISION`.
 - Do not enter M4-B, Store Tracking, AI Product Image Studio, product-data selector calibration, metadata relocation, classification changes, scan/download changes, or new visual tasks without a separate task boundary.
 
 ## M4-A.4R4 home structure rollback and selection visibility: passed by user real Chrome retest (2026-08-12)

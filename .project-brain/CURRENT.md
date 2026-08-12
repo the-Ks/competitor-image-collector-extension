@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a4r5-route-focus-accessibility-local-pass"
+status: "m4-a4r5-route-focus-accessibility-closed"
 ---
 
 # 当前事实
@@ -16,10 +16,16 @@ status: "m4-a4r5-route-focus-accessibility-local-pass"
 - KNOWN: R5 keeps the 900ms route transition and retains `aria-hidden` plus `inert`; it changes the sequencing so the target route page is made accessible first, focus moves to an existing target with `focus({ preventScroll: true })`, and only then the old route page is hidden.
 - KNOWN: Entering the Workbench moves focus to the existing Workbench back button. Returning home restores focus to the original Product Page Workbench menu button, with fallback to the first home menu button if the original button is unavailable.
 - KNOWN: R5 did not change MAIN/DETAIL renderers, selected-card styling, preview protocol, download protocol, image discovery, classification, dedupe, ordering, adapters, activeTab/Service Worker bridge, scan bridge, Manifest permissions, optional hosts, homepage shader, `u_time * 0.054`, canvas lifecycle, dark Workbench theme, or layout structure.
-- KNOWN: `M4_A4R5_FOCUS_TRANSFER = AUTOMATED PASS`; local fixture records no simulated `aria-hidden` focus warnings across enter, return, and five repeated route round trips.
-- KNOWN: Focused Workbench/classification test is `81/81 PASS`; full automated QA after R5 is `187/187 PASS`.
-- UNKNOWN: `M4_A4R5_REAL_CHROME_RETEST = NOT_RUN`; Codex has not controlled real Chrome or accessed real ecommerce pages in this round.
-- KNOWN: `NEXT = WAITING_FOR_M4_A4R5_REAL_CHROME_RETEST`.
+- KNOWN: `M4_A4R5_IMPLEMENTATION_COMPLETE`; R5 production implementation does not need further modification.
+- KNOWN: `M4_A4R5_FOCUS_TRANSFER = PASS`; local fixture records no simulated `aria-hidden` focus warnings across enter, return, and five repeated route round trips.
+- KNOWN: `M4_A4R5_LOCAL_FIXTURE_QA = PASS`; focused Workbench/classification test is `81/81 PASS`.
+- KNOWN: `M4_A4R5_AUTOMATED_QA = 187/187 PASS`.
+- KNOWN: `M4_A4R5_REAL_CHROME_RETEST = PASS`; on 2026-08-12 the user explicitly confirmed "全部通过" after clearing old errors and repeating `首页 -> 商品页工作台 -> 首页` five times in real Chrome.
+- KNOWN: Real Chrome retest produced no new `Blocked aria-hidden on an element because its descendant retained focus.` warning; focus stayed on the current visible route page.
+- KNOWN: 900ms route animation, scroll position, white-flash boundary, MAIN non-first selection, DETAIL whole-card selection, `已选` state, `预览`, and R4-accepted behavior did not regress in the user retest.
+- KNOWN: Previous push from `90853dd6a9eedebea6c2b378773087bd01f16dd0` failed because Git could not connect to `github.com:443`; this closeout will retry pushing after a pure documentation commit.
+- KNOWN: `M4_A4R5_OVERALL_ACCEPTANCE = PASS`.
+- KNOWN: `M4_A4R5_CLOSED = YES`; `NEXT = WAITING_FOR_USER_NEXT_STAGE_DECISION`.
 
 ## KNOWN: M4-A.4R4 home structure rollback and selection visibility (2026-08-12)
 - KNOWN: User real Chrome recording confirmed the `a23a1e9c2ea48f10d030726166ad5e7f836382e9` interaction fixes for MAIN and DETAIL: selecting a non-first MAIN image keeps that image as the active showcase after render, and clicking a DETAIL card body/info area toggles selection without requiring a precise `.thumb` click.

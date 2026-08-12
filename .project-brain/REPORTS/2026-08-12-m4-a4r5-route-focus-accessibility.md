@@ -1,7 +1,7 @@
 ---
 type: project-brain-report
 project: "012"
-status: "m4-a4r5-route-focus-accessibility-local-pass"
+status: "m4-a4r5-route-focus-accessibility-manual-pass"
 ---
 
 # M4-A.4R5 Route Focus Accessibility Repair Verification
@@ -75,20 +75,31 @@ status: "m4-a4r5-route-focus-accessibility-local-pass"
 - `git diff --check` passed.
 - Changed-document frontmatter, UTF-8, and wikilink checks passed. Repository-wide frontmatter scan still reports pre-existing historical Markdown files without frontmatter, so R5 validation scoped the strict document check to files changed in this task.
 
-## Final status before real Chrome retest
+## Real Chrome acceptance
+
+- `M4_A4R5_REAL_CHROME_RETEST = PASS`.
+- `M4_A4R5_OVERALL_ACCEPTANCE = PASS`.
+- User explicitly confirmed "全部通过" on 2026-08-12.
+- User cleared old errors, then repeated `首页 -> 商品页工作台 -> 首页` five times in real Chrome.
+- No new `Blocked aria-hidden on an element because its descendant retained focus.` warning appeared.
+- Focus stayed on the current visible route page.
+- The 900ms route animation remained normal.
+- No scroll jump or white flash was observed.
+- MAIN non-first selection, DETAIL whole-card selection, `已选` state, `预览`, and R4-accepted behavior did not regress.
+
+## Final acceptance status
 
 - `M4_A4R5_IMPLEMENTATION_COMPLETE`.
-- `M4_A4R5_FOCUS_TRANSFER = AUTOMATED PASS`.
+- `M4_A4R5_FOCUS_TRANSFER = PASS`.
 - `M4_A4R5_LOCAL_FIXTURE_QA = PASS`.
-- `M4_A4R5_REAL_CHROME_RETEST = NOT_RUN`.
-- `NEXT = WAITING_FOR_M4_A4R5_REAL_CHROME_RETEST`.
+- `M4_A4R5_AUTOMATED_QA = 187/187 PASS`.
+- `M4_A4R5_REAL_CHROME_RETEST = PASS`.
+- `M4_A4R5_OVERALL_ACCEPTANCE = PASS`.
+- `M4_A4R5_CLOSED = YES`.
+- `NEXT = WAITING_FOR_USER_NEXT_STAGE_DECISION`.
 
-## Short real Chrome retest steps
+## Push status note
 
-1. Reload the extension in `chrome://extensions/`.
-2. Open the native Side Panel.
-3. From the first-level page, enter `商品页工作台`.
-4. Return to the first-level page with the Workbench back control or `模块 +`.
-5. Repeat the enter/return route at least five times.
-6. Check the extension errors page and confirm no new `Blocked aria-hidden on an element because its descendant retained focus.` warning is produced.
-7. Confirm the 900ms route animation, no scroll jump/white flash, MAIN selection, DETAIL selection, `已选` badge, and `预览` behavior remain intact.
+- Previous push from `90853dd6a9eedebea6c2b378773087bd01f16dd0` failed because Git could not connect to `github.com:443`.
+- This acceptance closeout is a pure documentation update and will retry pushing the current R5 branch once after commit.
+- The actual remote push result is recorded in the terminal/final task report, not pre-declared in this report.
