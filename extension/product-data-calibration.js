@@ -46,6 +46,10 @@
   const REVIEW_IDENTITY_PATTERN = /avatar|head|portrait|nick|nickname|user-name|username|user-info|userprofile|profile|member|buyer|user-id|userid/i;
   const TEXT_SHAPES = Object.freeze(["EMPTY", "SHORT_LABEL", "PRICE_LIKE", "PERCENT_LIKE", "COUNT_LIKE", "DATE_LIKE", "LONG_TEXT", "MULTILINE_TEXT"]);
   const CANDIDATE_PLAN_VERSION = "taobao-selector-candidate-plan.v1";
+  const TAOBAO_SELECTOR_CONTRACT_VERSION = contract.TAOBAO_SELECTOR_CONTRACT_VERSION || "taobao-selector-contract.v1";
+  const FROZEN_SELECTOR_REAL_RETEST_PENDING_REASON = contract.PRODUCT_DATA_FROZEN_RETEST_PENDING_REASON || "FROZEN_SELECTOR_REAL_RETEST_PENDING";
+  const FROZEN_CONTRACT_REAL_RETEST = "NOT_RUN";
+  const TRUSTED_PRODUCT_DATA_EXPORT_GATE = "FAIL_CLOSED_PENDING_FROZEN_CONTRACT_RETEST";
   const CANDIDATE_STATUSES = Object.freeze([
     "SUPPORTED",
     "PARTIALLY_SUPPORTED",
@@ -293,6 +297,99 @@
       minimumMargin: 0,
       maximumSelections: 1
     }
+  });
+  const TAOBAO_SELECTOR_CONTRACT = deepFreeze({
+    platform: "TAOBAO",
+    version: TAOBAO_SELECTOR_CONTRACT_VERSION,
+    status: "FROZEN",
+    sourceAudit: "M4-A.5R5",
+    postFreezeRealRetest: FROZEN_CONTRACT_REAL_RETEST,
+    trustedProductDataExport: TRUSTED_PRODUCT_DATA_EXPORT_GATE,
+    scope: {
+      host: "item.taobao.com",
+      pathname: "/item.htm",
+      productId: "REQUIRED_NUMERIC"
+    },
+    domains: {
+      product: {
+        status: "FROZEN",
+        requiredUnique: ["PRODUCT_ROOT", "PRODUCT_TITLE", "PRODUCT_PRICE"],
+        roles: {
+          PRODUCT_ROOT: selectorContractRole("PRODUCT_ROOT", "REQUIRED"),
+          PRODUCT_TITLE: selectorContractRole("PRODUCT_TITLE", "REQUIRED"),
+          PRODUCT_PRICE: selectorContractRole("PRODUCT_PRICE", "REQUIRED"),
+          PRODUCT_ORIGINAL_PRICE: selectorContractRole("PRODUCT_ORIGINAL_PRICE", "CONDITIONAL"),
+          PRODUCT_SALES: selectorContractRole("PRODUCT_SALES", "OPTIONAL"),
+          PRODUCT_STOCK: selectorContractRole("PRODUCT_STOCK", "OPTIONAL"),
+          STORE_FIELD: selectorContractRole("STORE_FIELD", "DIAGNOSTIC_ONLY"),
+          PRICE_GROUP: {
+            requirement: "REQUIRED",
+            classTokenPrefixAnyOf: CLASS_PREFIX_FAMILIES.PRICE_GROUP.slice(),
+            relations: ["WRAPS_PRICE_ATOM", "GROUPS_CURRENT_AND_ORIGINAL_WHEN_PRESENT"]
+          },
+          PRICE_ATOM: {
+            requirement: "REQUIRED",
+            evidence: "PRICE_LIKE_TEXT_SHAPE_WITH_SAFE_ROLE_CONTEXT"
+          },
+          PRICE_ROLE: {
+            requirement: "REQUIRED",
+            rules: ["CURRENT_ORIGINAL_DISTINCT_NODES", "ORIGINAL_PRICE_LABEL_PAIRED", "UNKNOWN_ROLE_FAILS_CLOSED"]
+          },
+          PRICE_STRUCTURE_TYPE: {
+            requirement: "REQUIRED",
+            allowed: ["SINGLE_CURRENT_PRICE", "CURRENT_AND_ORIGINAL_PRICE", "MULTI_PRICE_ROLE_AMBIGUOUS", "PRICE_STRUCTURE_UNKNOWN", "NO_PRICE_EVIDENCE"]
+          }
+        },
+        boundaries: [
+          "CURRENT_PRICE_MUST_BE_UNIQUE",
+          "ORIGINAL_PRICE_IS_CONDITIONAL_AND_NOT_SYNTHESIZED",
+          "CURRENT_AND_ORIGINAL_SHARE_PRICE_GROUP_WHEN_ORIGINAL_PRESENT",
+          "PRICE_LABEL_WITHOUT_ATOM_IS_NOT_SINGLE_CURRENT",
+          "MULTI_SKU_RANGE_OR_UNKNOWN_ROLE_FAILS_CLOSED"
+        ]
+      },
+      params: {
+        status: "FROZEN",
+        requiredUnique: ["PARAMS_ROOT"],
+        roles: {
+          PARAMS_ROOT: selectorContractRole("PARAMS_ROOT", "REQUIRED"),
+          PARAM_ITEM: selectorContractRole("PARAM_ITEM", "REQUIRED_REPEATING"),
+          PARAM_NAME: selectorContractRole("PARAM_NAME", "REQUIRED_REPEATING"),
+          PARAM_VALUE: selectorContractRole("PARAM_VALUE", "REQUIRED_REPEATING")
+        },
+        boundaries: [
+          "PARAM_NAME_VALUE_PAIR_WITHIN_ITEM",
+          "NO_CROSS_ITEM_PAIRING",
+          "PARAM_CONTENT_NOT_A_SELECTOR_CONDITION",
+          "COUNT_MISMATCH_FAILS_CLOSED"
+        ]
+      },
+      reviews: {
+        status: "FROZEN",
+        requiredUnique: ["REVIEWS_ROOT"],
+        roles: {
+          REVIEWS_ROOT: selectorContractRole("REVIEWS_ROOT", "REQUIRED"),
+          REVIEWS_SUMMARY: selectorContractRole("REVIEWS_SUMMARY", "OPTIONAL"),
+          REVIEW_ITEM: selectorContractRole("REVIEW_ITEM", "CONDITIONAL_REPEATING"),
+          REVIEW_CONTENT: selectorContractRole("REVIEW_CONTENT", "CONDITIONAL_REPEATING"),
+          REVIEWS_EMPTY_STATE: selectorContractRole("REVIEWS_EMPTY_STATE", "CONDITIONAL")
+        },
+        states: ["PRESENT_WITH_ITEMS", "PRESENT_EMPTY", "AMBIGUOUS", "NOT_FOUND"],
+        boundaries: [
+          "EMPTY_STATE_AND_REVIEW_ITEMS_ARE_MUTEX",
+          "EMPTY_STATE_ALLOWS_REVIEW_ITEM_ABSENCE",
+          "NO_REVIEW_IDENTITY_OR_BODY_EXPORT",
+          "UNKNOWN_REVIEW_STRUCTURE_FAILS_CLOSED"
+        ]
+      }
+    },
+    failClosedReasons: [
+      "AMBIGUOUS",
+      "INSUFFICIENT_EVIDENCE",
+      "UNKNOWN_CONTRACT_VERSION",
+      "PRIVACY_VALIDATION_FAILED",
+      "TRAVERSAL_TRUNCATED"
+    ]
   });
   const SEMANTIC_HINTS = Object.freeze([
     "PRODUCT_TITLE_CANDIDATE",
@@ -944,17 +1041,101 @@
     return false;
   }
 
+  function deepFreeze(value, seen = new Set()) {
+    if (!value || typeof value !== "object" || seen.has(value)) {
+      return value;
+    }
+    seen.add(value);
+    Object.getOwnPropertyNames(value).forEach((key) => {
+      deepFreeze(value[key], seen);
+    });
+    return Object.freeze(value);
+  }
+
+  function selectorContractRole(role, requirement) {
+    const rule = CANDIDATE_PLAN_ROLE_RULES[role] || {};
+    return {
+      requirement,
+      classTokenPrefixAnyOf: Array.from(rule.classTokenPrefixAnyOf || []),
+      requiredSemanticHints: Array.from(rule.requiredSemanticHints || []),
+      forbiddenSemanticHints: Array.from(rule.forbiddenSemanticHints || []),
+      requiredAncestorRoles: Array.from(rule.requiredAncestorRoles || []),
+      forbiddenAncestorRoles: Array.from(rule.forbiddenAncestorRoles || []),
+      requiredSiblingOrChildRelations: Array.from(rule.requiredSiblingOrChildRelations || []),
+      repeatExpectation: contract.clampText(rule.repeatExpectation || "", 80),
+      maximumSelections: Number.isFinite(Number(rule.maximumSelections)) ? Number(rule.maximumSelections) : 0
+    };
+  }
+
+  function safeJsonClone(value) {
+    return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+  }
+
+  function getTaobaoSelectorContract() {
+    return TAOBAO_SELECTOR_CONTRACT;
+  }
+
+  function isKnownFrozenSelectorContract(selectorContract) {
+    return Boolean(
+      selectorContract &&
+      selectorContract.platform === "TAOBAO" &&
+      selectorContract.version === TAOBAO_SELECTOR_CONTRACT_VERSION &&
+      selectorContract.status === "FROZEN" &&
+      selectorContract.sourceAudit === "M4-A.5R5"
+    );
+  }
+
+  function isTaobaoSelectorContractApplicable(platformId, href) {
+    if (contract.clampText(platformId, 32).toUpperCase() !== "TAOBAO") {
+      return false;
+    }
+    try {
+      const parsed = new URL(String(href || ""));
+      const productId = contract.extractProductId("TAOBAO", parsed.href);
+      return parsed.protocol === "https:" &&
+        parsed.hostname.toLowerCase() === "item.taobao.com" &&
+        parsed.pathname === "/item.htm" &&
+        /^\d{5,}$/.test(productId);
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  function getSelectorContractForPage(platformId, href) {
+    return isTaobaoSelectorContractApplicable(platformId, href)
+      ? safeJsonClone(TAOBAO_SELECTOR_CONTRACT)
+      : null;
+  }
+
+  function candidatePlanRealValidationFor(selectorContract) {
+    return isKnownFrozenSelectorContract(selectorContract) ? "PASS" : "NOT_RUN";
+  }
+
+  function isFrozenTaobaoSelectorReport(report) {
+    const calibration = report?.calibration || {};
+    return Boolean(
+      report &&
+      isKnownFrozenSelectorContract(report.selectorContract) &&
+      report.page?.selector_frozen === true &&
+      calibration.real_selector_frozen === true &&
+      calibration.product_selector_frozen === true &&
+      calibration.params_selector_frozen === true &&
+      calibration.reviews_selector_frozen === true
+    );
+  }
+
   function roleToReportKey(role) {
     return String(role || "").toLowerCase().replace(/_([a-z])/g, (_match, letter) => letter.toUpperCase());
   }
 
-  function buildCandidatePlan(platformId) {
+  function buildCandidatePlan(platformId, options = {}) {
+    const realValidation = candidatePlanRealValidationFor(options.selectorContract);
     return {
       version: CANDIDATE_PLAN_VERSION,
       platform: contract.clampText(platformId || "UNKNOWN", 32),
       status: "READY_FOR_REAL_VALIDATION",
       candidate_plan_ready: true,
-      candidate_plan_real_validation: "NOT_RUN",
+      candidate_plan_real_validation: realValidation,
       roles: CANDIDATE_ROLE_ORDER.map((role) => ({
         candidateType: role,
         ...CANDIDATE_PLAN_ROLE_RULES[role]
@@ -2658,7 +2839,7 @@
     return "NO_PRICE_EVIDENCE";
   }
 
-  function buildCandidateResolution(inspected, platformId) {
+  function buildCandidateResolution(inspected, platformId, options = {}) {
     if (platformId !== "TAOBAO") {
       return {
         status: "NOT_APPLICABLE_FOR_PLATFORM",
@@ -2666,6 +2847,7 @@
         candidate_plan_real_validation: "NOT_RUN"
       };
     }
+    const realValidation = candidatePlanRealValidationFor(options.selectorContract);
     const candidates = baseCandidateItems(inspected);
     const context = {};
     context.productRoot = selectRole("PRODUCT_ROOT", candidates, context);
@@ -2726,7 +2908,9 @@
     return {
       status: "READY_FOR_REAL_VALIDATION",
       candidate_plan_ready: true,
-      candidate_plan_real_validation: "NOT_RUN",
+      candidate_plan_real_validation: realValidation,
+      frozen_contract_real_retest: isKnownFrozenSelectorContract(options.selectorContract) ? FROZEN_CONTRACT_REAL_RETEST : "NOT_APPLICABLE",
+      selectorContractVersion: isKnownFrozenSelectorContract(options.selectorContract) ? TAOBAO_SELECTOR_CONTRACT_VERSION : "",
       productRoot: publicRoleResult(context.productRoot),
       productTitle: publicRoleResult(productTitle),
       productPrice: publicRoleResult(productPrice),
@@ -2905,8 +3089,10 @@
     const sectionEvidence = buildSectionEvidence(collection, documentRef);
     const sections = sectionEvidence.sections;
     const inspected = sectionEvidence.inspected;
-    const candidatePlan = buildCandidatePlan(platform.platform);
-    const candidateResolution = buildCandidateResolution(inspected, platform.platform);
+    const selectorContract = getSelectorContractForPage(platform.platform, href);
+    const selectorContractFrozen = isKnownFrozenSelectorContract(selectorContract);
+    const candidatePlan = buildCandidatePlan(platform.platform, { selectorContract });
+    const candidateResolution = buildCandidateResolution(inspected, platform.platform, { selectorContract });
     const generatedAt = (options.now instanceof Date ? options.now : new Date()).toISOString();
     const report = {
       reportType: REPORT_TYPE,
@@ -2922,14 +3108,17 @@
         product_id: contract.extractProductId(platform.platform, href),
         page_title_length: contract.clampText(documentRef?.title || "", 500).length,
         page_title_fingerprint: contract.hashString(documentRef?.title || ""),
-        selector_frozen: false
+        selector_frozen: selectorContractFrozen
       },
       calibration: {
-        real_selector_frozen: false,
-        product_selector_frozen: false,
-        params_selector_frozen: false,
-        reviews_selector_frozen: false,
-        status: "WAITING_FOR_MANUAL_CALIBRATION"
+        real_selector_frozen: selectorContractFrozen,
+        product_selector_frozen: selectorContractFrozen,
+        params_selector_frozen: selectorContractFrozen,
+        reviews_selector_frozen: selectorContractFrozen,
+        candidate_plan_real_validation: candidatePlan.candidate_plan_real_validation,
+        frozen_contract_real_retest: selectorContractFrozen ? FROZEN_CONTRACT_REAL_RETEST : "NOT_APPLICABLE",
+        trusted_product_data_export: selectorContractFrozen ? TRUSTED_PRODUCT_DATA_EXPORT_GATE : "NOT_CALIBRATED",
+        status: selectorContractFrozen ? FROZEN_SELECTOR_REAL_RETEST_PENDING_REASON : "WAITING_FOR_MANUAL_CALIBRATION"
       },
       element_counts: {
         totalElementCount: collection.totalCount,
@@ -2943,6 +3132,7 @@
         exportedCount: Object.values(sections).reduce((sum, section) => sum + (Number(section.exportedCount) || 0), 0)
       },
       sections,
+      ...(selectorContract ? { selectorContract } : {}),
       candidatePlan,
       candidateResolution,
       privacy: {
@@ -3110,6 +3300,9 @@
     REQUEST_MESSAGE_TYPE,
     STAGE,
     CANDIDATE_PLAN_VERSION,
+    FROZEN_SELECTOR_REAL_RETEST_PENDING_REASON,
+    TAOBAO_SELECTOR_CONTRACT_VERSION,
+    TRUSTED_PRODUCT_DATA_EXPORT_GATE,
     buildCalibrationReport,
     buildCalibrationReportFilename,
     buildCandidatePlan,
@@ -3117,7 +3310,12 @@
     calibrateTab,
     consolidateCandidateEvidence,
     createProductDataCalibrationError,
+    getSelectorContractForPage,
+    getTaobaoSelectorContract,
     inspectElement,
+    isFrozenTaobaoSelectorReport,
+    isKnownFrozenSelectorContract,
+    isTaobaoSelectorContractApplicable,
     isSupportedProductPage,
     registerContentBridge,
     toErrorResponse,

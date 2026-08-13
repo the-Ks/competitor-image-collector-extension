@@ -196,6 +196,8 @@ void main() {
     AMBIGUOUS: "AMBIGUOUS",
     BLOCKED: "BLOCKED"
   });
+  const TAOBAO_SELECTOR_CONTRACT_VERSION = productDataApi?.TAOBAO_SELECTOR_CONTRACT_VERSION || "taobao-selector-contract.v1";
+  const FROZEN_SELECTOR_REAL_RETEST_PENDING_REASON = productDataApi?.PRODUCT_DATA_FROZEN_RETEST_PENDING_REASON || "FROZEN_SELECTOR_REAL_RETEST_PENDING";
   const TOP_LEVEL_MODULES = Object.freeze([
     { id: ASSISTANT_ROUTE.PRODUCT_WORKBENCH, index: "01", label: "商品页工作台", status: "已开放" },
     { id: ASSISTANT_ROUTE.STORE_TRACKING_PLANNED, index: "02", label: "店铺追踪", status: "规划中" },
@@ -662,6 +664,27 @@ void main() {
     return String(value).trim();
   }
 
+  function isKnownTaobaoSelectorContractSummary(selectorContract) {
+    return Boolean(
+      selectorContract &&
+      selectorContract.platform === "TAOBAO" &&
+      selectorContract.version === TAOBAO_SELECTOR_CONTRACT_VERSION &&
+      selectorContract.status === "FROZEN"
+    );
+  }
+
+  function isFrozenTaobaoProductDataCalibrationSummary(report) {
+    const calibration = report?.calibration || {};
+    return Boolean(
+      report &&
+      isKnownTaobaoSelectorContractSummary(report.selectorContract) &&
+      calibration.real_selector_frozen === true &&
+      calibration.product_selector_frozen === true &&
+      calibration.params_selector_frozen === true &&
+      calibration.reviews_selector_frozen === true
+    );
+  }
+
   function hasTrustedProductData(productData) {
     if (productDataApi?.isTrustedProductDataExportable?.(productData)) {
       return true;
@@ -796,11 +819,21 @@ void main() {
       candidatePlan: {
         version: safeProductDataText(report.candidatePlan?.version)
       },
+      selectorContract: {
+        platform: safeProductDataText(report.selectorContract?.platform),
+        version: safeProductDataText(report.selectorContract?.version),
+        status: safeProductDataText(report.selectorContract?.status),
+        sourceAudit: safeProductDataText(report.selectorContract?.sourceAudit),
+        postFreezeRealRetest: safeProductDataText(report.selectorContract?.postFreezeRealRetest)
+      },
       calibration: {
         real_selector_frozen: report.calibration?.real_selector_frozen === true,
         product_selector_frozen: report.calibration?.product_selector_frozen === true,
         params_selector_frozen: report.calibration?.params_selector_frozen === true,
         reviews_selector_frozen: report.calibration?.reviews_selector_frozen === true,
+        candidate_plan_real_validation: safeProductDataText(report.calibration?.candidate_plan_real_validation || report.candidatePlan?.candidate_plan_real_validation),
+        frozen_contract_real_retest: safeProductDataText(report.calibration?.frozen_contract_real_retest || report.selectorContract?.postFreezeRealRetest),
+        trusted_product_data_export: safeProductDataText(report.calibration?.trusted_product_data_export || report.selectorContract?.trustedProductDataExport),
         status: safeProductDataText(report.calibration?.status)
       },
       privacy: {
@@ -1365,6 +1398,13 @@ void main() {
 
   function getInitialPlatform(url = getPageUrl()) {
     return platformApi.identifyPlatform(url);
+  }
+
+  function getProductIdFromPageUrl(platformId, pageUrl) {
+    if (typeof productDataApi?.extractProductId === "function") {
+      return safeProductDataText(productDataApi.extractProductId(platformId, pageUrl));
+    }
+    return "";
   }
 
   function normalizeWorkbenchReport(report, collection) {
@@ -3361,6 +3401,7 @@ void main() {
       }
       const labels = {
         PRODUCT_DATA_SELECTOR_NOT_FROZEN: "等待真实页面校准样本",
+        FROZEN_SELECTOR_REAL_RETEST_PENDING: "冻结合同等待真实复验",
         SCAN_PENDING: "扫描进行中",
         SCAN_FAILED: "扫描失败",
         RESULTS_CLEARED: "结果已清空",
@@ -3419,12 +3460,18 @@ void main() {
       const resolution = report?.candidateResolution || {};
       const calibration = report?.calibration || {};
       const privacy = report?.privacy?.validation || {};
+      const selectorContract = report?.selectorContract || {};
+      const knownFrozenContract = isKnownTaobaoSelectorContractSummary(selectorContract);
       const selectorFrozen = calibration.real_selector_frozen === true ||
         calibration.product_selector_frozen === true ||
         calibration.params_selector_frozen === true ||
         calibration.reviews_selector_frozen === true;
       const rows = report ? [
         { label: "候选方案版本", value: report.candidatePlan?.version || "未知" },
+        { label: "冻结合同", value: knownFrozenContract ? "淘宝 v1" : "未适用" },
+        { label: "冻结状态", value: knownFrozenContract && selectorFrozen ? "已冻结" : "未冻结" },
+        { label: "候选真实审查", value: calibration.candidate_plan_real_validation === "PASS" ? "已通过" : "未完成" },
+        { label: "冻结后真实复验", value: calibration.frozen_contract_real_retest === "NOT_RUN" ? "待完成" : (calibration.frozen_contract_real_retest || "不适用") },
         { label: "当前商品编号", value: report.page?.product_id || "未知" },
         { label: "诊断状态", value: "已完成" },
         { label: "商品主体", value: summarizeCandidateDiagnosticRole(resolution.productRoot) },
@@ -3442,7 +3489,7 @@ void main() {
         { label: "评论空状态", value: summarizeCandidateDiagnosticRole(resolution.reviewsEmptyState) },
         { label: "隐私检查", value: privacy.ok === true ? "通过" : "未通过" },
         { label: "selector_frozen", value: selectorFrozen ? "true" : "false" },
-        { label: "可信商品数据", value: "未校准 / 已关闭" }
+        { label: "可信商品数据", value: knownFrozenContract ? "未开放" : "未校准 / 已关闭" }
       ] : [
         { label: "候选方案版本", value: "未知" },
         { label: "当前商品编号", value: "未知" },
@@ -3563,7 +3610,9 @@ void main() {
       ui.exportProductCalibration.disabled = state.busy || !options.productDataCalibrationProvider || !options.productDataCalibrationExportProvider;
       ui.productDataExportNote.textContent = exportable
         ? "仅导出当前 generation 中已校准的可信字段"
-        : "商品数据 JSON 需等待真实 selector 冻结；当前可先导出匿名校准证据";
+        : productData.statusReason === FROZEN_SELECTOR_REAL_RETEST_PENDING_REASON
+          ? "冻结合同已实施；商品数据 JSON 需等待冻结后真实复验，当前仅开放匿名校准证据"
+          : "商品数据 JSON 需等待真实 selector 冻结；当前可先导出匿名校准证据";
     }
 
     function setWorkbenchTab(tab) {
@@ -3718,6 +3767,23 @@ void main() {
       return Boolean(report && report.reportType === "PROJECT_012_PRODUCT_DATA_CALIBRATION_REPORT");
     }
 
+    function applyFrozenProductDataRetestPending(report, scanGeneration) {
+      if (!isFrozenTaobaoProductDataCalibrationSummary(state.productDataCalibrationReport)) {
+        return;
+      }
+      const currentProductData = state.productData || createEmptyProductData();
+      state.productData = createEmptyProductData({
+        platform: currentProductData.platform || state.platform?.platform || report.platform || platformApi.UNKNOWN_PLATFORM,
+        pageUrl: currentProductData.pageUrl || state.downloadSource?.pageUrl || report.page?.canonical_url || "",
+        canonicalUrl: currentProductData.canonicalUrl || currentProductData.pageUrl || state.downloadSource?.pageUrl || report.page?.canonical_url || "",
+        productId: currentProductData.productId || safeProductDataText(report.page?.product_id),
+        pageIdentity: currentProductData.pageIdentity || (state.downloadSource?.pageUrl ? "BOUND_TO_SCAN_SOURCE" : ""),
+        generation: Number.isInteger(scanGeneration) ? scanGeneration : state.scanGeneration,
+        availability: PRODUCT_DATA_STATUS.NOT_CALIBRATED,
+        statusReason: FROZEN_SELECTOR_REAL_RETEST_PENDING_REASON
+      });
+    }
+
     function productDataCalibrationReportMatchesCurrentScan(report, response, scanGeneration) {
       if (!isValidProductDataCalibrationReport(report)) {
         return false;
@@ -3731,6 +3797,12 @@ void main() {
       const reportPlatform = safeProductDataText(report.platform || report.page?.platform).toUpperCase();
       const statePlatform = safeProductDataText(state.platform?.platform).toUpperCase();
       if (reportPlatform && statePlatform && reportPlatform !== statePlatform) {
+        return false;
+      }
+      if (report.selectorContract && !isKnownTaobaoSelectorContractSummary(report.selectorContract)) {
+        return false;
+      }
+      if (!report.selectorContract && report.calibration?.real_selector_frozen === true) {
         return false;
       }
       const reportProductId = safeProductDataText(report.page?.product_id || report.productId);
@@ -3757,6 +3829,7 @@ void main() {
           return null;
         }
         state.productDataCalibrationReport = buildProductDataCalibrationUiSummary(report);
+        applyFrozenProductDataRetestPending(report, scanGeneration);
         return report;
       } catch (_error) {
         if (state.scanGeneration === scanGeneration) {
@@ -3859,9 +3932,12 @@ void main() {
         state.report = normalized;
         state.candidates = normalized.candidates;
         state.downloadSource = createDownloadSource(collection, normalized, platform, scanGeneration);
+        const productPageUrl = state.downloadSource?.pageUrl || normalized.pageUrl || normalized.sourcePageUrl || getPageUrl();
+        const productId = getProductIdFromPageUrl(platform.platform || platformApi.UNKNOWN_PLATFORM, productPageUrl);
         state.productData = createEmptyProductData({
           platform: platform.platform || platformApi.UNKNOWN_PLATFORM,
-          pageUrl: state.downloadSource?.pageUrl || normalized.pageUrl || normalized.sourcePageUrl || getPageUrl(),
+          pageUrl: productPageUrl,
+          productId,
           pageIdentity: state.downloadSource?.pageUrl ? "BOUND_TO_SCAN_SOURCE" : "",
           generation: scanGeneration,
           availability: PRODUCT_DATA_STATUS.NOT_CALIBRATED,
@@ -4179,6 +4255,7 @@ void main() {
           throw new Error("商品数据校准证据格式无效。");
         }
         state.productDataCalibrationReport = buildProductDataCalibrationUiSummary(report);
+        applyFrozenProductDataRetestPending(report, state.scanGeneration);
         render();
         const exportResponse = await options.productDataCalibrationExportProvider(report);
         if (!exportResponse || exportResponse.ok !== true) {

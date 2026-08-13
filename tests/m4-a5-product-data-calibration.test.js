@@ -149,7 +149,8 @@ function makeTaobaoCandidatePlanFixture({
   priceRange = false,
   depositBalancePrice = false,
   memberCouponConflict = false,
-  freightPrice = false
+  freightPrice = false,
+  paramCount = 1
 } = {}) {
   const page = new FakeElement("main", { class: "tb-page" }, { width: 980, height: 1800 });
   const nav = connect(page, new FakeElement("nav", { class: "site-nav title" }, { textContent: "nav label", width: 800, height: 40 }));
@@ -285,9 +286,12 @@ function makeTaobaoCandidatePlanFixture({
       ? connect(paramsRoot, new FakeElement("div", { class: "paramsInfoArea paramsWrap--InnerParams2" }, { width: 500, height: 220 }))
       : paramsRoot;
     connect(paramsBody, new FakeElement("p", { class: "tabDetailItemTitle--ParamT" }, { textContent: "ANON_PARAMS_HEADING", width: 535, height: 28 }));
-    const item = connect(paramsBody, new FakeElement("div", { class: "generalParamsInfoItem--Row1" }, { width: 535, height: 28 }));
-    connect(item, new FakeElement("div", { class: "generalParamsInfoItemTitle--Key1" }, { textContent: "ANON_PARAM_NAME", width: 84, height: 22 }));
-    connect(item, new FakeElement("div", { class: "generalParamsInfoItemSubTitle--Value1" }, { textContent: "ANON_PARAM_VALUE", width: 360, height: 22 }));
+    const safeParamCount = Math.max(1, Math.min(24, Number(paramCount) || 1));
+    for (let index = 1; index <= safeParamCount; index += 1) {
+      const item = connect(paramsBody, new FakeElement("div", { class: "generalParamsInfoItem--Row" + String(index) }, { width: 535, height: 28 }));
+      connect(item, new FakeElement("div", { class: "generalParamsInfoItemTitle--Key" + String(index) }, { textContent: "ANON_PARAM_NAME", width: 84, height: 22 }));
+      connect(item, new FakeElement("div", { class: "generalParamsInfoItemSubTitle--Value" + String(index) }, { textContent: "ANON_PARAM_VALUE", width: 360, height: 22 }));
+    }
   }
   let reviewsRoot = null;
   if (includeReviews) {
@@ -440,13 +444,13 @@ test("M4-A.5 product data export preserves ordered params, duplicate names, visi
   assert.equal(productContract.validateExportPrivacy(built.report).ok, true);
 });
 
-test("M4-A.5 calibration reports Taobao, Tmall and JD separately without freezing selectors", () => {
+test("M4-A.5/M4-A.6 calibration reports Taobao, Tmall and JD separately with Taobao-only freeze", () => {
   const samples = [
-    ["TAOBAO", "https://item.taobao.com/item.htm?id=1000123&x=redacted#frag", "1000123"],
-    ["TMALL", "https://detail.tmall.com/item.htm?id=2000456&x=redacted#frag", "2000456"],
-    ["JD", "https://item.jd.com/123456789012.html?x=redacted#frag", "123456789012"]
+    ["TAOBAO", "https://item.taobao.com/item.htm?id=1000123&x=redacted#frag", "1000123", true],
+    ["TMALL", "https://detail.tmall.com/item.htm?id=2000456&x=redacted#frag", "2000456", false],
+    ["JD", "https://item.jd.com/123456789012.html?x=redacted#frag", "123456789012", false]
   ];
-  samples.forEach(([platform, url, productId]) => {
+  samples.forEach(([platform, url, productId, frozen]) => {
     const { documentRef } = makeProductDataFixture(url);
     const report = productCalibration.buildCalibrationReport(documentRef, { href: url }, { now: new Date("2026-08-12T00:00:00Z") });
     assert.equal(report.reportType, productCalibration.REPORT_TYPE);
@@ -455,11 +459,104 @@ test("M4-A.5 calibration reports Taobao, Tmall and JD separately without freezin
     assert.equal(report.platform, platform);
     assert.equal(report.page.product_id, productId);
     assert.equal(report.page.canonical_url.includes("?"), false);
-    assert.equal(report.calibration.real_selector_frozen, false);
+    assert.equal(report.calibration.real_selector_frozen, frozen);
+    assert.equal(Boolean(report.selectorContract), frozen);
     assert.equal(report.sections.productInfo.status, productContract.SECTION_STATUS.NOT_CALIBRATED);
     assert.equal(report.sections.params.status, productContract.SECTION_STATUS.NOT_CALIBRATED);
     assert.equal(report.sections.reviews.status, productContract.SECTION_STATUS.NOT_CALIBRATED);
   });
+});
+
+test("M4-A.6 Taobao selector contract is versioned, immutable and scoped to item pages", () => {
+  const frozenContract = productCalibration.getTaobaoSelectorContract();
+  assert.equal(frozenContract.platform, "TAOBAO");
+  assert.equal(frozenContract.version, productCalibration.TAOBAO_SELECTOR_CONTRACT_VERSION);
+  assert.equal(frozenContract.status, "FROZEN");
+  assert.equal(frozenContract.sourceAudit, "M4-A.5R5");
+  assert.equal(frozenContract.postFreezeRealRetest, "NOT_RUN");
+  assert.equal(Object.isFrozen(frozenContract), true);
+  assert.equal(Object.isFrozen(frozenContract.domains.product.roles.PRODUCT_PRICE.classTokenPrefixAnyOf), true);
+  assert.throws(() => { frozenContract.version = "taobao-selector-contract.v999"; }, TypeError);
+  assert.throws(() => { frozenContract.domains.product.roles.PRODUCT_PRICE.classTokenPrefixAnyOf.push("unsafe--"); }, TypeError);
+
+  const applicable = productCalibration.getSelectorContractForPage("TAOBAO", "https://item.taobao.com/item.htm?id=1000123&token=redacted#frag");
+  assert.equal(applicable.version, productCalibration.TAOBAO_SELECTOR_CONTRACT_VERSION);
+  assert.notEqual(applicable, frozenContract);
+  assert.equal(productCalibration.isTaobaoSelectorContractApplicable("TAOBAO", "https://item.taobao.com/item.htm?id=1000123"), true);
+  assert.equal(productCalibration.getSelectorContractForPage("TAOBAO", "https://item.taobao.com/search?q=fixture"), null);
+  assert.equal(productCalibration.getSelectorContractForPage("TAOBAO", "https://item.taobao.com/item.htm?spm=fixture"), null);
+  assert.equal(productCalibration.getSelectorContractForPage("TMALL", "https://detail.tmall.com/item.htm?id=1000123"), null);
+  assert.equal(productCalibration.getSelectorContractForPage("JD", "https://item.jd.com/1000123.html"), null);
+});
+
+test("M4-A.6 Taobao frozen report separates candidate validation, retest and trusted export gate", () => {
+  const { documentRef } = makeTaobaoCandidatePlanFixture({ nestedRoot: true, nestedTitleCluster: true, nestedPriceCluster: true });
+  const report = productCalibration.buildCalibrationReport(documentRef, { href: "https://item.taobao.com/item.htm?id=1000123&token=redacted#frag" });
+  assert.equal(report.selectorContract.platform, "TAOBAO");
+  assert.equal(report.selectorContract.version, productCalibration.TAOBAO_SELECTOR_CONTRACT_VERSION);
+  assert.equal(report.selectorContract.status, "FROZEN");
+  assert.equal(report.selectorContract.trustedProductDataExport, "FAIL_CLOSED_PENDING_FROZEN_CONTRACT_RETEST");
+  assert.equal(report.page.selector_frozen, true);
+  assert.equal(report.calibration.product_selector_frozen, true);
+  assert.equal(report.calibration.params_selector_frozen, true);
+  assert.equal(report.calibration.reviews_selector_frozen, true);
+  assert.equal(report.calibration.real_selector_frozen, true);
+  assert.equal(report.candidatePlan.candidate_plan_real_validation, "PASS");
+  assert.equal(report.candidateResolution.candidate_plan_real_validation, "PASS");
+  assert.equal(report.calibration.frozen_contract_real_retest, "NOT_RUN");
+  assert.equal(report.candidateResolution.frozen_contract_real_retest, "NOT_RUN");
+  assert.equal(report.calibration.status, "FROZEN_SELECTOR_REAL_RETEST_PENDING");
+  assert.equal(productCalibration.isFrozenTaobaoSelectorReport(report), true);
+  assert.equal(report.sections.productInfo.status, productContract.SECTION_STATUS.NOT_CALIBRATED);
+  assert.equal(productContract.buildProductDataExport({
+    platform: "TAOBAO",
+    pageUrl: "https://item.taobao.com/item.htm?id=1000123",
+    productId: "1000123",
+    availability: productContract.SECTION_STATUS.NOT_CALIBRATED,
+    statusReason: productContract.PRODUCT_DATA_FROZEN_RETEST_PENDING_REASON
+  }).ok, false);
+});
+
+test("M4-A.6 frozen contract does not force support or fall back to loose candidates", () => {
+  const insufficient = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ missingProductEvidence: true, includeParams: false, includeReviews: false }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(insufficient.page.selector_frozen, true);
+  assert.equal(insufficient.calibration.real_selector_frozen, true);
+  assert.equal(insufficient.candidateResolution.productRoot.status, "INSUFFICIENT_EVIDENCE");
+  assert.equal(insufficient.candidateResolution.productTitle.status, "INSUFFICIENT_EVIDENCE");
+
+  const sku = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, nestedPriceCluster: true, secondSkuPrice: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(sku.calibration.real_selector_frozen, true);
+  assert.equal(sku.candidateResolution.productPrice.status, "AMBIGUOUS");
+  assert.equal(sku.candidateResolution.priceStructureType, "MULTI_PRICE_ROLE_AMBIGUOUS");
+});
+
+test("M4-A.6 old reports and unknown selector contract versions are not trusted as frozen", () => {
+  const report = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture().documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  const oldReport = {
+    reportType: productCalibration.REPORT_TYPE,
+    page: { selector_frozen: false },
+    calibration: {
+      real_selector_frozen: false,
+      product_selector_frozen: false,
+      params_selector_frozen: false,
+      reviews_selector_frozen: false
+    }
+  };
+  const unknownVersion = JSON.parse(JSON.stringify(report));
+  unknownVersion.selectorContract.version = "taobao-selector-contract.v999";
+  assert.equal(productCalibration.isFrozenTaobaoSelectorReport(oldReport), false);
+  assert.equal(productCalibration.isKnownFrozenSelectorContract(oldReport.selectorContract), false);
+  assert.equal(productCalibration.isKnownFrozenSelectorContract(unknownVersion.selectorContract), false);
+  assert.equal(productCalibration.isFrozenTaobaoSelectorReport(unknownVersion), false);
 });
 
 test("M4-A.5 calibration exporter separates cssRendered from viewport visibility", () => {
@@ -625,22 +722,23 @@ test("M4-A.5 calibration exporter excludes review identity and marks dynamic cla
 });
 
 
-test("M4-A.5 Taobao candidate plan exports v3 diagnostics without freezing selectors", () => {
+test("M4-A.6 Taobao candidate plan exports v3 diagnostics with frozen selector contract", () => {
   const { documentRef } = makeTaobaoCandidatePlanFixture();
   const report = productCalibration.buildCalibrationReport(documentRef, { href: documentRef.baseURI }, { now: new Date("2026-08-12T00:00:00Z") });
   assert.equal(report.schema_version, 3);
   assert.equal(report.evidence_schema_version, "product-data-calibration-evidence.v3");
   assert.equal(report.candidatePlan.version, productCalibration.CANDIDATE_PLAN_VERSION);
   assert.equal(report.candidatePlan.candidate_plan_ready, true);
-  assert.equal(report.candidatePlan.candidate_plan_real_validation, "NOT_RUN");
+  assert.equal(report.candidatePlan.candidate_plan_real_validation, "PASS");
   assert.equal(report.candidateResolution.candidate_plan_ready, true);
   assert.equal(report.candidateResolution.productRoot.status, "SUPPORTED");
   assert.equal(report.candidateResolution.productTitle.status, "SUPPORTED");
   assert.equal(report.candidateResolution.productTitle.matchedClassPrefixFamilies.includes("ItemTitle--"), true);
-  assert.equal(report.calibration.real_selector_frozen, false);
-  assert.equal(report.calibration.product_selector_frozen, false);
-  assert.equal(report.calibration.params_selector_frozen, false);
-  assert.equal(report.calibration.reviews_selector_frozen, false);
+  assert.equal(report.selectorContract.version, productCalibration.TAOBAO_SELECTOR_CONTRACT_VERSION);
+  assert.equal(report.calibration.real_selector_frozen, true);
+  assert.equal(report.calibration.product_selector_frozen, true);
+  assert.equal(report.calibration.params_selector_frozen, true);
+  assert.equal(report.calibration.reviews_selector_frozen, true);
   assert.equal(report.sections.productInfo.status, productContract.SECTION_STATUS.NOT_CALIBRATED);
   const json = JSON.stringify(report);
   assert.equal(json.includes("ANON_TITLE_ALPHA"), false);
@@ -733,6 +831,47 @@ test("M4-A.5 Taobao reviews bind root, item and content while empty reviews do n
   assert.equal(empty.candidateResolution.reviewItems.selectedCount, 0);
   assert.equal(empty.candidateResolution.reviewContent.selectedCount, 0);
   assert.equal(empty.candidateResolution.reviewsState, "PRESENT_EMPTY");
+});
+
+test("M4-A.6 Taobao frozen params support 16 and 17 paired groups without cross-section pollution", () => {
+  [16, 17].forEach((paramCount) => {
+    const report = productCalibration.buildCalibrationReport(
+      makeTaobaoCandidatePlanFixture({ paramCount }).documentRef,
+      { href: "https://item.taobao.com/item.htm?id=1000123" }
+    );
+    assert.equal(report.calibration.params_selector_frozen, true);
+    assert.equal(report.candidateResolution.paramsRoot.status, "SUPPORTED");
+    assert.equal(report.candidateResolution.paramItems.status, "SUPPORTED");
+    assert.equal(report.candidateResolution.paramItems.selectedCount, paramCount);
+    assert.equal(report.candidateResolution.paramName.status, "SUPPORTED");
+    assert.equal(report.candidateResolution.paramName.selectedCount, paramCount);
+    assert.equal(report.candidateResolution.paramValue.status, "SUPPORTED");
+    assert.equal(report.candidateResolution.paramValue.selectedCount, paramCount);
+    assert.equal(report.sections.productInfo.evidence.some((item) => item.candidateType === "PARAM_ITEM"), false);
+    assert.equal(report.sections.reviews.evidence.some((item) => item.candidateType === "PARAM_ITEM"), false);
+  });
+});
+
+test("M4-A.6 Taobao frozen reviews keep non-empty and empty states mutually exclusive", () => {
+  const withItems = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ paramCount: 16 }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(withItems.calibration.reviews_selector_frozen, true);
+  assert.equal(withItems.candidateResolution.reviewsState, "PRESENT_WITH_ITEMS");
+  assert.equal(withItems.candidateResolution.reviewItems.status, "SUPPORTED");
+  assert.equal(withItems.candidateResolution.reviewsEmptyState.status, "REJECTED");
+  assert.equal(JSON.stringify(withItems.candidateResolution).includes("ANON_REVIEW_BODY"), false);
+
+  const empty = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ paramCount: 17, emptyReviews: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(empty.calibration.reviews_selector_frozen, true);
+  assert.equal(empty.candidateResolution.reviewsState, "PRESENT_EMPTY");
+  assert.equal(empty.candidateResolution.reviewsEmptyState.status, "SUPPORTED");
+  assert.equal(empty.candidateResolution.reviewItems.selectedCount, 0);
+  assert.equal(empty.candidateResolution.reviewContent.selectedCount, 0);
 });
 
 test("M4-A.5 Taobao review identity is filtered before scoring and fingerprint export", () => {
@@ -1053,7 +1192,7 @@ test("M4-A.5R4 Taobao price role model works without observed activity class pre
   assert.equal(resolution.productPrice.positiveRuleHits.includes("PRICE_ATOM_DISCOVERED"), true);
   assert.equal(resolution.productOriginalPrice.positiveRuleHits.includes("ORIGINAL_PRICE_LABEL_PAIRED"), true);
   assert.equal(resolution.priceStructureType, "CURRENT_AND_ORIGINAL_PRICE");
-  assert.equal(JSON.stringify(report).includes("beltPrice--"), false);
+  assert.doesNotMatch(JSON.stringify(report), /beltPrice--AnonBanner|beltStyleType2--AnonBanner/);
 });
 
 test("M4-A.5R4 Taobao original price pairing fails closed without a safe label/value pair", () => {
@@ -1387,6 +1526,33 @@ test("M4-A.5R2 Side Panel rejects stale diagnostics from another tab or product"
   assert.doesNotMatch(text, /2000456/);
   assert.equal(second.state.productDataCalibrationReport, null);
 });
+
+test("M4-A.6 Side Panel rejects unknown selector contract versions as stale diagnostics", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const unknownContractReport = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, nestedTitleCluster: true, nestedPriceCluster: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  unknownContractReport.selectorContract.version = "taobao-selector-contract.v999";
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => imageScanCollection("https://item.taobao.com/item.htm?id=1000123"),
+    productDataCalibrationProvider: async () => ({ ok: true, report: unknownContractReport, tabId: 15 }),
+    productDataCalibrationExportProvider: async () => ({ ok: true, filename: "competitor-images/2026-08-13/product-data-calibration-20260813000000.json" })
+  });
+  instance.mount(rootElement);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  instance.state.assistant.routeBusy = false;
+  instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+  await instance.scan();
+  const text = safeRenderedText(rootElement);
+  assert.doesNotMatch(text, /taobao-selector-contract\.v999/);
+  assert.doesNotMatch(text, /冻结状态/);
+  assert.equal(instance.state.productDataCalibrationReport, null);
+  assert.equal(instance.state.productData.statusReason, "PRODUCT_DATA_SELECTOR_NOT_FROZEN");
+});
+
 test("M4-A.5 service worker loads product calibration bridge and preserves tab identity", async () => {
   const { documentRef } = makeProductDataFixture();
   const report = productCalibration.buildCalibrationReport(documentRef, { href: documentRef.baseURI }, { now: new Date("2026-08-12T00:00:00Z") });
@@ -1544,7 +1710,9 @@ test("M4-A.5 Side Panel exposes calibration evidence while product data export r
   assert.match(text, /商品标题/);
   assert.match(text, /商品价格/);
   assert.match(text, /隐私检查/);
-  assert.match(text, /未校准 \/ 已关闭/);
+  assert.match(text, /可信商品数据/);
+  assert.match(text, /未开放/);
+  assert.match(text, /冻结合同等待真实复验/);
   assert.doesNotMatch(text, /ANON_TITLE_ALPHA|ANON_PARAM_VALUE|ANON_REVIEW_BODY|opaqueTextFingerprint|ItemTitle--AaBbCc12/);
 });
 

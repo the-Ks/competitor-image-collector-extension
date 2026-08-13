@@ -1,10 +1,31 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a5r5-taobao-freeze-readiness-eligible"
+status: "m4-a6-taobao-selector-freeze-implemented"
 ---
 
 # 当前事实
+
+## KNOWN: M4-A.6 Taobao selector freeze implementation (2026-08-13)
+- KNOWN: User explicitly authorized `M4-A.6：实施淘宝 selector freeze，并建立冻结后真实回归门禁` after M4-A.5R5 judged product, params, reviews, and overall Taobao freeze readiness as `ELIGIBLE`.
+- KNOWN: Starting branch was `codex/m4-a5r5-taobao-freeze-readiness-review` at `634e0dcd259fdf8819fde9bb28284ee2d10b8d3b`; implementation branch is `codex/m4-a6-taobao-selector-freeze`.
+- CONFIRMED_BY_CODE: Taobao selector contract version is `taobao-selector-contract.v1`; contract source audit is `M4-A.5R5`; contract status is `FROZEN`; post-freeze real Chrome retest remains `NOT_RUN`.
+- CONFIRMED_BY_CODE: Contract scope is only `platform = TAOBAO`, `host = item.taobao.com`, `pathname = /item.htm`, with a valid numeric product id. It does not apply to Taobao search/shop/order/login/risk pages, Tmall, JD, or other sites.
+- CONFIRMED_BY_CODE: Frozen domains are product, params, and reviews. `REAL_SELECTOR_FROZEN = true` only when all three domain flags are true under the known Taobao contract.
+- CONFIRMED_BY_CODE: Product domain freezes structural roles for `PRODUCT_ROOT`, `PRODUCT_TITLE`, `PRODUCT_PRICE`, conditional `PRODUCT_ORIGINAL_PRICE`, diagnostic store/sales/stock fields, `PRICE_GROUP`, `PRICE_ATOM`, `PRICE_ROLE`, and `PRICE_STRUCTURE_TYPE`.
+- CONFIRMED_BY_CODE: Params domain freezes `PARAMS_ROOT`, `PARAM_ITEM`, `PARAM_NAME`, and `PARAM_VALUE` with in-item one-to-one pairing, no cross-item pairing, and count-mismatch fail-closed behavior.
+- CONFIRMED_BY_CODE: Reviews domain freezes `REVIEWS_ROOT`, optional `REVIEWS_SUMMARY`, conditional repeating `REVIEW_ITEM`/`REVIEW_CONTENT`, conditional `REVIEWS_EMPTY_STATE`, and mutually exclusive `PRESENT_WITH_ITEMS` / `PRESENT_EMPTY` states.
+- CONFIRMED_BY_CODE: The contract freezes stable structure, role relationships, class-prefix families, semantic evidence, uniqueness boundaries, and fail-closed reason codes. It does not freeze dynamic class suffixes, product ids, prices, titles, store names, activity text, parameter text, review text, DOM paths, XPath, or raw HTML.
+- CONFIRMED_BY_CODE: Ordinary single current price, regular promotional current/original price, and compound activity current/original price continue to use the existing generic price atom and role-pairing model. Original price remains conditional and is not synthesized when absent.
+- CONFIRMED_BY_CODE: Unknown multi-price, range, multi-SKU, unresolved original-price label, unsafe price role, params conflict, reviews empty/list conflict, traversal truncation, privacy failure, and unknown contract version remain fail-closed. Frozen parsing does not fall back to loose candidate results.
+- CONFIRMED_BY_CODE: New diagnostics distinguish `candidate_plan_real_validation = PASS` from `frozen_contract_real_retest = NOT_RUN`. Frozen selector flags can be true while trusted product-data export remains closed.
+- CONFIRMED_BY_CODE: Side Panel product-data diagnostics show `冻结合同：淘宝 v1`, `冻结状态：已冻结`, `候选真实审查：已通过`, `冻结后真实复验：待完成`, and `可信商品数据：未开放`, without showing real prices, full titles, activity body, comments, full class names, DOM, XPath, or fingerprints.
+- CONFIRMED_BY_CODE: Trusted product-data export remains closed with `TRUSTED_PRODUCT_DATA_EXPORT = FAIL_CLOSED_PENDING_FROZEN_CONTRACT_RETEST`; existing anonymous calibration evidence export remains available.
+- KNOWN: Automated validation for this implementation is `node --test tests\m4-a5-product-data-calibration.test.js = 53/53 PASS` and `node --test tests\*.js = 240/240 PASS`; JavaScript syntax checks, Manifest permission contract, and `git diff --check` passed before commit.
+- KNOWN: Manifest permissions remain `activeTab`, `scripting`, `downloads`, `sidePanel`; `host_permissions` remains absent; `optional_host_permissions` remain Taobao/Tmall/JD existing scopes only.
+- KNOWN: This round did not access real Taobao or real Chrome, did not open trusted product-data export, did not modify `D:\work\012-system` or `D:\work\014`, did not freeze Tmall/JD, and did not enter M4-B.
+- KNOWN: `M4_A6_TAOBAO_SELECTOR_CONTRACT = PASS`; `M4_A6_PRODUCT_SELECTOR_FREEZE = PASS`; `M4_A6_PARAMS_SELECTOR_FREEZE = PASS`; `M4_A6_REVIEWS_SELECTOR_FREEZE = PASS`; `M4_A6_REAL_SELECTOR_FREEZE = PASS`; `M4_A6_PLATFORM_ISOLATION = PASS`; `M4_A6_FAIL_CLOSED = PASS`; `M4_A6_DIAGNOSTIC_UI = PASS`.
+- KNOWN: `CANDIDATE_PLAN_REAL_VALIDATION = PASS`; `FROZEN_CONTRACT_REAL_RETEST = NOT_RUN`; `M4_B = NOT_AUTHORIZED`; `NEXT = WAITING_FOR_THREE_SAMPLE_FROZEN_CONTRACT_RETEST`.
 
 ## KNOWN: M4-A.5R5 Taobao three-sample closeout and selector freeze readiness review (2026-08-13)
 - KNOWN: R5 review branch is `codex/m4-a5r5-taobao-freeze-readiness-review`, created from `codex/m4-a5r4-1-original-price-compound-atom` at `c50594445642cdce1bc193b19573505bec5897c0`.

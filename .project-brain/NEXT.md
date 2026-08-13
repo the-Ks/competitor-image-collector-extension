@@ -1,19 +1,30 @@
 ---
 type: project-brain-next
 project: "012"
-status: "waiting-for-explicit-taobao-selector-freeze-authorization"
+status: "waiting-for-three-sample-frozen-contract-retest"
 ---
 
 # 下一步
+
+## M4-A.6 Taobao selector freeze: waiting for three-sample frozen-contract retest (2026-08-13)
+
+- Current status: `M4_A6_TAOBAO_SELECTOR_CONTRACT = PASS`, `M4_A6_PRODUCT_SELECTOR_FREEZE = PASS`, `M4_A6_PARAMS_SELECTOR_FREEZE = PASS`, `M4_A6_REVIEWS_SELECTOR_FREEZE = PASS`, `M4_A6_REAL_SELECTOR_FREEZE = PASS`.
+- Validation status: focused M4-A.5/M4-A.6 product-data tests `53/53 PASS`; full Node automation `240/240 PASS`; JavaScript syntax checks, Manifest permission contract, privacy/safety scans, and `git diff --check` passed.
+- Frozen contract: `selectorContract.version = taobao-selector-contract.v1`, `selectorContract.status = FROZEN`, `selectorContract.sourceAudit = M4-A.5R5`.
+- Scope remains strictly Taobao product detail pages: `platform = TAOBAO`, `host = item.taobao.com`, `pathname = /item.htm`, and a valid product id. The contract does not apply to Tmall, JD, Taobao non-product pages, login/risk pages, or other sites.
+- State split: `CANDIDATE_PLAN_REAL_VALIDATION = PASS`, but `FROZEN_CONTRACT_REAL_RETEST = NOT_RUN`. Automated tests do not count as real Chrome frozen-contract acceptance.
+- Trusted product data remains closed: `TRUSTED_PRODUCT_DATA_EXPORT = FAIL_CLOSED_PENDING_FROZEN_CONTRACT_RETEST`; only anonymous calibration evidence export remains available.
+- `M4_B = NOT_AUTHORIZED`. Do not open trusted product-data export, connect `D:\work\012-system`, upload data, or start M4-B before a separate authorization.
+- Next user action: reload the extension and retest the three existing Taobao samples in the original order. For each sample, wait for automatic scan, open `商品数据`, screenshot the complete `淘宝候选定位诊断`, then export calibration evidence. If any sample fails, stop and report that sample only.
+- Each new report should show `selectorContract.version = taobao-selector-contract.v1`, `selectorContract.status = FROZEN`, `candidate_plan_real_validation = PASS`, `frozen_contract_real_retest = NOT_RUN`, `real/product/params/reviews selector frozen = true`, privacy `PASS`, traversal not truncated, and trusted product-data export still fail-closed.
+- Do not add new Taobao samples in this retest round; do not click `导出商品数据`.
 
 ## M4-A.5R5 Taobao selector freeze readiness review: eligible, waiting for explicit freeze authorization (2026-08-13)
 
 - Current status: `M4_A5_THREE_SAMPLE_CLOSEOUT = PASS`, `R4_1_REAL_CHROME_RETEST = PASS`, `PRE_FIX_POST_FIX_CAUSAL_CHECK = PASS`.
 - Freeze readiness: `TAOBAO_PRODUCT_SELECTOR_FREEZE_READINESS = ELIGIBLE`, `TAOBAO_PARAMS_SELECTOR_FREEZE_READINESS = ELIGIBLE`, `TAOBAO_REVIEWS_SELECTOR_FREEZE_READINESS = ELIGIBLE`, `TAOBAO_OVERALL_FREEZE_READINESS = ELIGIBLE`.
-- Selector state remains unchanged: `SELECTOR_FREEZE_EXECUTED = false`, `REAL_SELECTOR_FROZEN = false`, `PRODUCT_SELECTOR_FROZEN = false`, `PARAMS_SELECTOR_FROZEN = false`, `REVIEWS_SELECTOR_FROZEN = false`.
-- Trusted product-data export remains `FAIL_CLOSED`; `candidate_plan_real_validation = NOT_RUN`; `M4_B = NOT_AUTHORIZED`.
-- R5 supersedes the older M4-A.5R2/R3/R4/R4.1 per-product retest-only next actions below; those entries remain as historical context, not the current next action.
-- Next user decision: if selector freezing should proceed, issue a separate explicit implementation task for the Taobao selector freeze. Do not collect more Taobao samples for this readiness gate, and do not enter M4-B without a separate authorization.
+- Selector freeze was executed in M4-A.6. This R5 section is now historical readiness context, not the current next action.
+- R5 supersedes the older M4-A.5R2/R3/R4/R4.1 per-product retest-only next actions below; those entries remain as historical context.
 
 ## M4-A.5R4.1 compound original-price atom repair: waiting for third product retest (2026-08-13)
 
