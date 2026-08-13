@@ -1,10 +1,20 @@
 ---
 type: project-brain-next
 project: "012"
-status: "waiting-for-1069676659644-generic-price-retest"
+status: "waiting-for-1069676659644-r4-1-retest"
 ---
 
 # 下一步
+
+## M4-A.5R4.1 compound original-price atom repair: waiting for third product retest (2026-08-13)
+
+- Current status: `M4_A5R4_1_COMPOUND_PRICE_ATOM = PASS`, `M4_A5R4_1_ORIGINAL_PRICE_PAIRING = PASS`, `M4_A5R4_1_PRICE_STRUCTURE_INVARIANT = PASS`, `M4_A5R4_1_ACTIVITY_INDEPENDENCE = PASS`, `M4_A5R4_1_UNKNOWN_STRUCTURE_FAIL_CLOSED = PASS`, `M4_A5R4_1_DIAGNOSTIC_UI = PASS`.
+- R4 real Chrome retest for product `1069676659644` is recorded as `FAIL`: current price passed, original-price pairing failed with `PRICE_LABEL_WITHOUT_ATOM`, and the structure was wrongly classified as `SINGLE_CURRENT_PRICE`.
+- R4.1 repair status is automated only: focused M4-A.5 tests `46/46 PASS`, full Node automation `233/233 PASS`, Manifest unchanged, selector frozen flags remain false, trusted product data remains fail-closed, and M4-B remains unauthorized.
+- Real sample status: `REAL_SAMPLE_OFFLINE_FULL_RECOMPUTE = NOT_RUN`; the real report was checked read-only but does not contain executable live-DOM references for exact recomputation.
+- Real Chrome status after R4.1: `M4_A5R4_1_REAL_CHROME_RETEST = NOT_RUN`; Codex did not control Chrome or visit Taobao.
+- Next user action is only product `1069676659644`: reload the extension, refresh that Taobao product page, wait for automatic scan, open `商品数据`, screenshot the complete `淘宝候选定位诊断`, confirm `商品价格` / `商品原价` / `价格结构` / `评论空状态` / `隐私检查`, then click the existing `导出校准证据` and provide the new JSON plus screenshot.
+- Before this R4.1 retest is checked, do not verify more products, collect new Taobao/Tmall/JD samples, freeze selectors, modify `012-system`, or enter M4-B.
 
 ## M4-A.5R4 generic price atom and role pairing model: waiting for third product retest (2026-08-13)
 

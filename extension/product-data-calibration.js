@@ -1866,6 +1866,42 @@
     return matches ? matches.length : 0;
   }
 
+  function stripOriginalPriceLabels(text) {
+    return normalizeTextForEvidence(text)
+      .replace(/original|old\s*price|pre[-\s]?discount|before\s*(?:sale|discount)|market\s*price|list\s*price/ig, " ")
+      .replace(/原价|优惠前|活动前|市场价|建议价|划线价/ig, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function hasOriginalPriceLabelText(item) {
+    const text = normalizeTextForEvidence(readElementText(item?.elementRef));
+    return /original|old\s*price|pre[-\s]?discount|before\s*(?:sale|discount)|market\s*price|list\s*price|原价|优惠前|活动前|市场价|建议价|划线价/i.test(text);
+  }
+
+  function compoundOriginalPriceTextConflictReason(text) {
+    const normalized = normalizeTextForEvidence(text);
+    if (!normalized) return "PRICE_LABEL_WITHOUT_ATOM";
+    if (/\d+(?:[.,]\d+)?\s*%/.test(normalized)) return "PRICE_ROLE_CONFLICT";
+    if (/\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}/.test(normalized)) return "PRICE_ROLE_CONFLICT";
+    if (/[$\u00a5\uffe5\u20ac]?\s*\d+(?:[.,]\d+)?\s*[-~\u81f3]\s*[$\u00a5\uffe5\u20ac]?\s*\d+(?:[.,]\d+)?/.test(normalized)) return "PRICE_ROLE_CONFLICT";
+    if (/freight|shipping|delivery|postage|运费|配送费|邮费|服务费|已售|销量|评分|库存|stock|rating|sold/i.test(normalized)) return "PRICE_ROLE_CONFLICT";
+    if (/coupon|discount|save|off|优惠券|满减|立减|减\s*[¥￥$€]?\s*\d|省\s*[¥￥$€]?\s*\d|折扣/.test(normalized)) return "PRICE_ROLE_CONFLICT";
+    return "";
+  }
+
+  function priceExpressionsInText(text) {
+    const stripped = stripOriginalPriceLabels(text);
+    const conflictReason = compoundOriginalPriceTextConflictReason(stripped);
+    if (conflictReason) {
+      return { expressions: [], conflictReason };
+    }
+    const compact = stripped.replace(/\s+/g, "");
+    if (!compact) return { expressions: [], conflictReason: "PRICE_LABEL_WITHOUT_ATOM" };
+    const matches = compact.match(/[¥￥$€]?\d+(?:[.,]\d+)?/g) || [];
+    return { expressions: matches, conflictReason: matches.length === 0 ? "PRICE_LABEL_WITHOUT_ATOM" : "" };
+  }
+
   function priceAtomCountForItem(item) {
     return priceTokenCount(normalizedItemText(item));
   }
@@ -1930,6 +1966,7 @@
     return itemHasDescendantWhere(item, (candidate) =>
       candidate.visibility?.cssRendered === true &&
       candidate.contextType === "PAGE_CONTENT" &&
+      candidate.semanticHints.includes("PRICE_MARKER") &&
       priceAtomCountForItem(candidate) === 1 &&
       !itemTextHasPriceConflict(candidate)
     );
@@ -2037,6 +2074,17 @@
   }
 
   function isOriginalPriceLabelItem(item, productRoot, currentPrice) {
+    const atomCount = priceAtomCountForItem(item);
+    const hasNestedOriginalLabel = itemHasDescendantWhere(item, (candidate) =>
+      candidate.semanticHints.includes("ORIGINAL_PRICE_MARKER") &&
+      hasOriginalPriceLabelText(candidate)
+    );
+    if (hasNestedOriginalLabel) {
+      return false;
+    }
+    if (!hasOriginalPriceLabelText(item)) {
+      return false;
+    }
     return Boolean(
       item &&
       productRoot &&
@@ -2044,24 +2092,133 @@
       item.contextType === "PAGE_CONTENT" &&
       isWithinSelected(productRoot, item) &&
       item.semanticHints.includes("ORIGINAL_PRICE_MARKER") &&
-      priceAtomCountForItem(item) === 0 &&
+      (atomCount === 0 || (atomCount === 1 && normalizeTextForEvidence(readElementText(item.elementRef)).length <= 80)) &&
       !itemHasForbiddenPriceRoleContext(item) &&
       (!currentPrice?.elementRef || currentPrice.elementRef !== item.elementRef)
     );
   }
 
-  function directPriceAtomsInContainer(containerElement, scored, productRoot, currentPrice) {
+  function originalPricePairContainerForLabel(labelItem) {
+    if (priceTokenCount(normalizedItemText(labelItem)) === 1) {
+      return labelItem?.elementRef || null;
+    }
+    return labelItem?.elementRef?.parentElement || labelItem?.elementRef?.parentNode || null;
+  }
+
+  function compoundOriginalPriceTextForContainer(containerElement, labelItem) {
+    let text = normalizeTextForEvidence(readElementText(containerElement));
+    const labelText = labelItem?.elementRef && labelItem.elementRef !== containerElement
+      ? normalizeTextForEvidence(readElementText(labelItem.elementRef))
+      : "";
+    if (labelText) {
+      text = text.replace(labelText, " ");
+    }
+    const stripped = stripOriginalPriceLabels(text);
+    if (stripped) {
+      return stripped;
+    }
+    const fragments = [];
+    const collect = (element) => {
+      Array.from(element?.children || []).forEach((child) => {
+        if (labelItem?.elementRef && child === labelItem.elementRef) {
+          return;
+        }
+        const childText = stripOriginalPriceLabels(readElementText(child));
+        if (childText) {
+          fragments.push(childText);
+          return;
+        }
+        collect(child);
+      });
+    };
+    collect(containerElement);
+    return fragments.join(" ").replace(/\s+/g, " ").trim();
+  }
+
+  function logicalOriginalPriceAtomEntries(containerElement, labelEntry, productRoot, currentPrice) {
+    if (!containerElement || !labelEntry?.item || !productRoot || !currentPrice) {
+      return { atoms: [], ambiguityReason: "PRICE_LABEL_WITHOUT_ATOM" };
+    }
+    const containerItem = {
+      ...inspectElement(containerElement, -1, { documentRef: getElementDocument(containerElement, root.document) }),
+      elementRef: containerElement
+    };
+    if (
+      !containerItem.visibility?.cssRendered ||
+      containerItem.contextType !== "PAGE_CONTENT" ||
+      !isWithinSelected(productRoot, containerItem) ||
+      itemHasForbiddenPriceRoleContext(containerItem)
+    ) {
+      return { atoms: [], ambiguityReason: "PRICE_LABEL_WITHOUT_ATOM" };
+    }
+    const residualText = compoundOriginalPriceTextForContainer(containerElement, labelEntry.item);
+    const { expressions, conflictReason } = priceExpressionsInText(residualText);
+    if (conflictReason && conflictReason !== "PRICE_LABEL_WITHOUT_ATOM") {
+      return {
+        atoms: [
+          buildLogicalOriginalPriceAtomEntry(containerItem, labelEntry, 0),
+          buildLogicalOriginalPriceAtomEntry(containerItem, labelEntry, 1)
+        ],
+        ambiguityReason: "MULTIPLE_ATOMS_NEAR_LABEL"
+      };
+    }
+    if (expressions.length === 0) {
+      return { atoms: [], ambiguityReason: "PRICE_LABEL_WITHOUT_ATOM" };
+    }
+    if (expressions.length > 1) {
+      return {
+        atoms: expressions.slice(0, 2).map((_expression, index) => buildLogicalOriginalPriceAtomEntry(containerItem, labelEntry, index)),
+        ambiguityReason: "MULTIPLE_ATOMS_NEAR_LABEL"
+      };
+    }
+    return { atoms: [buildLogicalOriginalPriceAtomEntry(containerItem, labelEntry, 0)], ambiguityReason: "" };
+  }
+
+  function buildLogicalOriginalPriceAtomEntry(containerItem, labelEntry, index) {
+    const logicalId = contract.clampText(String(labelEntry.item.evidenceId || "E000") + "-OP" + String(index + 1), 32);
+    const item = {
+      ...containerItem,
+      evidenceId: logicalId,
+      originalIndex: Number(labelEntry.item.originalIndex || 0) + ((index + 1) / 100),
+      textLength: 0,
+      textShape: "PRICE_LIKE",
+      semanticHints: uniqueSorted([...(containerItem.semanticHints || []), "PRICE_MARKER"]),
+      tokens: [],
+      classTokens: [],
+      attributeNames: []
+    };
+    return {
+      item,
+      candidateType: "PRODUCT_ORIGINAL_PRICE",
+      score: Math.max(72, Number(labelEntry.score) || 0),
+      matchedClassPrefixFamilies: [],
+      semanticHints: item.semanticHints,
+      positiveRuleHits: ["PRICE_ATOM_DISCOVERED", "COMPOUND_PRICE_TEXT_SPLIT"],
+      negativeRuleHits: [],
+      ancestorRoleEvidence: ["PRODUCT_ROOT"],
+      inDocument: Boolean(containerItem.visibility?.inDocument),
+      cssRendered: Boolean(containerItem.visibility?.cssRendered),
+      inViewport: Boolean(containerItem.visibility?.inViewport)
+    };
+  }
+
+  function directPriceAtomsInContainer(containerElement, scored, productRoot, currentPrice, labelEntry = null) {
     if (!containerElement) return [];
-    return (Array.isArray(scored) ? scored : [])
+    const directAtoms = (Array.isArray(scored) ? scored : [])
       .map((entry) => entry?.item ? entry : null)
       .filter(Boolean)
       .filter((entry) =>
         entry.item?.elementRef &&
         entry.item.elementRef.parentElement === containerElement &&
+        (!labelEntry?.item?.elementRef || labelEntry.item.elementRef !== entry.item.elementRef) &&
         (!currentPrice?.elementRef || currentPrice.elementRef !== entry.item.elementRef) &&
         isMinimalPriceAtomItem(entry.item, productRoot)
       )
       .sort((left, right) => left.item.originalIndex - right.item.originalIndex);
+    if (directAtoms.length > 0 || !labelEntry) {
+      return directAtoms;
+    }
+    return logicalOriginalPriceAtomEntries(containerElement, labelEntry, productRoot, currentPrice).atoms;
   }
 
   function nearestSharedPriceGroupContextItem(labelItem, currentPrice, productRoot) {
@@ -2090,23 +2247,28 @@
       .filter((entry) => isOriginalPriceLabelItem(entry.item, productRoot, currentPrice))
       .sort((left, right) => left.item.originalIndex - right.item.originalIndex);
     let labelWithoutAtom = false;
+    let multipleAtomsNearLabel = false;
     const pairs = [];
     for (const label of labels) {
-      const container = label.item.elementRef?.parentElement || label.item.elementRef?.parentNode || null;
+      const container = originalPricePairContainerForLabel(label.item);
       const group = nearestSharedPriceGroupContextItem(label.item, currentPrice, productRoot);
       if (!container || !group || !isWithinSelected(productRoot, group) || !isWithinSelected(group, currentPrice)) {
         labelWithoutAtom = true;
         continue;
       }
-      const atoms = directPriceAtomsInContainer(container, scored, productRoot, currentPrice);
+      const atoms = directPriceAtomsInContainer(container, scored, productRoot, currentPrice, label);
       if (atoms.length === 0) {
         labelWithoutAtom = true;
         continue;
       }
       if (atoms.length > 1) {
-        return { pairs: [], labelCount: labels.length, ambiguityReason: "MULTIPLE_ATOMS_NEAR_LABEL" };
+        multipleAtomsNearLabel = true;
+        continue;
       }
       pairs.push({ label, atom: atoms[0], group });
+    }
+    if (multipleAtomsNearLabel) {
+      return { pairs: [], labelCount: labels.length, ambiguityReason: "MULTIPLE_ATOMS_NEAR_LABEL" };
     }
     if (pairs.length > 1) {
       return { pairs: [], labelCount: labels.length, ambiguityReason: "PRICE_ROLE_CONFLICT" };
@@ -2475,10 +2637,20 @@
       return "MULTI_PRICE_ROLE_AMBIGUOUS";
     }
     if (productPrice?.status === "SUPPORTED" && productOriginalPrice?.status === "SUPPORTED") {
-      return "CURRENT_AND_ORIGINAL_PRICE";
+      const currentId = contract.clampText(productPrice.selectedEvidenceId, 32);
+      const originalId = contract.clampText(productOriginalPrice.selectedEvidenceId, 32);
+      return currentId && originalId && currentId !== originalId && productOriginalPrice.priceSeparationStatus === "CURRENT_AND_ORIGINAL_PRICE_SEPARATED"
+        ? "CURRENT_AND_ORIGINAL_PRICE"
+        : "PRICE_STRUCTURE_UNKNOWN";
     }
     if (productPrice?.status === "SUPPORTED") {
-      return "SINGLE_CURRENT_PRICE";
+      const unresolvedOriginalEvidence = productOriginalPrice?.semanticHints?.includes("ORIGINAL_PRICE_MARKER") &&
+        !["", "NO_ELIGIBLE_CANDIDATE"].includes(contract.clampText(productOriginalPrice.ambiguityReason, 80));
+      const unresolvedSecondPrice = Number(productOriginalPrice?.originalPriceCandidateCount || 0) > 0 ||
+        Number(productOriginalPrice?.wrapperDowngradedCount || 0) > 0;
+      return unresolvedOriginalEvidence || unresolvedSecondPrice
+        ? "PRICE_STRUCTURE_UNKNOWN"
+        : "SINGLE_CURRENT_PRICE";
     }
     if (productPrice?.candidateCount > 0 || productOriginalPrice?.candidateCount > 0) {
       return "PRICE_STRUCTURE_UNKNOWN";

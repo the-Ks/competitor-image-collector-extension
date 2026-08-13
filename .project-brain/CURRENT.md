@@ -1,10 +1,28 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a5r4-generic-price-role-model-pass"
+status: "m4-a5r4-1-compound-original-price-atom-pass"
 ---
 
 # 当前事实
+
+## KNOWN: M4-A.5R4.1 compound original-price atom repair (2026-08-13)
+- KNOWN: R4.1 repair branch is `codex/m4-a5r4-1-original-price-compound-atom`, based on `codex/m4-a5r4-generic-price-role-model` at `3107ca5bc3a736655a14bfc7139a20911c66375b`.
+- KNOWN: The new real Taobao product-data report `product-data-calibration-20260813055238.json` for product `1069676659644` was read-only accessible outside the repository at size `143614`, SHA-256 `294FE878D202C9EB261C8EBF14FF0D756477381F68A268AAD19F7AD4B818F80F`; it was not modified, copied into Git, or committed.
+- KNOWN: User real Chrome R4 retest failed for this third product: current price role passed, original-price pairing failed with `PRICE_LABEL_WITHOUT_ATOM`, original-price logical candidates were `0`, and `priceStructureType` was incorrectly `SINGLE_CURRENT_PRICE` even though an original-price marker was present.
+- KNOWN: Other safe facts from the real report remain non-regressed: product root/title/current price supported, params supported with 16 item/name/value pairs, reviews empty state supported as `PRESENT_EMPTY`, privacy validation ok, traversal not truncated, and selector frozen flags false.
+- CONFIRMED_BY_CODE: R4.1 keeps the existing generic price-role model and adds only a bounded compound original-price atom path. It can split a confirmed original-price label container into a logical anonymous price atom when the label and exactly one reliable price expression are in the same compact container and the same selected price group.
+- CONFIRMED_BY_CODE: Label text is explicitly excluded from the logical atom. Pure original-price scalar nodes such as line-through or original-price class evidence do not become labels unless their text contains label semantics; this protects the older scalar original-price path.
+- CONFIRMED_BY_CODE: Direct text, mixed inline text, and compact nested fragments can form one logical original-price atom; multi-amount, discount/coupon/freight/service/sales/rating/stock/date, price-range, multi-SKU, recommendation, cross-container, and cross-price-group structures continue to fail closed.
+- CONFIRMED_BY_CODE: `priceStructureType = SINGLE_CURRENT_PRICE` now requires current-price support plus no original marker, no unresolved second price role, no downgraded multi-price wrapper, and no role conflict. A present-but-unresolved original-price marker downgrades to unknown/ambiguous rather than single-current.
+- CONFIRMED_BY_CODE: `priceStructureType = CURRENT_AND_ORIGINAL_PRICE` requires current price and original price both supported, distinct selected evidence ids, and a successful current/original separation status in the same price group.
+- KNOWN: R4.1 does not depend on activity name, product id, `subPrice--`, `title--`, numeric-size role inference, or DOM-order role inference; observed class families remain auxiliary evidence only.
+- KNOWN: Focused M4-A.5 product-data tests after R4.1 are `46/46 PASS`; full Node automation is `233/233 PASS`; JavaScript syntax checks passed for all `extension/*.js` and `tests/*.js`; Manifest permissions remain unchanged.
+- KNOWN: `M4_A5R4_1_COMPOUND_PRICE_ATOM = PASS`; `M4_A5R4_1_ORIGINAL_PRICE_PAIRING = PASS`; `M4_A5R4_1_PRICE_STRUCTURE_INVARIANT = PASS`; `M4_A5R4_1_ACTIVITY_INDEPENDENCE = PASS`; `M4_A5R4_1_UNKNOWN_STRUCTURE_FAIL_CLOSED = PASS`; `M4_A5R4_1_DIAGNOSTIC_UI = PASS`.
+- KNOWN: `FIRST_TAOBAO_SAMPLE_REGRESSION = PASS`; `SECOND_TAOBAO_SAMPLE_REGRESSION = PASS`; `THIRD_TAOBAO_ANON_FIXTURE_REGRESSION = PASS`; third-product reviews empty state and 16 params pairs remain protected by automation.
+- KNOWN: `REAL_SAMPLE_OFFLINE_FULL_RECOMPUTE = NOT_RUN`; the real report is privacy-safe evidence and does not contain executable live-DOM references for exact offline recomputation. `M4_A5R4_1_REAL_CHROME_RETEST = NOT_RUN`; Codex did not control real Chrome or visit Taobao.
+- KNOWN: `PRODUCT_SELECTOR_FROZEN = false`; `PARAMS_SELECTOR_FROZEN = false`; `REVIEWS_SELECTOR_FROZEN = false`; `TRUSTED_PRODUCT_DATA_EXPORT = FAIL_CLOSED`; `M4_B = NOT_AUTHORIZED`.
+- KNOWN: Next step remains limited to product `1069676659644`: reload the extension, refresh that Taobao page, wait for automatic scan, open `商品数据`, screenshot the complete `淘宝候选定位诊断`, confirm price/original-price/price-structure/reviews/privacy rows, then export the existing calibration evidence JSON and send the screenshot plus JSON.
 
 ## KNOWN: M4-A.5R4 generic price atom and role pairing model (2026-08-13)
 - KNOWN: Repair branch is `codex/m4-a5r4-generic-price-role-model`, created from `codex/m4-a5r3-taobao-promotional-price-roles` at `b332073077929025e49bdc540b9aacbaffe01deb`.

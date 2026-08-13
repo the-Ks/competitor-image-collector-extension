@@ -139,6 +139,11 @@ function makeTaobaoCandidatePlanFixture({
   originalAtomOnly = false,
   multipleOriginalAtomsNearLabel = false,
   crossContainerOriginalPair = false,
+  compoundOriginalDirectText = false,
+  compoundOriginalMixedText = false,
+  compoundOriginalSplitFragments = false,
+  compoundOriginalDiscountConflict = false,
+  crossGroupOriginalPair = false,
   unknownPriceStructure = false,
   ambiguousCurrentPrices = false,
   priceRange = false,
@@ -192,13 +197,30 @@ function makeTaobaoCandidatePlanFixture({
     }, { textContent: originalLabelOnly ? "original" : originalAtomOnly ? "$202" : "original $202", width: 180, height: 30 }));
     const originalBox = connect(summaryWrap, new FakeElement("div", {
       class: genericActivityBannerClasses ? "comparisonRow--Anon77 price" : "subPrice--Anon77 price"
-    }, { textContent: originalAtomOnly ? "$202" : "", width: 180, height: 24 }));
-    if (!originalAtomOnly) {
+    }, {
+      textContent: originalAtomOnly
+        ? "$202"
+        : compoundOriginalDirectText || compoundOriginalMixedText
+          ? "original $202"
+          : compoundOriginalDiscountConflict
+            ? "original $202 save $20"
+            : "",
+      width: 180,
+      height: 24
+    }));
+    if (!originalAtomOnly && !compoundOriginalMixedText) {
       connect(originalBox, new FakeElement("span", {
         class: genericActivityBannerClasses ? "labelNode--Anon88" : "title--Anon88"
       }, { textContent: "original", width: 64, height: 20 }));
     }
-    if (!originalLabelOnly && !crossContainerOriginalPair) {
+    if (compoundOriginalSplitFragments) {
+      const fragment = connect(originalBox, new FakeElement("span", {
+        class: genericActivityBannerClasses ? "splitAmount--Anon91" : "splitAmount--Anon91"
+      }, { textContent: "$202.00", width: 96, height: 20 }));
+      connect(fragment, new FakeElement("i", { class: "currencyPart--Anon92" }, { textContent: "$", width: 12, height: 18 }));
+      connect(fragment, new FakeElement("b", { class: "integerPart--Anon93" }, { textContent: "202", width: 52, height: 18 }));
+      connect(fragment, new FakeElement("em", { class: "decimalPart--Anon94" }, { textContent: ".00", width: 28, height: 18 }));
+    } else if (!originalLabelOnly && !crossContainerOriginalPair && !compoundOriginalDirectText && !compoundOriginalMixedText && !compoundOriginalDiscountConflict && !crossGroupOriginalPair) {
       connect(originalBox, new FakeElement("span", {
         class: genericActivityBannerClasses ? "amountNode--Anon99 price" : "amountNode--Anon99 price"
       }, { textContent: "$202", width: 96, height: 20 }));
@@ -208,6 +230,9 @@ function makeTaobaoCandidatePlanFixture({
     }
     if (crossContainerOriginalPair) {
       connect(summaryWrap, new FakeElement("span", { class: "unrelatedAmount--Anon90 price" }, { textContent: "$202", width: 96, height: 20 }));
+    }
+    if (crossGroupOriginalPair) {
+      connect(productBody, new FakeElement("span", { class: "standaloneOriginalValue--Anon90 price" }, { textContent: "$202", width: 96, height: 20 }));
     }
   } else if (unknownPriceStructure) {
     const priceOuter = connect(productBody, new FakeElement("div", {
@@ -1068,6 +1093,88 @@ test("M4-A.5R4 Taobao unknown multi-price variants remain fail-closed", () => {
   );
   assert.notEqual(report.candidateResolution.productPrice.status, "SUPPORTED");
   assert.equal(report.candidateResolution.priceStructureType, "MULTI_PRICE_ROLE_AMBIGUOUS");
+});
+
+test("M4-A.5R4.1 Taobao compound original price text forms one safe paired atom", () => {
+  const directText = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, activityBannerPriceStructure: true, compoundOriginalDirectText: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(directText.candidateResolution.productPrice.status, "SUPPORTED");
+  assert.equal(directText.candidateResolution.productOriginalPrice.status, "SUPPORTED");
+  assert.equal(directText.candidateResolution.productOriginalPrice.positiveRuleHits.includes("ORIGINAL_PRICE_LABEL_PAIRED"), true);
+  assert.equal(directText.candidateResolution.productOriginalPrice.positiveRuleHits.includes("PRICE_ATOM_DISCOVERED"), true);
+  assert.notEqual(directText.candidateResolution.productPrice.selectedEvidenceId, directText.candidateResolution.productOriginalPrice.selectedEvidenceId);
+  assert.equal(directText.candidateResolution.priceStructureType, "CURRENT_AND_ORIGINAL_PRICE");
+  assert.doesNotMatch(JSON.stringify(directText), /\$202|original \$202|ANON_TITLE_ALPHA/);
+
+  const mixedText = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, activityBannerPriceStructure: true, compoundOriginalMixedText: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(mixedText.candidateResolution.productOriginalPrice.status, "SUPPORTED");
+  assert.equal(mixedText.candidateResolution.priceStructureType, "CURRENT_AND_ORIGINAL_PRICE");
+
+  const renamedClasses = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, activityBannerPriceStructure: true, compoundOriginalDirectText: true, genericActivityBannerClasses: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(renamedClasses.candidateResolution.productOriginalPrice.status, "SUPPORTED");
+  assert.equal(renamedClasses.candidateResolution.priceStructureType, "CURRENT_AND_ORIGINAL_PRICE");
+});
+
+test("M4-A.5R4.1 Taobao split original price fragments collapse into one logical atom", () => {
+  const report = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, activityBannerPriceStructure: true, compoundOriginalSplitFragments: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  const original = report.candidateResolution.productOriginalPrice;
+  assert.equal(original.status, "SUPPORTED");
+  assert.equal(original.selectedCount, 1);
+  assert.equal(original.positiveRuleHits.includes("ORIGINAL_PRICE_LABEL_PAIRED"), true);
+  assert.equal(report.candidateResolution.priceStructureType, "CURRENT_AND_ORIGINAL_PRICE");
+  assert.doesNotMatch(JSON.stringify(original), /\$202|202\.00|currencyPart--Anon92|integerPart--Anon93|decimalPart--Anon94/);
+});
+
+test("M4-A.5R4.1 Taobao unresolved original-price evidence is not single current price", () => {
+  const labelOnly = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, activityBannerPriceStructure: true, originalLabelOnly: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(labelOnly.candidateResolution.productPrice.status, "SUPPORTED");
+  assert.equal(labelOnly.candidateResolution.productOriginalPrice.status, "INSUFFICIENT_EVIDENCE");
+  assert.equal(labelOnly.candidateResolution.productOriginalPrice.ambiguityReason, "PRICE_LABEL_WITHOUT_ATOM");
+  assert.notEqual(labelOnly.candidateResolution.priceStructureType, "SINGLE_CURRENT_PRICE");
+
+  const multiple = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, activityBannerPriceStructure: true, multipleOriginalAtomsNearLabel: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(multiple.candidateResolution.productOriginalPrice.status, "AMBIGUOUS");
+  assert.equal(multiple.candidateResolution.priceStructureType, "MULTI_PRICE_ROLE_AMBIGUOUS");
+});
+
+test("M4-A.5R4.1 Taobao compound original price pairing remains fail-closed for unsafe structures", () => {
+  const discountConflict = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, activityBannerPriceStructure: true, compoundOriginalDiscountConflict: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(discountConflict.candidateResolution.productOriginalPrice.status, "AMBIGUOUS");
+  assert.equal(discountConflict.candidateResolution.priceStructureType, "MULTI_PRICE_ROLE_AMBIGUOUS");
+
+  const crossContainer = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, activityBannerPriceStructure: true, crossContainerOriginalPair: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(crossContainer.candidateResolution.productOriginalPrice.status, "INSUFFICIENT_EVIDENCE");
+  assert.notEqual(crossContainer.candidateResolution.priceStructureType, "CURRENT_AND_ORIGINAL_PRICE");
+
+  const crossGroup = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, activityBannerPriceStructure: true, crossGroupOriginalPair: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(crossGroup.candidateResolution.productOriginalPrice.status, "INSUFFICIENT_EVIDENCE");
+  assert.notEqual(crossGroup.candidateResolution.priceStructureType, "CURRENT_AND_ORIGINAL_PRICE");
 });
 
 function createSidebarFixtureDocument(url = "https://item.taobao.com/item.htm?id=1000123") {
