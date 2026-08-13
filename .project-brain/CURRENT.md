@@ -1,10 +1,28 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a5r2-taobao-field-cluster-ui-fix-pass"
+status: "m4-a5r3-taobao-promotional-price-roles-pass"
 ---
 
 # 当前事实
+
+## KNOWN: M4-A.5R3 Taobao promotional price role separation (2026-08-13)
+- KNOWN: Repair branch is `codex/m4-a5r3-taobao-promotional-price-roles`, created from `codex/m4-a5r2-taobao-field-cluster-ui-fix` at `f267c11a7e7642c89359f742e41eeb6188c4846d`.
+- KNOWN: Two real Taobao product-data calibration reports were inspected read-only outside the repository and were not modified, copied into Git, or committed.
+- KNOWN: Passing regression sample `product-data-calibration-20260813023731.json` for product `939060516605` was readable at size `162906`, SHA-256 `EEA41BE3DAED24AC23178C71EAEADF0BB8A81228D2AF28D2C787D4AED4E7B2D7`; its safe facts remain product root/title/price supported, params/reviews supported, privacy validation ok, and selector frozen flags false.
+- KNOWN: Promotional failure sample `product-data-calibration-20260813024351.json` for product `1057961452815` was readable at size `178434`, SHA-256 `656AF8372F51FFC413E5F63D74D7CBDED12304588DED782ACCB52562382637A1`; its safe facts before repair were product root/title supported, `PRODUCT_PRICE = AMBIGUOUS`, `PRODUCT_ORIGINAL_PRICE = INSUFFICIENT_EVIDENCE`, params/reviews supported, privacy validation ok, trusted product data fail-closed, and selector frozen flags false.
+- KNOWN: The promotional price structural chain recorded for the failing sample is `normalPrice-- -> priceWrap-- -> highlightPrice-- -> title--`; the wrapper nodes can contain current price, original/pre-discount price, and promotion label semantics, so they cannot be selected as the final scalar current-price node when multi-price evidence exists.
+- CONFIRMED_BY_CODE: Product price selection now separates `PRICE_GROUP` wrapper evidence from scalar current-price evidence. `highlightPrice--` can participate as a promotional current-price candidate only inside a supported product root and qualified price group, with price evidence, without original-price, freight, store-promotion, SKU/range, params, reviews, store-rating, recommendation, or multi-price conflict evidence.
+- CONFIRMED_BY_CODE: Multi-price wrappers such as `normalPrice--` / `priceWrap--` are downgraded to context when they contain multiple price atoms, original-price descendants, or promotion-role conflict evidence. Ordinary single-price `normalPrice--` / `priceWrap--` structures remain supported and continue to protect the first passing sample from regression.
+- CONFIRMED_BY_CODE: `PRODUCT_ORIGINAL_PRICE` now has a separate role path using original/list/market/strike/delete class-prefix families, original/pre-discount semantic evidence, line-through evidence, and same-price-group relation to the current-price selection. Current price and original price must not share the same selected evidence id.
+- CONFIRMED_BY_CODE: Ambiguous price ranges, multi-SKU prices, deposit/balance structures, member/coupon/live-price conflicts, freight, params numbers, review numbers, store ratings, and recommendation prices continue to fail closed rather than being inferred from number size or order.
+- CONFIRMED_BY_CODE: Store promotion wording is isolated as promotion context instead of a true store field marker, and generic `title--` inside a price group is prevented from polluting `PRODUCT_TITLE`.
+- CONFIRMED_BY_CODE: The Side Panel `商品数据 -> 淘宝候选定位诊断` safe summary now includes an independent `商品原价` row in addition to `商品价格`; it exposes status/count diagnostics only and does not show real title, price, params, reviews, identity, full class, DOM/HTML/XPath/CSS path, text fingerprint, Cookie, Token, or Storage.
+- KNOWN: `M4_A5R3_PROMOTIONAL_PRICE_MODEL = PASS`; `M4_A5R3_CURRENT_PRICE_ROLE = PASS`; `M4_A5R3_ORIGINAL_PRICE_ROLE = PASS`; `M4_A5R3_MULTI_PRICE_WRAPPER_GUARD = PASS`; `M4_A5R3_STORE_PROMOTION_ISOLATION = PASS`; `M4_A5R3_DIAGNOSTIC_UI = PASS`.
+- KNOWN: `FIRST_TAOBAO_SAMPLE_REGRESSION = PASS`; full Node automation after R3 is `225/225 PASS`; focused M4-A.5 product-data calibration tests are `38/38 PASS`; JavaScript syntax checks passed for all `extension/*.js` and `tests/*.js`; Manifest permissions remain unchanged.
+- KNOWN: `SECOND_TAOBAO_SAMPLE_OFFLINE_FULL_RECOMPUTE = NOT_RUN`; the raw report was only inspected for safe recorded facts and does not include executable live DOM references for a full offline recompute.
+- KNOWN: `M4_A5R3_REAL_CHROME_RETEST = NOT_RUN`; Codex did not control real Chrome or access Taobao. All selector frozen flags remain `false`; `TRUSTED_PRODUCT_DATA_EXPORT = FAIL_CLOSED`; `M4_B = NOT_AUTHORIZED`.
+- KNOWN: Next step is only to revalidate product `1057961452815`: reload the extension, open or refresh that Taobao product page, wait for automatic scan, open `商品数据`, verify the `商品价格` / `商品原价` diagnostics before export, then export and send the new JSON plus screenshot.
 
 ## KNOWN: M4-A.5R2 Taobao field cluster and automatic diagnostics repair (2026-08-13)
 - KNOWN: Repair branch is `codex/m4-a5r2-taobao-field-cluster-ui-fix`, created from `codex/m4-a5-taobao-candidate-resolution-repair` at `7a2689f2a9c945b68f7a04ae4c63acb83b36c54c`.

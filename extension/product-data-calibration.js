@@ -68,7 +68,9 @@
   const CLASS_PREFIX_FAMILIES = Object.freeze({
     PRODUCT_TITLE: Object.freeze(["ItemTitle--", "MainTitle--", "mainTitle--"]),
     PRODUCT_ROOT: Object.freeze(["itemInfo--", "itemWrap--", "rightWrap--", "block1--"]),
-    PRODUCT_PRICE: Object.freeze(["normalPrice--", "priceWrap--", "priceText--"]),
+    PRODUCT_PRICE: Object.freeze(["normalPrice--", "priceWrap--", "priceText--", "highlightPrice--"]),
+    PRICE_GROUP: Object.freeze(["normalPrice--", "priceWrap--"]),
+    PRODUCT_ORIGINAL_PRICE: Object.freeze(["originalPrice--", "originPrice--", "oldPrice--", "marketPrice--", "listPrice--", "strikePrice--", "deletePrice--", "old-price"]),
     PARAMS_ROOT: Object.freeze(["paramsWrap--", "paramsInfoArea"]),
     PARAM_ITEM: Object.freeze(["generalParamsInfoItem--", "emphasisParamsInfoItem--"]),
     PARAM_NAME: Object.freeze(["generalParamsInfoItemTitle--", "emphasisParamsInfoItemTitle--"]),
@@ -136,7 +138,7 @@
       maximumSelections: 1
     },
     PRODUCT_ORIGINAL_PRICE: {
-      classTokenPrefixAnyOf: [],
+      classTokenPrefixAnyOf: CLASS_PREFIX_FAMILIES.PRODUCT_ORIGINAL_PRICE,
       requiredSemanticHints: ["ORIGINAL_PRICE_MARKER"],
       forbiddenSemanticHints: ["PARAMS_HEADING", "REVIEWS_HEADING"],
       requiredAncestorRoles: ["PRODUCT_ROOT"],
@@ -296,6 +298,10 @@
     "PRODUCT_TITLE_CANDIDATE",
     "PRICE_MARKER",
     "ORIGINAL_PRICE_MARKER",
+    "PRICE_GROUP_WRAPPER",
+    "STORE_PROMOTION_MARKER",
+    "FREIGHT_MARKER",
+    "PRICE_ROLE_CONFLICT",
     "SALES_MARKER",
     "STORE_MARKER",
     "STOCK_MARKER",
@@ -715,11 +721,17 @@
     const hints = [];
     const tagName = String(element?.tagName || "").toLowerCase();
     if (fieldSignals.includes("productInfo")) {
-      if (/^(h1|h2)$/.test(tagName) || /title|sku-name|subject|name/i.test(combined)) hints.push("PRODUCT_TITLE_CANDIDATE");
-      if (/[¥￥$€]|\bprice\b|价格|券后|到手/i.test(combined)) hints.push("PRICE_MARKER");
-      if (/original|old-price|strike|划线|原价/i.test(combined)) hints.push("ORIGINAL_PRICE_MARKER");
+      const priceContext = /[¥￥$€]|\bprice\b|价格|券后|到手|normalPrice--|priceWrap--|highlightPrice--|originalPrice--|marketPrice--|listPrice--|old-price/i.test(combined);
+      const storePromotionContext = /店铺优惠|店铺券|店铺促销|商家优惠|store\s*(?:promotion|coupon)|shop\s*(?:promotion|coupon)|seller\s*(?:promotion|coupon)/i.test(combined);
+      const freightContext = /运费|配送费|邮费|freight|shipping|delivery/i.test(combined);
+      const titleContext = /^(h1|h2)$/.test(tagName) || /title|sku-name|subject|name/i.test(combined);
+      if (titleContext && !(priceContext && !/^(h1|h2)$/.test(tagName))) hints.push("PRODUCT_TITLE_CANDIDATE");
+      if (priceContext) hints.push("PRICE_MARKER");
+      if (/original|old-price|strike|line-through|marketPrice|listPrice|deletePrice|划线|原价|优惠前|活动前|市场价/i.test(combined)) hints.push("ORIGINAL_PRICE_MARKER");
+      if (storePromotionContext) hints.push("STORE_PROMOTION_MARKER");
+      if (freightContext) hints.push("FREIGHT_MARKER");
       if (/sold|sale|sales|已售|销量/i.test(combined)) hints.push("SALES_MARKER");
-      if (/store|shop|seller|店铺|商家/i.test(combined)) hints.push("STORE_MARKER");
+      if (!storePromotionContext && /store|shop|seller|店铺|商家/i.test(combined)) hints.push("STORE_MARKER");
       if (/stock|库存|有货|无货/i.test(combined)) hints.push("STOCK_MARKER");
     }
     if (fieldSignals.includes("params")) {
@@ -954,8 +966,8 @@
       if (hasParamsContext(item)) return "PARAMS_CONTEXT_EXCLUDED";
       if (hasReviewsContext(item)) return "REVIEWS_CONTEXT_EXCLUDED";
       if (hasOwnProductTitleEvidence(item)) return "PRODUCT_TITLE";
+      if (hasOwnOriginalPriceEvidence(item)) return "PRODUCT_ORIGINAL_PRICE";
       if (hasOwnProductPriceEvidence(item)) return "PRODUCT_PRICE";
-      if (item.semanticHints.includes("ORIGINAL_PRICE_MARKER")) return "PRODUCT_ORIGINAL_PRICE";
       if (item.semanticHints.includes("SALES_MARKER")) return "PRODUCT_SALES";
       if (item.semanticHints.includes("STOCK_MARKER")) return "PRODUCT_STOCK";
       if (hasStoreContext(item)) return "STORE_FIELD";
@@ -1491,9 +1503,39 @@
         score += 14;
         positiveRuleHits.push("PRICE_PREFIX_WITH_PRODUCT_ROOT");
       }
-      if (hasOwnStoreEvidence(item)) {
+      if (hasAnyPrefixFamily(item, ["highlightPrice--"], { ownOnly: true }) && isWithinSelected(productRoot, item)) {
+        score += 24;
+        positiveRuleHits.push("PROMOTIONAL_CURRENT_PRICE_DESCENDANT");
+      }
+      if (isMultiPriceGroupWrapper(item)) {
+        score -= 52;
+        negativeRuleHits.push("MULTI_PRICE_GROUP_WRAPPER");
+      }
+      if (itemTextHasPriceConflict(item)) {
+        score -= 70;
+        negativeRuleHits.push("PRICE_ROLE_CONFLICT");
+      }
+      if (itemHasForbiddenPriceRoleContext(item)) {
         score -= 80;
-        negativeRuleHits.push("FORBIDDEN_STORE_CONTEXT");
+        negativeRuleHits.push("FORBIDDEN_PRICE_CONTEXT");
+      }
+    }
+    if (role === "PRODUCT_ORIGINAL_PRICE") {
+      if (hasOwnOriginalPriceEvidence(item) && isWithinSelected(productRoot, item)) {
+        score += 24;
+        positiveRuleHits.push("ORIGINAL_PRICE_SIBLING");
+      }
+      if (hasLineThroughDecoration(item)) {
+        score += 12;
+        positiveRuleHits.push("ORIGINAL_PRICE_DECORATION");
+      }
+      if (itemTextHasPriceConflict(item)) {
+        score -= 70;
+        negativeRuleHits.push("PRICE_ROLE_CONFLICT");
+      }
+      if (itemHasForbiddenPriceRoleContext(item)) {
+        score -= 80;
+        negativeRuleHits.push("FORBIDDEN_PRICE_CONTEXT");
       }
     }
     if (role === "STORE_FIELD" && !hasOwnStoreEvidence(item)) {
@@ -1615,6 +1657,7 @@
       candidateCount: scored.length,
       eligibleCount: scored.filter((item) => item.score >= (CANDIDATE_PLAN_ROLE_RULES[role]?.minimumScore || 0)).length,
       selectedCount: selected.length,
+      selectedEvidenceId: contract.clampText(selected[0]?.item?.evidenceId || "", 32),
       score,
       scoreMargin,
       matchedClassPrefixFamilies: uniqueSorted((selected.length ? selected : scored.slice(0, 3)).flatMap((item) => item.matchedClassPrefixFamilies)),
@@ -1637,6 +1680,14 @@
         ? Math.max(0, Math.round(Number(clusterSummary.collapsedCandidateCount)))
         : 0;
       result.clusterResolutionReason = contract.clampText(clusterSummary.clusterResolutionReason, 80);
+      ["priceGroupCandidateCount", "currentPriceCandidateCount", "originalPriceCandidateCount", "wrapperDowngradedCount"].forEach((key) => {
+        if (Number.isFinite(Number(clusterSummary[key]))) {
+          result[key] = Math.max(0, Math.round(Number(clusterSummary[key])));
+        }
+      });
+      if (clusterSummary.priceSeparationStatus) {
+        result.priceSeparationStatus = contract.clampText(clusterSummary.priceSeparationStatus, 80);
+      }
     }
     return result;
   }
@@ -1747,12 +1798,16 @@
     if (role === "PRODUCT_PRICE") {
       return hasOwnProductPriceEvidence(item) && item.semanticHints.includes("PRICE_MARKER");
     }
+    if (role === "PRODUCT_ORIGINAL_PRICE") {
+      return hasOwnOriginalPriceEvidence(item);
+    }
     return false;
   }
 
   function fieldRolePrefixes(role) {
     if (role === "PRODUCT_TITLE") return CLASS_PREFIX_FAMILIES.PRODUCT_TITLE;
     if (role === "PRODUCT_PRICE") return CLASS_PREFIX_FAMILIES.PRODUCT_PRICE;
+    if (role === "PRODUCT_ORIGINAL_PRICE") return CLASS_PREFIX_FAMILIES.PRODUCT_ORIGINAL_PRICE;
     return [];
   }
 
@@ -1799,6 +1854,111 @@
     return matches ? matches.length : 0;
   }
 
+  function priceAtomCountForItem(item) {
+    return priceTokenCount(normalizedItemText(item));
+  }
+
+  function hasPriceGroupEvidence(item) {
+    return hasAnyPrefixFamily(item, CLASS_PREFIX_FAMILIES.PRICE_GROUP, { ownOnly: true });
+  }
+
+  function hasLineThroughDecoration(item) {
+    const style = getComputedStyleSafe(item?.elementRef, getElementDocument(item?.elementRef, root.document));
+    return /line-through/i.test(String(style?.textDecorationLine || style?.textDecoration || ""));
+  }
+
+  function hasOwnOriginalPriceEvidence(item) {
+    return hasAnyPrefixFamily(item, CLASS_PREFIX_FAMILIES.PRODUCT_ORIGINAL_PRICE, { ownOnly: true }) ||
+      item.semanticHints.includes("ORIGINAL_PRICE_MARKER") ||
+      hasLineThroughDecoration(item);
+  }
+
+  function itemTextHasPriceConflict(item) {
+    const text = normalizedItemText(item);
+    if (!text) return false;
+    const atomCount = priceTokenCount(text);
+    if (/\u5b9a\u91d1|\u5c3e\u6b3e|\u9884\u552e|deposit|balance|pre[-\s]?sale/i.test(text) && atomCount >= 2) return true;
+    if (/\u4f1a\u5458\u4ef7|\u5238\u540e\u4ef7|\u76f4\u64ad\u4ef7|member|coupon|live/i.test(text) && atomCount >= 2) return true;
+    if (/[$\u00a5\uffe5\u20ac]?\s*\d+(?:[.,]\d+)?\s*[-~\u81f3]\s*[$\u00a5\uffe5\u20ac]?\s*\d+(?:[.,]\d+)?/.test(text)) return true;
+    return atomCount > 1 && !item.semanticHints.includes("ORIGINAL_PRICE_MARKER");
+  }
+
+  function hasFreightPriceContext(item) {
+    return item.semanticHints.includes("FREIGHT_MARKER") || /freight|shipping|delivery|\u8fd0\u8d39|\u90ae\u8d39|\u914d\u9001\u8d39/i.test(tokenContextForItem(item));
+  }
+
+  function hasStorePromotionContext(item) {
+    return item.semanticHints.includes("STORE_PROMOTION_MARKER");
+  }
+
+  function itemHasForbiddenPriceRoleContext(item) {
+    if (!item || item.contextType === "RECOMMENDATION") return true;
+    if (hasParamsContext(item) || hasReviewsContext(item) || hasFreightPriceContext(item)) return true;
+    if (hasOwnStoreEvidence(item) && !hasStorePromotionContext(item)) return true;
+    return false;
+  }
+
+  function itemHasDescendantWhere(item, predicate) {
+    return itemHasDescendant(item, predicate);
+  }
+
+  function isMultiPriceGroupWrapper(item) {
+    if (!hasPriceGroupEvidence(item)) return false;
+    const atomCount = priceAtomCountForItem(item);
+    const hasOriginal = item.semanticHints.includes("ORIGINAL_PRICE_MARKER") || itemHasDescendantWhere(item, (candidate) => hasOwnOriginalPriceEvidence(candidate));
+    const hasPromotion = hasStorePromotionContext(item) || itemHasDescendantWhere(item, (candidate) => hasStorePromotionContext(candidate));
+    const hasSpecificCurrent = itemHasDescendantWhere(item, (candidate) => hasAnyPrefixFamily(candidate, ["highlightPrice--"], { ownOnly: true }));
+    return atomCount >= 2 || hasOriginal || (hasPromotion && hasSpecificCurrent);
+  }
+
+  function nearestPriceGroupItem(item) {
+    let current = item?.elementRef?.parentElement || item?.elementRef?.parentNode || null;
+    while (current) {
+      const inspected = {
+        ...inspectElement(current, -1, { documentRef: getElementDocument(current, root.document) }),
+        elementRef: current
+      };
+      if (hasPriceGroupEvidence(inspected)) {
+        return inspected;
+      }
+      current = current.parentElement || current.parentNode || null;
+    }
+    return null;
+  }
+
+  function isPromotionalCurrentPriceCandidate(item, productRoot) {
+    if (!hasAnyPrefixFamily(item, ["highlightPrice--"], { ownOnly: true })) return false;
+    const group = nearestPriceGroupItem(item);
+    if (!group || !isWithinSelected(productRoot, group)) return false;
+    const groupHasPromotion = hasStorePromotionContext(group) || itemHasDescendantWhere(group, (candidate) => hasStorePromotionContext(candidate));
+    const groupHasOriginal = group.semanticHints.includes("ORIGINAL_PRICE_MARKER") || itemHasDescendantWhere(group, (candidate) => hasOwnOriginalPriceEvidence(candidate));
+    return groupHasPromotion || groupHasOriginal || isMultiPriceGroupWrapper(group);
+  }
+
+  function isScalarCurrentPriceCandidate(item, productRoot) {
+    if (!isEligibleLogicalFieldItem("PRODUCT_PRICE", item, productRoot)) return false;
+    if (itemHasForbiddenPriceRoleContext(item)) return false;
+    if (item.semanticHints.includes("ORIGINAL_PRICE_MARKER") || hasOwnOriginalPriceEvidence(item)) return false;
+    if (priceAtomCountForItem(item) !== 1) return false;
+    if (itemTextHasPriceConflict(item)) return false;
+    if (isMultiPriceGroupWrapper(item)) return false;
+    if (hasAnyPrefixFamily(item, ["highlightPrice--"], { ownOnly: true })) {
+      return isPromotionalCurrentPriceCandidate(item, productRoot);
+    }
+    return true;
+  }
+
+  function isScalarOriginalPriceCandidate(item, productRoot, currentPrice) {
+    if (!item || !productRoot || !isWithinSelected(productRoot, item)) return false;
+    if (itemHasForbiddenPriceRoleContext(item)) return false;
+    if (!hasOwnOriginalPriceEvidence(item)) return false;
+    if (priceAtomCountForItem(item) !== 1) return false;
+    if (itemTextHasPriceConflict(item)) return false;
+    if (currentPrice?.elementRef && currentPrice.elementRef === item.elementRef) return false;
+    const group = nearestPriceGroupItem(item);
+    return Boolean(group && isWithinSelected(productRoot, group));
+  }
+
   function priceTextsShareCurrentPriceChain(left, right) {
     if (left.semanticHints.includes("ORIGINAL_PRICE_MARKER") || right.semanticHints.includes("ORIGINAL_PRICE_MARKER")) {
       return false;
@@ -1840,10 +2000,21 @@
     };
     const priceWeight = {
       "normalPrice--": 40,
+      "highlightPrice--": 52,
       "priceText--": 34,
       "priceWrap--": 12
     };
-    const weights = role === "PRODUCT_PRICE" ? priceWeight : titleWeight;
+    const originalPriceWeight = {
+      "originalPrice--": 46,
+      "originPrice--": 42,
+      "oldPrice--": 42,
+      "marketPrice--": 38,
+      "listPrice--": 38,
+      "strikePrice--": 38,
+      "deletePrice--": 38,
+      "old-price": 34
+    };
+    const weights = role === "PRODUCT_PRICE" ? priceWeight : (role === "PRODUCT_ORIGINAL_PRICE" ? originalPriceWeight : titleWeight);
     return prefixes.reduce((best, prefix) => Math.max(best, weights[prefix] || 16), 0);
   }
 
@@ -1954,19 +2125,141 @@
     };
   }
 
+
+  function priceStructureSummary(scored, overrides = {}) {
+    const items = (Array.isArray(scored) ? scored : []).map((entry) => entry.item).filter(Boolean);
+    return {
+      priceGroupCandidateCount: items.filter(hasPriceGroupEvidence).length,
+      wrapperDowngradedCount: items.filter(isMultiPriceGroupWrapper).length,
+      ...overrides
+    };
+  }
+
+  function withPositiveHits(scoredItem, hits) {
+    return {
+      ...scoredItem,
+      positiveRuleHits: uniqueSorted([...(scoredItem.positiveRuleHits || []), ...(hits || [])])
+    };
+  }
+
+  function selectProductPriceRole(scored, eligible, context = {}, options = {}) {
+    const productRoot = selectedItemFromResult(context.productRoot);
+    const scalarEligible = eligible
+      .filter((entry) => isScalarCurrentPriceCandidate(entry.item, productRoot))
+      .map((entry) => withPositiveHits(entry, [
+        ...(hasAnyPrefixFamily(entry.item, ["highlightPrice--"], { ownOnly: true }) ? ["PROMOTIONAL_CURRENT_PRICE_DESCENDANT"] : []),
+        ...(nearestPriceGroupItem(entry.item) ? ["PRICE_GROUP_WITH_DISTINCT_PRICE_ATOMS"] : [])
+      ]));
+    const baseSummary = priceStructureSummary(scored, {
+      currentPriceCandidateCount: scalarEligible.length,
+      originalPriceCandidateCount: scored.filter((entry) => hasOwnOriginalPriceEvidence(entry.item)).length
+    });
+    if (!productRoot || scalarEligible.length === 0) {
+      const hasConflict = scored.some((entry) => itemTextHasPriceConflict(entry.item) || isMultiPriceGroupWrapper(entry.item));
+      return summarizeRoleResult(
+        "PRODUCT_PRICE",
+        scored,
+        [],
+        hasConflict ? "AMBIGUOUS" : (options.emptyStatus || "INSUFFICIENT_EVIDENCE"),
+        hasConflict ? "PRICE_ROLE_CONFLICT" : "NO_ELIGIBLE_CANDIDATE",
+        { ...baseSummary, logicalCandidateCount: 0, collapsedCandidateCount: 0, clusterResolutionReason: hasConflict ? "PRICE_ROLE_CONFLICT" : "NO_ELIGIBLE_CANDIDATE" }
+      );
+    }
+    const logicalClusters = buildLogicalFieldClusters("PRODUCT_PRICE", scalarEligible, context);
+    if (logicalClusters) {
+      if (logicalClusters.logicalCandidates.length === 1) {
+        const selected = withPositiveHits(logicalClusters.logicalCandidates[0], [
+          ...(baseSummary.originalPriceCandidateCount > 0 ? ["CURRENT_AND_ORIGINAL_PRICE_SEPARATED"] : [])
+        ]);
+        return summarizeRoleResult("PRODUCT_PRICE", scored, [selected], "SUPPORTED", "", {
+          ...baseSummary,
+          ...logicalClusters.summary,
+          priceSeparationStatus: baseSummary.originalPriceCandidateCount > 0 ? "CURRENT_AND_ORIGINAL_PRICE_SEPARATED" : "CURRENT_PRICE_ONLY"
+        });
+      }
+      return summarizeRoleResult("PRODUCT_PRICE", scored, [], "AMBIGUOUS", "PRICE_ROLE_CONFLICT", {
+        ...baseSummary,
+        ...logicalClusters.summary,
+        clusterResolutionReason: "PRICE_ROLE_CONFLICT"
+      });
+    }
+    if (scalarEligible.length === 1) {
+      const selected = withPositiveHits(scalarEligible[0], [
+        ...(baseSummary.originalPriceCandidateCount > 0 ? ["CURRENT_AND_ORIGINAL_PRICE_SEPARATED"] : [])
+      ]);
+      return summarizeRoleResult("PRODUCT_PRICE", scored, [selected], "SUPPORTED", "", {
+        ...baseSummary,
+        logicalCandidateCount: 1,
+        collapsedCandidateCount: 0,
+        clusterResolutionReason: baseSummary.wrapperDowngradedCount > 0 ? "PRICE_GROUP_WITH_DISTINCT_PRICE_ATOMS" : "CURRENT_PRICE_ONLY",
+        priceSeparationStatus: baseSummary.originalPriceCandidateCount > 0 ? "CURRENT_AND_ORIGINAL_PRICE_SEPARATED" : "CURRENT_PRICE_ONLY"
+      });
+    }
+    return summarizeRoleResult("PRODUCT_PRICE", scored, [], "AMBIGUOUS", "PRICE_ROLE_CONFLICT", {
+      ...baseSummary,
+      logicalCandidateCount: scalarEligible.length,
+      collapsedCandidateCount: 0,
+      clusterResolutionReason: "PRICE_ROLE_CONFLICT"
+    });
+  }
+
+  function selectProductOriginalPriceRole(scored, eligible, context = {}, options = {}) {
+    const productRoot = selectedItemFromResult(context.productRoot);
+    const currentPrice = selectedItemFromResult(context.productPrice);
+    const scalarEligible = eligible
+      .filter((entry) => isScalarOriginalPriceCandidate(entry.item, productRoot, currentPrice))
+      .map((entry) => withPositiveHits(entry, [
+        "ORIGINAL_PRICE_SIBLING",
+        ...(currentPrice ? ["CURRENT_AND_ORIGINAL_PRICE_SEPARATED"] : [])
+      ]));
+    const baseSummary = priceStructureSummary(scored, {
+      originalPriceCandidateCount: scalarEligible.length,
+      currentPriceCandidateCount: currentPrice ? 1 : 0
+    });
+    if (!productRoot || scalarEligible.length === 0 || !currentPrice) {
+      return summarizeRoleResult("PRODUCT_ORIGINAL_PRICE", scored, [], options.emptyStatus || "INSUFFICIENT_EVIDENCE", "NO_ELIGIBLE_CANDIDATE", {
+        ...baseSummary,
+        logicalCandidateCount: 0,
+        collapsedCandidateCount: 0,
+        clusterResolutionReason: "NO_ELIGIBLE_CANDIDATE"
+      });
+    }
+    if (scalarEligible.length > 1) {
+      return summarizeRoleResult("PRODUCT_ORIGINAL_PRICE", scored, [], "AMBIGUOUS", "PRICE_ROLE_CONFLICT", {
+        ...baseSummary,
+        logicalCandidateCount: scalarEligible.length,
+        collapsedCandidateCount: 0,
+        clusterResolutionReason: "PRICE_ROLE_CONFLICT"
+      });
+    }
+    return summarizeRoleResult("PRODUCT_ORIGINAL_PRICE", scored, [scalarEligible[0]], "SUPPORTED", "", {
+      ...baseSummary,
+      logicalCandidateCount: 1,
+      collapsedCandidateCount: 0,
+      clusterResolutionReason: "ORIGINAL_PRICE_SIBLING",
+      priceSeparationStatus: "CURRENT_AND_ORIGINAL_PRICE_SEPARATED"
+    });
+  }
+
   function selectRole(role, candidateItems, context = {}, options = {}) {
     const rule = CANDIDATE_PLAN_ROLE_RULES[role] || {};
     const minimumScore = Number(rule.minimumScore) || 0;
     const minimumMargin = Number(rule.minimumMargin) || 0;
     const maximumSelections = Number(rule.maximumSelections) || 1;
-    const scored = candidateItems
+    const scoredAll = candidateItems
       .map((item) => roleCandidateScore(role, item, context))
-      .filter((item) => item.negativeRuleHits.length === 0 || item.score >= minimumScore)
       .sort((left, right) => {
         if (right.score !== left.score) return right.score - left.score;
         return left.item.originalIndex - right.item.originalIndex;
       });
-    const eligible = scored.filter((item) => item.score >= minimumScore && item.negativeRuleHits.length === 0);
+    const scored = scoredAll.filter((item) => item.negativeRuleHits.length === 0 || item.score >= minimumScore);
+    const eligible = scoredAll.filter((item) => item.score >= minimumScore && item.negativeRuleHits.length === 0);
+    if (role === "PRODUCT_PRICE") {
+      return selectProductPriceRole(scoredAll, eligible, context, options);
+    }
+    if (role === "PRODUCT_ORIGINAL_PRICE") {
+      return selectProductOriginalPriceRole(scoredAll, eligible, context, options);
+    }
     if (eligible.length === 0) {
       return summarizeRoleResult(role, scored, [], options.emptyStatus || "INSUFFICIENT_EVIDENCE", "NO_ELIGIBLE_CANDIDATE");
     }
@@ -2011,6 +2304,8 @@
     context.reviewsRoot = selectRole("REVIEWS_ROOT", candidates, context);
     const productTitle = selectRole("PRODUCT_TITLE", candidates, context);
     const productPrice = selectRole("PRODUCT_PRICE", candidates, context, { emptyStatus: "INSUFFICIENT_EVIDENCE" });
+    context.productPrice = productPrice;
+    const productOriginalPrice = selectRole("PRODUCT_ORIGINAL_PRICE", candidates, context);
     let paramsItems = context.paramsRoot.status === "SUPPORTED"
       ? selectRole("PARAM_ITEM", candidates, context)
       : cloneRoleResultWithStatus(selectRole("PARAM_ITEM", candidates, context), "INSUFFICIENT_EVIDENCE", "PARENT_PARAMS_ROOT_NOT_SUPPORTED");
@@ -2065,7 +2360,7 @@
       productRoot: publicRoleResult(context.productRoot),
       productTitle: publicRoleResult(productTitle),
       productPrice: publicRoleResult(productPrice),
-      productOriginalPrice: publicRoleResult(selectRole("PRODUCT_ORIGINAL_PRICE", candidates, context)),
+      productOriginalPrice: publicRoleResult(productOriginalPrice),
       productSales: publicRoleResult(selectRole("PRODUCT_SALES", candidates, context)),
       productStock: publicRoleResult(selectRole("PRODUCT_STOCK", candidates, context)),
       storeField: publicRoleResult(selectRole("STORE_FIELD", candidates, context)),
@@ -2097,6 +2392,8 @@
       if (evidenceMatchesAnyPrefix(evidence, [...CLASS_PREFIX_FAMILIES.REVIEWS_ROOT, ...CLASS_PREFIX_FAMILIES.REVIEWS_SUMMARY, ...CLASS_PREFIX_FAMILIES.REVIEW_ITEM, ...CLASS_PREFIX_FAMILIES.REVIEW_CONTENT, ...CLASS_PREFIX_FAMILIES.REVIEWS_EMPTY_STATE])) return "REVIEWS_CONTEXT_EXCLUDED";
       if (evidenceMatchesAnyPrefix(evidence, CLASS_PREFIX_FAMILIES.STORE)) return "STORE_FIELD";
       if (evidenceMatchesAnyPrefix(evidence, CLASS_PREFIX_FAMILIES.PRODUCT_TITLE)) return "PRODUCT_TITLE";
+      if (evidenceMatchesAnyPrefix(evidence, CLASS_PREFIX_FAMILIES.PRODUCT_ORIGINAL_PRICE)) return "PRODUCT_ORIGINAL_PRICE";
+      if (evidenceMatchesAnyPrefix(evidence, CLASS_PREFIX_FAMILIES.PRODUCT_PRICE)) return "PRODUCT_PRICE";
     }
     if (section === "params") {
       if (evidenceMatchesAnyPrefix(evidence, CLASS_PREFIX_FAMILIES.PARAMS_ROOT)) return "PARAMS_ROOT";

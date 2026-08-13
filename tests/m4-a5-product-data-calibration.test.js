@@ -131,7 +131,13 @@ function makeTaobaoCandidatePlanFixture({
   independentTitleCandidate = false,
   sameFingerprintSiblingTitle = false,
   originalPriceSibling = false,
-  secondSkuPrice = false
+  secondSkuPrice = false,
+  promotionalPriceStructure = false,
+  ambiguousCurrentPrices = false,
+  priceRange = false,
+  depositBalancePrice = false,
+  memberCouponConflict = false,
+  freightPrice = false
 } = {}) {
   const page = new FakeElement("main", { class: "tb-page" }, { width: 980, height: 1800 });
   const nav = connect(page, new FakeElement("nav", { class: "site-nav title" }, { textContent: "nav label", width: 800, height: 40 }));
@@ -159,7 +165,23 @@ function makeTaobaoCandidatePlanFixture({
     connect(productBody, new FakeElement("h1", { class: "MainTitle--SiblingEe55" }, { textContent: "ANON_TITLE_ALPHA", width: 420, height: 44 }));
   }
   let price;
-  if (nestedPriceCluster) {
+  if (promotionalPriceStructure) {
+    const priceOuter = connect(productBody, new FakeElement("div", { class: "normalPrice--PromoGroup11 price" }, { textContent: "$123 $456 店铺优惠", width: 392, height: 44 }));
+    const priceWrap = connect(priceOuter, new FakeElement("div", { class: "priceWrap--PromoWrap22 price" }, { textContent: "$123 $456 店铺优惠", width: 253, height: 38 }));
+    price = connect(priceWrap, new FakeElement("strong", { class: "highlightPrice--Current33 price" }, { textContent: "$123", width: 158, height: 30 }));
+    connect(price, new FakeElement("span", { class: "title--PromoLabel44" }, { textContent: "店铺优惠", width: 80, height: 18 }));
+    connect(priceWrap, new FakeElement("span", { class: "originalPrice--Was55 old-price price" }, { textContent: "$456", width: 120, height: 22, style: { textDecorationLine: "line-through" } }));
+  } else if (ambiguousCurrentPrices) {
+    const priceOuter = connect(productBody, new FakeElement("div", { class: "normalPrice--AmbiguousGroup11 price" }, { textContent: "$123 $456", width: 240, height: 44 }));
+    connect(priceOuter, new FakeElement("span", { class: "highlightPrice--CurrentA22 price" }, { textContent: "$123", width: 100, height: 28 }));
+    price = connect(priceOuter, new FakeElement("span", { class: "highlightPrice--CurrentB33 price" }, { textContent: "$456", width: 100, height: 28 }));
+  } else if (priceRange) {
+    price = connect(productBody, new FakeElement("div", { class: "normalPrice--Range11 price" }, { textContent: "$123-$456", width: 180, height: 32 }));
+  } else if (depositBalancePrice) {
+    price = connect(productBody, new FakeElement("div", { class: "normalPrice--Deposit11 price" }, { textContent: "定金 $12 尾款 $34", width: 220, height: 32 }));
+  } else if (memberCouponConflict) {
+    price = connect(productBody, new FakeElement("div", { class: "normalPrice--MemberCoupon11 price" }, { textContent: "会员价 $123 券后 $99", width: 220, height: 32 }));
+  } else if (nestedPriceCluster) {
     const priceOuter = connect(productBody, new FakeElement("div", { class: "priceWrap--PriceOuter11 price" }, { textContent: "$123", width: 180, height: 38 }));
     price = connect(priceOuter, new FakeElement("span", { class: "normalPrice--PriceInner22 price" }, { textContent: "$123", width: 120, height: 28 }));
   } else {
@@ -170,6 +192,9 @@ function makeTaobaoCandidatePlanFixture({
   }
   if (secondSkuPrice) {
     connect(productBody, new FakeElement("span", { class: "normalPrice--SkuPrice44 price" }, { textContent: "$789", width: 120, height: 24 }));
+  }
+  if (freightPrice) {
+    connect(productBody, new FakeElement("span", { class: "freightPrice--Ship11 price" }, { textContent: "运费 $10", width: 120, height: 24 }));
   }
   const shop = connect(page, new FakeElement("div", { class: "shopHeader--Safe01 shopName--Safe02" }, { textContent: "ANON_STORE_NAME", width: 260, height: 52 }));
   const rec = connect(page, new FakeElement("div", { class: "recommend-card title" }, { textContent: "ANON_RECOMMENDED_ITEM", width: 220, height: 120 }));
@@ -830,14 +855,90 @@ test("M4-A.5R2 Taobao nested current price collapses without mixing original or 
     makeTaobaoCandidatePlanFixture({ nestedRoot: true, nestedPriceCluster: true, originalPriceSibling: true }).documentRef,
     { href: "https://item.taobao.com/item.htm?id=1000123" }
   );
-  assert.equal(original.candidateResolution.productPrice.status, "AMBIGUOUS");
-  assert.equal(original.candidateResolution.productPrice.clusterResolutionReason, "DISTINCT_FIELD_CLUSTERS_REMAIN");
+  assert.equal(original.candidateResolution.productPrice.status, "SUPPORTED");
+  assert.equal(original.candidateResolution.productOriginalPrice.status, "INSUFFICIENT_EVIDENCE");
 
   const sku = productCalibration.buildCalibrationReport(
     makeTaobaoCandidatePlanFixture({ nestedRoot: true, nestedPriceCluster: true, secondSkuPrice: true }).documentRef,
     { href: "https://item.taobao.com/item.htm?id=1000123" }
   );
   assert.equal(sku.candidateResolution.productPrice.status, "AMBIGUOUS");
+});
+
+test("M4-A.5R3 Taobao promotional price separates current price, original price and wrappers", () => {
+  const report = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({
+      nestedRoot: true,
+      nestedTitleCluster: true,
+      promotionalPriceStructure: true
+    }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  const resolution = report.candidateResolution;
+  assert.equal(resolution.productRoot.status, "SUPPORTED");
+  assert.equal(resolution.productTitle.status, "SUPPORTED");
+  assert.deepEqual(resolution.productTitle.matchedClassPrefixFamilies, ["mainTitle--"]);
+  assert.equal(resolution.productPrice.status, "SUPPORTED");
+  assert.deepEqual(resolution.productPrice.matchedClassPrefixFamilies, ["highlightPrice--"]);
+  assert.equal(resolution.productPrice.selectedCount, 1);
+  assert.equal(resolution.productPrice.priceGroupCandidateCount > 0, true);
+  assert.equal(resolution.productPrice.wrapperDowngradedCount >= 2, true);
+  assert.equal(resolution.productPrice.positiveRuleHits.includes("PROMOTIONAL_CURRENT_PRICE_DESCENDANT"), true);
+  assert.equal(resolution.productPrice.positiveRuleHits.includes("CURRENT_AND_ORIGINAL_PRICE_SEPARATED"), true);
+  assert.equal(resolution.productOriginalPrice.status, "SUPPORTED");
+  assert.equal(resolution.productOriginalPrice.matchedClassPrefixFamilies.includes("originalPrice--"), true);
+  assert.equal(resolution.productOriginalPrice.selectedCount, 1);
+  assert.equal(resolution.productOriginalPrice.positiveRuleHits.includes("ORIGINAL_PRICE_SIBLING"), true);
+  assert.notEqual(resolution.productPrice.selectedEvidenceId, resolution.productOriginalPrice.selectedEvidenceId);
+  assert.equal(JSON.stringify(report).includes("$123"), false);
+  assert.equal(JSON.stringify(report).includes("$456"), false);
+});
+
+test("M4-A.5R3 Taobao ambiguous promotional price structures remain fail-closed", () => {
+  const ambiguous = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, ambiguousCurrentPrices: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(ambiguous.candidateResolution.productPrice.status, "AMBIGUOUS");
+  assert.equal(ambiguous.candidateResolution.productPrice.ambiguityReason, "PRICE_ROLE_CONFLICT");
+
+  const range = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, priceRange: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(range.candidateResolution.productPrice.status, "AMBIGUOUS");
+
+  const deposit = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, depositBalancePrice: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.notEqual(deposit.candidateResolution.productPrice.status, "SUPPORTED");
+
+  const memberCoupon = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, memberCouponConflict: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.notEqual(memberCoupon.candidateResolution.productPrice.status, "SUPPORTED");
+});
+
+test("M4-A.5R3 Taobao store promotion and title tokens inside price group stay isolated", () => {
+  const report = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({
+      nestedRoot: true,
+      nestedTitleCluster: true,
+      promotionalPriceStructure: true,
+      freightPrice: true
+    }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(report.candidateResolution.productPrice.status, "SUPPORTED");
+  assert.equal(report.candidateResolution.productPrice.negativeRuleHits.includes("FORBIDDEN_STORE_CONTEXT"), false);
+  const promoLabelEvidence = report.sections.productInfo.evidence.find((item) =>
+    (item.classTokens || []).some((token) => token.stablePrefix === "title--" || token.token === "title--")
+  );
+  assert.ok(promoLabelEvidence);
+  assert.notEqual(promoLabelEvidence.candidateType, "PRODUCT_TITLE");
+  assert.notEqual(promoLabelEvidence.candidateType, "STORE_FIELD");
 });
 
 function createSidebarFixtureDocument(url = "https://item.taobao.com/item.htm?id=1000123") {
@@ -966,6 +1067,7 @@ test("M4-A.5R2 Side Panel syncs safe calibration diagnostics after automatic sca
   assert.match(text, /1000123/);
   assert.match(text, /商品标题/);
   assert.match(text, /商品价格/);
+  assert.match(text, /商品原价/);
   assert.match(text, /仅为候选定位诊断，不是正式商品数据/);
   assert.doesNotMatch(text, /ANON_TITLE_ALPHA|\$123|ANON_PARAM_VALUE|ANON_REVIEW_BODY|opaqueTextFingerprint|ItemTitle--OuterAa11|扫描当前商品页/);
   assert.equal(instance.state.productDataCalibrationReport.reportType, "PROJECT_012_PRODUCT_DATA_CALIBRATION_SUMMARY");

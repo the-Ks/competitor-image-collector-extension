@@ -1,10 +1,21 @@
 ---
 type: project-brain-next
 project: "012"
-status: "waiting-for-repaired-939060516605-validation"
+status: "waiting-for-1057961452815-promotional-price-retest"
 ---
 
 # 下一步
+
+## M4-A.5R3 Taobao promotional price role separation: waiting for promotional product retest (2026-08-13)
+
+- Current status: `M4_A5R3_PROMOTIONAL_PRICE_MODEL = PASS`, `M4_A5R3_CURRENT_PRICE_ROLE = PASS`, `M4_A5R3_ORIGINAL_PRICE_ROLE = PASS`, `M4_A5R3_MULTI_PRICE_WRAPPER_GUARD = PASS`, `M4_A5R3_STORE_PROMOTION_ISOLATION = PASS`, `M4_A5R3_DIAGNOSTIC_UI = PASS`.
+- Regression status: `FIRST_TAOBAO_SAMPLE_REGRESSION = PASS`; product `939060516605` remains protected by automated tests.
+- Real sample status: `SECOND_TAOBAO_SAMPLE_OFFLINE_FULL_RECOMPUTE = NOT_RUN`; the promotional report for product `1057961452815` was inspected read-only, but the report does not contain executable live-DOM references for exact recomputation.
+- Real Chrome status after this fix: `M4_A5R3_REAL_CHROME_RETEST = NOT_RUN`; Codex did not control Chrome or visit Taobao.
+- Selector status remains frozen false: `PRODUCT_SELECTOR_FROZEN = false`, `PARAMS_SELECTOR_FROZEN = false`, `REVIEWS_SELECTOR_FROZEN = false`.
+- Trusted product-data export remains fail-closed; M4-B remains unauthorized.
+- Next user action is only product `1057961452815`: reload the extension, open or refresh that Taobao product page, wait for automatic scan, open `商品数据`, verify the `商品价格` and `商品原价` rows in `淘宝候选定位诊断`, then click the existing `导出校准证据` and provide the new JSON plus screenshot.
+- Before this promotional-price retest is checked, do not verify a third Taobao product, collect new Taobao/Tmall/JD samples, freeze selectors, modify `012-system`, or enter M4-B.
 
 ## M4-A.5R2 Taobao field cluster and automatic diagnostics repair: waiting for repaired product validation (2026-08-13)
 
