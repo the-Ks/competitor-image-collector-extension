@@ -44,6 +44,7 @@ coverage/
 runtime/
 run/
 tmp/
+.tmp/
 temp/
 cache/
 .cache/

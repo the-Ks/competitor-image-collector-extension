@@ -22,6 +22,14 @@ type MetricTrendChartProps = {
   hideStats?: boolean;
 };
 
+type TooltipState = {
+  label: string;
+  x: number;
+  y: number;
+  xEdge: 'left' | 'center' | 'right';
+  yEdge: 'above' | 'below';
+};
+
 const palette: Record<Tone, string> = {
   blue: '#3b82f6',
   green: '#22c55e',
@@ -88,6 +96,16 @@ function formatTick(value: number) {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
+function tooltipState(label: string, x: number, y: number): TooltipState {
+  return {
+    label,
+    x,
+    y,
+    xEdge: x < 112 ? 'left' : x > 318 ? 'right' : 'center',
+    yEdge: y < 82 ? 'below' : 'above',
+  };
+}
+
 export function MetricTrendChart({
   title,
   subtitle,
@@ -102,7 +120,7 @@ export function MetricTrendChart({
   hideLegend = false,
   hideStats = false,
 }: MetricTrendChartProps) {
-  const [tooltip, setTooltip] = useState<string | null>(null);
+  const [tooltip, setTooltip] = useState<TooltipState | null>(null);
   const values = useMemo(() => numericValues(lines), [lines]);
   const stats = useMemo(() => stat(values), [values]);
   const { min, max } = useMemo(() => chartDomain(values), [values]);
@@ -132,66 +150,91 @@ export function MetricTrendChart({
           </span>
         </div>}
       </div>
-      <svg viewBox="0 0 430 230" role="img" aria-label={`${title}，单位 ${unit}`}>
-        <line x1="48" y1="168" x2="400" y2="168" className="chart-axis" />
-        <line x1="48" y1="48" x2="48" y2="168" className="chart-axis" />
-        {[0, 0.5, 1].map((ratio) => {
-          const y = 168 - ratio * 120;
-          const value = min + (max - min) * ratio;
-          return (
-            <g key={ratio}>
-              <line x1="48" y1={y} x2="400" y2={y} className="chart-grid" />
-              <text x="8" y={y + 4} className="chart-tick">
-                {formatTick(value)}
+      <div className="chart-plot">
+        <svg viewBox="0 0 430 230" role="img" aria-label={`${title}，单位 ${unit}`}>
+          <line x1="48" y1="168" x2="400" y2="168" className="chart-axis" />
+          <line x1="48" y1="48" x2="48" y2="168" className="chart-axis" />
+          {[0, 0.5, 1].map((ratio) => {
+            const y = 168 - ratio * 120;
+            const value = min + (max - min) * ratio;
+            return (
+              <g key={ratio}>
+                <line x1="48" y1={y} x2="400" y2={y} className="chart-grid" />
+                <text x="8" y={y + 4} className="chart-tick">
+                  {formatTick(value)}
+                </text>
+              </g>
+            );
+          })}
+          {dates.map((date, index) => {
+            if (index !== 0 && index !== Math.floor((dates.length - 1) / 2) && index !== dates.length - 1) return null;
+            const x = 48 + index * (352 / Math.max(dates.length - 1, 1));
+            return (
+              <text key={date} x={x - 18} y="196" className="chart-tick">
+                {date}
               </text>
-            </g>
-          );
-        })}
-        {dates.map((date, index) => {
-          if (index !== 0 && index !== Math.floor((dates.length - 1) / 2) && index !== dates.length - 1) return null;
-          const x = 48 + index * (352 / Math.max(dates.length - 1, 1));
-          return (
-            <text key={date} x={x - 18} y="196" className="chart-tick">
-              {date}
-            </text>
-          );
-        })}
-        {lines.map((line, lineIndex) => {
-          const color = palette[line.tone ?? (lineIndex === 0 ? 'blue' : 'orange')];
-          return (
-            <g key={line.label}>
-              <path d={linePath(line.points, min, max)} fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" />
-              {line.points.map((point, index) => {
-                if (!point.reliable || point.value === null) return null;
-                const x = 48 + index * (352 / Math.max(line.points.length - 1, 1));
-                const y = 168 - ((point.value - min) / Math.max(max - min, 1)) * 120;
-                const isMarker = point.date === markerDate;
-                const label = `${point.date} ${line.label} ${point.value}${unit}`;
-                return (
-                  <circle
-                    key={`${line.label}-${point.date}`}
-                    cx={x}
-                    cy={y}
-                    r={isMarker ? 6 : 4}
-                    fill={isMarker ? '#f8fafc' : color}
-                    stroke={isMarker ? color : 'transparent'}
-                    strokeWidth={isMarker ? 3 : 0}
-                    tabIndex={0}
-                    role="img"
-                    aria-label={label}
-                    onMouseEnter={() => setTooltip(label)}
-                    onFocus={() => setTooltip(label)}
-                    onMouseLeave={() => setTooltip(null)}
-                    onBlur={() => setTooltip(null)}
-                  >
-                    <title>{label}</title>
-                  </circle>
-                );
-              })}
-            </g>
-          );
-        })}
-      </svg>
+            );
+          })}
+          {lines.map((line, lineIndex) => {
+            const color = palette[line.tone ?? (lineIndex === 0 ? 'blue' : 'orange')];
+            return (
+              <g key={line.label}>
+                <path d={linePath(line.points, min, max)} fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" />
+                {line.points.map((point, index) => {
+                  if (!point.reliable || point.value === null) return null;
+                  const x = 48 + index * (352 / Math.max(line.points.length - 1, 1));
+                  const y = 168 - ((point.value - min) / Math.max(max - min, 1)) * 120;
+                  const isMarker = point.date === markerDate;
+                  const label = `${point.date} ${line.label} ${point.value}${unit}`;
+                  const nextTooltip = tooltipState(label, x, y);
+                  return (
+                    <g key={`${line.label}-${point.date}`}>
+                      <circle
+                        cx={x}
+                        cy={y}
+                        r={isMarker ? 6 : 4}
+                        fill={isMarker ? '#f8fafc' : color}
+                        stroke={isMarker ? color : 'transparent'}
+                        strokeWidth={isMarker ? 3 : 0}
+                        aria-hidden="true"
+                      />
+                      <circle
+                        className="chart-hit-area"
+                        cx={x}
+                        cy={y}
+                        r="12"
+                        tabIndex={0}
+                        role="img"
+                        aria-label={label}
+                        onMouseEnter={() => setTooltip(nextTooltip)}
+                        onFocus={() => setTooltip(nextTooltip)}
+                        onMouseLeave={() => setTooltip(null)}
+                        onBlur={() => setTooltip(null)}
+                      >
+                        <title>{label}</title>
+                      </circle>
+                    </g>
+                  );
+                })}
+              </g>
+            );
+          })}
+        </svg>
+        <div
+          className="chart-tooltip"
+          role="status"
+          aria-hidden={tooltip ? undefined : true}
+          data-visible={tooltip ? 'true' : 'false'}
+          data-x-edge={tooltip?.xEdge ?? 'center'}
+          data-y-edge={tooltip?.yEdge ?? 'above'}
+          style={{
+            left: `${((tooltip?.x ?? 215) / 430) * 100}%`,
+            top: `${((tooltip?.y ?? 115) / 230) * 100}%`,
+          }}
+        >
+          {tooltip?.label ?? ''}
+        </div>
+      </div>
       {hideLegend || lines.length <= 1 ? null : <div className="chart-legend">
         {lines.map((line, index) => (
           <span key={line.label}>
@@ -200,9 +243,6 @@ export function MetricTrendChart({
           </span>
         ))}
       </div>}
-      {tooltip ? <div className="chart-tooltip" role="status">
-        {tooltip}
-      </div> : null}
       {hideStats ? null : <div className="chart-stat-grid">
         <span>最高值：{stats.max ?? '无'}{stats.max === null ? '' : unit}</span>
         <span>最低值：{stats.min ?? '无'}{stats.min === null ? '' : unit}</span>

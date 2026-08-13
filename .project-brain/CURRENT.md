@@ -5,7 +5,7 @@
 - 项目暂定名：项目 012 后台系统 / 012-system
 - 仓库路径：`D:\work\012-system`
 - 插件端仓库路径：`D:\work\012`
-- 当前阶段：M1_UI_R2_1_LAYOUT_CHART_CORRECTIONS
+- 当前阶段：M1_UI_R2_2_TOOLTIP_STABILITY
 - 本仓库独立于 `D:\work\012` 插件端开发。
 - 后台与插件继续物理隔离，未来只通过版本化 API 契约连接。
 - 本轮没有访问或修改插件仓库。
@@ -19,6 +19,14 @@
 - M1-UI-R1 已完成客户可读性、店铺对比、变化中心和趋势图重构。
 - M1-UI-R2 已完成暗色客户展示体验、页面层级去重、左侧菜单交互、上下文顶部操作、店铺汇总下钻和商品详情销量语义重构。
 - M1-UI-R2.1 已完成桌面栅格、数据总览信息架构和单商品趋势布局修复。
+- M1-UI-R2.2 已完成趋势图 tooltip 悬停稳定性修复；tooltip 改为图表内部绝对定位浮层，不进入正常文档流。
+- R2.2 tooltip 抖动原因：原 tooltip 作为普通块级内容出现/消失时改变图表卡片布局，导致数据点离开鼠标并触发循环显示/隐藏。
+- R2.2 修复方式：`MetricTrendChart` 使用稳定 `.chart-plot` 包裹 SVG 与常驻 `.chart-tooltip`，tooltip 使用 `position: absolute` 和 `pointer-events: none`；数据点增加透明 `.chart-hit-area`，并在真实浏览器中使用 `pointer-events: all` 接收 hover/focus。
+- R2.2 tooltip 边缘位置通过 `data-x-edge` 和 `data-y-edge` 自动切换，避免贴近图表边缘时被裁掉；键盘聚焦数据点同样显示稳定 tooltip。
+- R2.2 自动验证通过：`npm run lint`、`npm run test:run`、`npm run build`；前端测试由 30 项增加到 35 项。
+- R2.2 live hover 验证通过：`/changes` 价格趋势 3/7/30 天、商品详情价格 3/7/30 天、平台展示销量 3/7/30 天、销量增量 3/7/30 天、库存 3/7/30 天均连续采样 9 次，卡片、图表、SVG 和目标数据点漂移均为 0px，console errors 为空。
+- R2.2 截图已保存到 `docs/previews/m1-ui-r2-2-stable-tooltip.png`。
+- R2.2 live UI 验证期间 `18013` 被既有 PID `27088` 占用，未被结束、发送信号、重启或修改；本轮临时端口 `18014` 和 Chrome 调试端口 `9223` 已释放。
 - R2 暗色设计系统覆盖页面背景、侧边栏、普通面板、浮起面板、表格、弹窗、筛选层、抽屉、空状态和图表。
 - R2 每个路由只保留一个视觉主标题，内容区模块标题不再复述页面名称。
 - R2 顶部操作已按路由上下文收敛：店铺页添加店铺、商品页添加商品、详情页返回对应列表、设置页不展示添加按钮。
