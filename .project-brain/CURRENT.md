@@ -1,11 +1,23 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a5-taobao-selector-consolidation-pass"
+status: "m4-a5r-taobao-candidate-resolution-repair-pass"
 ---
 
 # 当前事实
 
+## KNOWN: M4-A.5R Taobao candidate resolution repair (2026-08-12)
+- KNOWN: Repair branch is `codex/m4-a5-taobao-candidate-resolution-repair`, continued from `5910027152b7d564361ce80ca3cd8e7fdd9440a3`.
+- KNOWN: Two real Taobao calibration exports were inspected read-only outside the repository: `product-data-calibration-20260812091812.json` for product `1055488863462` and `product-data-calibration-20260812092813.json` for product `939060516605`.
+- KNOWN: The files were not modified, copied into Git, or committed; only safe metadata, hashes, product ids, schema, and validator outcomes were recorded.
+- CONFIRMED_BY_CODE: Nested product and params roots now use conservative ancestor/descendant structural proximity tie-breaks; unrelated close-score roots remain `AMBIGUOUS`.
+- CONFIRMED_BY_CODE: Title families `ItemTitle--`, `MainTitle--`, and `mainTitle--` and price families `normalPrice--`, `priceWrap--`, and `priceText--` now survive inherited store-marker pollution when inside a supported product root.
+- CONFIRMED_BY_CODE: Parameter item/name/value roles are gated by supported parent roles and name/value pairing under the same param item; parent failure remains fail-closed.
+- CONFIRMED_BY_CODE: Review items and empty state are mutually exclusive; review identity `PRIVACY_EXCLUDED` nodes are excluded before scoring/export and validator-rejected if polluted into reports.
+- CONFIRMED_BY_CODE: The `商品数据` tab now displays a read-only `淘宝候选定位诊断` block with safe statuses, counts, bounded reason enums, privacy status, selector frozen status, and trusted product-data fail-closed status.
+- KNOWN: `M4_A5R_TAOBAO_CANDIDATE_RESOLUTION_REPAIR = PASS`; `M4_A5R_VISIBLE_DIAGNOSTIC_UI = PASS`; `M4_A5R_AUTOMATED_QA = 216/216 PASS`; `M4_A5R_REAL_CHROME_VALIDATION = NOT_RUN`.
+- KNOWN: `M4_A5R_CANDIDATE_PLAN_VERSION = taobao-selector-candidate-plan.v1`; all selector frozen flags remain `false`; trusted product-data export remains `FAIL_CLOSED`; `M4_B = NOT_AUTHORIZED`.
+- KNOWN: Next validation remains limited to product `939060516605`; do not validate other Taobao products, freeze selectors, or enter M4-B before the repaired export is reviewed.
 ## KNOWN: M4-A.5 Taobao selector candidate consolidation (2026-08-12)
 - KNOWN: Consolidation branch is `codex/m4-a5-taobao-selector-consolidation`, created from `codex/m4-a5-calibration-exporter-fix` at `d25e9910bbdc08e10851e3550f9ac9e7d2e6c74b`.
 - KNOWN: Three valid Taobao product-data calibration reports were inspected read-only outside the repository: `product-data-calibration-20260812074243.json` for product `939060516605`, `product-data-calibration-20260812074907.json` for product `750392482302`, and `product-data-calibration-20260812074928.json` for product `1055488863462`.

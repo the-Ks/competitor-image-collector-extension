@@ -819,6 +819,7 @@ void main() {
       downloadSource: null,
       scanGeneration: 0,
       productData: createEmptyProductData(),
+      productDataCalibrationReport: null,
       annotationMode: false,
       jdCalibration: {
         pageStatus: null,
@@ -3279,6 +3280,78 @@ void main() {
       return labels[reason] || reason;
     }
 
+    function getCandidateDiagnosticStatusLabel(status) {
+      const labels = {
+        SUPPORTED: "已支持",
+        PARTIALLY_SUPPORTED: "部分支持",
+        AMBIGUOUS: "有歧义",
+        REJECTED: "已拒绝",
+        INSUFFICIENT_EVIDENCE: "证据不足",
+        READY_FOR_REAL_VALIDATION: "等待真实复验",
+        NOT_APPLICABLE_FOR_PLATFORM: "不适用"
+      };
+      return labels[status] || safeProductDataText(status) || "未知";
+    }
+
+    function summarizeCandidateDiagnosticRole(role) {
+      if (!role || typeof role !== "object") {
+        return "未知";
+      }
+      const parts = [getCandidateDiagnosticStatusLabel(role.status)];
+      if (Number.isFinite(Number(role.candidateCount))) {
+        parts.push("候选 " + String(Number(role.candidateCount)));
+      }
+      if (Number.isFinite(Number(role.selectedCount))) {
+        parts.push("选中 " + String(Number(role.selectedCount)));
+      }
+      const reasons = [role.ambiguityReason, ...(Array.isArray(role.negativeRuleHits) ? role.negativeRuleHits : [])]
+        .map(safeProductDataText)
+        .filter(Boolean)
+        .slice(0, 3);
+      if (reasons.length > 0) {
+        parts.push("原因 " + reasons.join(" / "));
+      }
+      return parts.join(" · ");
+    }
+
+    function renderProductCandidateDiagnostics(container, report) {
+      const resolution = report?.candidateResolution || {};
+      const calibration = report?.calibration || {};
+      const privacy = report?.privacy?.validation || {};
+      const selectorFrozen = calibration.real_selector_frozen === true ||
+        calibration.product_selector_frozen === true ||
+        calibration.params_selector_frozen === true ||
+        calibration.reviews_selector_frozen === true;
+      const rows = report ? [
+        { label: "候选方案版本", value: report.candidatePlan?.version || "未知" },
+        { label: "当前商品编号", value: report.page?.product_id || "未知" },
+        { label: "商品主体", value: summarizeCandidateDiagnosticRole(resolution.productRoot) },
+        { label: "商品标题", value: summarizeCandidateDiagnosticRole(resolution.productTitle) },
+        { label: "商品价格", value: summarizeCandidateDiagnosticRole(resolution.productPrice) },
+        { label: "参数根", value: summarizeCandidateDiagnosticRole(resolution.paramsRoot) },
+        { label: "参数项", value: summarizeCandidateDiagnosticRole(resolution.paramItems) },
+        { label: "参数名称", value: summarizeCandidateDiagnosticRole(resolution.paramName) },
+        { label: "参数值", value: summarizeCandidateDiagnosticRole(resolution.paramValue) },
+        { label: "评论根", value: summarizeCandidateDiagnosticRole(resolution.reviewsRoot) },
+        { label: "评论项", value: summarizeCandidateDiagnosticRole(resolution.reviewItems) },
+        { label: "评论正文", value: summarizeCandidateDiagnosticRole(resolution.reviewContent) },
+        { label: "评论空状态", value: summarizeCandidateDiagnosticRole(resolution.reviewsEmptyState) },
+        { label: "隐私检查", value: privacy.ok === true ? "通过" : "未通过" },
+        { label: "selector_frozen", value: selectorFrozen ? "true" : "false" },
+        { label: "可信商品数据", value: "未校准 / 已关闭" }
+      ] : [
+        { label: "候选方案版本", value: "未知" },
+        { label: "当前商品编号", value: "未知" },
+        { label: "诊断状态", value: "等待导出校准证据后显示" },
+        { label: "selector_frozen", value: "false" },
+        { label: "可信商品数据", value: "未校准 / 已关闭" }
+      ];
+      renderProductDataRows(container, rows, "暂无淘宝候选定位诊断");
+      const note = element("p", "仅为候选定位诊断，不是正式商品数据");
+      note.className = "product-data-empty";
+      container.appendChild(note);
+    }
+
     function renderProductReviews(container, reviews) {
       container.replaceChildren();
       const safeReviews = Array.isArray(reviews)
@@ -3325,6 +3398,7 @@ void main() {
       ui.productRelatedBody = makeSection("商品相关", true);
       ui.productAttributesBody = makeSection("商品参数", true);
       ui.productReviewsBody = makeSection("评论", true);
+      ui.productCandidateDiagnosticsBody = makeSection("淘宝候选定位诊断", true);
       const actions = element("div");
       actions.className = "product-data-actions";
       actions.append(ui.exportProductCalibration, ui.exportProductData, ui.productDataExportNote);
@@ -3370,6 +3444,7 @@ void main() {
       }
       reviewRows.push(...(Array.isArray(productData.reviews) ? productData.reviews : []));
       renderProductReviews(ui.productReviewsBody, reviewRows);
+      renderProductCandidateDiagnostics(ui.productCandidateDiagnosticsBody, state.productDataCalibrationReport);
       const exportable = hasTrustedProductData(productData);
       ui.exportProductData.disabled = state.busy || !exportable;
       ui.exportProductCalibration.disabled = state.busy || !options.productDataCalibrationProvider || !options.productDataCalibrationExportProvider;
@@ -3542,6 +3617,7 @@ void main() {
       state.collapsedGroups = getDefaultCollapsedGroups();
       state.activeTabId = null;
       state.pageContext = "";
+      state.productDataCalibrationReport = null;
       state.productData = createEmptyProductData({
         platform: state.platform.platform || platformApi.UNKNOWN_PLATFORM,
         generation: scanGeneration,
@@ -3932,6 +4008,8 @@ void main() {
         if (!report || report.reportType !== "PROJECT_012_PRODUCT_DATA_CALIBRATION_REPORT") {
           throw new Error("商品数据校准证据格式无效。");
         }
+        state.productDataCalibrationReport = report;
+        render();
         const exportResponse = await options.productDataCalibrationExportProvider(report);
         if (!exportResponse || exportResponse.ok !== true) {
           throw new Error(exportResponse?.error || "商品数据校准证据导出请求未被确认。");

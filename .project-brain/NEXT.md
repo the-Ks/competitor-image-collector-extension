@@ -1,10 +1,18 @@
 ---
 type: project-brain-next
 project: "012"
-status: "waiting-for-first-taobao-candidate-validation-export"
+status: "waiting-for-repaired-939060516605-validation-export"
 ---
 
 # 下一步
+## M4-A.5R Taobao candidate resolution repair: waiting for repaired product validation export (2026-08-12)
+
+- Current status: `M4_A5R_TAOBAO_CANDIDATE_RESOLUTION_REPAIR = PASS`, `M4_A5R_VISIBLE_DIAGNOSTIC_UI = PASS`, `M4_A5R_AUTOMATED_QA = 216/216 PASS`.
+- Real Chrome status: `M4_A5R_REAL_CHROME_VALIDATION = NOT_RUN`; Codex did not control real Chrome or visit real Taobao in this round.
+- Selector status remains frozen false: `PRODUCT_SELECTOR_FROZEN = false`, `PARAMS_SELECTOR_FROZEN = false`, `REVIEWS_SELECTOR_FROZEN = false`.
+- Trusted product-data export remains fail-closed; M4-B remains unauthorized.
+- Next user action is only product `939060516605`: reload the extension, open or refresh that Taobao product page, wait for automatic scan, open `商品数据`, inspect `淘宝候选定位诊断`, click the existing `导出校准证据` button, and provide the new JSON plus a screenshot of the 商品数据 tab.
+- Before that repaired export is manually checked, do not verify other Taobao products, collect new Taobao/Tmall/JD samples, freeze selectors, or enter M4-B.
 ## M4-A.5 Taobao selector candidate consolidation: waiting for first real candidate validation export (2026-08-12)
 
 - Current status: `M4_A5_TAOBAO_SELECTOR_CONSOLIDATION = PASS`, `M4_A5_TAOBAO_VALID_SAMPLE_COUNT = 3`, `M4_A5_TAOBAO_CANDIDATE_PLAN_VERSION = taobao-selector-candidate-plan.v1`, `M4_A5_TAOBAO_CANDIDATE_PLAN_READY = true`.

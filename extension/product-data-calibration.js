@@ -68,6 +68,7 @@
   const CLASS_PREFIX_FAMILIES = Object.freeze({
     PRODUCT_TITLE: Object.freeze(["ItemTitle--", "MainTitle--", "mainTitle--"]),
     PRODUCT_ROOT: Object.freeze(["itemInfo--", "itemWrap--", "rightWrap--", "block1--"]),
+    PRODUCT_PRICE: Object.freeze(["normalPrice--", "priceWrap--", "priceText--"]),
     PARAMS_ROOT: Object.freeze(["paramsWrap--", "paramsInfoArea"]),
     PARAM_ITEM: Object.freeze(["generalParamsInfoItem--", "emphasisParamsInfoItem--"]),
     PARAM_NAME: Object.freeze(["generalParamsInfoItemTitle--", "emphasisParamsInfoItemTitle--"]),
@@ -123,7 +124,7 @@
       maximumSelections: 1
     },
     PRODUCT_PRICE: {
-      classTokenPrefixAnyOf: [],
+      classTokenPrefixAnyOf: CLASS_PREFIX_FAMILIES.PRODUCT_PRICE,
       requiredSemanticHints: ["PRICE_MARKER"],
       forbiddenSemanticHints: ["PARAMS_HEADING", "REVIEWS_HEADING"],
       requiredAncestorRoles: ["PRODUCT_ROOT"],
@@ -865,9 +866,29 @@
   }
 
   function hasStoreContext(item) {
-    return hasAnyPrefixFamily(item, CLASS_PREFIX_FAMILIES.STORE) ||
-      item.semanticHints.includes("STORE_MARKER") ||
-      /shop|store|seller|店铺|商家/i.test(tokenContextForItem(item));
+    return hasOwnStoreEvidence(item);
+  }
+
+  function ownDiagnosticContextForItem(item) {
+    return [
+      item?.tagName || "",
+      ownTokenValues(item).join(" "),
+      (item?.attributeNames || []).join(" ")
+    ].join(" ");
+  }
+
+  function hasOwnStoreEvidence(item) {
+    return hasAnyPrefixFamily(item, CLASS_PREFIX_FAMILIES.STORE, { ownOnly: true }) ||
+      /shop|store|seller|店铺|商家/i.test(ownDiagnosticContextForItem(item));
+  }
+
+  function hasOwnProductTitleEvidence(item) {
+    return hasAnyPrefixFamily(item, CLASS_PREFIX_FAMILIES.PRODUCT_TITLE, { ownOnly: true });
+  }
+
+  function hasOwnProductPriceEvidence(item) {
+    return hasAnyPrefixFamily(item, CLASS_PREFIX_FAMILIES.PRODUCT_PRICE, { ownOnly: true }) ||
+      (item.semanticHints.includes("PRICE_MARKER") && !hasOwnStoreEvidence(item));
   }
 
   function hasReviewItemAncestor(item) {
@@ -932,12 +953,12 @@
     if (section === "productInfo") {
       if (hasParamsContext(item)) return "PARAMS_CONTEXT_EXCLUDED";
       if (hasReviewsContext(item)) return "REVIEWS_CONTEXT_EXCLUDED";
-      if (hasStoreContext(item)) return "STORE_FIELD";
-      if (hasAnyPrefixFamily(item, CLASS_PREFIX_FAMILIES.PRODUCT_TITLE, { ownOnly: true })) return "PRODUCT_TITLE";
-      if (item.semanticHints.includes("PRICE_MARKER")) return "PRODUCT_PRICE";
+      if (hasOwnProductTitleEvidence(item)) return "PRODUCT_TITLE";
+      if (hasOwnProductPriceEvidence(item)) return "PRODUCT_PRICE";
       if (item.semanticHints.includes("ORIGINAL_PRICE_MARKER")) return "PRODUCT_ORIGINAL_PRICE";
       if (item.semanticHints.includes("SALES_MARKER")) return "PRODUCT_SALES";
       if (item.semanticHints.includes("STOCK_MARKER")) return "PRODUCT_STOCK";
+      if (hasStoreContext(item)) return "STORE_FIELD";
     }
     if (section === "params") {
       if (hasReviewsContext(item)) return "REVIEWS_CONTEXT_EXCLUDED";
@@ -1067,6 +1088,9 @@
 
   function sectionExcludedReasons(item, section) {
     const reasons = [];
+    if (hasReviewIdentityContext(item)) {
+      reasons.push(reviewIdentityReason(item));
+    }
     if (!item.visibility.cssRendered) {
       reasons.push(...item.visibility.hiddenReasons);
     }
@@ -1248,6 +1272,68 @@
     return false;
   }
 
+  function descendantDistance(item, predicate) {
+    const rootNode = item?.elementRef;
+    if (!rootNode) return Infinity;
+    const queue = Array.from(rootNode.children || []).map((node) => ({ node, depth: 1 }));
+    while (queue.length > 0) {
+      const current = queue.shift();
+      const inspected = {
+        ...inspectElement(current.node, -1, { documentRef: getElementDocument(current.node, root.document) }),
+        elementRef: current.node
+      };
+      if (predicate(inspected)) {
+        return current.depth;
+      }
+      queue.push(...Array.from(current.node.children || []).map((node) => ({ node, depth: current.depth + 1 })));
+    }
+    return Infinity;
+  }
+
+  function nearestAncestorWithPrefix(item, prefixes) {
+    let current = item?.elementRef?.parentElement || item?.elementRef?.parentNode || null;
+    while (current) {
+      const inspected = {
+        ...inspectElement(current, -1, { documentRef: getElementDocument(current, root.document) }),
+        elementRef: current
+      };
+      if (hasAnyPrefixFamily(inspected, prefixes, { ownOnly: true })) {
+        return current;
+      }
+      current = current.parentElement || current.parentNode || null;
+    }
+    return null;
+  }
+
+  function elementHasDescendantWithPrefix(element, prefixes, excludedElement = null) {
+    if (!element) return false;
+    const stack = Array.from(element.children || []);
+    while (stack.length > 0) {
+      const node = stack.shift();
+      if (node !== excludedElement) {
+        const inspected = {
+          ...inspectElement(node, -1, { documentRef: getElementDocument(node, root.document) }),
+          elementRef: node
+        };
+        if (hasAnyPrefixFamily(inspected, prefixes, { ownOnly: true })) {
+          return true;
+        }
+      }
+      stack.push(...Array.from(node.children || []));
+    }
+    return false;
+  }
+
+  function selectedItemsFromResult(result) {
+    return Array.isArray(result?._selectedItems) ? result._selectedItems : [];
+  }
+
+  function isWithinAnySelected(selectedItems, item) {
+    return selectedItems.some((selectedItem) =>
+      Boolean(selectedItem?.elementRef && item?.elementRef && isDescendantOrSame(selectedItem.elementRef, item.elementRef))
+    );
+  }
+
   function baseCandidateItems(inspected) {
     return inspected.filter((item) =>
       item.visibility.cssRendered &&
@@ -1283,7 +1369,7 @@
       score += 18;
       positiveRuleHits.push("REQUIRED_SEMANTIC_HINTS");
     }
-    const forbiddenHintHits = (rule.forbiddenSemanticHints || []).filter((hint) => item.semanticHints.includes(hint));
+    const forbiddenHintHits = (rule.forbiddenSemanticHints || []).filter((hint) => item.semanticHints.includes(hint) && (hint !== "STORE_MARKER" || hasOwnStoreEvidence(item)));
     if (forbiddenHintHits.length > 0) {
       score -= 60;
       negativeRuleHits.push("FORBIDDEN_SEMANTIC_HINTS");
@@ -1302,6 +1388,7 @@
     }
     const productRoot = selectedItemFromResult(context.productRoot);
     const paramsRoot = selectedItemFromResult(context.paramsRoot);
+    const paramItems = selectedItemsFromResult(context.paramItems);
     const reviewsRoot = selectedItemFromResult(context.reviewsRoot);
     if (rule.requiredAncestorRoles?.includes("PRODUCT_ROOT")) {
       if (isWithinSelected(productRoot, item)) {
@@ -1324,7 +1411,10 @@
       }
     }
     if (rule.requiredAncestorRoles?.includes("PARAM_ITEM")) {
-      if (hasParamItemAncestor(item)) {
+      const withinSupportedParamItem = paramItems.length > 0
+        ? isWithinAnySelected(paramItems, item)
+        : hasParamItemAncestor(item);
+      if (withinSupportedParamItem) {
         score += 18;
         positiveRuleHits.push("REQUIRED_ANCESTOR_ROLE");
         ancestorRoleEvidence.push("PARAM_ITEM");
@@ -1390,6 +1480,26 @@
         negativeRuleHits.push("SECTION_CONTEXT_CONFLICT");
       }
     }
+    if (role === "PRODUCT_TITLE") {
+      if (hasOwnProductTitleEvidence(item) && isWithinSelected(productRoot, item)) {
+        score += 18;
+        positiveRuleHits.push("TITLE_PREFIX_WITH_PRODUCT_ROOT");
+      }
+    }
+    if (role === "PRODUCT_PRICE") {
+      if (hasOwnProductPriceEvidence(item) && isWithinSelected(productRoot, item)) {
+        score += 14;
+        positiveRuleHits.push("PRICE_PREFIX_WITH_PRODUCT_ROOT");
+      }
+      if (hasOwnStoreEvidence(item)) {
+        score -= 80;
+        negativeRuleHits.push("FORBIDDEN_STORE_CONTEXT");
+      }
+    }
+    if (role === "STORE_FIELD" && !hasOwnStoreEvidence(item)) {
+      score -= 80;
+      negativeRuleHits.push("MISSING_OWN_STORE_EVIDENCE");
+    }
     if (role === "PARAMS_ROOT") {
       const hasParamItem = itemHasDescendant(item, (candidate) =>
         hasAnyPrefixFamily(candidate, CLASS_PREFIX_FAMILIES.PARAM_ITEM, { ownOnly: true }) ||
@@ -1413,6 +1523,26 @@
       if (hasNameOrValue) {
         score += 16;
         positiveRuleHits.push("HAS_PARAM_NAME_OR_VALUE_CHILD");
+      }
+    }
+    if (role === "PARAM_NAME") {
+      const paramItem = nearestAncestorWithPrefix(item, CLASS_PREFIX_FAMILIES.PARAM_ITEM);
+      if (paramItem && elementHasDescendantWithPrefix(paramItem, CLASS_PREFIX_FAMILIES.PARAM_VALUE, item.elementRef)) {
+        score += 16;
+        positiveRuleHits.push("PAIRED_WITH_PARAM_VALUE");
+      } else {
+        score -= 50;
+        negativeRuleHits.push("MISSING_PARAM_VALUE_PAIR");
+      }
+    }
+    if (role === "PARAM_VALUE") {
+      const paramItem = nearestAncestorWithPrefix(item, CLASS_PREFIX_FAMILIES.PARAM_ITEM);
+      if (paramItem && elementHasDescendantWithPrefix(paramItem, CLASS_PREFIX_FAMILIES.PARAM_NAME, item.elementRef)) {
+        score += 16;
+        positiveRuleHits.push("PAIRED_WITH_PARAM_NAME");
+      } else {
+        score -= 50;
+        negativeRuleHits.push("MISSING_PARAM_NAME_PAIR");
       }
     }
     if (role === "REVIEWS_ROOT") {
@@ -1506,6 +1636,83 @@
     return publicResult;
   }
 
+  function cloneRoleResultWithStatus(result, status, reason) {
+    return {
+      ...(result || {}),
+      status,
+      selectedCount: 0,
+      ambiguityReason: contract.clampText(reason, 80),
+      _selectedItems: []
+    };
+  }
+
+  function rootTieBreakProfile(role, scoredItem) {
+    if (role === "PRODUCT_ROOT") {
+      const titleDistance = descendantDistance(scoredItem.item, (candidate) =>
+        hasOwnProductTitleEvidence(candidate) &&
+        !hasParamsContext(candidate) &&
+        !hasReviewsContext(candidate) &&
+        !hasOwnStoreEvidence(candidate)
+      );
+      const priceDistance = descendantDistance(scoredItem.item, (candidate) =>
+        hasOwnProductPriceEvidence(candidate) &&
+        !hasParamsContext(candidate) &&
+        !hasReviewsContext(candidate)
+      );
+      return {
+        complete: Number.isFinite(titleDistance) && Number.isFinite(priceDistance),
+        distance: (titleDistance * 2) + priceDistance
+      };
+    }
+    if (role === "PARAMS_ROOT") {
+      const itemDistance = descendantDistance(scoredItem.item, (candidate) =>
+        hasAnyPrefixFamily(candidate, CLASS_PREFIX_FAMILIES.PARAM_ITEM, { ownOnly: true }) &&
+        elementHasDescendantWithPrefix(candidate.elementRef, CLASS_PREFIX_FAMILIES.PARAM_NAME) &&
+        elementHasDescendantWithPrefix(candidate.elementRef, CLASS_PREFIX_FAMILIES.PARAM_VALUE)
+      );
+      return {
+        complete: Number.isFinite(itemDistance),
+        distance: itemDistance
+      };
+    }
+    return { complete: false, distance: Infinity };
+  }
+
+  function chooseNestedStructuralTieBreak(role, eligible, minimumMargin) {
+    if (!["PRODUCT_ROOT", "PARAMS_ROOT"].includes(role) || eligible.length < 2) {
+      return null;
+    }
+    const topScore = eligible[0].score;
+    const close = eligible.filter((item) => topScore - item.score < minimumMargin);
+    if (close.length < 2) {
+      return null;
+    }
+    const related = close.filter((candidate) =>
+      close.some((other) =>
+        other !== candidate &&
+        (isDescendantOrSame(candidate.item.elementRef, other.item.elementRef) ||
+          isDescendantOrSame(other.item.elementRef, candidate.item.elementRef))
+      )
+    );
+    if (related.length < 2) {
+      return null;
+    }
+    const ranked = related
+      .map((candidate) => ({ candidate, profile: rootTieBreakProfile(role, candidate) }))
+      .filter((entry) => entry.profile.complete)
+      .sort((left, right) => {
+        if (left.profile.distance !== right.profile.distance) return left.profile.distance - right.profile.distance;
+        return left.candidate.item.originalIndex - right.candidate.item.originalIndex;
+      });
+    if (ranked.length < 2 || ranked[0].profile.distance >= ranked[1].profile.distance) {
+      return null;
+    }
+    return {
+      ...ranked[0].candidate,
+      positiveRuleHits: uniqueSorted([...ranked[0].candidate.positiveRuleHits, "NESTED_ROOT_PROXIMITY_TIE_BREAK"])
+    };
+  }
+
   function selectRole(role, candidateItems, context = {}, options = {}) {
     const rule = CANDIDATE_PLAN_ROLE_RULES[role] || {};
     const minimumScore = Number(rule.minimumScore) || 0;
@@ -1526,6 +1733,10 @@
       const top = eligible[0];
       const second = eligible[1];
       if (second && top.score - second.score < minimumMargin) {
+        const tieBreak = chooseNestedStructuralTieBreak(role, eligible, minimumMargin);
+        if (tieBreak) {
+          return summarizeRoleResult(role, scored, [tieBreak], "SUPPORTED");
+        }
         return summarizeRoleResult(role, scored, [], "AMBIGUOUS", "LOW_SCORE_MARGIN");
       }
       return summarizeRoleResult(role, scored, [top], "SUPPORTED");
@@ -1548,13 +1759,33 @@
     context.reviewsRoot = selectRole("REVIEWS_ROOT", candidates, context);
     const productTitle = selectRole("PRODUCT_TITLE", candidates, context);
     const productPrice = selectRole("PRODUCT_PRICE", candidates, context, { emptyStatus: "INSUFFICIENT_EVIDENCE" });
-    const paramsItems = selectRole("PARAM_ITEM", candidates, context);
-    const paramNames = selectRole("PARAM_NAME", candidates, context);
-    const paramValues = selectRole("PARAM_VALUE", candidates, context);
+    let paramsItems = context.paramsRoot.status === "SUPPORTED"
+      ? selectRole("PARAM_ITEM", candidates, context)
+      : cloneRoleResultWithStatus(selectRole("PARAM_ITEM", candidates, context), "INSUFFICIENT_EVIDENCE", "PARENT_PARAMS_ROOT_NOT_SUPPORTED");
+    context.paramItems = paramsItems;
+    let paramNames = paramsItems.status === "SUPPORTED"
+      ? selectRole("PARAM_NAME", candidates, context)
+      : cloneRoleResultWithStatus(selectRole("PARAM_NAME", candidates, context), "INSUFFICIENT_EVIDENCE", "PARENT_PARAM_ITEM_NOT_SUPPORTED");
+    let paramValues = paramsItems.status === "SUPPORTED"
+      ? selectRole("PARAM_VALUE", candidates, context)
+      : cloneRoleResultWithStatus(selectRole("PARAM_VALUE", candidates, context), "INSUFFICIENT_EVIDENCE", "PARENT_PARAM_ITEM_NOT_SUPPORTED");
     const reviewsSummary = selectRole("REVIEWS_SUMMARY", candidates, context);
-    const reviewItems = selectRole("REVIEW_ITEM", candidates, context);
-    const reviewContent = selectRole("REVIEW_CONTENT", candidates, context);
-    const reviewsEmptyState = selectRole("REVIEWS_EMPTY_STATE", candidates, context);
+    let reviewItems = context.reviewsRoot.status === "SUPPORTED"
+      ? selectRole("REVIEW_ITEM", candidates, context)
+      : cloneRoleResultWithStatus(selectRole("REVIEW_ITEM", candidates, context), "INSUFFICIENT_EVIDENCE", "PARENT_REVIEWS_ROOT_NOT_SUPPORTED");
+    context.reviewItems = reviewItems;
+    let reviewContent = reviewItems.status === "SUPPORTED"
+      ? selectRole("REVIEW_CONTENT", candidates, context)
+      : cloneRoleResultWithStatus(selectRole("REVIEW_CONTENT", candidates, context), "INSUFFICIENT_EVIDENCE", "PARENT_REVIEW_ITEM_NOT_SUPPORTED");
+    let reviewsEmptyState = context.reviewsRoot.status === "SUPPORTED"
+      ? selectRole("REVIEWS_EMPTY_STATE", candidates, context)
+      : cloneRoleResultWithStatus(selectRole("REVIEWS_EMPTY_STATE", candidates, context), "INSUFFICIENT_EVIDENCE", "PARENT_REVIEWS_ROOT_NOT_SUPPORTED");
+    if (reviewItems.selectedCount > 0) {
+      reviewsEmptyState = cloneRoleResultWithStatus(reviewsEmptyState, "REJECTED", "REVIEW_ITEMS_PRESENT");
+    } else if (reviewsEmptyState.selectedCount > 0) {
+      reviewItems = cloneRoleResultWithStatus(reviewItems, "INSUFFICIENT_EVIDENCE", "REVIEWS_EMPTY_STATE_SUPPORTED");
+      reviewContent = cloneRoleResultWithStatus(reviewContent, "INSUFFICIENT_EVIDENCE", "REVIEWS_EMPTY_STATE_SUPPORTED");
+    }
     let reviewsState = REVIEWS_STATE.NOT_FOUND;
     if (context.reviewsRoot.status === "AMBIGUOUS") {
       reviewsState = REVIEWS_STATE.AMBIGUOUS;
@@ -1565,8 +1796,10 @@
     } else if (context.reviewsRoot.status === "SUPPORTED") {
       reviewsState = REVIEWS_STATE.AMBIGUOUS;
     }
-    const paramPairAmbiguous = paramNames.selectedCount === 0 || paramValues.selectedCount === 0 ||
-      (paramNames.matchedClassPrefixFamilies.join("|") === paramValues.matchedClassPrefixFamilies.join("|") && paramNames.matchedClassPrefixFamilies.length > 0);
+    const paramPairAmbiguous = paramsItems.status === "SUPPORTED" && (
+      paramNames.selectedCount === 0 || paramValues.selectedCount === 0 ||
+      (paramNames.matchedClassPrefixFamilies.join("|") === paramValues.matchedClassPrefixFamilies.join("|") && paramNames.matchedClassPrefixFamilies.length > 0)
+    );
     const normalizedParamNames = paramPairAmbiguous
       ? { ...publicRoleResult(paramNames), status: "AMBIGUOUS", ambiguityReason: "PARAM_NAME_VALUE_NOT_DISTINGUISHABLE" }
       : publicRoleResult(paramNames);
@@ -1819,6 +2052,12 @@
         return;
       }
       if (typeof node === "object") {
+        if (node.candidateType === "PRIVACY_EXCLUDED") {
+          violations.push("privacy_excluded_exported:" + path);
+        }
+        if (node.candidateType === "PRIVACY_EXCLUDED" && node.opaqueTextFingerprint) {
+          violations.push("privacy_excluded_fingerprint:" + path);
+        }
         Object.entries(node).forEach(([key, child]) => {
           const nextPath = path ? path + "." + key : key;
           if (FORBIDDEN_PRIVACY_PATTERN.test(key) && !PRIVACY_SAFE_REASON_KEYS.includes(key)) {
