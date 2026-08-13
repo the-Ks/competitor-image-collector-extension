@@ -1,10 +1,27 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a5r-taobao-candidate-resolution-repair-pass"
+status: "m4-a5r2-taobao-field-cluster-ui-fix-pass"
 ---
 
 # 当前事实
+
+## KNOWN: M4-A.5R2 Taobao field cluster and automatic diagnostics repair (2026-08-13)
+- KNOWN: Repair branch is `codex/m4-a5r2-taobao-field-cluster-ui-fix`, created from `codex/m4-a5-taobao-candidate-resolution-repair` at `7a2689f2a9c945b68f7a04ae4c63acb83b36c54c`.
+- KNOWN: User real Chrome evidence before this repair used Taobao product `939060516605` and report `product-data-calibration-20260813014510.json`; the export was read-only accessible at `D:\1-下载-浏览器\competitor-images\2026-08-13\product-data-calibration-20260813014510.json`, size `162565`, SHA-256 `F3FF461A652DACA79B48C959E7B81B20DA52D707850F44199E5841F481A42383`.
+- KNOWN: The pre-repair real report had `PRODUCT_ROOT = SUPPORTED`, `PRODUCT_TITLE = AMBIGUOUS` with 3 eligible nested physical candidates from `ItemTitle--`, `MainTitle--`, and `mainTitle--`, and `PRODUCT_PRICE = AMBIGUOUS` with 2 eligible physical candidates from `normalPrice--` and `priceWrap--`.
+- KNOWN: The same report already showed non-regressed structures: params root/item/name/value supported, review root/items/content supported, review empty state rejected with review items present, privacy validation ok, and all selector frozen flags false.
+- CONFIRMED_BY_CODE: Product title and current-price selection now run a logical candidate clustering step before final ambiguity judgment. Clustering is limited to the same supported `PRODUCT_ROOT`, ancestor/descendant-related candidates, role-specific stable prefix families, role positive evidence, and safe text-shape/fingerprint consistency. Fingerprint equality alone is not enough to merge unrelated nodes.
+- CONFIRMED_BY_CODE: Canonical title cluster selection prefers the specific text-bearing descendant and avoids outer wrappers that contain more specific title candidates or extra subtitle/sales content. Independent title candidates, params/reviews/store/recommendation/detail/navigation candidates, and insufficient evidence still fail closed or remain `AMBIGUOUS`.
+- CONFIRMED_BY_CODE: Canonical price cluster selection is separate from title logic. It collapses nested current-price wrapper/text nodes, rejects original-price mixing, rejects independent SKU/price-range candidates, and does not output real price values.
+- CONFIRMED_BY_CODE: The Side Panel `商品数据` tab now requests and renders a safe calibration summary after automatic scan completion; the UI no longer depends on clicking `导出校准证据` before showing `淘宝候选定位诊断`.
+- CONFIRMED_BY_CODE: The cached UI object is a safe summary only: no evidence arrays, no full title, price, params, review text, identity, full class, CSS path, XPath, DOM, HTML, or text fingerprints. Export still uses the existing button and existing provider behavior.
+- CONFIRMED_BY_CODE: Summary isolation checks bind by current scan generation, `tabId`, platform, and product id; stale tab/product summaries are ignored and page refresh/product change clears the old summary.
+- KNOWN: `M4_A5R2_FIELD_CLUSTER_RESOLUTION = PASS`; `M4_A5R2_TITLE_CLUSTER_COLLAPSE = PASS`; `M4_A5R2_PRICE_CLUSTER_COLLAPSE = PASS`; `M4_A5R2_AUTOMATIC_DIAGNOSTIC_UI = PASS`.
+- KNOWN: `M4_A5R2_REAL_SAMPLE_OFFLINE_REPLAY = NOT_RUN_FULL_RECOMPUTE`; the real JSON was read-only checked, but the privacy-safe report does not include executable DOM references needed to recompute the new logical clusters from the original live DOM. Structural facts were checked without outputting real title, price, params, reviews, identity, fingerprints, or full URL.
+- KNOWN: `M4_A5R2_REAL_CHROME_RETEST = NOT_RUN`; Codex did not control real Chrome or access Taobao. All selector frozen flags remain `false`; trusted product-data export remains `FAIL_CLOSED`; `M4_B = NOT_AUTHORIZED`.
+- KNOWN: Automated validation after this repair is `222/222 PASS`; focused M4-A.5 tests are `35/35 PASS`; Manifest permissions remain unchanged.
+- KNOWN: Next step is only to revalidate product `939060516605`: reload the extension, open or refresh that exact Taobao page, wait for automatic scan, open `商品数据`, verify the diagnostic block before clicking export, then export and send the new JSON plus screenshot.
 
 ## KNOWN: M4-A.5R Taobao candidate resolution repair (2026-08-12)
 - KNOWN: Repair branch is `codex/m4-a5-taobao-candidate-resolution-repair`, continued from `5910027152b7d564361ce80ca3cd8e7fdd9440a3`.

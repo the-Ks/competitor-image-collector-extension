@@ -1,10 +1,21 @@
 ---
 type: project-brain-next
 project: "012"
-status: "waiting-for-repaired-939060516605-validation-export"
+status: "waiting-for-repaired-939060516605-validation"
 ---
 
 # 下一步
+
+## M4-A.5R2 Taobao field cluster and automatic diagnostics repair: waiting for repaired product validation (2026-08-13)
+
+- Current status: `M4_A5R2_FIELD_CLUSTER_RESOLUTION = PASS`, `M4_A5R2_TITLE_CLUSTER_COLLAPSE = PASS`, `M4_A5R2_PRICE_CLUSTER_COLLAPSE = PASS`, `M4_A5R2_AUTOMATIC_DIAGNOSTIC_UI = PASS`, `M4_A5R2_AUTOMATED_QA = 222/222 PASS`.
+- Real sample status: `M4_A5R2_REAL_SAMPLE_OFFLINE_REPLAY = NOT_RUN_FULL_RECOMPUTE`; the user-provided JSON was inspected read-only and safe structure facts were checked, but the report does not contain executable DOM references for exact live-DOM recomputation.
+- Real Chrome status after this fix: `M4_A5R2_REAL_CHROME_RETEST = NOT_RUN`; Codex did not control Chrome or visit Taobao.
+- Selector status remains frozen false: `PRODUCT_SELECTOR_FROZEN = false`, `PARAMS_SELECTOR_FROZEN = false`, `REVIEWS_SELECTOR_FROZEN = false`.
+- Trusted product-data export remains fail-closed; M4-B remains unauthorized.
+- Next user action is only product `939060516605`: reload the extension, open or refresh that Taobao product page, wait for automatic scan, open `商品数据`, do not click export first, screenshot `淘宝候选定位诊断`, then click the existing `导出校准证据` and provide the new JSON plus screenshot.
+- Before that repaired export is manually checked, do not verify other Taobao products, collect more samples, continue Tmall/JD, freeze selectors, or enter M4-B.
+
 ## M4-A.5R Taobao candidate resolution repair: waiting for repaired product validation export (2026-08-12)
 
 - Current status: `M4_A5R_TAOBAO_CANDIDATE_RESOLUTION_REPAIR = PASS`, `M4_A5R_VISIBLE_DIAGNOSTIC_UI = PASS`, `M4_A5R_AUTOMATED_QA = 216/216 PASS`.

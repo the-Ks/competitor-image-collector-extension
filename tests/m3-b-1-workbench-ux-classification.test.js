@@ -3456,7 +3456,8 @@ test("Side Panel 初始化、标签切换和当前页刷新后自动发起后台
   assert.equal(instance.state.activeTabId, 31);
   assert.deepEqual(runtimeCalls, [
     { type: serviceWorker.PAGE_STATUS_MESSAGE_TYPE },
-    { type: serviceWorker.SCAN_AUTHORIZED_TAB_MESSAGE_TYPE }
+    { type: serviceWorker.SCAN_AUTHORIZED_TAB_MESSAGE_TYPE },
+    { type: serviceWorker.PRODUCT_DATA_CALIBRATION_MESSAGE_TYPE }
   ]);
 
   const listeners = {};
@@ -3481,7 +3482,7 @@ test("Side Panel 初始化、标签切换和当前页刷新后自动发起后台
   listeners.updated(32, { url: "https://item.taobao.com/item.htm?id=refresh" });
   listeners.updated(32, { status: "complete" });
   await new Promise((resolve) => setTimeout(resolve, 0));
-  assert.deepEqual(runtimeCalls.slice(2), [
+  assert.deepEqual(runtimeCalls.slice(3), [
     { autoReason: "tab-activated" },
     { autoReason: "tab-updated" }
   ]);

@@ -1604,12 +1604,12 @@
     };
   }
 
-  function summarizeRoleResult(role, scored, selected, status, ambiguityReason = "") {
+  function summarizeRoleResult(role, scored, selected, status, ambiguityReason = "", clusterSummary = null) {
     const best = selected[0] || scored[0] || null;
     const second = scored[1] || null;
     const score = best ? Math.max(0, Math.round(best.score)) : 0;
     const scoreMargin = best && second ? Math.round(best.score - second.score) : (best ? 999 : 0);
-    return {
+    const result = {
       candidateType: role,
       status: CANDIDATE_STATUSES.includes(status) ? status : "INSUFFICIENT_EVIDENCE",
       candidateCount: scored.length,
@@ -1629,6 +1629,16 @@
       ambiguityReason: contract.clampText(ambiguityReason, 80),
       _selectedItems: selected.map((item) => item.item)
     };
+    if (clusterSummary && typeof clusterSummary === "object") {
+      result.logicalCandidateCount = Number.isFinite(Number(clusterSummary.logicalCandidateCount))
+        ? Math.max(0, Math.round(Number(clusterSummary.logicalCandidateCount)))
+        : 0;
+      result.collapsedCandidateCount = Number.isFinite(Number(clusterSummary.collapsedCandidateCount))
+        ? Math.max(0, Math.round(Number(clusterSummary.collapsedCandidateCount)))
+        : 0;
+      result.clusterResolutionReason = contract.clampText(clusterSummary.clusterResolutionReason, 80);
+    }
+    return result;
   }
 
   function publicRoleResult(result) {
@@ -1713,6 +1723,237 @@
     };
   }
 
+  function normalizedItemText(item) {
+    return normalizeTextForEvidence(readElementText(item?.elementRef));
+  }
+
+  function itemTextFingerprint(item) {
+    return opaqueTextFingerprint(normalizedItemText(item));
+  }
+
+  function itemHasForbiddenFieldClusterContext(role, item) {
+    if (!item || item.contextType === "RECOMMENDATION") return true;
+    if (hasParamsContext(item) || hasReviewsContext(item) || hasOwnStoreEvidence(item)) return true;
+    if (role === "PRODUCT_PRICE" && item.semanticHints.includes("ORIGINAL_PRICE_MARKER")) {
+      return false;
+    }
+    return false;
+  }
+
+  function hasOwnFieldEvidence(role, item) {
+    if (role === "PRODUCT_TITLE") {
+      return hasOwnProductTitleEvidence(item) && item.semanticHints.includes("PRODUCT_TITLE_CANDIDATE");
+    }
+    if (role === "PRODUCT_PRICE") {
+      return hasOwnProductPriceEvidence(item) && item.semanticHints.includes("PRICE_MARKER");
+    }
+    return false;
+  }
+
+  function fieldRolePrefixes(role) {
+    if (role === "PRODUCT_TITLE") return CLASS_PREFIX_FAMILIES.PRODUCT_TITLE;
+    if (role === "PRODUCT_PRICE") return CLASS_PREFIX_FAMILIES.PRODUCT_PRICE;
+    return [];
+  }
+
+  function isEligibleLogicalFieldItem(role, item, productRoot) {
+    return Boolean(
+      item &&
+      item.visibility?.cssRendered === true &&
+      item.contextType === "PAGE_CONTENT" &&
+      isWithinSelected(productRoot, item) &&
+      hasOwnFieldEvidence(role, item) &&
+      hasAnyPrefixFamily(item, fieldRolePrefixes(role), { ownOnly: true }) &&
+      !itemHasForbiddenFieldClusterContext(role, item)
+    );
+  }
+
+  function relatedByAncestorChain(left, right) {
+    return Boolean(
+      left?.elementRef &&
+      right?.elementRef &&
+      left.elementRef !== right.elementRef &&
+      (
+        isDescendantOrSame(left.elementRef, right.elementRef) ||
+        isDescendantOrSame(right.elementRef, left.elementRef)
+      )
+    );
+  }
+
+  function titleTextsShareContentChain(left, right) {
+    const leftText = normalizedItemText(left);
+    const rightText = normalizedItemText(right);
+    if (!leftText || !rightText) return false;
+    const leftFingerprint = itemTextFingerprint(left);
+    const rightFingerprint = itemTextFingerprint(right);
+    if (leftFingerprint && leftFingerprint === rightFingerprint) return true;
+    const shorter = leftText.length <= rightText.length ? leftText : rightText;
+    const longer = leftText.length > rightText.length ? leftText : rightText;
+    return shorter.length >= 4 && longer.includes(shorter);
+  }
+
+  function priceTokenCount(text) {
+    const normalized = normalizeTextForEvidence(text);
+    if (!normalized) return 0;
+    const matches = normalized.match(/[¥￥$€]\s*\d+(?:[.,]\d+)?|\d+(?:[.,]\d+)?/g);
+    return matches ? matches.length : 0;
+  }
+
+  function priceTextsShareCurrentPriceChain(left, right) {
+    if (left.semanticHints.includes("ORIGINAL_PRICE_MARKER") || right.semanticHints.includes("ORIGINAL_PRICE_MARKER")) {
+      return false;
+    }
+    const leftText = normalizedItemText(left);
+    const rightText = normalizedItemText(right);
+    if (!leftText || !rightText) return false;
+    if (priceTokenCount(leftText) !== 1 || priceTokenCount(rightText) !== 1) return false;
+    const leftFingerprint = itemTextFingerprint(left);
+    const rightFingerprint = itemTextFingerprint(right);
+    if (leftFingerprint && leftFingerprint === rightFingerprint) return true;
+    const shorter = leftText.length <= rightText.length ? leftText : rightText;
+    const longer = leftText.length > rightText.length ? leftText : rightText;
+    return shorter.length >= 1 && longer.includes(shorter);
+  }
+
+  function canClusterLogicalFieldPair(role, left, right, productRoot) {
+    if (!isEligibleLogicalFieldItem(role, left, productRoot) || !isEligibleLogicalFieldItem(role, right, productRoot)) {
+      return false;
+    }
+    if (!relatedByAncestorChain(left, right)) {
+      return false;
+    }
+    if (role === "PRODUCT_TITLE") {
+      return titleTextsShareContentChain(left, right);
+    }
+    if (role === "PRODUCT_PRICE") {
+      return priceTextsShareCurrentPriceChain(left, right);
+    }
+    return false;
+  }
+
+  function fieldPrefixSpecificity(role, item) {
+    const prefixes = matchedPrefixFamilies(item, fieldRolePrefixes(role), { ownOnly: true });
+    const titleWeight = {
+      "mainTitle--": 40,
+      "MainTitle--": 30,
+      "ItemTitle--": 12
+    };
+    const priceWeight = {
+      "normalPrice--": 40,
+      "priceText--": 34,
+      "priceWrap--": 12
+    };
+    const weights = role === "PRODUCT_PRICE" ? priceWeight : titleWeight;
+    return prefixes.reduce((best, prefix) => Math.max(best, weights[prefix] || 16), 0);
+  }
+
+  function hasMoreSpecificFieldDescendant(role, item) {
+    const ownSpecificity = fieldPrefixSpecificity(role, item);
+    return itemHasDescendant(item, (candidate) =>
+      hasOwnFieldEvidence(role, candidate) &&
+      hasAnyPrefixFamily(candidate, fieldRolePrefixes(role), { ownOnly: true }) &&
+      fieldPrefixSpecificity(role, candidate) > ownSpecificity &&
+      !itemHasForbiddenFieldClusterContext(role, candidate)
+    );
+  }
+
+  function canonicalFieldQuality(role, scoredItem) {
+    const item = scoredItem.item;
+    let quality = Number(scoredItem.score) || 0;
+    const text = normalizedItemText(item);
+    if (text) quality += 18;
+    quality += fieldPrefixSpecificity(role, item);
+    if (hasMoreSpecificFieldDescendant(role, item)) {
+      quality -= role === "PRODUCT_PRICE" ? 42 : 36;
+    }
+    if (role === "PRODUCT_TITLE") {
+      if (item.textShape === "LONG_TEXT" || item.textShape === "SHORT_LABEL") quality += 8;
+      quality -= Math.min(18, Math.max(0, text.length - 80) / 8);
+    }
+    if (role === "PRODUCT_PRICE") {
+      if (item.textShape === "PRICE_LIKE") quality += 28;
+      if (priceTokenCount(text) !== 1) quality -= 50;
+      if (item.semanticHints.includes("ORIGINAL_PRICE_MARKER")) quality -= 80;
+    }
+    return quality;
+  }
+
+  function chooseCanonicalLogicalFieldCandidate(role, group) {
+    return group.slice().sort((left, right) => {
+      const leftQuality = canonicalFieldQuality(role, left);
+      const rightQuality = canonicalFieldQuality(role, right);
+      if (rightQuality !== leftQuality) return rightQuality - leftQuality;
+      if (right.score !== left.score) return right.score - left.score;
+      return left.item.originalIndex - right.item.originalIndex;
+    })[0];
+  }
+
+  function buildLogicalFieldClusters(role, eligible, context = {}) {
+    if (!["PRODUCT_TITLE", "PRODUCT_PRICE"].includes(role) || eligible.length < 2) {
+      return null;
+    }
+    const productRoot = selectedItemFromResult(context.productRoot);
+    if (!productRoot) {
+      return null;
+    }
+    const parents = eligible.map((_, index) => index);
+    const find = (index) => {
+      let current = index;
+      while (parents[current] !== current) {
+        parents[current] = parents[parents[current]];
+        current = parents[current];
+      }
+      return current;
+    };
+    const union = (left, right) => {
+      const leftRoot = find(left);
+      const rightRoot = find(right);
+      if (leftRoot !== rightRoot) parents[rightRoot] = leftRoot;
+    };
+    for (let left = 0; left < eligible.length; left += 1) {
+      for (let right = left + 1; right < eligible.length; right += 1) {
+        if (canClusterLogicalFieldPair(role, eligible[left].item, eligible[right].item, productRoot)) {
+          union(left, right);
+        }
+      }
+    }
+    const byRoot = new Map();
+    eligible.forEach((candidate, index) => {
+      const key = find(index);
+      if (!byRoot.has(key)) byRoot.set(key, []);
+      byRoot.get(key).push(candidate);
+    });
+    const clusters = Array.from(byRoot.values());
+    const logicalCandidates = clusters
+      .map((group) => {
+        const canonical = chooseCanonicalLogicalFieldCandidate(role, group);
+        const collapsed = Math.max(0, group.length - 1);
+        return {
+          ...canonical,
+          positiveRuleHits: uniqueSorted([
+            ...canonical.positiveRuleHits,
+            ...(collapsed > 0 ? ["NESTED_SAME_FIELD_CLUSTER_COLLAPSED"] : []),
+            role === "PRODUCT_TITLE" ? "CANONICAL_TEXT_BEARING_DESCENDANT" : "CANONICAL_PRICE_TEXT_DESCENDANT"
+          ])
+        };
+      })
+      .sort((left, right) => {
+        if (right.score !== left.score) return right.score - left.score;
+        return left.item.originalIndex - right.item.originalIndex;
+      });
+    const collapsedCandidateCount = Math.max(0, eligible.length - logicalCandidates.length);
+    return {
+      logicalCandidates,
+      summary: {
+        logicalCandidateCount: logicalCandidates.length,
+        collapsedCandidateCount,
+        clusterResolutionReason: collapsedCandidateCount > 0
+          ? "NESTED_SAME_FIELD_CLUSTER_COLLAPSED"
+          : "DISTINCT_FIELD_CLUSTERS_REMAIN"
+      }
+    };
+  }
+
   function selectRole(role, candidateItems, context = {}, options = {}) {
     const rule = CANDIDATE_PLAN_ROLE_RULES[role] || {};
     const minimumScore = Number(rule.minimumScore) || 0;
@@ -1728,6 +1969,17 @@
     const eligible = scored.filter((item) => item.score >= minimumScore && item.negativeRuleHits.length === 0);
     if (eligible.length === 0) {
       return summarizeRoleResult(role, scored, [], options.emptyStatus || "INSUFFICIENT_EVIDENCE", "NO_ELIGIBLE_CANDIDATE");
+    }
+    const logicalClusters = buildLogicalFieldClusters(role, eligible, context);
+    if (logicalClusters) {
+      const logicalCandidates = logicalClusters.logicalCandidates;
+      if (logicalCandidates.length === 1) {
+        return summarizeRoleResult(role, scored, [logicalCandidates[0]], "SUPPORTED", "", logicalClusters.summary);
+      }
+      return summarizeRoleResult(role, scored, [], "AMBIGUOUS", "DISTINCT_FIELD_CLUSTERS_REMAIN", {
+        ...logicalClusters.summary,
+        clusterResolutionReason: "DISTINCT_FIELD_CLUSTERS_REMAIN"
+      });
     }
     if (maximumSelections === 1) {
       const top = eligible[0];

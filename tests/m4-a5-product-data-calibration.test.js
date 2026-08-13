@@ -125,7 +125,13 @@ function makeTaobaoCandidatePlanFixture({
   missingProductEvidence = false,
   nestedRoot = false,
   nestedParamsRoot = false,
-  inheritedStoreMarker = false
+  inheritedStoreMarker = false,
+  nestedTitleCluster = false,
+  nestedPriceCluster = false,
+  independentTitleCandidate = false,
+  sameFingerprintSiblingTitle = false,
+  originalPriceSibling = false,
+  secondSkuPrice = false
 } = {}) {
   const page = new FakeElement("main", { class: "tb-page" }, { width: 980, height: 1800 });
   const nav = connect(page, new FakeElement("nav", { class: "site-nav title" }, { textContent: "nav label", width: 800, height: 40 }));
@@ -138,8 +144,33 @@ function makeTaobaoCandidatePlanFixture({
   const productBody = nestedRoot
     ? connect(root, new FakeElement("div", { class: "block1--InnerRoot88" }, { width: 600, height: 320 }))
     : root;
-  const title = connect(productBody, new FakeElement("h1", { class: titleClass }, { textContent: "ANON_TITLE_ALPHA", width: 420, height: 44 }));
-  const price = connect(productBody, new FakeElement("div", { class: "normalPrice--PriceAa12 priceWrap--PriceBb22 price" }, { textContent: "$123", width: 160, height: 32 }));
+  let title;
+  if (nestedTitleCluster) {
+    const titleOuter = connect(productBody, new FakeElement("section", { class: "ItemTitle--OuterAa11" }, { textContent: "ANON_TITLE_ALPHA ANON_TITLE_SUBINFO", width: 440, height: 58 }));
+    const titleMiddle = connect(titleOuter, new FakeElement("div", { class: "MainTitle--MiddleBb22" }, { textContent: "ANON_TITLE_ALPHA", width: 430, height: 48 }));
+    title = connect(titleMiddle, new FakeElement("h1", { class: "mainTitle--InnerCc33" }, { textContent: "ANON_TITLE_ALPHA", width: 420, height: 44 }));
+  } else {
+    title = connect(productBody, new FakeElement("h1", { class: titleClass }, { textContent: "ANON_TITLE_ALPHA", width: 420, height: 44 }));
+  }
+  if (independentTitleCandidate) {
+    connect(productBody, new FakeElement("h1", { class: "MainTitle--SiblingDd44" }, { textContent: "ANON_TITLE_BETA", width: 420, height: 44 }));
+  }
+  if (sameFingerprintSiblingTitle) {
+    connect(productBody, new FakeElement("h1", { class: "MainTitle--SiblingEe55" }, { textContent: "ANON_TITLE_ALPHA", width: 420, height: 44 }));
+  }
+  let price;
+  if (nestedPriceCluster) {
+    const priceOuter = connect(productBody, new FakeElement("div", { class: "priceWrap--PriceOuter11 price" }, { textContent: "$123", width: 180, height: 38 }));
+    price = connect(priceOuter, new FakeElement("span", { class: "normalPrice--PriceInner22 price" }, { textContent: "$123", width: 120, height: 28 }));
+  } else {
+    price = connect(productBody, new FakeElement("div", { class: "normalPrice--PriceAa12 priceWrap--PriceBb22 price" }, { textContent: "$123", width: 160, height: 32 }));
+  }
+  if (originalPriceSibling) {
+    connect(productBody, new FakeElement("span", { class: "priceText--OriginalPrice33 old-price price" }, { textContent: "$456", width: 120, height: 24 }));
+  }
+  if (secondSkuPrice) {
+    connect(productBody, new FakeElement("span", { class: "normalPrice--SkuPrice44 price" }, { textContent: "$789", width: 120, height: 24 }));
+  }
   const shop = connect(page, new FakeElement("div", { class: "shopHeader--Safe01 shopName--Safe02" }, { textContent: "ANON_STORE_NAME", width: 260, height: 52 }));
   const rec = connect(page, new FakeElement("div", { class: "recommend-card title" }, { textContent: "ANON_RECOMMENDED_ITEM", width: 220, height: 120 }));
   if (ambiguousRoot) {
@@ -748,6 +779,273 @@ test("M4-A.5R privacy validator rejects exported PRIVACY_EXCLUDED candidates", (
   assert.equal(validation.ok, false);
   assert.equal(validation.violations.includes("privacy_excluded_exported:sections.productInfo.evidence[0]"), true);
   assert.equal(validation.violations.includes("privacy_excluded_fingerprint:sections.productInfo.evidence[0]"), true);
+});
+
+test("M4-A.5R2 Taobao nested title chain collapses into one logical title candidate", () => {
+  const report = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, nestedTitleCluster: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  const title = report.candidateResolution.productTitle;
+  assert.equal(report.candidateResolution.productRoot.status, "SUPPORTED");
+  assert.equal(title.status, "SUPPORTED");
+  assert.equal(title.eligibleCount, 3);
+  assert.equal(title.logicalCandidateCount, 1);
+  assert.equal(title.collapsedCandidateCount, 2);
+  assert.equal(title.selectedCount, 1);
+  assert.equal(title.clusterResolutionReason, "NESTED_SAME_FIELD_CLUSTER_COLLAPSED");
+  assert.deepEqual(title.matchedClassPrefixFamilies, ["mainTitle--"]);
+});
+
+test("M4-A.5R2 Taobao independent or fingerprint-only title candidates remain ambiguous", () => {
+  const independent = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, independentTitleCandidate: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(independent.candidateResolution.productTitle.status, "AMBIGUOUS");
+  assert.equal(independent.candidateResolution.productTitle.clusterResolutionReason, "DISTINCT_FIELD_CLUSTERS_REMAIN");
+
+  const sameFingerprint = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, sameFingerprintSiblingTitle: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(sameFingerprint.candidateResolution.productTitle.status, "AMBIGUOUS");
+  assert.equal(sameFingerprint.candidateResolution.productTitle.logicalCandidateCount, 2);
+});
+
+test("M4-A.5R2 Taobao nested current price collapses without mixing original or SKU prices", () => {
+  const nested = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, nestedPriceCluster: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  const price = nested.candidateResolution.productPrice;
+  assert.equal(price.status, "SUPPORTED");
+  assert.equal(price.eligibleCount, 2);
+  assert.equal(price.logicalCandidateCount, 1);
+  assert.equal(price.collapsedCandidateCount, 1);
+  assert.equal(price.clusterResolutionReason, "NESTED_SAME_FIELD_CLUSTER_COLLAPSED");
+  assert.deepEqual(price.matchedClassPrefixFamilies, ["normalPrice--"]);
+
+  const original = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, nestedPriceCluster: true, originalPriceSibling: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(original.candidateResolution.productPrice.status, "AMBIGUOUS");
+  assert.equal(original.candidateResolution.productPrice.clusterResolutionReason, "DISTINCT_FIELD_CLUSTERS_REMAIN");
+
+  const sku = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, nestedPriceCluster: true, secondSkuPrice: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(sku.candidateResolution.productPrice.status, "AMBIGUOUS");
+});
+
+function createSidebarFixtureDocument(url = "https://item.taobao.com/item.htm?id=1000123") {
+  const rootElement = {
+    tagName: "DIV",
+    children: [],
+    className: "",
+    hidden: false,
+    textContent: "",
+    attributes: new Map(),
+    append(...items) { items.forEach((item) => { item.parentNode = this; this.children.push(item); }); },
+    appendChild(item) { this.append(item); return item; },
+    replaceChildren(...items) { this.children = []; this.append(...items); },
+    setAttribute(name, value) { this.attributes.set(name, String(value)); },
+    getAttribute(name) { return this.attributes.get(name) || null; },
+    removeAttribute(name) { this.attributes.delete(name); },
+    querySelectorAll(selector) {
+      const result = [];
+      function visit(node) {
+        for (const child of node.children || []) {
+          if (selector === "option" && child.tagName === "OPTION") result.push(child);
+          visit(child);
+        }
+      }
+      visit(this);
+      return result;
+    },
+    classList: { toggle() {}, add() {}, remove() {} },
+    contains() { return false; }
+  };
+  const documentRef = {
+    title: "fixture",
+    baseURI: url,
+    defaultView: { innerWidth: 1280 },
+    body: rootElement,
+    activeElement: null,
+    createElement(tagName) {
+      const node = Object.create(rootElement);
+      node.tagName = tagName.toUpperCase();
+      node.children = [];
+      node.className = "";
+      node.textContent = "";
+      node.hidden = false;
+      node.attributes = new Map();
+      node.listeners = new Map();
+      node.style = {};
+      node.addEventListener = (type, listener) => {
+        const listeners = node.listeners.get(type) || [];
+        listeners.push(listener);
+        node.listeners.set(type, listeners);
+      };
+      node.dispatch = (type) => {
+        for (const listener of node.listeners.get(type) || []) listener({ type, target: node, preventDefault() {}, stopPropagation() {} });
+      };
+      return node;
+    },
+    addEventListener() {}
+  };
+  return { documentRef, rootElement };
+}
+
+function safeRenderedText(rootElement) {
+  return JSON.stringify(rootElement, (key, value) => key === "parentNode" ? undefined : value);
+}
+
+function imageScanCollection(url = "https://item.taobao.com/item.htm?id=1000123") {
+  return {
+    platform: { platform: "TAOBAO", hostname: "item.taobao.com" },
+    mode: "淘宝页面适配",
+    tabId: 15,
+    windowId: 2,
+    pageTitle: "匿名商品",
+    pageUrl: url,
+    warnings: [],
+    report: {
+      pageUrl: url,
+      candidates: [{
+        absoluteUrl: "https://img.example.test/product.webp",
+        sourceUrl: "https://img.example.test/product.webp",
+        width: 800,
+        height: 800,
+        naturalWidth: 800,
+        naturalHeight: 800,
+        category: "MAIN",
+        classificationSource: "fixture"
+      }]
+    }
+  };
+}
+
+test("M4-A.5R2 Side Panel syncs safe calibration diagnostics after automatic scan without export", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const calibrationReport = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, nestedTitleCluster: true, nestedPriceCluster: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  let providerCalls = 0;
+  let exportCalls = 0;
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => imageScanCollection(),
+    productDataCalibrationProvider: async () => {
+      providerCalls += 1;
+      return { ok: true, report: calibrationReport, tabId: 15 };
+    },
+    productDataCalibrationExportProvider: async () => {
+      exportCalls += 1;
+      return { ok: true, filename: "competitor-images/2026-08-13/product-data-calibration-20260813000000.json" };
+    }
+  });
+  instance.mount(rootElement);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  instance.state.assistant.routeBusy = false;
+  instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+  instance.render();
+  assert.match(safeRenderedText(rootElement), /等待自动扫描生成校准诊断/);
+
+  await instance.scan();
+  const text = safeRenderedText(rootElement);
+  assert.equal(providerCalls, 1);
+  assert.equal(exportCalls, 0);
+  assert.match(text, /候选方案版本/);
+  assert.match(text, /taobao-selector-candidate-plan\.v1/);
+  assert.match(text, /当前商品编号/);
+  assert.match(text, /1000123/);
+  assert.match(text, /商品标题/);
+  assert.match(text, /商品价格/);
+  assert.match(text, /仅为候选定位诊断，不是正式商品数据/);
+  assert.doesNotMatch(text, /ANON_TITLE_ALPHA|\$123|ANON_PARAM_VALUE|ANON_REVIEW_BODY|opaqueTextFingerprint|ItemTitle--OuterAa11|扫描当前商品页/);
+  assert.equal(instance.state.productDataCalibrationReport.reportType, "PROJECT_012_PRODUCT_DATA_CALIBRATION_SUMMARY");
+  assert.equal(Object.prototype.hasOwnProperty.call(instance.state.productDataCalibrationReport, "sections"), false);
+  assert.equal(JSON.stringify(instance.state.productDataCalibrationReport).includes("opaqueTextFingerprint"), false);
+});
+
+test("M4-A.5R2 Side Panel shows scanning state before diagnostics resolve", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const calibrationReport = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, nestedTitleCluster: true, nestedPriceCluster: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  let resolveScan;
+  const scanPromise = new Promise((resolve) => {
+    resolveScan = () => resolve(imageScanCollection());
+  });
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => scanPromise,
+    productDataCalibrationProvider: async () => ({ ok: true, report: calibrationReport, tabId: 15 }),
+    productDataCalibrationExportProvider: async () => ({ ok: true, filename: "competitor-images/2026-08-13/product-data-calibration-20260813000000.json" })
+  });
+  instance.mount(rootElement);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  instance.state.assistant.routeBusy = false;
+  instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+  instance.render();
+
+  const pending = instance.scan();
+  assert.match(safeRenderedText(rootElement), /扫描中/);
+  resolveScan();
+  await pending;
+  const text = safeRenderedText(rootElement);
+  assert.match(text, /taobao-selector-candidate-plan\.v1/);
+  assert.match(text, /1000123/);
+});
+
+test("M4-A.5R2 Side Panel rejects stale diagnostics from another tab or product", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const staleTabReport = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, nestedTitleCluster: true, nestedPriceCluster: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => imageScanCollection(),
+    productDataCalibrationProvider: async () => ({ ok: true, report: staleTabReport, tabId: 99 }),
+    productDataCalibrationExportProvider: async () => ({ ok: true, filename: "competitor-images/2026-08-13/product-data-calibration-20260813000000.json" })
+  });
+  instance.mount(rootElement);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  instance.state.assistant.routeBusy = false;
+  instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+  await instance.scan();
+  let text = safeRenderedText(rootElement);
+  assert.doesNotMatch(text, /taobao-selector-candidate-plan\.v1/);
+  assert.equal(instance.state.productDataCalibrationReport, null);
+
+  const staleProductReport = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, nestedTitleCluster: true, nestedPriceCluster: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=2000456" }
+  );
+  const second = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => imageScanCollection("https://item.taobao.com/item.htm?id=1000123"),
+    productDataCalibrationProvider: async () => ({ ok: true, report: staleProductReport, tabId: 15 }),
+    productDataCalibrationExportProvider: async () => ({ ok: true, filename: "competitor-images/2026-08-13/product-data-calibration-20260813000000.json" })
+  });
+  second.mount(rootElement);
+  second.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  second.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  second.state.assistant.routeBusy = false;
+  second.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+  await second.scan();
+  text = safeRenderedText(rootElement);
+  assert.doesNotMatch(text, /2000456/);
+  assert.equal(second.state.productDataCalibrationReport, null);
 });
 test("M4-A.5 service worker loads product calibration bridge and preserves tab identity", async () => {
   const { documentRef } = makeProductDataFixture();

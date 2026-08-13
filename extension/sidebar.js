@@ -742,6 +742,93 @@ void main() {
     };
   }
 
+  function boundedDiagnosticReasons(values) {
+    return (Array.isArray(values) ? values : [])
+      .map(safeProductDataText)
+      .filter((value) => /^[A-Z0-9_]+$/.test(value))
+      .slice(0, 6);
+  }
+
+  function safeCandidateDiagnosticRole(role) {
+    if (!role || typeof role !== "object") {
+      return null;
+    }
+    const safe = {
+      candidateType: safeProductDataText(role.candidateType),
+      status: safeProductDataText(role.status),
+      candidateCount: Number.isFinite(Number(role.candidateCount)) ? Math.max(0, Math.round(Number(role.candidateCount))) : 0,
+      eligibleCount: Number.isFinite(Number(role.eligibleCount)) ? Math.max(0, Math.round(Number(role.eligibleCount))) : 0,
+      selectedCount: Number.isFinite(Number(role.selectedCount)) ? Math.max(0, Math.round(Number(role.selectedCount))) : 0,
+      score: Number.isFinite(Number(role.score)) ? Math.max(0, Math.round(Number(role.score))) : 0,
+      scoreMargin: Number.isFinite(Number(role.scoreMargin)) ? Math.round(Number(role.scoreMargin)) : 0,
+      ambiguityReason: /^[A-Z0-9_]+$/.test(safeProductDataText(role.ambiguityReason)) ? safeProductDataText(role.ambiguityReason) : "",
+      positiveRuleHits: boundedDiagnosticReasons(role.positiveRuleHits),
+      negativeRuleHits: boundedDiagnosticReasons(role.negativeRuleHits)
+    };
+    if (Number.isFinite(Number(role.logicalCandidateCount))) {
+      safe.logicalCandidateCount = Math.max(0, Math.round(Number(role.logicalCandidateCount)));
+    }
+    if (Number.isFinite(Number(role.collapsedCandidateCount))) {
+      safe.collapsedCandidateCount = Math.max(0, Math.round(Number(role.collapsedCandidateCount)));
+    }
+    if (/^[A-Z0-9_]+$/.test(safeProductDataText(role.clusterResolutionReason))) {
+      safe.clusterResolutionReason = safeProductDataText(role.clusterResolutionReason);
+    }
+    return safe;
+  }
+
+  function buildProductDataCalibrationUiSummary(report) {
+    if (!report || report.reportType !== "PROJECT_012_PRODUCT_DATA_CALIBRATION_REPORT") {
+      return null;
+    }
+    const resolution = report.candidateResolution || {};
+    return {
+      reportType: "PROJECT_012_PRODUCT_DATA_CALIBRATION_SUMMARY",
+      sourceReportType: "PROJECT_012_PRODUCT_DATA_CALIBRATION_REPORT",
+      schemaVersion: Number.isFinite(Number(report.schemaVersion || report.schema_version))
+        ? Number(report.schemaVersion || report.schema_version)
+        : 0,
+      evidenceSchemaVersion: safeProductDataText(report.evidenceSchemaVersion || report.evidence_schema_version),
+      platform: safeProductDataText(report.platform || report.page?.platform),
+      page: {
+        product_id: safeProductDataText(report.page?.product_id)
+      },
+      candidatePlan: {
+        version: safeProductDataText(report.candidatePlan?.version)
+      },
+      calibration: {
+        real_selector_frozen: report.calibration?.real_selector_frozen === true,
+        product_selector_frozen: report.calibration?.product_selector_frozen === true,
+        params_selector_frozen: report.calibration?.params_selector_frozen === true,
+        reviews_selector_frozen: report.calibration?.reviews_selector_frozen === true,
+        status: safeProductDataText(report.calibration?.status)
+      },
+      privacy: {
+        validation: {
+          ok: report.privacy?.validation?.ok === true,
+          violationCount: Array.isArray(report.privacy?.validation?.violations)
+            ? report.privacy.validation.violations.length
+            : 0
+        }
+      },
+      candidateResolution: {
+        status: safeProductDataText(resolution.status),
+        productRoot: safeCandidateDiagnosticRole(resolution.productRoot),
+        productTitle: safeCandidateDiagnosticRole(resolution.productTitle),
+        productPrice: safeCandidateDiagnosticRole(resolution.productPrice),
+        paramsRoot: safeCandidateDiagnosticRole(resolution.paramsRoot),
+        paramItems: safeCandidateDiagnosticRole(resolution.paramItems),
+        paramName: safeCandidateDiagnosticRole(resolution.paramName),
+        paramValue: safeCandidateDiagnosticRole(resolution.paramValue),
+        reviewsRoot: safeCandidateDiagnosticRole(resolution.reviewsRoot),
+        reviewItems: safeCandidateDiagnosticRole(resolution.reviewItems),
+        reviewContent: safeCandidateDiagnosticRole(resolution.reviewContent),
+        reviewsEmptyState: safeCandidateDiagnosticRole(resolution.reviewsEmptyState),
+        reviewsState: safeProductDataText(resolution.reviewsState)
+      }
+    };
+  }
+
   function clampWorkbenchWidth(value, viewportWidth = 1280) {
     const numeric = Number(value);
     const viewportMax = Math.max(WORKBENCH_MIN_WIDTH, viewportWidth <= 760 ? viewportWidth - 8 : viewportWidth - 12);
@@ -3314,7 +3401,7 @@ void main() {
       return parts.join(" · ");
     }
 
-    function renderProductCandidateDiagnostics(container, report) {
+    function renderProductCandidateDiagnostics(container, report, productData, busy) {
       const resolution = report?.candidateResolution || {};
       const calibration = report?.calibration || {};
       const privacy = report?.privacy?.validation || {};
@@ -3325,6 +3412,7 @@ void main() {
       const rows = report ? [
         { label: "候选方案版本", value: report.candidatePlan?.version || "未知" },
         { label: "当前商品编号", value: report.page?.product_id || "未知" },
+        { label: "诊断状态", value: "已完成" },
         { label: "商品主体", value: summarizeCandidateDiagnosticRole(resolution.productRoot) },
         { label: "商品标题", value: summarizeCandidateDiagnosticRole(resolution.productTitle) },
         { label: "商品价格", value: summarizeCandidateDiagnosticRole(resolution.productPrice) },
@@ -3342,7 +3430,16 @@ void main() {
       ] : [
         { label: "候选方案版本", value: "未知" },
         { label: "当前商品编号", value: "未知" },
-        { label: "诊断状态", value: "等待导出校准证据后显示" },
+        {
+          label: "诊断状态",
+          value: busy || productData?.statusReason === "SCAN_PENDING"
+            ? "扫描中"
+            : productData?.statusReason === "SCAN_FAILED"
+              ? "扫描失败"
+              : productData?.availability === PRODUCT_DATA_STATUS.NOT_AVAILABLE
+                ? "当前页面不支持商品数据候选诊断"
+                : "等待自动扫描生成校准诊断"
+        },
         { label: "selector_frozen", value: "false" },
         { label: "可信商品数据", value: "未校准 / 已关闭" }
       ];
@@ -3444,7 +3541,7 @@ void main() {
       }
       reviewRows.push(...(Array.isArray(productData.reviews) ? productData.reviews : []));
       renderProductReviews(ui.productReviewsBody, reviewRows);
-      renderProductCandidateDiagnostics(ui.productCandidateDiagnosticsBody, state.productDataCalibrationReport);
+      renderProductCandidateDiagnostics(ui.productCandidateDiagnosticsBody, state.productDataCalibrationReport, productData, state.busy);
       const exportable = hasTrustedProductData(productData);
       ui.exportProductData.disabled = state.busy || !exportable;
       ui.exportProductCalibration.disabled = state.busy || !options.productDataCalibrationProvider || !options.productDataCalibrationExportProvider;
@@ -3601,6 +3698,58 @@ void main() {
       playLayoutTransition(layoutSnapshot);
     }
 
+    function isValidProductDataCalibrationReport(report) {
+      return Boolean(report && report.reportType === "PROJECT_012_PRODUCT_DATA_CALIBRATION_REPORT");
+    }
+
+    function productDataCalibrationReportMatchesCurrentScan(report, response, scanGeneration) {
+      if (!isValidProductDataCalibrationReport(report)) {
+        return false;
+      }
+      if (state.scanGeneration !== scanGeneration) {
+        return false;
+      }
+      if (Number.isInteger(response?.tabId) && Number.isInteger(state.activeTabId) && response.tabId !== state.activeTabId) {
+        return false;
+      }
+      const reportPlatform = safeProductDataText(report.platform || report.page?.platform).toUpperCase();
+      const statePlatform = safeProductDataText(state.platform?.platform).toUpperCase();
+      if (reportPlatform && statePlatform && reportPlatform !== statePlatform) {
+        return false;
+      }
+      const reportProductId = safeProductDataText(report.page?.product_id || report.productId);
+      const stateProductId = safeProductDataText(state.productData?.productId);
+      if (reportProductId && stateProductId && reportProductId !== stateProductId) {
+        return false;
+      }
+      return true;
+    }
+
+    async function refreshProductDataCalibrationDiagnostics(scanGeneration) {
+      if (typeof options.productDataCalibrationProvider !== "function") {
+        return null;
+      }
+      try {
+        const response = await options.productDataCalibrationProvider({
+          tabId: state.activeTabId,
+          platform: state.platform?.platform || platformApi.UNKNOWN_PLATFORM,
+          productId: state.productData?.productId || "",
+          generation: scanGeneration
+        });
+        const report = response?.report || response;
+        if (!productDataCalibrationReportMatchesCurrentScan(report, response, scanGeneration)) {
+          return null;
+        }
+        state.productDataCalibrationReport = buildProductDataCalibrationUiSummary(report);
+        return report;
+      } catch (_error) {
+        if (state.scanGeneration === scanGeneration) {
+          state.productDataCalibrationReport = null;
+        }
+        return null;
+      }
+    }
+
     async function scan() {
       stopNoticeTimer();
       const scanGeneration = state.scanGeneration + 1;
@@ -3696,11 +3845,16 @@ void main() {
         state.downloadSource = createDownloadSource(collection, normalized, platform, scanGeneration);
         state.productData = createEmptyProductData({
           platform: platform.platform || platformApi.UNKNOWN_PLATFORM,
+          pageUrl: state.downloadSource?.pageUrl || normalized.pageUrl || normalized.sourcePageUrl || getPageUrl(),
           pageIdentity: state.downloadSource?.pageUrl ? "BOUND_TO_SCAN_SOURCE" : "",
           generation: scanGeneration,
           availability: PRODUCT_DATA_STATUS.NOT_CALIBRATED,
           statusReason: "PRODUCT_DATA_SELECTOR_NOT_FROZEN"
         });
+        await refreshProductDataCalibrationDiagnostics(scanGeneration);
+        if (!isCurrentScan()) {
+          return { ignored: true };
+        }
         state.selected.clear();
         state.galleryActiveKeys.clear();
         refreshFilterOptions();
@@ -4005,10 +4159,10 @@ void main() {
       try {
         const response = await options.productDataCalibrationProvider();
         const report = response?.report || response;
-        if (!report || report.reportType !== "PROJECT_012_PRODUCT_DATA_CALIBRATION_REPORT") {
+        if (!isValidProductDataCalibrationReport(report)) {
           throw new Error("商品数据校准证据格式无效。");
         }
-        state.productDataCalibrationReport = report;
+        state.productDataCalibrationReport = buildProductDataCalibrationUiSummary(report);
         render();
         const exportResponse = await options.productDataCalibrationExportProvider(report);
         if (!exportResponse || exportResponse.ok !== true) {
@@ -4049,6 +4203,7 @@ void main() {
         generation: state.scanGeneration,
         statusReason: "RESULTS_CLEARED"
       });
+      state.productDataCalibrationReport = null;
       resetJdCalibrationState(state);
       state.filters = {
         category: "ALL",
