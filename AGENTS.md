@@ -3,7 +3,7 @@
 ## 项目身份
 
 - 项目暂定名：项目 012 后台系统 / 012-system
-- 当前阶段：INITIALIZED_ONLY
+- 当前阶段：M0_SYSTEM_FOUNDATION
 - 本仓库路径：`D:\work\012-system`
 - 插件端仓库路径：`D:\work\012`
 
@@ -24,20 +24,32 @@
 - 后台不托管 Cookie、Token、浏览器 Profile 或账号池。
 - 后台与插件未来只通过版本化接口契约对接。
 
-## 当前禁止开发内容
+## 当前已允许内容
 
-INITIALIZED_ONLY 阶段不得实现：
+M0_SYSTEM_FOUNDATION 已允许建立：
 
 - FastAPI
-- 数据库
-- 数据模型
+- SQLite 本地开发数据库边界
+- SQLAlchemy 2 engine/session 基础
+- Alembic 空业务表 baseline revision
+- 健康检查、就绪检查和能力声明接口
+- 测试基线
+- UI V1 概念文档
+
+## 当前禁止开发内容
+
+M0_SYSTEM_FOUNDATION 阶段不得实现：
+
+- 商品页面采集
 - 快照接收接口
-- 差异分析
-- 管理页面
+- 插件任务领取
+- 商品图片下载
+- 业务数据表
+- 差异算法
 - 定时任务
-- 插件对接
-- 通知
+- 通知发送
 - AI 分析
+- React/Vue 前端
 - 服务器部署
 
 ## 工作规则

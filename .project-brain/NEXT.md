@@ -1,28 +1,28 @@
 # NEXT - 项目 012 后台系统
 
-## Next Step
+## Next Recommended Step
 
-等待用户授权后，再在 `codex/m0-system-foundation` 分支上定义 M0 系统基础范围。
+定义快照契约、敏感字段拒绝规则和幂等接收策略。
 
-## M0 Not Started
+## Suggested M1 Topics
 
-当前不得继续开发：
+- 版本化快照接收契约草案
+- 必拒绝字段清单：Cookie、Token、Authorization、LocalStorage、SessionStorage、DOM、HTML、浏览器 Profile、用户密码
+- 快照幂等键
+- 首次快照基线语义
+- 插件任务领取与上传边界
+- 测试夹具与脱敏样例规则
 
-- FastAPI 工程
-- 数据库配置
-- 数据模型
+## Still Not Started
+
+- 商品页面采集
 - 快照接收接口
-- 差异分析
-- 管理页面
+- 插件任务领取
+- 商品图片下载
+- 业务数据表
+- 差异算法
 - 定时任务
-- 插件对接
-- 通知
+- 通知发送
 - AI 分析
+- React/Vue 前端
 - 服务器部署
-
-## Suggested First M0 Discussion
-
-- 明确后台最小目标和非目标。
-- 定义插件到后台的版本化接口契约草案。
-- 明确数据保留边界和敏感信息禁止项。
-- 再决定技术栈和本地开发结构。
