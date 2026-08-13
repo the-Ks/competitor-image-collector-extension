@@ -1,10 +1,19 @@
 ---
 type: project-brain-next
 project: "012"
-status: "waiting-for-1069676659644-r4-1-retest"
+status: "waiting-for-explicit-taobao-selector-freeze-authorization"
 ---
 
 # 下一步
+
+## M4-A.5R5 Taobao selector freeze readiness review: eligible, waiting for explicit freeze authorization (2026-08-13)
+
+- Current status: `M4_A5_THREE_SAMPLE_CLOSEOUT = PASS`, `R4_1_REAL_CHROME_RETEST = PASS`, `PRE_FIX_POST_FIX_CAUSAL_CHECK = PASS`.
+- Freeze readiness: `TAOBAO_PRODUCT_SELECTOR_FREEZE_READINESS = ELIGIBLE`, `TAOBAO_PARAMS_SELECTOR_FREEZE_READINESS = ELIGIBLE`, `TAOBAO_REVIEWS_SELECTOR_FREEZE_READINESS = ELIGIBLE`, `TAOBAO_OVERALL_FREEZE_READINESS = ELIGIBLE`.
+- Selector state remains unchanged: `SELECTOR_FREEZE_EXECUTED = false`, `REAL_SELECTOR_FROZEN = false`, `PRODUCT_SELECTOR_FROZEN = false`, `PARAMS_SELECTOR_FROZEN = false`, `REVIEWS_SELECTOR_FROZEN = false`.
+- Trusted product-data export remains `FAIL_CLOSED`; `candidate_plan_real_validation = NOT_RUN`; `M4_B = NOT_AUTHORIZED`.
+- R5 supersedes the older M4-A.5R2/R3/R4/R4.1 per-product retest-only next actions below; those entries remain as historical context, not the current next action.
+- Next user decision: if selector freezing should proceed, issue a separate explicit implementation task for the Taobao selector freeze. Do not collect more Taobao samples for this readiness gate, and do not enter M4-B without a separate authorization.
 
 ## M4-A.5R4.1 compound original-price atom repair: waiting for third product retest (2026-08-13)
 

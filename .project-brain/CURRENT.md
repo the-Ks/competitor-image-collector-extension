@@ -1,10 +1,29 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a5r4-1-compound-original-price-atom-pass"
+status: "m4-a5r5-taobao-freeze-readiness-eligible"
 ---
 
 # 当前事实
+
+## KNOWN: M4-A.5R5 Taobao three-sample closeout and selector freeze readiness review (2026-08-13)
+- KNOWN: R5 review branch is `codex/m4-a5r5-taobao-freeze-readiness-review`, created from `codex/m4-a5r4-1-original-price-compound-atom` at `c50594445642cdce1bc193b19573505bec5897c0`.
+- KNOWN: This round was evidence review and documentation only: no production code, tests, Manifest, Service Worker, Side Panel behavior, selector profile, `012-system`, `014`, raw JSON, Chrome control, Taobao access, push, PR, merge, rebase, reset, stash, or remote modification.
+- KNOWN: Four real Taobao product-data calibration JSON files were accessible read-only outside the repository and were not modified, copied into Git, or committed: `product-data-calibration-20260813023731.json` (`162906`, SHA-256 `EEA41BE3DAED24AC23178C71EAEADF0BB8A81228D2AF28D2C787D4AED4E7B2D7`), `product-data-calibration-20260813034425.json` (`180150`, SHA-256 `67BB7F1E763B34BC31DDCF77B971F545640B1B36312853682AA25C5AECCAA8F9`), `product-data-calibration-20260813055238.json` (`143614`, SHA-256 `294FE878D202C9EB261C8EBF14FF0D756477381F68A268AAD19F7AD4B818F80F`), and `product-data-calibration-20260813072235.json` (`143710`, SHA-256 `1999519984E736E4EBA9037D11D7BDC8FD763F583D78F6EECF4FF2F2779F7263`).
+- KNOWN: The three success samples are distinct product ids `939060516605`, `1057961452815`, and `1069676659644`; the `20260813055238` report is the pre-fix failure evidence for the same third product and is not a fourth success sample.
+- KNOWN: R4.1 real Chrome retest is now recorded as `PASS` based on the final third-product export: current price is supported, original price is supported with selected evidence `E678-OP1`, `clusterResolutionReason = ORIGINAL_PRICE_LABEL_PAIRED`, `priceStructureType = CURRENT_AND_ORIGINAL_PRICE`, params remain `16/16/16`, reviews remain `PRESENT_EMPTY`, privacy validation passes, traversal is not truncated, and selector frozen flags remain false.
+- KNOWN: The pre/post causal check for product `1069676659644` is `PASS`: original price changed from `PRICE_LABEL_WITHOUT_ATOM` with `0` logical candidates to `SUPPORTED` with `1` logical candidate, while current price, params, reviews, privacy, traversal, and frozen flags did not regress.
+- KNOWN: Three-sample matrix covers ordinary single current price, regular promotional current/original price, and compound activity current/original price; `PRODUCT_ROOT`, `PRODUCT_TITLE`, and `PRODUCT_PRICE` are supported with one selected/logical candidate across the three success samples.
+- KNOWN: `PRODUCT_ORIGINAL_PRICE` is a conditional role: it is correctly `INSUFFICIENT_EVIDENCE` for the ordinary single-price sample and `SUPPORTED` for the two original-price samples; current and original price evidence ids are distinct where both exist.
+- KNOWN: Params are supported across all three samples with paired item/name/value counts of `5/5/5`, `17/17/17`, and `16/16/16`; reviews cover two non-empty samples and one empty-state sample with `reviewsState` matching the candidate result.
+- KNOWN: Privacy validation passes with `0` violations in all reviewed reports; `element_counts.traversalTruncated = false` in all reviewed reports. Section evidence export may be budget-truncated, but traversal and candidate-resolution counts were not truncated.
+- INFERRED: `STORE_INDEPENDENCE = UNKNOWN`; the safe reports prove distinct product ids, but do not provide a committed privacy-safe proof that all three products are from different stores. This does not block the current readiness decision because store identity is not an existing required freeze domain.
+- KNOWN: Field boundary for this review is `REQUIRED = PRODUCT_ROOT, PRODUCT_TITLE, PRODUCT_PRICE, PARAMS_ROOT, PARAM_ITEM, PARAM_NAME, PARAM_VALUE, REVIEWS_ROOT, and reviews-state-specific roles`; `CONDITIONAL = PRODUCT_ORIGINAL_PRICE, REVIEW_ITEM/REVIEW_CONTENT for non-empty reviews, REVIEWS_EMPTY_STATE for empty reviews`; `OPTIONAL = REVIEWS_SUMMARY and store diagnostics`; `DIAGNOSTIC_ONLY = PRODUCT_SALES, PRODUCT_STOCK, STORE_FIELD, section evidence budget flags, visible/rendered counts, score margins, and class-prefix family diagnostics`.
+- KNOWN: `TAOBAO_PRODUCT_SELECTOR_FREEZE_READINESS = ELIGIBLE`; `TAOBAO_PARAMS_SELECTOR_FREEZE_READINESS = ELIGIBLE`; `TAOBAO_REVIEWS_SELECTOR_FREEZE_READINESS = ELIGIBLE`; `TAOBAO_OVERALL_FREEZE_READINESS = ELIGIBLE`.
+- KNOWN: `M4_A5_THREE_SAMPLE_CLOSEOUT = PASS`; `R4_1_REAL_CHROME_RETEST = PASS`; `PRE_FIX_POST_FIX_CAUSAL_CHECK = PASS`.
+- KNOWN: R5 validation passed with full Node automation `233/233 PASS`, JavaScript syntax checks for all `extension/*.js` and `tests/*.js`, Manifest permission contract, document frontmatter/UTF-8/Wikilink checks, raw JSON tracking check, production/test unchanged check, selector frozen flag check, trusted data gate check, and `git diff --check`.
+- KNOWN: `SELECTOR_FREEZE_EXECUTED = false`; `REAL_SELECTOR_FROZEN = false`; `PRODUCT_SELECTOR_FROZEN = false`; `PARAMS_SELECTOR_FROZEN = false`; `REVIEWS_SELECTOR_FROZEN = false`; `TRUSTED_PRODUCT_DATA_EXPORT = FAIL_CLOSED`; `M4_B = NOT_AUTHORIZED`; `candidate_plan_real_validation = NOT_RUN`.
+- KNOWN: Next state is `WAITING_FOR_EXPLICIT_SELECTOR_FREEZE_IMPLEMENTATION_AUTHORIZATION`; no additional Taobao sample is required for this readiness gate, but actual selector freezing still requires a separate explicit implementation task.
 
 ## KNOWN: M4-A.5R4.1 compound original-price atom repair (2026-08-13)
 - KNOWN: R4.1 repair branch is `codex/m4-a5r4-1-original-price-compound-atom`, based on `codex/m4-a5r4-generic-price-role-model` at `3107ca5bc3a736655a14bfc7139a20911c66375b`.
