@@ -133,6 +133,13 @@ function makeTaobaoCandidatePlanFixture({
   originalPriceSibling = false,
   secondSkuPrice = false,
   promotionalPriceStructure = false,
+  activityBannerPriceStructure = false,
+  genericActivityBannerClasses = false,
+  originalLabelOnly = false,
+  originalAtomOnly = false,
+  multipleOriginalAtomsNearLabel = false,
+  crossContainerOriginalPair = false,
+  unknownPriceStructure = false,
   ambiguousCurrentPrices = false,
   priceRange = false,
   depositBalancePrice = false,
@@ -165,7 +172,50 @@ function makeTaobaoCandidatePlanFixture({
     connect(productBody, new FakeElement("h1", { class: "MainTitle--SiblingEe55" }, { textContent: "ANON_TITLE_ALPHA", width: 420, height: 44 }));
   }
   let price;
-  if (promotionalPriceStructure) {
+  if (activityBannerPriceStructure) {
+    const priceOuter = connect(productBody, new FakeElement("div", {
+      class: genericActivityBannerClasses
+        ? "offerPriceArea--Anon11 purchaseRoleGroup--Anon22 price"
+        : "beltPrice--AnonBanner11 beltStyleType2--AnonBanner22 price"
+    }, { textContent: "current $101 original $202", width: 392, height: 58 }));
+    const leftWrap = connect(priceOuter, new FakeElement("div", {
+      class: genericActivityBannerClasses ? "primaryPricePane--Anon33 price" : "leftWrap--Anon33"
+    }, { textContent: "current $101 original $202", width: 360, height: 52 }));
+    const currentWrap = connect(leftWrap, new FakeElement("div", {
+      class: genericActivityBannerClasses ? "currentPriceRole--Anon44 price" : "priceWrap--Anon44 price"
+    }, { textContent: "current $101", width: 180, height: 36 }));
+    price = connect(currentWrap, new FakeElement("strong", {
+      class: genericActivityBannerClasses ? "amountNode--Anon55 currentPriceRole--Anon56 price" : "highlightPrice--Anon55 price"
+    }, { textContent: "$101", width: 128, height: 30, style: { fontWeight: "700", fontSize: "28px" } }));
+    const summaryWrap = connect(leftWrap, new FakeElement("div", {
+      class: genericActivityBannerClasses ? "comparisonPane--Anon66 price" : "summaryWrap--Anon66"
+    }, { textContent: originalLabelOnly ? "original" : originalAtomOnly ? "$202" : "original $202", width: 180, height: 30 }));
+    const originalBox = connect(summaryWrap, new FakeElement("div", {
+      class: genericActivityBannerClasses ? "comparisonRow--Anon77 price" : "subPrice--Anon77 price"
+    }, { textContent: originalAtomOnly ? "$202" : "", width: 180, height: 24 }));
+    if (!originalAtomOnly) {
+      connect(originalBox, new FakeElement("span", {
+        class: genericActivityBannerClasses ? "labelNode--Anon88" : "title--Anon88"
+      }, { textContent: "original", width: 64, height: 20 }));
+    }
+    if (!originalLabelOnly && !crossContainerOriginalPair) {
+      connect(originalBox, new FakeElement("span", {
+        class: genericActivityBannerClasses ? "amountNode--Anon99 price" : "amountNode--Anon99 price"
+      }, { textContent: "$202", width: 96, height: 20 }));
+    }
+    if (multipleOriginalAtomsNearLabel) {
+      connect(originalBox, new FakeElement("span", { class: "amountNode--AnonMulti price" }, { textContent: "$303", width: 96, height: 20 }));
+    }
+    if (crossContainerOriginalPair) {
+      connect(summaryWrap, new FakeElement("span", { class: "unrelatedAmount--Anon90 price" }, { textContent: "$202", width: 96, height: 20 }));
+    }
+  } else if (unknownPriceStructure) {
+    const priceOuter = connect(productBody, new FakeElement("div", {
+      class: "unknownBundle--Anon11 product-offer"
+    }, { textContent: "$101 $202", width: 220, height: 44 }));
+    price = connect(priceOuter, new FakeElement("span", { class: "amountNode--UnknownA price" }, { textContent: "$101", width: 96, height: 26 }));
+    connect(priceOuter, new FakeElement("span", { class: "amountNode--UnknownB price" }, { textContent: "$202", width: 96, height: 26 }));
+  } else if (promotionalPriceStructure) {
     const priceOuter = connect(productBody, new FakeElement("div", { class: "normalPrice--PromoGroup11 price" }, { textContent: "$123 $456 店铺优惠", width: 392, height: 44 }));
     const priceWrap = connect(priceOuter, new FakeElement("div", { class: "priceWrap--PromoWrap22 price" }, { textContent: "$123 $456 店铺优惠", width: 253, height: 38 }));
     price = connect(priceWrap, new FakeElement("strong", { class: "highlightPrice--Current33 price" }, { textContent: "$123", width: 158, height: 30 }));
@@ -941,6 +991,85 @@ test("M4-A.5R3 Taobao store promotion and title tokens inside price group stay i
   assert.notEqual(promoLabelEvidence.candidateType, "STORE_FIELD");
 });
 
+test("M4-A.5R4 Taobao activity banner pairs original-price label with the price atom", () => {
+  const report = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({
+      nestedRoot: true,
+      nestedTitleCluster: true,
+      activityBannerPriceStructure: true,
+      emptyReviews: true
+    }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  const resolution = report.candidateResolution;
+  assert.equal(resolution.productPrice.status, "SUPPORTED");
+  assert.equal(resolution.productOriginalPrice.status, "SUPPORTED");
+  assert.notEqual(resolution.productPrice.selectedEvidenceId, resolution.productOriginalPrice.selectedEvidenceId);
+  assert.equal(resolution.productOriginalPrice.positiveRuleHits.includes("ORIGINAL_PRICE_LABEL_PAIRED"), true);
+  assert.equal(resolution.productOriginalPrice.positiveRuleHits.includes("CURRENT_ORIGINAL_DISTINCT_NODES"), true);
+  assert.equal(resolution.priceStructureType, "CURRENT_AND_ORIGINAL_PRICE");
+  assert.equal(resolution.reviewsEmptyState.status, "SUPPORTED");
+  const json = JSON.stringify(report);
+  assert.doesNotMatch(json, /\$101|\$202|ANON_TITLE_ALPHA/);
+});
+
+test("M4-A.5R4 Taobao price role model works without observed activity class prefixes", () => {
+  const report = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({
+      nestedRoot: true,
+      activityBannerPriceStructure: true,
+      genericActivityBannerClasses: true
+    }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  const resolution = report.candidateResolution;
+  assert.equal(resolution.productPrice.status, "SUPPORTED");
+  assert.equal(resolution.productOriginalPrice.status, "SUPPORTED");
+  assert.equal(resolution.productPrice.positiveRuleHits.includes("PRICE_ATOM_DISCOVERED"), true);
+  assert.equal(resolution.productOriginalPrice.positiveRuleHits.includes("ORIGINAL_PRICE_LABEL_PAIRED"), true);
+  assert.equal(resolution.priceStructureType, "CURRENT_AND_ORIGINAL_PRICE");
+  assert.equal(JSON.stringify(report).includes("beltPrice--"), false);
+});
+
+test("M4-A.5R4 Taobao original price pairing fails closed without a safe label/value pair", () => {
+  const labelOnly = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, activityBannerPriceStructure: true, originalLabelOnly: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(labelOnly.candidateResolution.productPrice.status, "SUPPORTED");
+  assert.equal(labelOnly.candidateResolution.productOriginalPrice.status, "INSUFFICIENT_EVIDENCE");
+  assert.equal(labelOnly.candidateResolution.productOriginalPrice.ambiguityReason, "PRICE_LABEL_WITHOUT_ATOM");
+
+  const atomOnly = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, activityBannerPriceStructure: true, originalAtomOnly: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(atomOnly.candidateResolution.productPrice.status, "SUPPORTED");
+  assert.equal(atomOnly.candidateResolution.productOriginalPrice.status, "INSUFFICIENT_EVIDENCE");
+
+  const multiple = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, activityBannerPriceStructure: true, multipleOriginalAtomsNearLabel: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(multiple.candidateResolution.productOriginalPrice.status, "AMBIGUOUS");
+  assert.equal(multiple.candidateResolution.productOriginalPrice.ambiguityReason, "MULTIPLE_ATOMS_NEAR_LABEL");
+
+  const crossContainer = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, activityBannerPriceStructure: true, crossContainerOriginalPair: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(crossContainer.candidateResolution.productOriginalPrice.status, "INSUFFICIENT_EVIDENCE");
+});
+
+test("M4-A.5R4 Taobao unknown multi-price variants remain fail-closed", () => {
+  const report = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, unknownPriceStructure: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.notEqual(report.candidateResolution.productPrice.status, "SUPPORTED");
+  assert.equal(report.candidateResolution.priceStructureType, "MULTI_PRICE_ROLE_AMBIGUOUS");
+});
+
 function createSidebarFixtureDocument(url = "https://item.taobao.com/item.htm?id=1000123") {
   const rootElement = {
     tagName: "DIV",
@@ -1068,8 +1197,10 @@ test("M4-A.5R2 Side Panel syncs safe calibration diagnostics after automatic sca
   assert.match(text, /商品标题/);
   assert.match(text, /商品价格/);
   assert.match(text, /商品原价/);
+  assert.match(text, /价格结构/);
+  assert.match(text, /单一当前价/);
   assert.match(text, /仅为候选定位诊断，不是正式商品数据/);
-  assert.doesNotMatch(text, /ANON_TITLE_ALPHA|\$123|ANON_PARAM_VALUE|ANON_REVIEW_BODY|opaqueTextFingerprint|ItemTitle--OuterAa11|扫描当前商品页/);
+  assert.doesNotMatch(text, /ANON_TITLE_ALPHA|\$123|ANON_PARAM_VALUE|ANON_REVIEW_BODY|opaqueTextFingerprint|ItemTitle--OuterAa11|SINGLE_CURRENT_PRICE|扫描当前商品页/);
   assert.equal(instance.state.productDataCalibrationReport.reportType, "PROJECT_012_PRODUCT_DATA_CALIBRATION_SUMMARY");
   assert.equal(Object.prototype.hasOwnProperty.call(instance.state.productDataCalibrationReport, "sections"), false);
   assert.equal(JSON.stringify(instance.state.productDataCalibrationReport).includes("opaqueTextFingerprint"), false);

@@ -817,6 +817,7 @@ void main() {
         productTitle: safeCandidateDiagnosticRole(resolution.productTitle),
         productPrice: safeCandidateDiagnosticRole(resolution.productPrice),
         productOriginalPrice: safeCandidateDiagnosticRole(resolution.productOriginalPrice),
+        priceStructureType: /^[A-Z0-9_]+$/.test(safeProductDataText(resolution.priceStructureType)) ? safeProductDataText(resolution.priceStructureType) : "",
         paramsRoot: safeCandidateDiagnosticRole(resolution.paramsRoot),
         paramItems: safeCandidateDiagnosticRole(resolution.paramItems),
         paramName: safeCandidateDiagnosticRole(resolution.paramName),
@@ -3381,6 +3382,18 @@ void main() {
       return labels[status] || safeProductDataText(status) || "未知";
     }
 
+    function getPriceStructureLabel(type) {
+      const labels = {
+        SINGLE_CURRENT_PRICE: "单一当前价",
+        CURRENT_AND_ORIGINAL_PRICE: "当前价与原价",
+        MULTI_PRICE_ROLE_AMBIGUOUS: "多价格有歧义",
+        PRICE_STRUCTURE_UNKNOWN: "未识别价格结构",
+        NO_PRICE_EVIDENCE: "无价格证据"
+      };
+      const safeType = safeProductDataText(type);
+      return labels[safeType] || safeType || "未识别价格结构";
+    }
+
     function summarizeCandidateDiagnosticRole(role) {
       if (!role || typeof role !== "object") {
         return "未知";
@@ -3418,6 +3431,7 @@ void main() {
         { label: "商品标题", value: summarizeCandidateDiagnosticRole(resolution.productTitle) },
         { label: "商品价格", value: summarizeCandidateDiagnosticRole(resolution.productPrice) },
         { label: "\u5546\u54c1\u539f\u4ef7", value: summarizeCandidateDiagnosticRole(resolution.productOriginalPrice) },
+        { label: "价格结构", value: getPriceStructureLabel(resolution.priceStructureType) },
         { label: "参数根", value: summarizeCandidateDiagnosticRole(resolution.paramsRoot) },
         { label: "参数项", value: summarizeCandidateDiagnosticRole(resolution.paramItems) },
         { label: "参数名称", value: summarizeCandidateDiagnosticRole(resolution.paramName) },

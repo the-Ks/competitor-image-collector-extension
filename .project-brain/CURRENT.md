@@ -1,10 +1,30 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a5r3-taobao-promotional-price-roles-pass"
+status: "m4-a5r4-generic-price-role-model-pass"
 ---
 
 # 当前事实
+
+## KNOWN: M4-A.5R4 generic price atom and role pairing model (2026-08-13)
+- KNOWN: Repair branch is `codex/m4-a5r4-generic-price-role-model`, created from `codex/m4-a5r3-taobao-promotional-price-roles` at `b332073077929025e49bdc540b9aacbaffe01deb`.
+- KNOWN: Three real Taobao product-data calibration reports were inspected read-only outside the repository and were not modified, copied into Git, or committed.
+- KNOWN: Sample `product-data-calibration-20260813023731.json` for product `939060516605` was readable at size `162906`, SHA-256 `EEA41BE3DAED24AC23178C71EAEADF0BB8A81228D2AF28D2C787D4AED4E7B2D7`; safe facts remain `PRODUCT_ROOT/TITLE/PRICE = SUPPORTED`, `PRODUCT_ORIGINAL_PRICE = INSUFFICIENT_EVIDENCE`, params supported, reviews empty rejected, privacy validation ok, and selector frozen flags false.
+- KNOWN: Sample `product-data-calibration-20260813034425.json` for product `1057961452815` was readable at size `180150`, SHA-256 `67BB7F1E763B34BC31DDCF77B971F545640B1B36312853682AA25C5AECCAA8F9`; safe facts remain `PRODUCT_ROOT/TITLE/PRICE/ORIGINAL_PRICE = SUPPORTED`, params supported, reviews empty rejected, privacy validation ok, and selector frozen flags false.
+- KNOWN: Sample `product-data-calibration-20260813035627.json` for product `1069676659644` was readable at size `143491`, SHA-256 `677AF2B8EAC2303B7CCF0E442538BED74F86B0EC6D07DB3552E11F4394050EA8`; pre-R4 safe facts were product root/title/current price supported, original price insufficient because the original-price semantic label was not paired to its price atom, params supported, empty reviews supported, privacy validation ok, and selector frozen flags false.
+- KNOWN: User product decision: activity pages can change after a festival or promotion ends, and future events cannot be assumed to reuse the same DOM structure. R4 therefore does not implement a festival-specific parser, activity-name branch, product-id exception, numeric-size inference, DOM-order inference, or one-off selector freeze.
+- CONFIRMED_BY_CODE: R4 introduces a generic price-role model using bounded concepts equivalent to `PRICE_GROUP`, `PRICE_ATOM`, `CURRENT_PRICE`, `ORIGINAL_PRICE`, `PROMOTION_LABEL`, `OTHER_PRICE`, and `UNKNOWN_PRICE`. Observed class prefixes such as `highlightPrice--`, `beltPrice--`, `leftWrap--`, and original-price families are only auxiliary structure evidence; they do not decide a role by themselves.
+- CONFIRMED_BY_CODE: Price wrappers are separated from minimal price atoms. A wrapper containing multiple price atoms, original-price markers, or promotion/current-price descendants is downgraded to price-group context; a scalar price must be a visible, rendered, current-product, single-price atom outside params, reviews, freight, store-rating, recommendation, SKU/range, and other forbidden contexts.
+- CONFIRMED_BY_CODE: Current price is selected only when there is one logical scalar candidate with sufficient product-root, price-group, semantic/current-label or visual-emphasis evidence and no conflicting original/freight/SKU/range/recommendation evidence.
+- CONFIRMED_BY_CODE: Original price now supports a generic label/value pairing path: an original/pre-discount semantic label inside the same compact price container must pair with exactly one sibling/child price atom, share a price group with the selected current price, and resolve to a different evidence id. Label-without-atom, multiple nearby atoms, cross-container pairing, or role conflict fail closed.
+- CONFIRMED_BY_CODE: Unknown future multi-price variants return bounded ambiguous/insufficient evidence states such as `MULTI_PRICE_ROLE_AMBIGUOUS`, `PRICE_LABEL_WITHOUT_ATOM`, `MULTIPLE_ATOMS_NEAR_LABEL`, or `PRICE_ROLE_CONFLICT`; old price roles are regenerated per scan and stale tab/product summaries remain isolated by existing generation and page-identity checks.
+- CONFIRMED_BY_CODE: The Side Panel safe `淘宝候选定位诊断` summary now includes `价格结构` with only bounded Chinese labels (`单一当前价`, `当前价与原价`, `多价格有歧义`, `未识别价格结构`, `无价格证据`). It does not display real prices, activity names, full class suffixes, DOM/HTML/XPath/CSS paths, text fingerprints, or raw evidence arrays, and it adds no new button or export step.
+- KNOWN: Future trusted backend snapshot fields should distinguish `current_price`, `original_price`, `promotion_status`, `promotion_label`, `price_role_status`, `price_structure_type`, and `captured_at`; R4 does not implement a backend API, database, upload, or trusted export.
+- KNOWN: `M4_A5R4_GENERIC_PRICE_ATOM_MODEL = PASS`; `M4_A5R4_CURRENT_PRICE_ROLE = PASS`; `M4_A5R4_ORIGINAL_PRICE_PAIRING = PASS`; `M4_A5R4_ACTIVITY_NAME_INDEPENDENCE = PASS`; `M4_A5R4_UNKNOWN_VARIANT_FAIL_CLOSED = PASS`; `M4_A5R4_DIAGNOSTIC_UI = PASS`.
+- KNOWN: `FIRST_TAOBAO_SAMPLE_REGRESSION = PASS`; `SECOND_TAOBAO_SAMPLE_REGRESSION = PASS`; `THIRD_TAOBAO_SAMPLE_OFFLINE_FULL_RECOMPUTE = NOT_RUN`; anonymized fixture regression for the third sample's original-price label/value pairing is `PASS`; the third sample's empty-review state remains `SUPPORTED`.
+- KNOWN: Full Node automation after R4 is `229/229 PASS`; focused M4-A.5 product-data calibration tests are `42/42 PASS`; JavaScript syntax checks passed for all `extension/*.js` and `tests/*.js`; Manifest permissions remain unchanged.
+- KNOWN: `M4_A5R4_REAL_CHROME_RETEST = NOT_RUN`; Codex did not control real Chrome or access Taobao. `PRODUCT_SELECTOR_FROZEN = false`; `PARAMS_SELECTOR_FROZEN = false`; `REVIEWS_SELECTOR_FROZEN = false`; `TRUSTED_PRODUCT_DATA_EXPORT = FAIL_CLOSED`; `M4_B = NOT_AUTHORIZED`.
+- KNOWN: Next step is only to revalidate product `1069676659644`: reload the extension, open or refresh that Taobao product page, wait for automatic scan, open `商品数据`, screenshot the complete `淘宝候选定位诊断` before export, confirm `商品价格` / `商品原价` / `价格结构`, then export the existing calibration evidence JSON and send the screenshot plus JSON.
 
 ## KNOWN: M4-A.5R3 Taobao promotional price role separation (2026-08-13)
 - KNOWN: Repair branch is `codex/m4-a5r3-taobao-promotional-price-roles`, created from `codex/m4-a5r2-taobao-field-cluster-ui-fix` at `f267c11a7e7642c89359f742e41eeb6188c4846d`.
