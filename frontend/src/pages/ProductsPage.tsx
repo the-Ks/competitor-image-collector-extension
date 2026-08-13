@@ -1,8 +1,8 @@
+import { Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { DataTable, type DataColumn } from '../components/DataTable';
 import { FilterPopover } from '../components/FilterPopover';
-import { PageHeader } from '../components/PageHeader';
 import { StatusBadge } from '../components/StatusBadge';
 import { demoProducts, platforms, productStatuses } from '../mocks/demoData';
 import type { DemoPlatform, DemoProductStatus, UiDemoProduct } from '../types/ui';
@@ -19,51 +19,41 @@ const defaultFilters: ProductFilters = {
   field: '全部',
 };
 
-const productMonitorFields = ['价格', '优惠', '库存', '主图', '详情图'];
+const productMonitorFields = ['价格', '销量', '优惠', '库存', '主图', '详情图'];
 
-const columns: DataColumn<UiDemoProduct>[] = [
-  {
-    key: 'product',
-    header: '商品',
-    render: (row) => (
-      <div className="product-cell">
-        <strong>{row.title}</strong>
-        <span>{row.demoLink}</span>
-      </div>
-    ),
-  },
-  { key: 'platform', header: '平台', render: (row) => <span className="platform-tag">{row.platform}</span> },
-  { key: 'price', header: '当前价格', render: (row) => row.currentPrice },
-  { key: 'fields', header: '监控内容', render: (row) => row.monitorFields.join('、') },
-  { key: 'last', header: '上次采集', render: (row) => row.lastCollectedAt },
-  { key: 'next', header: '下次计划', render: (row) => row.nextRunAt },
-  { key: 'status', header: '运行状态', render: (row) => <StatusBadge tone={row.statusTone}>{row.status}</StatusBadge> },
-  {
-    key: 'actions',
-    header: '操作',
-    render: (row) => (
-      <div className="row-actions">
-        <Link className="secondary-button small-button" to={`/products/${row.id}`}>
-          查看详情
-        </Link>
-        <button type="button" className="ghost-button small-button" disabled title="演示模式，不会执行真实操作">
-          暂停
-        </button>
-      </div>
-    ),
-  },
-];
+function validOrDefault<T extends string>(value: string | null, options: readonly T[], fallback: T): T {
+  return value && options.includes(value as T) ? (value as T) : fallback;
+}
 
 function appliedCount(filters: ProductFilters) {
   return Object.values(filters).filter((value) => value !== '全部').length;
 }
 
 export function ProductsPage() {
-  const [keyword, setKeyword] = useState('');
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [filterOpen, setFilterOpen] = useState(false);
   const [draftFilters, setDraftFilters] = useState<ProductFilters>(defaultFilters);
-  const [filters, setFilters] = useState<ProductFilters>(defaultFilters);
-  const [sort, setSort] = useState('最近采集');
+
+  const keyword = searchParams.get('q') ?? '';
+  const sort = searchParams.get('sort') ?? '最近采集';
+  const filters = useMemo<ProductFilters>(
+    () => ({
+      platform: validOrDefault(searchParams.get('platform'), ['全部', ...platforms], '全部'),
+      status: validOrDefault(searchParams.get('status'), ['全部', ...productStatuses], '全部'),
+      field: validOrDefault(searchParams.get('field'), ['全部', ...productMonitorFields], '全部'),
+    }),
+    [searchParams],
+  );
+
+  const updateParams = (updates: Record<string, string | null>) => {
+    const next = new URLSearchParams(searchParams);
+    Object.entries(updates).forEach(([key, value]) => {
+      if (!value || value === '全部' || (key === 'sort' && value === '最近采集')) next.delete(key);
+      else next.set(key, value);
+    });
+    setSearchParams(next);
+  };
 
   const activeFilterTags = useMemo(
     () =>
@@ -72,7 +62,7 @@ export function ProductsPage() {
         filters.status !== '全部' ? { key: 'status', label: `商品状态：${filters.status}` } : null,
         filters.field !== '全部' ? { key: 'field', label: `监控字段：${filters.field}` } : null,
       ].filter(Boolean) as { key: keyof ProductFilters; label: string }[],
-    [filters],
+    [filters.platform, filters.status, filters.field],
   );
 
   const filtered = useMemo(() => {
@@ -94,23 +84,69 @@ export function ProductsPage() {
       }
       return a.lastCollectedAt.localeCompare(b.lastCollectedAt, 'zh-CN');
     });
-  }, [filters, keyword, sort]);
+  }, [filters.field, filters.platform, filters.status, keyword, sort]);
 
-  const removeTag = (key: keyof ProductFilters) => {
-    setFilters((current) => ({ ...current, [key]: '全部' }));
-    setDraftFilters((current) => ({ ...current, [key]: '全部' }));
-  };
+  const columns = useMemo<DataColumn<UiDemoProduct>[]>(
+    () => [
+      {
+        key: 'product',
+        header: '商品',
+        render: (row) => (
+          <div className="product-cell rich-product-cell">
+            <span className="mock-thumb small-thumb" aria-hidden="true">{row.thumbnailLabel}</span>
+            <div>
+              <strong>{row.title}</strong>
+              <span className="domain-link">demo.local · <Link to={`/products/${row.id}${location.search}`}>打开商品</Link></span>
+            </div>
+          </div>
+        ),
+      },
+      { key: 'platform', header: '平台', render: (row) => <span className="platform-tag">{row.platform}</span> },
+      { key: 'price', header: '当前价格', render: (row) => row.currentPrice },
+      { key: 'sales', header: '平台展示销量', render: (row) => `${row.displayedSalesHistory.at(-1)?.value ?? '口径变化'} 件` },
+      { key: 'fields', header: '监控内容', render: (row) => row.monitorFields.join('、') },
+      { key: 'last', header: '上次采集', render: (row) => row.lastCollectedAt },
+      { key: 'next', header: '下次计划', render: (row) => row.nextRunAt },
+      { key: 'status', header: '运行状态', render: (row) => <StatusBadge tone={row.statusTone}>{row.status}</StatusBadge> },
+      {
+        key: 'actions',
+        header: '操作',
+        render: (row) => (
+          <div className="row-actions">
+            <Link className="secondary-button small-button" to={`/products/${row.id}${location.search}`}>
+              查看详情
+            </Link>
+            <button type="button" className="ghost-button small-button" disabled title="本地模拟模式，不会执行真实操作">
+              暂停
+            </button>
+          </div>
+        ),
+      },
+    ],
+    [location.search],
+  );
+
+  const removeTag = (key: keyof ProductFilters) => updateParams({ [key]: null });
 
   return (
     <section className="page-stack">
-      <PageHeader title="监控商品" description="本页只搜索、筛选和排序本地模拟商品，暂停等操作不会影响真实数据。" />
-      <section className="panel">
-        <div className="toolbar-row">
-          <label className="inline-search">
-            <span>搜索商品名称或链接</span>
-            <input value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="搜索商品名称或链接" />
+      <section className="panel compact-toolbar-panel">
+        <div className="toolbar-row compact-toolbar product-toolbar">
+          <label className="inline-search icon-search">
+            <Search size={16} aria-hidden="true" />
+            <span className="sr-only">搜索商品名称或链接</span>
+            <input value={keyword} onChange={(event) => updateParams({ q: event.target.value })} placeholder="搜索商品名称或链接" />
           </label>
-          <FilterPopover label="筛选" count={appliedCount(filters)} open={filterOpen} onToggle={() => setFilterOpen((value) => !value)} onClose={() => setFilterOpen(false)}>
+          <FilterPopover
+            label="筛选"
+            count={appliedCount(filters)}
+            open={filterOpen}
+            onToggle={() => {
+              if (!filterOpen) setDraftFilters(filters);
+              setFilterOpen((value) => !value);
+            }}
+            onClose={() => setFilterOpen(false)}
+          >
             <div className="filter-grid">
               <label>
                 平台
@@ -146,7 +182,7 @@ export function ProductsPage() {
                 className="ghost-button"
                 onClick={() => {
                   setDraftFilters(defaultFilters);
-                  setFilters(defaultFilters);
+                  updateParams({ platform: null, status: null, field: null });
                 }}
               >
                 重置
@@ -155,7 +191,11 @@ export function ProductsPage() {
                 type="button"
                 className="primary-button"
                 onClick={() => {
-                  setFilters(draftFilters);
+                  updateParams({
+                    platform: draftFilters.platform,
+                    status: draftFilters.status,
+                    field: draftFilters.field,
+                  });
                   setFilterOpen(false);
                 }}
               >
@@ -163,9 +203,9 @@ export function ProductsPage() {
               </button>
             </div>
           </FilterPopover>
-          <label className="compact-select">
+          <label className="compact-select sort-select">
             <span>排序：</span>
-            <select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="商品本地排序">
+            <select value={sort} onChange={(event) => updateParams({ sort: event.target.value })} aria-label="商品本地排序">
               <option>最近采集</option>
               <option>价格从高到低</option>
               <option>商品名称</option>

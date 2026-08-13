@@ -2,10 +2,9 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DataTable, type DataColumn } from '../components/DataTable';
 import { KpiCard } from '../components/KpiCard';
-import { PageHeader } from '../components/PageHeader';
+import { StackedEventChart } from '../components/StackedEventChart';
 import { StatusBadge } from '../components/StatusBadge';
-import { TrendChart } from '../components/TrendChart';
-import { demoChanges, demoCollectors, demoStoreEvents, demoStoreSummary, demoStores, kpis, trendRanges, trendSeries } from '../mocks/demoData';
+import { dashboardTrendDays, demoChanges, demoCollectors, demoStoreEvents, demoStoreSummary, demoStores, kpis, trendRanges } from '../mocks/demoData';
 import type { UiDemoChange, UiDemoStoreEvent, UiTrendRange } from '../types/ui';
 
 const latestColumns: DataColumn<UiDemoChange>[] = [
@@ -14,9 +13,12 @@ const latestColumns: DataColumn<UiDemoChange>[] = [
     key: 'product',
     header: '商品',
     render: (row) => (
-      <Link className="table-link" to={`/products/${row.productId}`}>
-        {row.productName}
-      </Link>
+      <div className="product-cell rich-product-cell">
+        <span className="mock-thumb small-thumb" aria-hidden="true">{row.thumbnailLabel ?? row.objectType}</span>
+        <Link className="table-link" to={`/products/${row.productId}`}>
+          {row.productName}
+        </Link>
+      </div>
     ),
   },
   { key: 'content', header: '变化内容', render: (row) => row.changeContent },
@@ -27,7 +29,7 @@ const latestColumns: DataColumn<UiDemoChange>[] = [
 ];
 
 const storeDynamicCards = [
-  { label: '监控店铺', value: demoStoreSummary.monitoredStores, delta: '演示数据', tone: 'blue' },
+  { label: '监控店铺', value: demoStoreSummary.monitoredStores, delta: '本地模拟范围', tone: 'blue' },
   { label: '今日新发现商品', value: demoStoreSummary.newProducts, delta: '不等于真实上架时间', tone: 'blue' },
   { label: '疑似下架', value: demoStoreSummary.suspectedRemoved, delta: '单次缺失不确认下架', tone: 'orange' },
   { label: '缺货', value: demoStoreSummary.outOfStock, delta: '固定地区/SKU/账号口径', tone: 'red' },
@@ -64,7 +66,6 @@ export function DashboardPage() {
 
   return (
     <section className="page-stack">
-      <PageHeader title="数据总览" description="用演示数据确认监控后台的信息层级、趋势展示和插件在线状态。" />
       <div className="kpi-grid">
         {kpis.map((item) => (
           <KpiCard key={item.label} label={item.label} value={item.value} delta={item.delta} tone={item.tone} />
@@ -90,22 +91,24 @@ export function DashboardPage() {
         <section className="panel large-panel">
           <div className="panel-header">
             <div>
-              <h2>商品变化趋势</h2>
-              <p>价格、优惠、库存、图片变化均为演示数据。</p>
+              <h2>全部监控商品 · 每日变化事件趋势</h2>
+              <p>统计范围：4家监控店铺｜128件商品｜仅统计有效采集产生的业务变化。</p>
             </div>
-            <select value={range} onChange={(event) => setRange(event.target.value as UiTrendRange)} aria-label="趋势时间范围">
+            <div className="segmented-control compact-segmented" aria-label="总览趋势时间范围">
               {trendRanges.map((item) => (
-                <option key={item}>{item}</option>
+                <button key={item} type="button" className={range === item ? 'active' : ''} onClick={() => setRange(item)}>
+                  {item}
+                </button>
               ))}
-            </select>
+            </div>
           </div>
-          <TrendChart series={trendSeries[range]} />
+          <StackedEventChart days={dashboardTrendDays} range={range} />
         </section>
-        <section className="panel">
+        <section className="panel compact-status-panel">
           <div className="panel-header">
             <div>
               <h2>采集端状态</h2>
-              <p>模拟状态：插件在线 2/3</p>
+              <p>紧凑展示在线情况；插件离线不进入变化中心。</p>
             </div>
           </div>
           <div className="collector-list">

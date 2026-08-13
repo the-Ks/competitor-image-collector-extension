@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { FilterPopover } from '../components/FilterPopover';
 import { MetricTrendChart, type TrendLine } from '../components/MetricTrendChart';
-import { PageHeader } from '../components/PageHeader';
 import { StatusBadge } from '../components/StatusBadge';
 import { changeTypes, demoChanges, platforms, severities, systemJudgements, userChangeStatuses } from '../mocks/demoData';
 import type {
@@ -208,7 +207,10 @@ export function ChangesPage() {
 
   return (
     <section className="page-stack">
-      <PageHeader title="今日变化概览" description="变化中心只展示可靠或明确标注待确认的业务变化；采集失败、验证码、插件离线留在采集任务页。" />
+      <section className="module-intro">
+        <h2>今日变化概览</h2>
+        <p>只展示可靠或明确标注待确认的业务变化；采集失败、验证码、插件离线留在采集任务页。</p>
+      </section>
       <section className="summary-action-grid" aria-label="今日变化汇总">
         {summaryItems(demoChanges).map((item) => (
           <button

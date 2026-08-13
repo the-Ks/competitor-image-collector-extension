@@ -4,7 +4,6 @@ import { DataTable, type DataColumn } from '../components/DataTable';
 import { EmptyState } from '../components/EmptyState';
 import { MetricTrendChart, type TrendLine } from '../components/MetricTrendChart';
 import { Modal } from '../components/Modal';
-import { PageHeader } from '../components/PageHeader';
 import { StatusBadge } from '../components/StatusBadge';
 import { demoStores } from '../mocks/demoData';
 import type { UiDemoStoreEvent, UiDemoStoreProduct, UiTrendRange } from '../types/ui';
@@ -114,12 +113,11 @@ export function StoreDetailPage() {
 
   return (
     <section className="page-stack">
-      <PageHeader title="店铺详情" description="当前内容为界面演示，尚未接入真实店铺目录数据。" />
       <section className="panel product-hero">
         <div>
           <span className="platform-tag">{store.platform}</span>
           <h2>{store.name}</h2>
-          <p>{store.demoLink}</p>
+          <p className="domain-link">demo.local · 打开店铺</p>
           <div className="detail-meta">
             <span>最近扫描：{store.lastScanAt}</span>
             <span>下次计划：{store.nextScanAt}</span>
@@ -129,7 +127,7 @@ export function StoreDetailPage() {
         <div className="status-stack">
           <StatusBadge tone={store.statusTone}>{store.status}</StatusBadge>
           <StatusBadge tone={store.scanTone}>{store.scanResult}</StatusBadge>
-          <StatusBadge tone="blue">演示数据</StatusBadge>
+          <StatusBadge tone="blue">Mock-only</StatusBadge>
         </div>
       </section>
       <section className={incompleteScan ? 'panel warning-panel' : 'panel'}>
@@ -155,8 +153,8 @@ export function StoreDetailPage() {
         <section className="panel">
           <div className="panel-header">
             <div>
-              <h2>{store.name} · 每日变化事件数量</h2>
-              <p>展示每日新发现、疑似下架、确认下架、缺货、补货数量；Y 轴单位为变化数量（件/日）。</p>
+              <h2>每日变化趋势</h2>
+              <p>每日新发现、疑似下架、确认下架、缺货和补货事件；扫描不完整日期标为无可靠结论。</p>
             </div>
             <div className="segmented-control compact-segmented" aria-label="店铺详情趋势时间范围">
               {(['近3天', '近7天', '近30天'] as const).map((item) => (
@@ -167,13 +165,14 @@ export function StoreDetailPage() {
             </div>
           </div>
           <MetricTrendChart
-            title={`${store.name} · 每日变化事件数量`}
+            title="每日变化趋势"
             subtitle="扫描不完整的日期不生成业务变化数值，并标注为当日无可靠结论。"
-            yLabel="变化数量"
-            unit="件/日"
+            yLabel="变化事件数"
+            unit="条/日"
             lines={trendLines}
             markerDate={store.scans.at(-1)?.scannedAt}
             comparisonNote={totalChangeNote(store.scans)}
+            hideTitle
           />
         </section>
         <section className="panel">

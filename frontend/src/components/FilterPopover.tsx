@@ -38,7 +38,7 @@ export function FilterPopover({ label, count, open, onToggle, onClose, children 
   return (
     <div className="filter-popover" ref={ref}>
       <button type="button" className="secondary-button filter-button" aria-expanded={open} onClick={onToggle}>
-        {label} {count}
+        {count > 0 ? `${label} ${count}` : label}
       </button>
       {open ? (
         <div className="filter-panel" role="dialog" aria-label={`${label}面板`}>

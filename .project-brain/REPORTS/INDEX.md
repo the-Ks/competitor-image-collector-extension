@@ -1,0 +1,8 @@
+# REPORTS INDEX - 项目 012 后台系统
+
+- `INITIALIZATION.md` - repository and second-brain initialization.
+- `M0_SYSTEM_FOUNDATION.md` - backend foundation, health/capabilities, database boundary and migrations baseline.
+- `M1_UI_DASHBOARD_SHELL.md` - first independent frontend dashboard shell.
+- `M1_UI_STORE_MONITORING.md` - store monitoring mock UI and store detail direction.
+- `M1_UI_CLIENT_VISUALIZATION_REWORK.md` - R1 client-readable comparisons, change center and trend chart rework.
+- `M1_UI_R2_DARK_CLIENT_EXPERIENCE.md` - R2 dark client experience, page hierarchy, store drilldown and displayed-sales trend semantics.

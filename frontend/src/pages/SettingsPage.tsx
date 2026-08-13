@@ -1,5 +1,3 @@
-import { PageHeader } from '../components/PageHeader';
-
 const settingSections = [
   {
     title: '采集端连接',
@@ -11,7 +9,7 @@ const settingSections = [
   },
   {
     title: '默认监控字段',
-    items: ['价格', '优惠', '库存', '主图', '详情图'],
+    items: ['价格', '平台展示销量', '优惠', '库存', '主图', '详情图'],
   },
   {
     title: '通知规则',
@@ -30,7 +28,6 @@ const settingSections = [
 export function SettingsPage() {
   return (
     <section className="page-stack">
-      <PageHeader title="系统设置" description="当前为界面预览，设置不会保存。" />
       <section className="panel warning-panel">
         <strong>当前为界面预览，设置不会保存。</strong>
         <span>本页不接入真实配置保存，也不展示敏感账号材料输入框。</span>

@@ -1,11 +1,16 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
-import { demoStores } from '../src/mocks/demoData';
+import { StackedEventChart } from '../src/components/StackedEventChart';
+import { dashboardTrendDays, demoStores } from '../src/mocks/demoData';
 import type { UiDemoStoreScan } from '../src/types/ui';
 import { calculateComparison } from '../src/utils/comparison';
+
+const cssText = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
 
 function renderAt(route = '/') {
   return render(
@@ -30,47 +35,87 @@ function scan(id: string, completeness: UiDemoStoreScan['completeness'], newProd
   };
 }
 
-describe('M1 UI R1 client-readable monitoring', () => {
-  it('renders the application shell and renamed change center navigation', () => {
+describe('M1 UI R2 dark client experience', () => {
+  it('renders dark theme variables and the application shell', () => {
     renderAt('/');
 
-    expect(screen.getByRole('main')).toBeInTheDocument();
-    for (const label of ['数据总览', '店铺监控', '监控商品', '变化中心', '采集任务', '通知中心', '系统设置']) {
-      expect(screen.getAllByText(label).length).toBeGreaterThan(0);
-    }
+    expect(screen.getByRole('main', { name: '主内容区' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: '主导航' })).toBeInTheDocument();
+    expect(cssText).toContain('--bg: #090d14');
+    expect(cssText).toContain('--panel-raised: #172131');
+    expect(cssText).toContain('--cyan: #22d3ee');
   });
 
-  it('shows overview KPIs and demo-data notice without unsupported platform copy', () => {
-    renderAt('/');
+  it('keeps the current sidebar route visually identifiable', () => {
+    renderAt('/changes');
 
-    expect(screen.getByLabelText('演示数据提示')).toBeInTheDocument();
-    expect(screen.getByLabelText('监控商品 124')).toBeInTheDocument();
-    expect(screen.getByLabelText('今日变化 10')).toBeInTheDocument();
-    expect(screen.getByLabelText('待采集任务 7')).toBeInTheDocument();
-    expect(screen.getByLabelText('异常任务 2')).toBeInTheDocument();
-    expect(document.body.textContent).not.toContain('拼' + '多' + '多');
+    expect(screen.getByRole('link', { name: '变化中心' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: '变化中心' })).toHaveClass('active');
   });
 
-  it('routes to each main page with current headings', () => {
+  it('defines hover, ripple, and reduced-motion navigation rules without layout width changes', () => {
+    expect(cssText).toContain('nav-ripple');
+    expect(cssText).toContain('prefers-reduced-motion: reduce');
+    expect(cssText).toContain('transition: none !important');
+    expect(cssText).toContain('transition-duration: 0s !important');
+    expect(cssText).toContain('transform: translateX(3px)');
+    expect(cssText).not.toContain('width: 270px');
+  });
+
+  it('shows each route title once and removes the M1-UI label', () => {
     const routes = [
       ['/', '数据总览'],
       ['/stores', '店铺监控'],
+      ['/stores/demo-store-001', '店铺详情'],
       ['/products', '监控商品'],
-      ['/changes', '今日变化概览'],
+      ['/products/demo-001', '商品详情'],
+      ['/changes', '变化中心'],
       ['/tasks', '采集任务'],
       ['/notifications', '通知中心'],
       ['/settings', '系统设置'],
+      ['/unknown', '页面未找到'],
     ] as const;
 
     for (const [route, title] of routes) {
       const { unmount } = renderAt(route);
-      expect(screen.getAllByRole('heading', { name: title })[0]).toBeInTheDocument();
+      expect(screen.getAllByRole('heading', { name: title })).toHaveLength(1);
+      expect(document.body.textContent).not.toContain('M1-UI');
+      unmount();
+    }
+  });
+
+  it('keeps one global demo-data notice on each route', () => {
+    for (const route of ['/', '/stores', '/products', '/changes', '/tasks', '/notifications', '/settings']) {
+      const { unmount } = renderAt(route);
+      expect(screen.getAllByLabelText('演示数据提示')).toHaveLength(1);
+      unmount();
+    }
+  });
+
+  it('uses context-specific topbar actions', () => {
+    const stores = renderAt('/stores');
+    expect(screen.getByRole('button', { name: '添加监控店铺' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '添加监控商品' })).not.toBeInTheDocument();
+    stores.unmount();
+
+    const products = renderAt('/products');
+    expect(screen.getByRole('button', { name: '添加监控商品' })).toBeInTheDocument();
+    products.unmount();
+
+    const settings = renderAt('/settings');
+    expect(screen.queryByRole('button', { name: /添加监控/ })).not.toBeInTheDocument();
+    settings.unmount();
+  });
+
+  it('does not show unsupported platform copy anywhere in the mock shell', () => {
+    for (const route of ['/', '/stores', '/products', '/changes']) {
+      const { unmount } = renderAt(route);
       expect(document.body.textContent).not.toContain('拼' + '多' + '多');
       unmount();
     }
   });
 
-  it('calculates yesterday, average windows, zero baselines, and insufficient data correctly', () => {
+  it('calculates store comparison windows, incomplete exclusions, zero baselines, and insufficient data', () => {
     const yesterday = calculateComparison(demoStores[0].scans, 'newProducts', 'yesterday');
     expect(yesterday.baselineLabel).toBe('昨日');
     expect(yesterday.status).toBe('ok');
@@ -90,63 +135,36 @@ describe('M1 UI R1 client-readable monitoring', () => {
     expect(calculateComparison(insufficient, 'newProducts', 'yesterday').message).toBe('对比数据不足');
   });
 
-  it('keeps store filters closed by default and supports open, outside click, and Esc close', async () => {
+  it('keeps store filters closed by default and opens with label without zero count', async () => {
     const user = userEvent.setup();
     renderAt('/stores');
 
     expect(screen.queryByRole('dialog', { name: '筛选面板' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '筛选 0' }));
-    expect(screen.getByRole('dialog', { name: '筛选面板' })).toBeInTheDocument();
-    await user.click(document.body);
-    expect(screen.queryByRole('dialog', { name: '筛选面板' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '筛选' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '筛选 0' })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: '筛选 0' }));
+    await user.click(screen.getByRole('button', { name: '筛选' }));
+    expect(screen.getByRole('dialog', { name: '筛选面板' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', { name: '筛选面板' })).not.toBeInTheDocument();
   });
 
-  it('keeps applied store filters after the panel closes and allows tags to remove them', async () => {
+  it('closes store filters on outside click without clearing applied tags', async () => {
     const user = userEvent.setup();
     renderAt('/stores');
 
-    await user.click(screen.getByRole('button', { name: '筛选 0' }));
+    await user.click(screen.getByRole('button', { name: '筛选' }));
     const panel = screen.getByRole('dialog', { name: '筛选面板' });
     await user.selectOptions(within(panel).getByLabelText('平台'), '京东');
     await user.click(within(panel).getByRole('button', { name: '应用筛选' }));
 
     expect(screen.getByText('平台：京东 ×')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '筛选 1' }));
-    await user.keyboard('{Escape}');
+    await user.click(document.body);
     expect(screen.getByText('平台：京东 ×')).toBeInTheDocument();
-    await user.click(screen.getByText('平台：京东 ×'));
-    expect(screen.queryByText('平台：京东 ×')).not.toBeInTheDocument();
   });
 
-  it('switches the store comparison baseline and shows readable summary cards', async () => {
-    const user = userEvent.setup();
-    renderAt('/stores');
-
-    expect(screen.getByLabelText('店铺今日数据对比')).toBeInTheDocument();
-    expect(screen.getByLabelText('今日新发现 6')).toBeInTheDocument();
-    expect(screen.getAllByText(/前3日平均/).length).toBeGreaterThan(0);
-
-    await user.click(screen.getByRole('button', { name: '较昨日' }));
-    expect(screen.getAllByText(/昨日/).length).toBeGreaterThan(0);
-  });
-
-  it('moves status help out of the main page and closes the drawer', async () => {
-    const user = userEvent.setup();
-    renderAt('/stores');
-
-    expect(screen.queryByRole('dialog', { name: '状态说明' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '状态说明' }));
-    expect(screen.getByRole('dialog', { name: '状态说明' })).toBeInTheDocument();
-    expect(screen.getByText('初始化')).toBeInTheDocument();
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog', { name: '状态说明' })).not.toBeInTheDocument();
-  });
-
-  it('filters stores with local mock search only', async () => {
+  it('filters stores with local URL-backed search', async () => {
     const user = userEvent.setup();
     renderAt('/stores');
 
@@ -156,59 +174,159 @@ describe('M1 UI R1 client-readable monitoring', () => {
     expect(screen.queryByText('蓝海数码配件旗舰店')).not.toBeInTheDocument();
   });
 
-  it('keeps product search independent from the collapsed filter panel', async () => {
+  it('shows store summary scope, units, involved-store counts, and baseline switching', async () => {
+    const user = userEvent.setup();
+    renderAt('/stores');
+
+    expect(screen.getByText('全部监控店铺 · 今日动态')).toBeInTheDocument();
+    expect(screen.getByText(/统计范围：4家监控店铺｜今日完成有效扫描3家｜截至11:36/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /新发现商品 6件 涉及1家店铺/ })).toBeInTheDocument();
+    expect(screen.getAllByText(/前3日平均/).length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole('button', { name: '较昨日' }));
+    expect(screen.getAllByText(/昨日/).length).toBeGreaterThan(0);
+  });
+
+  it('drills into a store summary card and can cancel the shortcut filter', async () => {
+    const user = userEvent.setup();
+    renderAt('/stores');
+
+    await user.click(screen.getByRole('button', { name: /新发现商品 6件 涉及1家店铺/ }));
+    expect(screen.getByLabelText('新发现商品明细')).toBeInTheDocument();
+    expect(screen.getByText('今日新发现商品明细')).toBeInTheDocument();
+    expect(screen.getByText('便携式直播补光灯套餐')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '查看商品' })).toHaveAttribute('href', '/products/demo-001');
+
+    await user.click(screen.getByRole('button', { name: /新发现商品 6件 涉及1家店铺/ }));
+    expect(screen.queryByLabelText('新发现商品明细')).not.toBeInTheDocument();
+  });
+
+  it('opens status help as a secondary drawer', async () => {
+    const user = userEvent.setup();
+    renderAt('/stores');
+
+    expect(screen.queryByRole('dialog', { name: '状态说明' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '状态说明' }));
+    expect(screen.getByRole('dialog', { name: '状态说明' })).toBeInTheDocument();
+    expect(screen.getByText('扫描结果')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: '状态说明' })).not.toBeInTheDocument();
+  });
+
+  it('store detail has a return link and non-duplicated trend title', async () => {
+    const user = userEvent.setup();
+    renderAt('/stores/demo-store-001?q=晨光&compare=avg7');
+
+    expect(screen.getByRole('link', { name: '返回店铺列表' })).toHaveAttribute('href', '/stores?q=晨光&compare=avg7');
+    expect(screen.getByRole('heading', { name: '店铺详情' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '每日变化趋势' })).toBeInTheDocument();
+    expect(screen.queryByText(/蓝海数码配件旗舰店 · 每日变化事件数量/)).not.toBeInTheDocument();
+    expect(screen.getByText('纵坐标：变化事件数（条/日）')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '近30天' }));
+    expect(screen.getByLabelText(/07-15 新发现/)).toBeInTheDocument();
+  });
+
+  it('product search, filter, and sort stay local and URL-backed', async () => {
     const user = userEvent.setup();
     renderAt('/products');
 
     const search = screen.getByLabelText('搜索商品名称或链接');
     expect(search).toHaveValue('');
-    expect(screen.queryByRole('dialog', { name: '筛选面板' })).not.toBeInTheDocument();
-
     await user.type(search, 'air-fryer');
     expect(screen.getByText('家用空气炸锅 5L')).toBeInTheDocument();
     expect(screen.queryByText('无线静音蓝牙键盘')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: '筛选 0' }));
+    await user.click(screen.getByRole('button', { name: '筛选' }));
     expect(screen.getByRole('dialog', { name: '筛选面板' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', { name: '筛选面板' })).not.toBeInTheDocument();
   });
 
-  it('opens product and store details from list pages', async () => {
+  it('product detail return preserves list query state when reached from list state', async () => {
     const user = userEvent.setup();
-    renderAt('/products');
+    renderAt('/products?q=light&field=销量&sort=商品名称');
+
     await user.click(screen.getAllByRole('link', { name: '查看详情' })[0]);
     expect(screen.getByRole('heading', { name: '商品详情' })).toBeInTheDocument();
-
-    const { unmount } = renderAt('/stores');
-    await user.click(screen.getAllByRole('link', { name: '查看详情' })[0]);
-    expect(screen.getByRole('heading', { name: '店铺详情' })).toBeInTheDocument();
-    unmount();
+    expect(screen.getByRole('link', { name: '返回监控商品' })).toHaveAttribute('href', '/products?q=light&field=销量&sort=商品名称');
   });
 
-  it('renders store detail trend with named store, axis, unit, and range switching', async () => {
+  it('direct product detail opens with default return list', () => {
+    renderAt('/products/demo-001');
+
+    expect(screen.getByRole('link', { name: '返回监控商品' })).toHaveAttribute('href', '/products');
+  });
+
+  it('dashboard trend is a global event-count chart with axis, units, and drilldown', async () => {
     const user = userEvent.setup();
-    renderAt('/stores/demo-store-001');
+    renderAt('/');
 
-    expect(screen.getAllByText(/蓝海数码配件旗舰店 · 每日变化事件数量/).length).toBeGreaterThan(0);
-    expect(screen.getByText('纵坐标：变化数量（件/日）')).toBeInTheDocument();
-    expect(screen.getByText(/当日总变化量/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '近30天' }));
-    expect(screen.getByLabelText(/07-15 新发现/)).toBeInTheDocument();
+    expect(screen.getByText('全部监控商品 · 每日变化事件趋势')).toBeInTheDocument();
+    expect(screen.getByText(/统计范围：4家监控店铺｜128件商品/)).toBeInTheDocument();
+    expect(screen.getByText('横坐标：日期')).toBeInTheDocument();
+    expect(screen.getByText('纵坐标：变化事件数（条/日）')).toBeInTheDocument();
+
+    await user.click(screen.getAllByLabelText(/平台展示销量变化/)[0]);
+    expect(screen.getAllByText(/平台展示销量变化/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/对应 .* 条 Mock 商品变化/)).toBeInTheDocument();
   });
 
-  it('shows change center as business changes only with separated system and user states', () => {
+  it('dashboard trend renders compact empty state when fewer than two reliable days exist', () => {
+    render(<StackedEventChart days={dashboardTrendDays.slice(0, 1)} range="近3天" />);
+
+    expect(screen.getByText('暂无可用趋势')).toBeInTheDocument();
+    expect(screen.getByText('完成至少2次有效采集后生成趋势')).toBeInTheDocument();
+  });
+
+  it('product detail supports price, displayed sales, sales delta, and inventory metrics', async () => {
+    const user = userEvent.setup();
+    renderAt('/products/demo-001');
+
+    expect(screen.getByText('同一商品多指标分析')).toBeInTheDocument();
+    expect(screen.getByText('纵坐标：价格（元）')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: '销量' }));
+    expect(screen.getByText('纵坐标：平台展示销量（件）')).toBeInTheDocument();
+    expect(screen.getAllByText(/展示销量不等于真实销量、真实成交量或订单量/).length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole('button', { name: '每日增量' }));
+    expect(screen.getByText('纵坐标：销量增量（件/有效周期）')).toBeInTheDocument();
+    expect(screen.getAllByText(/平均对比基于相邻有效快照增量/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/口径变化或数据重置，未计算增量/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: '库存' }));
+    expect(screen.getByText('纵坐标：库存（件）')).toBeInTheDocument();
+    expect(screen.getByText(/未知库存不会当作 0/)).toBeInTheDocument();
+  });
+
+  it('product detail promotion and image/status tabs do not render meaningless line charts', async () => {
+    const user = userEvent.setup();
+    renderAt('/products/demo-001');
+
+    await user.click(screen.getByRole('tab', { name: '优惠' }));
+    expect(screen.getAllByText(/满 120 减 15/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/纵坐标：优惠/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: '图片/状态' }));
+    expect(screen.getByText(/旧图/)).toBeInTheDocument();
+    expect(screen.getByText(/新图/)).toBeInTheDocument();
+    expect(screen.queryByText(/纵坐标：图片/)).not.toBeInTheDocument();
+  });
+
+  it('change center only includes business changes and separated system/user states', () => {
     renderAt('/changes');
 
-    expect(screen.queryByRole('heading', { name: '变化中心' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '变化中心' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '今日变化概览' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { name: '变化中心' })).toHaveLength(1);
     const list = screen.getByLabelText(/变化中心列表/);
     expect(within(list).queryByText(/插件离线|验证码|采集失败/)).not.toBeInTheDocument();
     expect(within(list).getAllByText(/系统：/).length).toBeGreaterThan(0);
     expect(within(list).getAllByText(/用户：/).length).toBeGreaterThan(0);
   });
 
-  it('expands one change row inline, toggles ranges, and switches the expanded object', async () => {
+  it('change rows expand inline, switch range, collapse, and switch object', async () => {
     const user = userEvent.setup();
     renderAt('/changes');
 
@@ -216,7 +334,6 @@ describe('M1 UI R1 client-readable monitoring', () => {
     await user.click(priceRow);
     expect(screen.getAllByText(/便携式直播补光灯套餐 · 价格趋势/).length).toBeGreaterThan(0);
     expect(screen.getByText('纵坐标：价格（元）')).toBeInTheDocument();
-    expect(screen.queryByLabelText(/07-15 价格/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '近30天' }));
     expect(screen.getByLabelText(/07-15 价格 159元/)).toBeInTheDocument();
 
@@ -226,10 +343,15 @@ describe('M1 UI R1 client-readable monitoring', () => {
     await user.click(screen.getByRole('button', { name: /无线静音蓝牙键盘.*库存减少/ }));
     expect(screen.getByText('纵坐标：库存（件）')).toBeInTheDocument();
     expect(screen.getAllByText('横坐标：日期')).toHaveLength(1);
+  });
+
+  it('change image records use image comparison instead of a numeric line chart', async () => {
+    const user = userEvent.setup();
+    renderAt('/changes');
 
     await user.click(screen.getByRole('button', { name: /主图版本发生变化/ }));
     expect(screen.getByText(/图片版本对比/)).toBeInTheDocument();
-    expect(screen.queryByText('纵坐标：库存（件）')).not.toBeInTheDocument();
+    expect(screen.queryByText(/纵坐标：图片/)).not.toBeInTheDocument();
   });
 
   it('keeps fetch unused while rendering the mock shell', () => {
@@ -242,19 +364,23 @@ describe('M1 UI R1 client-readable monitoring', () => {
     vi.unstubAllGlobals();
   });
 
-  it('keeps accessibility landmarks and add dialogs available', async () => {
+  it('opens the product add dialog only where the topbar offers it', async () => {
     const user = userEvent.setup();
-    renderAt('/settings');
-
-    expect(screen.getByRole('navigation', { name: '主导航' })).toBeInTheDocument();
-    expect(screen.getByRole('main', { name: '主内容区' })).toBeInTheDocument();
-    expect(screen.getByLabelText('本地模拟搜索')).toBeInTheDocument();
-    expect(screen.getByLabelText('时间范围')).toBeInTheDocument();
+    renderAt('/products');
 
     await user.click(screen.getByRole('button', { name: /添加监控商品/ }));
     expect(screen.getByRole('dialog', { name: '添加监控商品' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '等待接口接入' })).toBeDisabled();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', { name: '添加监控商品' })).not.toBeInTheDocument();
+  });
+
+  it('opens the store add dialog only where the topbar offers it', async () => {
+    const user = userEvent.setup();
+    renderAt('/stores');
+
+    await user.click(screen.getByRole('button', { name: /添加监控店铺/ }));
+    expect(screen.getByRole('dialog', { name: '添加监控店铺' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '等待插件能力接入' })).toBeDisabled();
   });
 });

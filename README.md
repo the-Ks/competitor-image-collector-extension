@@ -2,9 +2,9 @@
 
 ## Current Status
 
-M1_UI_CLIENT_VISUALIZATION_REWORK
+M1_UI_R2_DARK_CLIENT_EXPERIENCE
 
-当前仓库是项目 012 的独立后台系统。它包含可启动、可测试、可迁移的 FastAPI M0 后端基线，以及独立运行的 M1 前端演示壳。店铺监控已经进入第一版 UI 方向，M1-UI-R1 已重构客户可读性、数据对比和变化中心可视化；当前仍不是完整商品或店铺监控系统。
+当前仓库是项目 012 的独立后台系统。它包含可启动、可测试、可迁移的 FastAPI M0 后端基线，以及独立运行的 M1 前端演示壳。店铺监控已经进入第一版 UI 方向，M1-UI-R2 已完成暗色客户展示体验、页面层级去重、店铺汇总下钻和商品销量趋势语义重构；当前仍不是完整商品或店铺监控系统。
 
 ## Project Boundary
 
@@ -184,6 +184,19 @@ Run backend tests:
 - Trend charts are bound to a specific product or store, use one metric/unit per chart, expose dates, axis labels, units, exact points, and 3/7/30-day ranges.
 - Demo data no longer includes unsupported platform examples.
 
+## Implemented In M1-UI-R2 Dark Client Experience
+
+- 全站改为暗色电商情报看板方向，统一页面背景、侧边栏、面板、弹窗、筛选层、表格和图表色阶。
+- 左侧菜单加入 hover、active、点击 ripple、键盘激活和 reduced-motion 边界；选中态不通过宽高变化推挤布局。
+- 每个路由只保留一个视觉主标题；内容区模块标题改为具体业务模块，不再重复页面名。
+- 顶部操作改为上下文相关：店铺页添加店铺、商品页添加商品、详情页返回对应列表、设置页不展示添加按钮。
+- 店铺监控工具栏压缩为搜索、筛选、状态说明同层结构；无筛选时显示 `筛选`，不显示 `筛选 0`。
+- 店铺汇总卡明确统计范围、单位、涉及店铺数和对比口径，并支持点击下钻到具体店铺和 Mock 商品。
+- 数据总览趋势改为全部监控商品的每日变化事件堆叠图，按价格、平台展示销量、优惠、库存和图片事件计数。
+- 商品详情增加价格、平台展示销量、销量增量、库存、优惠和图片/状态切换；优惠与图片/状态使用时间线或版本对比，不强行画无意义折线。
+- 平台展示销量只表示页面展示值，不等于真实销量、真实成交量或订单量；销量平均对比基于相邻有效快照增量。
+- 缺失、重置或口径变化的数据断开趋势并标注原因，不按 0 或负销量处理。
+
 ## Store Monitoring Semantics
 
 - 新发现商品：本次完整店铺目录扫描中出现，但上一份完整目录扫描中不存在的商品。
@@ -203,6 +216,8 @@ Run backend tests:
 - The store monitoring UI cannot create real store monitoring tasks.
 - Store monitoring UI types are not official API contracts.
 - R1 comparison and chart data are frontend demonstration logic, not official payload or backend response models.
+- R2 dark dashboard, event chart, platform-displayed sales, sales-delta, image-version, and status-timeline fields remain `UiDemo*` mock presentation data only.
+- R2 screenshot files under `docs/previews/` contain Mock data only.
 - 拼多多 is not supported by the project and is absent from frontend demo data and platform filters.
 - `GET /api/v1/capabilities` still reports `admin_ui=false` because M1 is an independent UI demo shell, not an integrated backend capability.
 

@@ -15,15 +15,16 @@ type MetricTrendChartProps = {
   lines: TrendLine[];
   markerDate?: string;
   comparisonNote?: string;
+  hideTitle?: boolean;
 };
 
 const palette: Record<Tone, string> = {
-  blue: '#2563eb',
-  green: '#059669',
-  orange: '#ea580c',
-  red: '#dc2626',
-  purple: '#7c3aed',
-  gray: '#64748b',
+  blue: '#3b82f6',
+  green: '#22c55e',
+  orange: '#f59e0b',
+  red: '#ef4444',
+  purple: '#a855f7',
+  gray: '#94a3b8',
 };
 
 function numericValues(lines: TrendLine[]) {
@@ -32,16 +33,21 @@ function numericValues(lines: TrendLine[]) {
 
 function linePath(points: UiDemoTrendPoint[], min: number, max: number) {
   const range = Math.max(max - min, 1);
-  const usablePoints = points
+  let started = false;
+  return points
     .map((point, index) => {
-      if (!point.reliable || point.value === null) return null;
+      if (!point.reliable || point.value === null) {
+        started = false;
+        return '';
+      }
       const x = 48 + index * (352 / Math.max(points.length - 1, 1));
       const y = 168 - ((point.value - min) / range) * 120;
-      return { x, y };
+      const command = started ? 'L' : 'M';
+      started = true;
+      return `${command} ${x} ${y}`;
     })
-    .filter(Boolean) as { x: number; y: number }[];
-
-  return usablePoints.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ');
+    .filter(Boolean)
+    .join(' ');
 }
 
 function stat(values: number[]) {
@@ -58,7 +64,7 @@ function stat(values: number[]) {
   };
 }
 
-export function MetricTrendChart({ title, subtitle, yLabel, unit, lines, markerDate, comparisonNote }: MetricTrendChartProps) {
+export function MetricTrendChart({ title, subtitle, yLabel, unit, lines, markerDate, comparisonNote, hideTitle = false }: MetricTrendChartProps) {
   const [tooltip, setTooltip] = useState<string>('悬停或聚焦数据点查看精确数值');
   const values = useMemo(() => numericValues(lines), [lines]);
   const stats = useMemo(() => stat(values), [values]);
@@ -69,7 +75,7 @@ export function MetricTrendChart({ title, subtitle, yLabel, unit, lines, markerD
   if (values.length === 0) {
     return (
       <div className="readable-chart empty-chart">
-        <h3>{title}</h3>
+        {hideTitle ? null : <h3>{title}</h3>}
         <p>{subtitle ?? '当前范围内没有可靠数据。'}</p>
         <strong>空数据：当日无可靠结论</strong>
       </div>
@@ -80,7 +86,7 @@ export function MetricTrendChart({ title, subtitle, yLabel, unit, lines, markerD
     <div className="readable-chart">
       <div className="chart-heading">
         <div>
-          <h3>{title}</h3>
+          {hideTitle ? null : <h3>{title}</h3>}
           {subtitle ? <p>{subtitle}</p> : null}
         </div>
         <div className="chart-axis-copy">
@@ -131,7 +137,9 @@ export function MetricTrendChart({ title, subtitle, yLabel, unit, lines, markerD
                     cx={x}
                     cy={y}
                     r={isMarker ? 6 : 4}
-                    fill={isMarker ? '#111827' : color}
+                    fill={isMarker ? '#f8fafc' : color}
+                    stroke={isMarker ? color : 'transparent'}
+                    strokeWidth={isMarker ? 3 : 0}
                     tabIndex={0}
                     role="img"
                     aria-label={label}

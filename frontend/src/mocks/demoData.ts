@@ -10,6 +10,8 @@ import type {
   Tone,
   UiDemoChange,
   UiDemoCollector,
+  UiDemoDashboardEventType,
+  UiDemoDashboardTrendDay,
   UiDemoImageVersion,
   UiDemoNotification,
   UiDemoProduct,
@@ -115,6 +117,39 @@ const inventoryTrendPet = trend([
   0, 0, 0, 0, 0, 4, 8, 12, 15, 18, 21, 24, 26, 30, 34, 36, 39, 40, 42, 44, 45, 48, 50, 52, 54, 56, 58, 60, 62, 64,
 ]);
 
+const displayedSalesLight = trend(
+  [820, 826, 833, 841, 850, 858, 865, 872, 882, 891, 902, 914, 925, 939, 952, 966, 980, 996, 1010, 1025, 1041, 1058, 1074, 1092, 1110, 1129, 1147, 1166, 1188, 1206],
+  [16],
+);
+
+const salesDeltaLight = trend(
+  [6, 6, 7, 8, 9, 8, 7, 7, 10, 9, 11, 12, 11, 14, 13, 14, 0, 16, 14, 15, 16, 17, 16, 18, 18, 19, 18, 19, 22, 18],
+  [16],
+);
+
+const displayedSalesKeyboard = trend([410, 414, 419, 424, 430, 436, 442, 449, 456, 462, 470, 479, 486, 494, 503, 512, 520, 529, 540, 550, 560, 572, 581, 592, 604, 616, 629, 641, 653, 666]);
+const salesDeltaKeyboard = trend([4, 4, 5, 5, 6, 6, 6, 7, 7, 6, 8, 9, 7, 8, 9, 9, 8, 9, 11, 10, 10, 12, 9, 11, 12, 12, 13, 12, 12, 13]);
+
+const displayedSalesAir = trend([3000, 3020, 3048, 3075, 3102, 3130, 3164, 3190, 3228, 3260, 3298, 3331, 3368, 3401, 3434, 3471, 3506, 3541, 3580, 3618, 3655, 3692, 3731, 3770, 3812, 3854, 3890, 3932, 3975, 4019]);
+const salesDeltaAir = trend([20, 20, 28, 27, 27, 28, 34, 26, 38, 32, 38, 33, 37, 33, 33, 37, 35, 35, 39, 38, 37, 37, 39, 39, 42, 42, 36, 42, 43, 44]);
+
+const displayedSalesPet = trend([190, 192, 194, 196, 198, 202, 206, 211, 216, 222, 228, 235, 242, 250, 258, 266, 274, 283, 292, 301, 311, 321, 332, 344, 356, 369, 382, 395, 409, 424]);
+const salesDeltaPet = trend([2, 2, 2, 2, 2, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 8, 8, 9, 9, 9, 10, 10, 11, 12, 12, 13, 13, 13, 14, 15]);
+
+const displayedSalesLamp = trend([1280, 1286, 1292, 1301, 1310, 1320, 1331, 1342, 1352, 1364, 1375, 1387, 1398, 1410, 1423, 1435, 1448, 1460, 1475, 1489, 1502, 1516, 1531, 1544, 1559, 1574, 1588, 1603, 1618, 1635]);
+const salesDeltaLamp = trend([6, 6, 6, 9, 9, 10, 11, 11, 10, 12, 11, 12, 11, 12, 13, 12, 13, 12, 15, 14, 13, 14, 15, 13, 15, 15, 14, 15, 15, 17]);
+
+const stableInventoryLight = trend([44, 44, 43, 43, 42, 42, 42, 41, 41, 40, 40, 39, 39, 38, 38, 38, 37, 37, 37, 36, 36, 35, 35, 34, 34, 33, 32, 32, 31, 31]);
+
+const defaultStatusTimeline = [
+  { date: '07-15', label: '首次发现', description: '商品进入本地模拟监控范围。', tone: 'green' as Tone },
+  { date: '08-10', label: '主图变化', description: '检测到模拟主图版本变化。', tone: 'purple' as Tone },
+  { date: '08-13', label: '价格变化', description: '价格变化进入变化中心。', tone: 'blue' as Tone },
+];
+
+displayedSalesLight[16].note = '口径变化或数据重置，未计算增量';
+salesDeltaLight[16].note = '口径变化或数据重置，未计算增量';
+
 const blueStoreScans = buildStoreScans(
   'scan-blue',
   118,
@@ -169,10 +204,71 @@ export const trendSeries: Record<UiTrendRange, Record<string, number[]>> = {
   },
 };
 
+const dashboardEventTypes: UiDemoDashboardEventType[] = ['价格变化', '平台展示销量变化', '优惠变化', '库存变化', '图片变化'];
+
+export const dashboardTrendDays: UiDemoDashboardTrendDay[] = historyDates.map((date, index) => {
+  const price = [1, 2, 1, 3, 2, 2, 4][index % 7];
+  const sales = [2, 1, 2, 3, 2, 4, 3][index % 7];
+  const promotion = [0, 1, 1, 2, 1, 1, 2][index % 7];
+  const inventory = [1, 1, 2, 1, 3, 2, 2][index % 7];
+  const image = [0, 0, 1, 0, 1, 0, 1][index % 7];
+  const isToday = index === historyDates.length - 1;
+  const unreliable = index === 16;
+  const events: Record<UiDemoDashboardEventType, number> = {
+    价格变化: isToday ? 2 : price,
+    平台展示销量变化: isToday ? 3 : sales,
+    优惠变化: isToday ? 1 : promotion,
+    库存变化: isToday ? 2 : inventory,
+    图片变化: isToday ? 1 : image,
+  };
+  const candidates = [
+    { productId: 'demo-001', productName: '便携式直播补光灯套餐', storeName: '蓝海数码配件旗舰店', platform: '淘宝' as DemoPlatform },
+    { productId: 'demo-002', productName: '无线静音蓝牙键盘', storeName: '蓝海数码配件旗舰店', platform: '京东' as DemoPlatform },
+    { productId: 'demo-003', productName: '家用空气炸锅 5L', storeName: '蓝海数码配件旗舰店', platform: '天猫' as DemoPlatform },
+    { productId: 'demo-005', productName: '儿童护眼台灯 Pro', storeName: '蓝海数码配件旗舰店', platform: '京东' as DemoPlatform },
+  ];
+  const items = dashboardEventTypes.flatMap((type, typeIndex) =>
+    Array.from({ length: unreliable ? 0 : events[type] }).map((_, itemIndex) => {
+      const product = candidates[(index + typeIndex + itemIndex) % candidates.length];
+      return {
+        id: `${date}-${type}-${itemIndex}`,
+        type,
+        productId: product.productId,
+        productName: product.productName,
+        storeName: product.storeName,
+        platform: product.platform,
+        summary: `${type} ${itemIndex + 1} 条，来自本地 Mock 有效采集`,
+      };
+    }),
+  );
+
+  return {
+    date,
+    reliable: !unreliable,
+    note: unreliable ? '当日采集不完整，未生成全局业务变化趋势' : undefined,
+    events: unreliable
+      ? { 价格变化: 0, 平台展示销量变化: 0, 优惠变化: 0, 库存变化: 0, 图片变化: 0 }
+      : events,
+    items,
+  };
+});
+
 export const demoCollectors: UiDemoCollector[] = [
   { id: 'collector-1', name: 'Chrome-主账号', status: '在线', statusTone: 'green', lastSync: '2 分钟前', queue: 3 },
   { id: 'collector-2', name: 'Edge-店铺 2', status: '在线', statusTone: 'green', lastSync: '5 分钟前', queue: 4 },
   { id: 'collector-3', name: '备用采集端', status: '离线', statusTone: 'red', lastSync: '42 分钟前', queue: 1 },
+];
+
+const productPromotionTimeline: UiDemoPromotionPoint[] = [
+  { date: '08-09', text: '满 150 减 10', threshold: 150, discount: 10, note: '旧门槛偏高，优惠力度较低' },
+  { date: '08-11', text: '满 120 减 12', threshold: 120, discount: 12, note: '门槛下降，优惠金额上升' },
+  { date: '08-13', text: '满 120 减 15', threshold: 120, discount: 15, note: '门槛不变，优惠金额增加 3 元' },
+];
+
+const productImageVersions: UiDemoImageVersion[] = [
+  { date: '08-07', label: '白底单品图', tone: 'gray' },
+  { date: '08-10', label: '直播间使用场景图', tone: 'blue' },
+  { date: '08-13', label: '套装组合场景图', tone: 'green' },
 ];
 
 export const demoProducts: UiDemoProduct[] = [
@@ -180,9 +276,12 @@ export const demoProducts: UiDemoProduct[] = [
     id: 'demo-001',
     title: '便携式直播补光灯套餐',
     platform: '淘宝',
+    storeId: 'demo-store-001',
+    storeName: '蓝海数码配件旗舰店',
     demoLink: 'https://demo.local/taobao/light-kit',
+    thumbnailLabel: '补光灯',
     currentPrice: '¥129.00',
-    monitorFields: ['价格', '优惠', '库存', '主图'],
+    monitorFields: ['价格', '销量', '优惠', '库存', '主图'],
     lastCollectedAt: '10:28',
     nextRunAt: '16:00',
     status: '监控中',
@@ -190,14 +289,24 @@ export const demoProducts: UiDemoProduct[] = [
     stockText: '库存充足',
     couponText: '满 120 减 15',
     priceTrend: priceTrendLight.map((point) => point.value ?? 0).slice(-7),
+    priceHistory: priceTrendLight,
+    displayedSalesHistory: displayedSalesLight,
+    salesDeltaHistory: salesDeltaLight,
+    inventoryHistory: stableInventoryLight,
+    promotionTimeline: productPromotionTimeline,
+    imageVersions: productImageVersions,
+    statusTimeline: defaultStatusTimeline,
   },
   {
     id: 'demo-002',
     title: '无线静音蓝牙键盘',
     platform: '京东',
+    storeId: 'demo-store-001',
+    storeName: '蓝海数码配件旗舰店',
     demoLink: 'https://demo.local/jd/keyboard',
+    thumbnailLabel: '键盘',
     currentPrice: '¥239.00',
-    monitorFields: ['价格', '库存'],
+    monitorFields: ['价格', '销量', '库存'],
     lastCollectedAt: '09:42',
     nextRunAt: '15:30',
     status: '等待采集',
@@ -205,14 +314,27 @@ export const demoProducts: UiDemoProduct[] = [
     stockText: '库存 28 件',
     couponText: '暂无优惠券',
     priceTrend: [259, 259, 249, 249, 239, 239, 239],
+    priceHistory: trend([269, 269, 269, 259, 259, 259, 259, 259, 249, 249, 249, 249, 249, 249, 239, 239, 239, 239, 239, 239, 239, 239, 239, 239, 239, 239, 239, 239, 239, 239]),
+    displayedSalesHistory: displayedSalesKeyboard,
+    salesDeltaHistory: salesDeltaKeyboard,
+    inventoryHistory: inventoryTrendKeyboard,
+    promotionTimeline: [{ date: '08-13', text: '暂无优惠券', threshold: null, discount: null, note: '当前无可比较优惠口径' }],
+    imageVersions: [{ date: '08-12', label: '键盘俯视图', tone: 'blue' }],
+    statusTimeline: [
+      { date: '08-01', label: '首次发现', description: '商品进入模拟监控。', tone: 'green' },
+      { date: '08-13', label: '疑似下架', description: '店铺目录单次完整扫描缺失，只能待确认。', tone: 'orange' },
+    ],
   },
   {
     id: 'demo-003',
     title: '家用空气炸锅 5L',
     platform: '天猫',
+    storeId: 'demo-store-001',
+    storeName: '蓝海数码配件旗舰店',
     demoLink: 'https://demo.local/tmall/air-fryer',
+    thumbnailLabel: '空气炸锅',
     currentPrice: '¥189.00',
-    monitorFields: ['价格', '优惠', '库存', '主图', '详情图'],
+    monitorFields: ['价格', '销量', '优惠', '库存', '主图', '详情图'],
     lastCollectedAt: '08:55',
     nextRunAt: '14:00',
     status: '采集异常',
@@ -220,14 +342,30 @@ export const demoProducts: UiDemoProduct[] = [
     stockText: '今日模拟缺货',
     couponText: '平台券疑似变化',
     priceTrend: [219, 209, 199, 189, 189, 189, 189],
+    priceHistory: trend([229, 229, 229, 219, 219, 219, 209, 209, 209, 209, 199, 199, 199, 199, 189, 189, 189, 189, 189, 189, 189, 189, 189, 189, 189, 189, 189, 189, 189, 189], [28]),
+    displayedSalesHistory: displayedSalesAir,
+    salesDeltaHistory: salesDeltaAir,
+    inventoryHistory: inventoryTrendAir,
+    promotionTimeline: [
+      { date: '08-10', text: '平台券满 200 减 20', threshold: 200, discount: 20, note: '旧平台券仍可用' },
+      { date: '08-13', text: '平台券疑似变化', threshold: null, discount: null, note: '采集异常，优惠口径待确认' },
+    ],
+    imageVersions: [{ date: '08-09', label: '商品主图', tone: 'gray' }],
+    statusTimeline: [
+      { date: '08-04', label: '首次发现', description: '商品进入模拟监控。', tone: 'green' },
+      { date: '08-13', label: '缺货', description: '固定地区/SKU/账号口径下显示缺货，仍需注意口径影响。', tone: 'red' },
+    ],
   },
   {
     id: 'demo-004',
     title: '宠物自动饮水机',
     platform: '天猫',
+    storeId: 'demo-store-001',
+    storeName: '蓝海数码配件旗舰店',
     demoLink: 'https://demo.local/tmall/pet-water',
+    thumbnailLabel: '饮水机',
     currentPrice: '¥99.00',
-    monitorFields: ['价格', '库存', '主图'],
+    monitorFields: ['价格', '销量', '库存', '主图'],
     lastCollectedAt: '昨天 21:10',
     nextRunAt: '已暂停',
     status: '已暂停',
@@ -235,14 +373,27 @@ export const demoProducts: UiDemoProduct[] = [
     stockText: '库存 64 件',
     couponText: '店铺券未开启',
     priceTrend: [109, 109, 105, 99, 99, 99, 99],
+    priceHistory: trend([119, 119, 119, 109, 109, 109, 109, 109, 105, 105, 105, 105, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99]),
+    displayedSalesHistory: displayedSalesPet,
+    salesDeltaHistory: salesDeltaPet,
+    inventoryHistory: inventoryTrendPet,
+    promotionTimeline: [{ date: '08-13', text: '店铺券未开启', threshold: null, discount: null, note: '没有可统一成数值口径的优惠变化' }],
+    imageVersions: [{ date: '08-08', label: '饮水机主图', tone: 'gray' }],
+    statusTimeline: [
+      { date: '08-03', label: '首次发现', description: '商品进入模拟监控。', tone: 'green' },
+      { date: '08-13', label: '补货', description: '从缺货恢复为可售，库存数值仍受口径影响。', tone: 'blue' },
+    ],
   },
   {
     id: 'demo-005',
     title: '儿童护眼台灯 Pro',
     platform: '京东',
+    storeId: 'demo-store-001',
+    storeName: '蓝海数码配件旗舰店',
     demoLink: 'https://demo.local/jd/desk-lamp-pro',
+    thumbnailLabel: '台灯',
     currentPrice: '¥349.00',
-    monitorFields: ['价格', '优惠', '详情图'],
+    monitorFields: ['价格', '销量', '优惠', '详情图'],
     lastCollectedAt: '11:12',
     nextRunAt: '18:00',
     status: '监控中',
@@ -250,6 +401,19 @@ export const demoProducts: UiDemoProduct[] = [
     stockText: '库存 12 件',
     couponText: '限时立减 20',
     priceTrend: priceTrendLamp.map((point) => point.value ?? 0).slice(-7),
+    priceHistory: priceTrendLamp,
+    displayedSalesHistory: displayedSalesLamp,
+    salesDeltaHistory: salesDeltaLamp,
+    inventoryHistory: trend([32, 32, 32, 31, 31, 30, 30, 30, 29, 29, 28, 27, 26, 26, 25, 24, 24, 23, 22, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12]),
+    promotionTimeline: [
+      { date: '08-10', text: '限时立减 20', threshold: null, discount: 20, note: '优惠金额可读，但缺少门槛' },
+      { date: '08-13', text: '促销结束', threshold: null, discount: 0, note: '促销结束后价格上涨' },
+    ],
+    imageVersions: [{ date: '08-11', label: '详情图版本 A', tone: 'blue' }],
+    statusTimeline: [
+      { date: '07-29', label: '首次发现', description: '商品进入模拟监控。', tone: 'green' },
+      { date: '08-13', label: '确认下架', description: '模拟多次复核后确认下架；正式规则未冻结。', tone: 'red' },
+    ],
   },
 ];
 

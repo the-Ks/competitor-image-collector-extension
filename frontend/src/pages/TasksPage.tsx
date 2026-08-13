@@ -1,5 +1,4 @@
 import { DataTable, type DataColumn } from '../components/DataTable';
-import { PageHeader } from '../components/PageHeader';
 import { StatusBadge } from '../components/StatusBadge';
 import { demoTasks } from '../mocks/demoData';
 import type { UiDemoTask } from '../types/ui';
@@ -28,10 +27,9 @@ const columns: DataColumn<UiDemoTask>[] = [
 export function TasksPage() {
   return (
     <section className="page-stack">
-      <PageHeader title="采集任务" description="任务状态清楚区分商品无变化、采集失败、插件离线、验证码或风控。" />
       <section className="panel warning-panel">
-        <strong>演示数据</strong>
-        <span>“重新执行”等待任务接口接入，本轮不会创建或调度真实采集任务。</span>
+        <strong>任务执行边界</strong>
+        <span>“重新执行”等待任务接口接入，本轮不会创建或调度真实采集任务；任务异常不等于商品业务变化。</span>
       </section>
       <section className="panel">
         <DataTable columns={columns} rows={demoTasks} rowKey={(row) => row.id} />

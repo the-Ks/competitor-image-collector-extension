@@ -1,4 +1,5 @@
 import { Bell, ClipboardList, Home, PackageSearch, Settings, Store, TrendingUp } from 'lucide-react';
+import type { PointerEvent } from 'react';
 import { NavLink } from 'react-router-dom';
 
 const navItems = [
@@ -12,20 +13,42 @@ const navItems = [
 ];
 
 export function Sidebar() {
+  const runRipple = (event: PointerEvent<HTMLAnchorElement>) => {
+    const link = event.currentTarget;
+    const rect = link.getBoundingClientRect();
+    link.style.setProperty('--ripple-x', `${event.clientX - rect.left}px`);
+    link.style.setProperty('--ripple-y', `${event.clientY - rect.top}px`);
+    link.classList.remove('ripple-run');
+    void link.offsetWidth;
+    link.classList.add('ripple-run');
+  };
+
   return (
     <nav className="sidebar" aria-label="主导航">
       <div className="brand-block">
         <span className="brand-mark">012</span>
         <div>
           <strong>后台系统</strong>
-          <small>演示数据</small>
+          <small>电商情报看板</small>
         </div>
       </div>
       <div className="nav-list">
         {navItems.map((item) => {
           const Icon = item.icon;
           return (
-            <NavLink key={item.to} to={item.to} end={item.to === '/'} className="nav-link">
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.to === '/'}
+              className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
+              onPointerDown={runRipple}
+              onKeyDown={(event) => {
+                if (event.key === ' ') {
+                  event.preventDefault();
+                  event.currentTarget.click();
+                }
+              }}
+            >
               <Icon size={19} aria-hidden="true" />
               <span>{item.label}</span>
             </NavLink>

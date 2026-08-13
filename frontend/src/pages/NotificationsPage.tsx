@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { PageHeader } from '../components/PageHeader';
 import { StatusBadge } from '../components/StatusBadge';
 import { demoNotifications } from '../mocks/demoData';
 
@@ -12,7 +11,6 @@ export function NotificationsPage() {
 
   return (
     <section className="page-stack">
-      <PageHeader title="通知中心" description="允许在前端内存中切换已读状态，刷新后恢复。" />
       <section className="panel notification-summary">
         <div>
           <span>未读数量</span>

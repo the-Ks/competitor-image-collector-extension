@@ -55,7 +55,10 @@ export type UiDemoProduct = {
   id: string;
   title: string;
   platform: DemoPlatform;
+  storeId: string;
+  storeName: string;
   demoLink: string;
+  thumbnailLabel: string;
   currentPrice: string;
   monitorFields: string[];
   lastCollectedAt: string;
@@ -65,6 +68,13 @@ export type UiDemoProduct = {
   stockText: string;
   couponText: string;
   priceTrend: number[];
+  priceHistory: UiDemoTrendPoint[];
+  displayedSalesHistory: UiDemoTrendPoint[];
+  salesDeltaHistory: UiDemoTrendPoint[];
+  inventoryHistory: UiDemoTrendPoint[];
+  promotionTimeline: UiDemoPromotionPoint[];
+  imageVersions: UiDemoImageVersion[];
+  statusTimeline: UiDemoEvidenceStep[];
 };
 
 export type UiDemoTrendPoint = {
@@ -242,3 +252,23 @@ export type UiTrendRange = '近3天' | '近7天' | '近30天';
 export type StoreComparisonMode = 'yesterday' | 'avg3' | 'avg7';
 
 export type StoreComparisonMetric = 'newProducts' | 'suspectedRemoved' | 'confirmedRemoved' | 'outOfStock' | 'restocked';
+
+export type UiDemoDashboardEventType = '价格变化' | '平台展示销量变化' | '优惠变化' | '库存变化' | '图片变化';
+
+export type UiDemoDashboardTrendItem = {
+  id: string;
+  type: UiDemoDashboardEventType;
+  productId: string;
+  productName: string;
+  storeName: string;
+  platform: DemoPlatform;
+  summary: string;
+};
+
+export type UiDemoDashboardTrendDay = {
+  date: string;
+  reliable: boolean;
+  note?: string;
+  events: Record<UiDemoDashboardEventType, number>;
+  items: UiDemoDashboardTrendItem[];
+};
