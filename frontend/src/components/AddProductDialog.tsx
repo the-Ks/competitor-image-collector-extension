@@ -11,8 +11,7 @@ function detectPlatform(value: string) {
   if (lower.includes('taobao')) return '淘宝';
   if (lower.includes('tmall')) return '天猫';
   if (lower.includes('jd')) return '京东';
-  if (lower.includes('pinduoduo') || lower.includes('yangkeduo')) return '拼多多';
-  return '待识别';
+  return value.trim().length > 0 ? '当前平台不支持' : '待识别';
 }
 
 export function AddProductDialog({ open, onClose }: AddProductDialogProps) {

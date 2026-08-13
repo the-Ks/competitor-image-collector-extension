@@ -12,7 +12,7 @@ const titleByPath = [
   { prefix: '/stores', title: '店铺监控' },
   { prefix: '/products/', title: '商品详情' },
   { prefix: '/products', title: '监控商品' },
-  { prefix: '/changes', title: '变化记录' },
+  { prefix: '/changes', title: '变化中心' },
   { prefix: '/tasks', title: '采集任务' },
   { prefix: '/notifications', title: '通知中心' },
   { prefix: '/settings', title: '系统设置' },
@@ -43,7 +43,7 @@ export function Topbar({ onAddProduct }: TopbarProps) {
         </label>
         <label className="compact-select">
           <span className="sr-only">时间范围</span>
-          <select defaultValue="近 7 天">
+          <select defaultValue="近7天">
             {trendRanges.map((range) => (
               <option key={range}>{range}</option>
             ))}

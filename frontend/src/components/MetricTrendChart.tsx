@@ -1,0 +1,171 @@
+import { useMemo, useState } from 'react';
+import type { Tone, UiDemoTrendPoint } from '../types/ui';
+
+export type TrendLine = {
+  label: string;
+  points: UiDemoTrendPoint[];
+  tone?: Tone;
+};
+
+type MetricTrendChartProps = {
+  title: string;
+  subtitle?: string;
+  yLabel: string;
+  unit: string;
+  lines: TrendLine[];
+  markerDate?: string;
+  comparisonNote?: string;
+};
+
+const palette: Record<Tone, string> = {
+  blue: '#2563eb',
+  green: '#059669',
+  orange: '#ea580c',
+  red: '#dc2626',
+  purple: '#7c3aed',
+  gray: '#64748b',
+};
+
+function numericValues(lines: TrendLine[]) {
+  return lines.flatMap((line) => line.points.map((point) => point.value).filter((value): value is number => value !== null));
+}
+
+function linePath(points: UiDemoTrendPoint[], min: number, max: number) {
+  const range = Math.max(max - min, 1);
+  const usablePoints = points
+    .map((point, index) => {
+      if (!point.reliable || point.value === null) return null;
+      const x = 48 + index * (352 / Math.max(points.length - 1, 1));
+      const y = 168 - ((point.value - min) / range) * 120;
+      return { x, y };
+    })
+    .filter(Boolean) as { x: number; y: number }[];
+
+  return usablePoints.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ');
+}
+
+function stat(values: number[]) {
+  if (values.length === 0) {
+    return { max: null, min: null, avg: null };
+  }
+  const max = Math.max(...values);
+  const min = Math.min(...values);
+  const avg = values.reduce((sum, value) => sum + value, 0) / values.length;
+  return {
+    max,
+    min,
+    avg: Number.isInteger(avg) ? avg : Number(avg.toFixed(1)),
+  };
+}
+
+export function MetricTrendChart({ title, subtitle, yLabel, unit, lines, markerDate, comparisonNote }: MetricTrendChartProps) {
+  const [tooltip, setTooltip] = useState<string>('悬停或聚焦数据点查看精确数值');
+  const values = useMemo(() => numericValues(lines), [lines]);
+  const stats = useMemo(() => stat(values), [values]);
+  const max = values.length > 0 ? Math.max(...values) : 1;
+  const min = values.length > 0 ? Math.min(...values) : 0;
+  const dates = lines[0]?.points.map((point) => point.date) ?? [];
+
+  if (values.length === 0) {
+    return (
+      <div className="readable-chart empty-chart">
+        <h3>{title}</h3>
+        <p>{subtitle ?? '当前范围内没有可靠数据。'}</p>
+        <strong>空数据：当日无可靠结论</strong>
+      </div>
+    );
+  }
+
+  return (
+    <div className="readable-chart">
+      <div className="chart-heading">
+        <div>
+          <h3>{title}</h3>
+          {subtitle ? <p>{subtitle}</p> : null}
+        </div>
+        <div className="chart-axis-copy">
+          <span>横坐标：日期</span>
+          <span>
+            纵坐标：{yLabel}（{unit}）
+          </span>
+        </div>
+      </div>
+      <svg viewBox="0 0 430 230" role="img" aria-label={`${title}，单位 ${unit}`}>
+        <line x1="48" y1="168" x2="400" y2="168" className="chart-axis" />
+        <line x1="48" y1="48" x2="48" y2="168" className="chart-axis" />
+        {[0, 0.5, 1].map((ratio) => {
+          const y = 168 - ratio * 120;
+          const value = min + (max - min) * ratio;
+          return (
+            <g key={ratio}>
+              <line x1="48" y1={y} x2="400" y2={y} className="chart-grid" />
+              <text x="8" y={y + 4} className="chart-tick">
+                {Number.isInteger(value) ? value : value.toFixed(1)}
+              </text>
+            </g>
+          );
+        })}
+        {dates.map((date, index) => {
+          if (index !== 0 && index !== Math.floor((dates.length - 1) / 2) && index !== dates.length - 1) return null;
+          const x = 48 + index * (352 / Math.max(dates.length - 1, 1));
+          return (
+            <text key={date} x={x - 18} y="196" className="chart-tick">
+              {date}
+            </text>
+          );
+        })}
+        {lines.map((line, lineIndex) => {
+          const color = palette[line.tone ?? (lineIndex === 0 ? 'blue' : 'orange')];
+          return (
+            <g key={line.label}>
+              <path d={linePath(line.points, min, max)} fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" />
+              {line.points.map((point, index) => {
+                if (!point.reliable || point.value === null) return null;
+                const x = 48 + index * (352 / Math.max(line.points.length - 1, 1));
+                const y = 168 - ((point.value - min) / Math.max(max - min, 1)) * 120;
+                const isMarker = point.date === markerDate;
+                const label = `${point.date} ${line.label} ${point.value}${unit}`;
+                return (
+                  <circle
+                    key={`${line.label}-${point.date}`}
+                    cx={x}
+                    cy={y}
+                    r={isMarker ? 6 : 4}
+                    fill={isMarker ? '#111827' : color}
+                    tabIndex={0}
+                    role="img"
+                    aria-label={label}
+                    onMouseEnter={() => setTooltip(label)}
+                    onFocus={() => setTooltip(label)}
+                  >
+                    <title>{label}</title>
+                  </circle>
+                );
+              })}
+            </g>
+          );
+        })}
+      </svg>
+      <div className="chart-legend">
+        {lines.map((line, index) => (
+          <span key={line.label}>
+            <i style={{ backgroundColor: palette[line.tone ?? (index === 0 ? 'blue' : 'orange')] }} />
+            {line.label}
+          </span>
+        ))}
+      </div>
+      <div className="chart-tooltip" role="status">
+        {tooltip}
+      </div>
+      <div className="chart-stat-grid">
+        <span>最高值：{stats.max ?? '无'}{stats.max === null ? '' : unit}</span>
+        <span>最低值：{stats.min ?? '无'}{stats.min === null ? '' : unit}</span>
+        <span>平均值：{stats.avg ?? '无'}{stats.avg === null ? '' : unit}</span>
+        <span>{comparisonNote ?? '相比昨日、前3日平均、前7日平均见当前对象说明'}</span>
+      </div>
+      {lines.some((line) => line.points.some((point) => !point.reliable)) ? (
+        <p className="chart-note">标记为扫描不完整的日期不生成业务变化数值，当日无可靠结论。</p>
+      ) : null}
+    </div>
+  );
+}

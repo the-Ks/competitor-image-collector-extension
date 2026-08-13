@@ -1,12 +1,27 @@
 export type Tone = 'blue' | 'green' | 'orange' | 'red' | 'purple' | 'gray';
 
-export type DemoPlatform = '淘宝' | '天猫' | '京东' | '拼多多';
+export type DemoPlatform = '淘宝' | '天猫' | '京东';
 
 export type DemoProductStatus = '监控中' | '等待采集' | '采集异常' | '已暂停';
 
-export type DemoChangeType = '价格' | '优惠' | '库存' | '主图' | '详情图';
+export type DemoChangeType =
+  | '降价'
+  | '涨价'
+  | '优惠变化'
+  | '库存减少'
+  | '缺货'
+  | '补货'
+  | '商品图片变化'
+  | '店铺新发现商品'
+  | '疑似下架'
+  | '确认下架'
+  | '店铺在售商品数量变化';
 
-export type DemoChangeStatus = '未处理' | '待确认' | '已处理';
+export type DemoSystemJudgement = '证据充分' | '待确认' | '扫描不完整，不生成结论';
+
+export type DemoUserChangeStatus = '未读' | '已读' | '已关注' | '已忽略';
+
+export type DemoSeverity = '高' | '中' | '低';
 
 export type DemoTaskStatus =
   | '等待领取'
@@ -42,7 +57,7 @@ export type UiDemoProduct = {
   platform: DemoPlatform;
   demoLink: string;
   currentPrice: string;
-  monitorFields: DemoChangeType[];
+  monitorFields: string[];
   lastCollectedAt: string;
   nextRunAt: string;
   status: DemoProductStatus;
@@ -52,18 +67,63 @@ export type UiDemoProduct = {
   priceTrend: number[];
 };
 
+export type UiDemoTrendPoint = {
+  date: string;
+  value: number | null;
+  reliable: boolean;
+  note?: string;
+};
+
+export type UiDemoPromotionPoint = {
+  date: string;
+  text: string;
+  threshold: number | null;
+  discount: number | null;
+  note: string;
+};
+
+export type UiDemoImageVersion = {
+  date: string;
+  label: string;
+  tone: Tone;
+};
+
+export type UiDemoEvidenceStep = {
+  date: string;
+  label: string;
+  description: string;
+  tone: Tone;
+};
+
 export type UiDemoChange = {
   id: string;
-  productId: string;
+  productId: string | null;
+  storeId: string | null;
+  objectType: '商品' | '店铺';
   platform: DemoPlatform;
   productName: string;
+  storeName: string;
+  thumbnailLabel?: string;
   changeType: DemoChangeType;
   changeContent: string;
+  conclusion: string;
+  magnitude: string;
   before: string;
   after: string;
   foundAt: string;
-  status: DemoChangeStatus;
-  statusTone: Tone;
+  severity: DemoSeverity;
+  severityTone: Tone;
+  systemJudgement: DemoSystemJudgement;
+  systemTone: Tone;
+  userStatus: DemoUserChangeStatus;
+  userTone: Tone;
+  metricLabel: string;
+  trendKind: 'price' | 'inventory' | 'promotion' | 'image' | 'store-dynamic' | 'listing-evidence';
+  trend: UiDemoTrendPoint[];
+  storeTrend?: Record<string, UiDemoTrendPoint[]>;
+  promotionTimeline?: UiDemoPromotionPoint[];
+  imageVersions?: UiDemoImageVersion[];
+  evidenceTimeline?: UiDemoEvidenceStep[];
 };
 
 export type UiDemoTask = {
@@ -98,6 +158,7 @@ export type UiDemoStoreScan = {
   totalProducts: number;
   newProducts: number | null;
   suspectedRemoved: number | null;
+  confirmedRemoved: number | null;
   outOfStock: number | null;
   restocked: number | null;
   note: string;
@@ -151,6 +212,7 @@ export type UiDemoStore = {
   hasPendingChanges: boolean;
   currentRecordedProducts: number;
   scanCompletenessText: string;
+  scanIssue?: string;
   scans: UiDemoStoreScan[];
   products: UiDemoStoreProduct[];
   events: UiDemoStoreEvent[];
@@ -175,4 +237,8 @@ export type UiDemoNotification = {
   tone: Tone;
 };
 
-export type UiTrendRange = '近 7 天' | '近 30 天' | '近 90 天';
+export type UiTrendRange = '近3天' | '近7天' | '近30天';
+
+export type StoreComparisonMode = 'yesterday' | 'avg3' | 'avg7';
+
+export type StoreComparisonMetric = 'newProducts' | 'suspectedRemoved' | 'confirmedRemoved' | 'outOfStock' | 'restocked';

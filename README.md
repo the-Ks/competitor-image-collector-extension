@@ -2,9 +2,9 @@
 
 ## Current Status
 
-M1_UI_STORE_MONITORING
+M1_UI_CLIENT_VISUALIZATION_REWORK
 
-当前仓库是项目 012 的独立后台系统。它包含可启动、可测试、可迁移的 FastAPI M0 后端基线，以及独立运行的 M1 前端演示壳。店铺监控已经进入第一版 UI 方向，但当前仍不是完整商品或店铺监控系统。
+当前仓库是项目 012 的独立后台系统。它包含可启动、可测试、可迁移的 FastAPI M0 后端基线，以及独立运行的 M1 前端演示壳。店铺监控已经进入第一版 UI 方向，M1-UI-R1 已重构客户可读性、数据对比和变化中心可视化；当前仍不是完整商品或店铺监控系统。
 
 ## Project Boundary
 
@@ -15,7 +15,7 @@ M1_UI_STORE_MONITORING
 - 后台负责监控任务、快照接收、历史存储、差异分析、状态展示和后续通知的服务端基础。
 - M1 前端只展示明确标记的模拟数据，不代表真实业务闭环。
 - 店铺扫描未来由插件在用户已登录浏览器环境中执行，后台未来负责店铺目录快照、变化比较和展示。
-- 后台不直接登录淘宝、京东、拼多多等平台。
+- 后台不直接登录淘宝、天猫、京东等平台；拼多多已正式排除在本项目采集和监控支持范围之外。
 - 后台不托管 Cookie、Token、浏览器 Profile 或账号池。
 - 后台和插件未来只通过版本化 API 契约连接。
 
@@ -173,6 +173,16 @@ Run backend tests:
 - Add store dialog with disabled final action `等待插件能力接入`
 - Dashboard store dynamic summary and recent store changes
 - Store mock data and UI-only display models, including `UiDemoStore`, `UiDemoStoreProduct`, `UiDemoStoreScan`, `UiDemoStoreEvent`, and `UiDemoStoreSummary`
+## Implemented In M1-UI-R1 Client Visualization Rework
+
+- Store monitoring summary cards now answer today vs selected baseline: yesterday, previous 3-day average, or previous 7-day average.
+- Store and product search are always visible; filters are collapsed by default and show applied tags.
+- Status help moved out of the main store page into a secondary drawer.
+- `变化记录` is renamed to `变化中心` and only shows business changes, not collection task failures or plugin offline state.
+- Change records separate system judgement status from user handling status.
+- Change records expand inline with object-specific trend panels for price, inventory, promotion, image, listing evidence, and store dynamics.
+- Trend charts are bound to a specific product or store, use one metric/unit per chart, expose dates, axis labels, units, exact points, and 3/7/30-day ranges.
+- Demo data no longer includes unsupported platform examples.
 
 ## Store Monitoring Semantics
 
@@ -192,6 +202,8 @@ Run backend tests:
 - The frontend cannot create real monitoring tasks.
 - The store monitoring UI cannot create real store monitoring tasks.
 - Store monitoring UI types are not official API contracts.
+- R1 comparison and chart data are frontend demonstration logic, not official payload or backend response models.
+- 拼多多 is not supported by the project and is absent from frontend demo data and platform filters.
 - `GET /api/v1/capabilities` still reports `admin_ui=false` because M1 is an independent UI demo shell, not an integrated backend capability.
 
 ## Explicitly Not Implemented

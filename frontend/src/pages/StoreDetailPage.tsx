@@ -2,31 +2,50 @@ import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { DataTable, type DataColumn } from '../components/DataTable';
 import { EmptyState } from '../components/EmptyState';
+import { MetricTrendChart, type TrendLine } from '../components/MetricTrendChart';
 import { Modal } from '../components/Modal';
 import { PageHeader } from '../components/PageHeader';
 import { StatusBadge } from '../components/StatusBadge';
-import { TrendChart } from '../components/TrendChart';
 import { demoStores } from '../mocks/demoData';
-import type { UiDemoStoreEvent, UiDemoStoreProduct } from '../types/ui';
+import type { UiDemoStoreEvent, UiDemoStoreProduct, UiTrendRange } from '../types/ui';
+import { sliceTrend } from '../utils/comparison';
 
 function conclusionLabel(value: number | null) {
   return value === null ? '未生成结论' : String(value);
 }
 
-function buildStoreTrend(storeScans: NonNullable<(typeof demoStores)[number]['scans']>) {
+function toTrendLine(label: string, scans: NonNullable<(typeof demoStores)[number]['scans']>, metric: 'newProducts' | 'suspectedRemoved' | 'confirmedRemoved' | 'outOfStock' | 'restocked', tone: TrendLine['tone']): TrendLine {
   return {
-    目录商品总数: storeScans.map((scan) => scan.totalProducts),
-    新发现数量: storeScans.map((scan) => scan.newProducts ?? 0),
-    疑似下架数量: storeScans.map((scan) => scan.suspectedRemoved ?? 0),
-    缺货数量: storeScans.map((scan) => scan.outOfStock ?? 0),
-    补货数量: storeScans.map((scan) => scan.restocked ?? 0),
+    label,
+    tone,
+    points: scans.map((scan) => ({
+      date: scan.scannedAt,
+      value: scan.completeness === '完整' ? scan[metric] : null,
+      reliable: scan.completeness === '完整',
+      note: scan.completeness === '完整' ? undefined : '当日无可靠结论',
+    })),
   };
+}
+
+function totalChangeNote(scans: NonNullable<(typeof demoStores)[number]['scans']>) {
+  const reliable = scans
+    .filter((scan) => scan.completeness === '完整')
+    .map((scan) => (scan.newProducts ?? 0) + (scan.suspectedRemoved ?? 0) + (scan.confirmedRemoved ?? 0) + (scan.outOfStock ?? 0) + (scan.restocked ?? 0));
+  const today = reliable.at(-1);
+  const yesterday = reliable.at(-2);
+  if (today === undefined || yesterday === undefined) return '当日总变化量：对比数据不足';
+  const avg = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+  const last3 = reliable.slice(-4, -1);
+  const last7 = reliable.slice(-8, -1);
+  const fmt = (value: number | null) => (value === null ? '不足' : `${value > 0 ? '+' : ''}${Number(value.toFixed(1))}`);
+  return `当日总变化量 ${today} 件；相比昨日 ${fmt(today - yesterday)}；相比前3日平均 ${fmt(last3.length === 3 ? today - avg(last3) : null)}；相比前7日平均 ${fmt(last7.length === 7 ? today - avg(last7) : null)}`;
 }
 
 export function StoreDetailPage() {
   const { storeId } = useParams();
   const store = demoStores.find((item) => item.id === storeId);
   const [selectedEvent, setSelectedEvent] = useState<UiDemoStoreEvent | null>(null);
+  const [trendRange, setTrendRange] = useState<UiTrendRange>('近7天');
 
   const productColumns = useMemo<DataColumn<UiDemoStoreProduct>[]>(
     () => [
@@ -85,7 +104,13 @@ export function StoreDetailPage() {
   const uncertainStockProducts = store.products.filter((product) => product.stockStatus === '库存不确定');
   const outOfStockProducts = store.products.filter((product) => product.stockStatus === '缺货');
   const restockedProducts = store.products.filter((product) => product.stockStatus === '补货');
-  const trendData = store.scans.length > 0 ? buildStoreTrend(store.scans) : { 目录商品总数: [0], 新发现数量: [0], 疑似下架数量: [0], 缺货数量: [0], 补货数量: [0] };
+  const trendLines = store.scans.length > 0 ? [
+    toTrendLine('新发现', store.scans, 'newProducts', 'blue'),
+    toTrendLine('疑似下架', store.scans, 'suspectedRemoved', 'orange'),
+    toTrendLine('确认下架', store.scans, 'confirmedRemoved', 'gray'),
+    toTrendLine('缺货', store.scans, 'outOfStock', 'red'),
+    toTrendLine('补货', store.scans, 'restocked', 'purple'),
+  ].map((line) => ({ ...line, points: sliceTrend(line.points, trendRange) })) : [];
 
   return (
     <section className="page-stack">
@@ -130,11 +155,26 @@ export function StoreDetailPage() {
         <section className="panel">
           <div className="panel-header">
             <div>
-              <h2>目录数量趋势</h2>
-              <p>最近若干次模拟扫描，未冻结正式扫描字段。</p>
+              <h2>{store.name} · 每日变化事件数量</h2>
+              <p>展示每日新发现、疑似下架、确认下架、缺货、补货数量；Y 轴单位为变化数量（件/日）。</p>
+            </div>
+            <div className="segmented-control compact-segmented" aria-label="店铺详情趋势时间范围">
+              {(['近3天', '近7天', '近30天'] as const).map((item) => (
+                <button key={item} type="button" className={trendRange === item ? 'active' : ''} onClick={() => setTrendRange(item)}>
+                  {item}
+                </button>
+              ))}
             </div>
           </div>
-          <TrendChart series={trendData} />
+          <MetricTrendChart
+            title={`${store.name} · 每日变化事件数量`}
+            subtitle="扫描不完整的日期不生成业务变化数值，并标注为当日无可靠结论。"
+            yLabel="变化数量"
+            unit="件/日"
+            lines={trendLines}
+            markerDate={store.scans.at(-1)?.scannedAt}
+            comparisonNote={totalChangeNote(store.scans)}
+          />
         </section>
         <section className="panel">
           <h2>店铺动态汇总</h2>

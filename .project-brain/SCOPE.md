@@ -13,6 +13,7 @@
 - Local-only filtering, sorting, modal, read-state, and status interactions
 - Frontend lint, tests, build, dependency audit, and live local run verification
 - README and second brain updates
+- M1-UI-R1 customer-readable comparison cards, collapsed filters, change center, inline trend panels, and mock-only charting
 
 ## Preserved M0 Scope
 
@@ -30,7 +31,8 @@
 - 访问或修改 `D:\work\012`
 - 复制插件业务代码
 - 项目 014 相关工作
-- 后台直接登录淘宝、京东、拼多多等平台
+- 后台直接登录淘宝、天猫、京东等平台
+- 拼多多采集、监控、适配、契约、接口或占位能力
 - 后台托管 Cookie、Token、浏览器 Profile 或账号池
 - 服务端 Playwright/Selenium 采集
 - 商品页面采集

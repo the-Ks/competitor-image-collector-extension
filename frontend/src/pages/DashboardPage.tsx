@@ -23,7 +23,7 @@ const latestColumns: DataColumn<UiDemoChange>[] = [
   { key: 'before', header: '变更前', render: (row) => row.before },
   { key: 'after', header: '变更后', render: (row) => row.after },
   { key: 'time', header: '发现时间', render: (row) => row.foundAt },
-  { key: 'status', header: '状态', render: (row) => <StatusBadge tone={row.statusTone}>{row.status}</StatusBadge> },
+  { key: 'status', header: '系统判断', render: (row) => <StatusBadge tone={row.systemTone}>{row.systemJudgement}</StatusBadge> },
 ];
 
 const storeDynamicCards = [
@@ -57,8 +57,10 @@ const storeEventColumns: DataColumn<UiDemoStoreEvent>[] = [
   { key: 'status', header: '确认状态', render: (row) => <StatusBadge tone={row.statusTone}>{row.status}</StatusBadge> },
 ];
 
+const dashboardStoreEvents = demoStoreEvents.filter((event) => event.type !== '扫描不完整' && event.type !== '遇到风控');
+
 export function DashboardPage() {
-  const [range, setRange] = useState<UiTrendRange>('近 7 天');
+  const [range, setRange] = useState<UiTrendRange>('近7天');
 
   return (
     <section className="page-stack">
@@ -135,7 +137,7 @@ export function DashboardPage() {
             <p>新发现不等于真实首次上架，单次目录缺失只显示疑似下架。</p>
           </div>
         </div>
-        <DataTable columns={storeEventColumns} rows={demoStoreEvents.slice(0, 5)} rowKey={(row) => row.id} />
+        <DataTable columns={storeEventColumns} rows={dashboardStoreEvents.slice(0, 5)} rowKey={(row) => row.id} />
       </section>
     </section>
   );
