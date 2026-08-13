@@ -10,8 +10,6 @@ import type {
   Tone,
   UiDemoChange,
   UiDemoCollector,
-  UiDemoDashboardEventType,
-  UiDemoDashboardTrendDay,
   UiDemoImageVersion,
   UiDemoNotification,
   UiDemoProduct,
@@ -22,7 +20,6 @@ import type {
   UiDemoStoreSummary,
   UiDemoTask,
   UiDemoTrendPoint,
-  UiTrendRange,
 } from '../types/ui';
 
 export const platforms: DemoPlatform[] = ['淘宝', '天猫', '京东'];
@@ -45,8 +42,6 @@ export const changeTypes: DemoChangeType[] = [
 export const systemJudgements: DemoSystemJudgement[] = ['证据充分', '待确认', '扫描不完整，不生成结论'];
 export const userChangeStatuses: DemoUserChangeStatus[] = ['未读', '已读', '已关注', '已忽略'];
 export const severities: DemoSeverity[] = ['高', '中', '低'];
-export const trendRanges: UiTrendRange[] = ['近3天', '近7天', '近30天'];
-
 const historyDates = Array.from({ length: 30 }, (_, index) => {
   const date = new Date(2026, 6, 15 + index);
   const month = `${date.getMonth() + 1}`.padStart(2, '0');
@@ -182,76 +177,6 @@ export const kpis = [
   { label: '待采集任务', value: '7', delta: '-2 较昨日', tone: 'purple' },
   { label: '异常任务', value: '2', delta: '仅采集任务异常', tone: 'red' },
 ] as const;
-
-export const trendSeries: Record<UiTrendRange, Record<string, number[]>> = {
-  近3天: {
-    价格变化: [4, 5, 6],
-    优惠变化: [2, 3, 3],
-    库存变化: [5, 7, 8],
-    图片变化: [1, 1, 2],
-  },
-  近7天: {
-    价格变化: [3, 5, 4, 7, 5, 9, 8],
-    优惠变化: [2, 3, 5, 4, 6, 5, 7],
-    库存变化: [5, 4, 6, 8, 7, 6, 9],
-    图片变化: [1, 2, 2, 4, 3, 5, 4],
-  },
-  近30天: {
-    价格变化: [12, 18, 15, 22, 19, 25, 28],
-    优惠变化: [8, 12, 14, 13, 18, 16, 21],
-    库存变化: [18, 15, 24, 29, 26, 31, 35],
-    图片变化: [5, 8, 7, 10, 9, 14, 12],
-  },
-};
-
-const dashboardEventTypes: UiDemoDashboardEventType[] = ['价格变化', '平台展示销量变化', '优惠变化', '库存变化', '图片变化'];
-
-export const dashboardTrendDays: UiDemoDashboardTrendDay[] = historyDates.map((date, index) => {
-  const price = [1, 2, 1, 3, 2, 2, 4][index % 7];
-  const sales = [2, 1, 2, 3, 2, 4, 3][index % 7];
-  const promotion = [0, 1, 1, 2, 1, 1, 2][index % 7];
-  const inventory = [1, 1, 2, 1, 3, 2, 2][index % 7];
-  const image = [0, 0, 1, 0, 1, 0, 1][index % 7];
-  const isToday = index === historyDates.length - 1;
-  const unreliable = index === 16;
-  const events: Record<UiDemoDashboardEventType, number> = {
-    价格变化: isToday ? 2 : price,
-    平台展示销量变化: isToday ? 3 : sales,
-    优惠变化: isToday ? 1 : promotion,
-    库存变化: isToday ? 2 : inventory,
-    图片变化: isToday ? 1 : image,
-  };
-  const candidates = [
-    { productId: 'demo-001', productName: '便携式直播补光灯套餐', storeName: '蓝海数码配件旗舰店', platform: '淘宝' as DemoPlatform },
-    { productId: 'demo-002', productName: '无线静音蓝牙键盘', storeName: '蓝海数码配件旗舰店', platform: '京东' as DemoPlatform },
-    { productId: 'demo-003', productName: '家用空气炸锅 5L', storeName: '蓝海数码配件旗舰店', platform: '天猫' as DemoPlatform },
-    { productId: 'demo-005', productName: '儿童护眼台灯 Pro', storeName: '蓝海数码配件旗舰店', platform: '京东' as DemoPlatform },
-  ];
-  const items = dashboardEventTypes.flatMap((type, typeIndex) =>
-    Array.from({ length: unreliable ? 0 : events[type] }).map((_, itemIndex) => {
-      const product = candidates[(index + typeIndex + itemIndex) % candidates.length];
-      return {
-        id: `${date}-${type}-${itemIndex}`,
-        type,
-        productId: product.productId,
-        productName: product.productName,
-        storeName: product.storeName,
-        platform: product.platform,
-        summary: `${type} ${itemIndex + 1} 条，来自本地 Mock 有效采集`,
-      };
-    }),
-  );
-
-  return {
-    date,
-    reliable: !unreliable,
-    note: unreliable ? '当日采集不完整，未生成全局业务变化趋势' : undefined,
-    events: unreliable
-      ? { 价格变化: 0, 平台展示销量变化: 0, 优惠变化: 0, 库存变化: 0, 图片变化: 0 }
-      : events,
-    items,
-  };
-});
 
 export const demoCollectors: UiDemoCollector[] = [
   { id: 'collector-1', name: 'Chrome-主账号', status: '在线', statusTone: 'green', lastSync: '2 分钟前', queue: 3 },

@@ -1,12 +1,11 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
-import { StackedEventChart } from '../src/components/StackedEventChart';
-import { dashboardTrendDays, demoStores } from '../src/mocks/demoData';
+import { demoStores } from '../src/mocks/demoData';
 import type { UiDemoStoreScan } from '../src/types/ui';
 import { calculateComparison } from '../src/utils/comparison';
 
@@ -44,6 +43,14 @@ describe('M1 UI R2 dark client experience', () => {
     expect(cssText).toContain('--bg: #090d14');
     expect(cssText).toContain('--panel-raised: #172131');
     expect(cssText).toContain('--cyan: #22d3ee');
+  });
+
+  it('defines dashboard KPI grid contracts for desktop, tablet, small screen, and phone', () => {
+    expect(cssText).toContain('.store-dashboard-grid');
+    expect(cssText).toContain('grid-template-columns: repeat(6, minmax(0, 1fr));');
+    expect(cssText).toMatch(/@media \(max-width: 1180px\)[\s\S]*\.store-dashboard-grid[\s\S]*repeat\(3, minmax\(0, 1fr\)\)/);
+    expect(cssText).toMatch(/@media \(max-width: 760px\)[\s\S]*\.store-dashboard-grid[\s\S]*repeat\(2, minmax\(0, 1fr\)\)/);
+    expect(cssText).toMatch(/@media \(max-width: 520px\)[\s\S]*\.store-dashboard-grid[\s\S]*grid-template-columns: 1fr/);
   });
 
   it('keeps the current sidebar route visually identifiable', () => {
@@ -258,25 +265,30 @@ describe('M1 UI R2 dark client experience', () => {
     expect(screen.getByRole('link', { name: '返回监控商品' })).toHaveAttribute('href', '/products');
   });
 
-  it('dashboard trend is a global event-count chart with axis, units, and drilldown', async () => {
-    const user = userEvent.setup();
+  it('dashboard replaces the global mixed trend with actionable summaries', () => {
     renderAt('/');
 
-    expect(screen.getByText('全部监控商品 · 每日变化事件趋势')).toBeInTheDocument();
-    expect(screen.getByText(/统计范围：4家监控店铺｜128件商品/)).toBeInTheDocument();
-    expect(screen.getByText('横坐标：日期')).toBeInTheDocument();
-    expect(screen.getByText('纵坐标：变化事件数（条/日）')).toBeInTheDocument();
-
-    await user.click(screen.getAllByLabelText(/平台展示销量变化/)[0]);
-    expect(screen.getAllByText(/平台展示销量变化/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/对应 .* 条 Mock 商品变化/)).toBeInTheDocument();
+    expect(screen.queryByText('全部监控商品 · 每日变化事件趋势')).not.toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /全部监控商品每日变化事件趋势/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '今日重点变化' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '需要关注' })).toBeInTheDocument();
+    const priorityPanel = screen.getByRole('heading', { name: '今日重点变化' }).closest('section') as HTMLElement;
+    expect(within(priorityPanel).getByText('便携式直播补光灯套餐')).toBeInTheDocument();
+    expect(within(priorityPanel).getByText('蓝海数码配件旗舰店｜淘宝')).toBeInTheDocument();
+    expect(within(priorityPanel).getByText('降价 ¥10（-7.2%）｜11:28')).toBeInTheDocument();
+    expect(screen.getByText('业务变化')).toBeInTheDocument();
+    expect(screen.getByText('运行状态')).toBeInTheDocument();
+    expect(screen.getByText('扫描异常店铺：1 家')).toBeInTheDocument();
+    expect(screen.getByText('尚未查看的重要变化：2 条')).toBeInTheDocument();
   });
 
-  it('dashboard trend renders compact empty state when fewer than two reliable days exist', () => {
-    render(<StackedEventChart days={dashboardTrendDays.slice(0, 1)} range="近3天" />);
+  it('removes the unused global stacked chart surface after deleting the mixed dashboard trend', () => {
+    renderAt('/');
 
-    expect(screen.getByText('暂无可用趋势')).toBeInTheDocument();
-    expect(screen.getByText('完成至少2次有效采集后生成趋势')).toBeInTheDocument();
+    expect(existsSync(resolve(process.cwd(), 'src/components/StackedEventChart.tsx'))).toBe(false);
+    expect(cssText).not.toContain('stacked-event-chart');
+    expect(cssText).not.toContain('event-stack-segment');
+    expect(document.body.textContent).not.toContain('平台展示销量变化');
   });
 
   it('product detail supports price, displayed sales, sales delta, and inventory metrics', async () => {
@@ -332,17 +344,42 @@ describe('M1 UI R2 dark client experience', () => {
 
     const priceRow = screen.getByRole('button', { name: /便携式直播补光灯套餐.*降价/ });
     await user.click(priceRow);
-    expect(screen.getAllByText(/便携式直播补光灯套餐 · 价格趋势/).length).toBeGreaterThan(0);
-    expect(screen.getByText('纵坐标：价格（元）')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '价格趋势｜淘宝｜蓝海数码配件旗舰店' })).toBeInTheDocument();
+    expect(screen.queryByText(/便携式直播补光灯套餐 · 价格趋势/)).not.toBeInTheDocument();
+    expect(screen.queryByText('纵坐标：价格（元）')).not.toBeInTheDocument();
+    expect(screen.queryByText('悬停或聚焦数据点查看精确数值')).not.toBeInTheDocument();
+    expect(document.querySelector('.chart-legend')).not.toBeInTheDocument();
+    const priceSummary = screen.getByLabelText('价格趋势关键指标摘要');
+    expect(within(priceSummary).getByText('当前价格')).toBeInTheDocument();
+    expect(within(priceSummary).getByText('本次变化')).toBeInTheDocument();
+    expect(within(priceSummary).getByText('¥139 → ¥129，-7.2%')).toBeInTheDocument();
+    expect(within(priceSummary).getByText('最高价格')).toBeInTheDocument();
+    expect(within(priceSummary).getByText('最低价格')).toBeInTheDocument();
+    expect(within(priceSummary).getByText('平均价格')).toBeInTheDocument();
+    expect(within(priceSummary).getByText('较昨日')).toBeInTheDocument();
+    expect(within(priceSummary).getByText('较前3日平均')).toBeInTheDocument();
+    expect(within(priceSummary).getByText('较前7日平均')).toBeInTheDocument();
+    expect(screen.getByLabelText(/08-07 价格 132元/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/08-13 价格 129元/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '近30天' }));
     expect(screen.getByLabelText(/07-15 价格 159元/)).toBeInTheDocument();
 
     await user.click(priceRow);
-    expect(screen.queryByText('纵坐标：价格（元）')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('价格趋势关键指标摘要')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /无线静音蓝牙键盘.*库存减少/ }));
-    expect(screen.getByText('纵坐标：库存（件）')).toBeInTheDocument();
-    expect(screen.getAllByText('横坐标：日期')).toHaveLength(1);
+    expect(screen.getByRole('heading', { name: '库存趋势｜京东｜蓝海数码配件旗舰店' })).toBeInTheDocument();
+    expect(screen.getByLabelText('库存趋势关键指标摘要')).toBeInTheDocument();
+    expect(screen.queryByText('纵坐标：库存（件）')).not.toBeInTheDocument();
+  });
+
+  it('defines sticky header scroll offsets and change-center split layout contracts', () => {
+    expect(cssText).toContain('--topbar-height: 82px');
+    expect(cssText).toContain('scroll-padding-top: var(--sticky-scroll-offset)');
+    expect(cssText).toContain('scroll-margin-top: var(--sticky-scroll-offset)');
+    expect(cssText).toContain('grid-template-columns: minmax(0, 7fr) minmax(250px, 3fr);');
+    expect(cssText).toMatch(/@media \(max-width: 1180px\)[\s\S]*\.trend-detail-grid[\s\S]*minmax\(0, 1\.8fr\) minmax\(240px, 1fr\)/);
+    expect(cssText).toMatch(/@media \(max-width: 760px\)[\s\S]*\.trend-detail-grid[\s\S]*grid-template-columns: 1fr/);
   });
 
   it('change image records use image comparison instead of a numeric line chart', async () => {

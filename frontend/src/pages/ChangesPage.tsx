@@ -52,6 +52,52 @@ function trendComparison(points: UiDemoChange['trend']): string {
   return `相比昨日 ${fmt(dayDiff)}；相比前3日平均 ${fmt(avg3)}；相比前7日平均 ${fmt(avg7)}`;
 }
 
+function reliableValues(points: UiDemoChange['trend']) {
+  return points.filter((point) => point.reliable && point.value !== null).map((point) => point.value as number);
+}
+
+function average(values: number[]) {
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function formatMetric(value: number | null, unit: string) {
+  if (value === null) return '不足';
+  const rounded = Number.isInteger(value) ? value : Number(value.toFixed(1));
+  return `${rounded}${unit}`;
+}
+
+function formatDelta(value: number | null, unit: string) {
+  if (value === null) return '不足';
+  const rounded = Number.isInteger(value) ? value : Number(value.toFixed(1));
+  return `${value > 0 ? '+' : ''}${rounded}${unit}`;
+}
+
+function changeSummary(change: UiDemoChange, unit: string) {
+  const values = reliableValues(change.trend);
+  const latest = values.at(-1) ?? null;
+  const previous = values.at(-2) ?? null;
+  const last3 = values.slice(-4, -1);
+  const last7 = values.slice(-8, -1);
+  const percentMatch = change.magnitude.match(/[+-]?\d+(?:\.\d+)?%/);
+  const headline =
+    change.trendKind === 'price' && percentMatch
+      ? `${change.before} → ${change.after}，${percentMatch[0]}`
+      : `${change.before} → ${change.after}，${change.magnitude}`;
+
+  const objectLabel = change.trendKind === 'price' ? '价格' : change.trendKind === 'inventory' ? '库存' : '值';
+
+  return [
+    { label: change.trendKind === 'price' ? '当前价格' : change.trendKind === 'inventory' ? '当前库存' : '当前值', value: formatMetric(latest, unit) },
+    { label: '本次变化', value: headline },
+    { label: `最高${objectLabel}`, value: formatMetric(values.length > 0 ? Math.max(...values) : null, unit) },
+    { label: `最低${objectLabel}`, value: formatMetric(values.length > 0 ? Math.min(...values) : null, unit) },
+    { label: `平均${objectLabel}`, value: formatMetric(values.length > 0 ? average(values) : null, unit) },
+    { label: '较昨日', value: latest === null || previous === null ? '不足' : formatDelta(latest - previous, unit) },
+    { label: '较前3日平均', value: latest === null || last3.length !== 3 ? '不足' : formatDelta(latest - average(last3), unit) },
+    { label: '较前7日平均', value: latest === null || last7.length !== 7 ? '不足' : formatDelta(latest - average(last7), unit) },
+  ];
+}
+
 function summaryItems(changes: UiDemoChange[]) {
   return [
     { label: '今日变化总数', value: changes.length, filter: '全部' as const },
@@ -68,6 +114,19 @@ function TrendPanel({ change, range, onRangeChange }: { change: UiDemoChange; ra
   const metricUnit = change.trendKind === 'price' ? '元' : change.trendKind === 'inventory' ? '件' : '件/日';
   const metricName = change.trendKind === 'price' ? '价格' : change.trendKind === 'inventory' ? '库存' : '变化数量';
   const markerDate = change.trend.at(-1)?.date;
+  const panelTitle =
+    change.trendKind === 'price'
+      ? '价格趋势'
+      : change.trendKind === 'inventory'
+        ? '库存趋势'
+        : change.trendKind === 'store-dynamic'
+          ? '商品动态趋势'
+          : change.trendKind === 'promotion'
+            ? '优惠变化时间线'
+            : change.trendKind === 'image'
+              ? '图片版本对比'
+              : '上下架证据时间线';
+  const summary = change.trendKind === 'price' || change.trendKind === 'inventory' || change.trendKind === 'store-dynamic' ? changeSummary(change, metricUnit) : [];
 
   const lines: TrendLine[] =
     change.trendKind === 'store-dynamic' && change.storeTrend
@@ -82,20 +141,7 @@ function TrendPanel({ change, range, onRangeChange }: { change: UiDemoChange; ra
     <div className="inline-trend-panel">
       <div className="trend-panel-header">
         <div>
-          <h3>
-            {change.objectType === '店铺' ? change.storeName : change.productName} ·{' '}
-            {change.trendKind === 'price'
-              ? '价格趋势'
-              : change.trendKind === 'inventory'
-                ? '库存趋势'
-                : change.trendKind === 'store-dynamic'
-                  ? '商品动态趋势'
-                  : change.trendKind === 'promotion'
-                    ? '优惠变化时间线'
-                    : change.trendKind === 'image'
-                      ? '图片版本对比'
-                      : '上下架证据时间线'}
-          </h3>
+          <h3>{change.objectType === '商品' ? `${panelTitle}｜${change.platform}｜${change.storeName}` : panelTitle}</h3>
           <p>
             {change.platform}｜{change.storeName}｜{change.metricLabel}｜本次 {change.before} → {change.after}｜{change.foundAt}
           </p>
@@ -109,15 +155,33 @@ function TrendPanel({ change, range, onRangeChange }: { change: UiDemoChange; ra
         </div>
       </div>
       {change.trendKind === 'price' || change.trendKind === 'inventory' || change.trendKind === 'store-dynamic' ? (
-        <MetricTrendChart
-          title={`${change.objectType === '店铺' ? change.storeName : change.productName} · ${change.metricLabel}趋势`}
-          subtitle={change.trendKind === 'store-dynamic' ? '每日新发现、疑似下架、确认下架、缺货、补货数量，单位一致。' : undefined}
-          yLabel={metricName}
-          unit={metricUnit}
-          lines={lines}
-          markerDate={markerDate}
-          comparisonNote={change.trendKind === 'store-dynamic' ? '店铺每日变化对比：见店铺详情完整口径' : trendComparison(change.trend)}
-        />
+        <div className="trend-detail-grid">
+          <MetricTrendChart
+            title={panelTitle}
+            subtitle={change.trendKind === 'store-dynamic' ? '每日新发现、疑似下架、确认下架、缺货、补货数量，单位一致。' : undefined}
+            yLabel={metricName}
+            unit={metricUnit}
+            lines={lines}
+            markerDate={markerDate}
+            comparisonNote={change.trendKind === 'store-dynamic' ? '店铺每日变化对比：见店铺详情完整口径' : trendComparison(change.trend)}
+            hideTitle
+            hideAxisCopy
+            hideLegend={lines.length === 1}
+            hideStats
+            compact
+          />
+          <aside className="trend-summary-panel" aria-label={`${panelTitle}关键指标摘要`}>
+            <strong>{change.trendKind === 'price' ? '当前变化节点' : '关键指标摘要'}</strong>
+            <dl className="trend-summary-list">
+              {summary.map((item) => (
+                <div key={item.label}>
+                  <dt>{item.label}</dt>
+                  <dd>{item.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </aside>
+        </div>
       ) : null}
       {change.trendKind === 'promotion' ? (
         <div className="event-timeline">

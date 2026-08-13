@@ -1,11 +1,9 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DataTable, type DataColumn } from '../components/DataTable';
 import { KpiCard } from '../components/KpiCard';
-import { StackedEventChart } from '../components/StackedEventChart';
 import { StatusBadge } from '../components/StatusBadge';
-import { dashboardTrendDays, demoChanges, demoCollectors, demoStoreEvents, demoStoreSummary, demoStores, kpis, trendRanges } from '../mocks/demoData';
-import type { UiDemoChange, UiDemoStoreEvent, UiTrendRange } from '../types/ui';
+import { demoChanges, demoCollectors, demoStoreEvents, demoStoreSummary, demoStores, kpis } from '../mocks/demoData';
+import type { UiDemoChange, UiDemoStoreEvent } from '../types/ui';
 
 const latestColumns: DataColumn<UiDemoChange>[] = [
   { key: 'platform', header: '平台', render: (row) => <span className="platform-tag">{row.platform}</span> },
@@ -60,9 +58,10 @@ const storeEventColumns: DataColumn<UiDemoStoreEvent>[] = [
 ];
 
 const dashboardStoreEvents = demoStoreEvents.filter((event) => event.type !== '扫描不完整' && event.type !== '遇到风控');
+const priorityChanges = demoChanges.filter((change) => change.severity === '高').slice(0, 3);
 
 export function DashboardPage() {
-  const [range, setRange] = useState<UiTrendRange>('近7天');
+  const unreadImportantChanges = demoChanges.filter((change) => change.severity === '高' && change.userStatus === '未读').length;
 
   return (
     <section className="page-stack">
@@ -87,31 +86,65 @@ export function DashboardPage() {
           ))}
         </div>
       </section>
-      <div className="two-column-grid">
-        <section className="panel large-panel">
+      <div className="dashboard-action-grid">
+        <section className="panel priority-change-panel">
           <div className="panel-header">
             <div>
-              <h2>全部监控商品 · 每日变化事件趋势</h2>
-              <p>统计范围：4家监控店铺｜128件商品｜仅统计有效采集产生的业务变化。</p>
-            </div>
-            <div className="segmented-control compact-segmented" aria-label="总览趋势时间范围">
-              {trendRanges.map((item) => (
-                <button key={item} type="button" className={range === item ? 'active' : ''} onClick={() => setRange(item)}>
-                  {item}
-                </button>
-              ))}
+              <h2>今日重点变化</h2>
+              <p>只展示可定位到具体商品、店铺和变化结论的 Mock 业务变化。</p>
             </div>
           </div>
-          <StackedEventChart days={dashboardTrendDays} range={range} />
+          <div className="priority-change-list">
+            {priorityChanges.map((change) => (
+              <article key={change.id} className="priority-change-item">
+                <span className="mock-thumb small-thumb" aria-hidden="true">
+                  {change.thumbnailLabel ?? change.objectType}
+                </span>
+                <div>
+                  <strong>{change.productName}</strong>
+                  <span>{change.storeName}｜{change.platform}</span>
+                  <em>{change.conclusion}｜{change.foundAt}</em>
+                </div>
+                <div className="priority-change-actions">
+                  <StatusBadge tone={change.severityTone}>{`重要程度：${change.severity}`}</StatusBadge>
+                  <Link className="secondary-button small-button" to="/changes">
+                    进入变化详情
+                  </Link>
+                </div>
+              </article>
+            ))}
+          </div>
         </section>
-        <section className="panel compact-status-panel">
+        <section className="panel attention-panel">
           <div className="panel-header">
             <div>
-              <h2>采集端状态</h2>
-              <p>紧凑展示在线情况；插件离线不进入变化中心。</p>
+              <h2>需要关注</h2>
+              <p>业务变化和运行状态分开展示，扫描异常不伪装成商品变化。</p>
             </div>
           </div>
-          <div className="collector-list">
+          <div className="attention-group-grid">
+            <div className="attention-group business-attention">
+              <strong>业务变化</strong>
+              <span>疑似下架商品：{demoStoreSummary.suspectedRemoved} 件</span>
+              <span>缺货商品：{demoStoreSummary.outOfStock} 件</span>
+              <span>尚未查看的重要变化：{unreadImportantChanges} 条</span>
+            </div>
+            <div className="attention-group runtime-attention">
+              <strong>运行状态</strong>
+              <span>扫描异常店铺：{demoStoreSummary.abnormalScans} 家</span>
+              <span>异常只进入采集任务和状态说明</span>
+            </div>
+          </div>
+        </section>
+      </div>
+      <section className="panel compact-status-panel">
+        <div className="panel-header">
+          <div>
+            <h2>采集端状态</h2>
+            <p>紧凑展示在线情况；插件离线不进入变化中心。</p>
+          </div>
+        </div>
+        <div className="collector-list compact-collector-list">
             {demoCollectors.map((collector) => (
               <article key={collector.id} className="collector-card">
                 <div>
@@ -121,9 +154,8 @@ export function DashboardPage() {
                 <StatusBadge tone={collector.statusTone}>{collector.status}</StatusBadge>
               </article>
             ))}
-          </div>
-        </section>
-      </div>
+        </div>
+      </section>
       <section className="panel">
         <div className="panel-header">
           <div>

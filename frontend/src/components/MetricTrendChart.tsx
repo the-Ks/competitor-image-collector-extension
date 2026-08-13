@@ -16,6 +16,10 @@ type MetricTrendChartProps = {
   markerDate?: string;
   comparisonNote?: string;
   hideTitle?: boolean;
+  compact?: boolean;
+  hideAxisCopy?: boolean;
+  hideLegend?: boolean;
+  hideStats?: boolean;
 };
 
 const palette: Record<Tone, string> = {
@@ -50,6 +54,22 @@ function linePath(points: UiDemoTrendPoint[], min: number, max: number) {
     .join(' ');
 }
 
+function chartDomain(values: number[]) {
+  if (values.length === 0) {
+    return { min: 0, max: 1 };
+  }
+
+  const rawMin = Math.min(...values);
+  const rawMax = Math.max(...values);
+  if (rawMin === rawMax) {
+    const padding = Math.max(Math.abs(rawMin) * 0.05, 1);
+    return { min: rawMin - padding, max: rawMax + padding };
+  }
+
+  const padding = Math.max((rawMax - rawMin) * 0.08, 1);
+  return { min: rawMin - padding, max: rawMax + padding };
+}
+
 function stat(values: number[]) {
   if (values.length === 0) {
     return { max: null, min: null, avg: null };
@@ -64,12 +84,28 @@ function stat(values: number[]) {
   };
 }
 
-export function MetricTrendChart({ title, subtitle, yLabel, unit, lines, markerDate, comparisonNote, hideTitle = false }: MetricTrendChartProps) {
-  const [tooltip, setTooltip] = useState<string>('悬停或聚焦数据点查看精确数值');
+function formatTick(value: number) {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+export function MetricTrendChart({
+  title,
+  subtitle,
+  yLabel,
+  unit,
+  lines,
+  markerDate,
+  comparisonNote,
+  hideTitle = false,
+  compact = false,
+  hideAxisCopy = false,
+  hideLegend = false,
+  hideStats = false,
+}: MetricTrendChartProps) {
+  const [tooltip, setTooltip] = useState<string | null>(null);
   const values = useMemo(() => numericValues(lines), [lines]);
   const stats = useMemo(() => stat(values), [values]);
-  const max = values.length > 0 ? Math.max(...values) : 1;
-  const min = values.length > 0 ? Math.min(...values) : 0;
+  const { min, max } = useMemo(() => chartDomain(values), [values]);
   const dates = lines[0]?.points.map((point) => point.date) ?? [];
 
   if (values.length === 0) {
@@ -83,18 +119,18 @@ export function MetricTrendChart({ title, subtitle, yLabel, unit, lines, markerD
   }
 
   return (
-    <div className="readable-chart">
+    <div className={`readable-chart ${compact ? 'compact-chart' : ''}`}>
       <div className="chart-heading">
         <div>
           {hideTitle ? null : <h3>{title}</h3>}
           {subtitle ? <p>{subtitle}</p> : null}
         </div>
-        <div className="chart-axis-copy">
+        {hideAxisCopy ? null : <div className="chart-axis-copy">
           <span>横坐标：日期</span>
           <span>
             纵坐标：{yLabel}（{unit}）
           </span>
-        </div>
+        </div>}
       </div>
       <svg viewBox="0 0 430 230" role="img" aria-label={`${title}，单位 ${unit}`}>
         <line x1="48" y1="168" x2="400" y2="168" className="chart-axis" />
@@ -106,7 +142,7 @@ export function MetricTrendChart({ title, subtitle, yLabel, unit, lines, markerD
             <g key={ratio}>
               <line x1="48" y1={y} x2="400" y2={y} className="chart-grid" />
               <text x="8" y={y + 4} className="chart-tick">
-                {Number.isInteger(value) ? value : value.toFixed(1)}
+                {formatTick(value)}
               </text>
             </g>
           );
@@ -145,6 +181,8 @@ export function MetricTrendChart({ title, subtitle, yLabel, unit, lines, markerD
                     aria-label={label}
                     onMouseEnter={() => setTooltip(label)}
                     onFocus={() => setTooltip(label)}
+                    onMouseLeave={() => setTooltip(null)}
+                    onBlur={() => setTooltip(null)}
                   >
                     <title>{label}</title>
                   </circle>
@@ -154,23 +192,23 @@ export function MetricTrendChart({ title, subtitle, yLabel, unit, lines, markerD
           );
         })}
       </svg>
-      <div className="chart-legend">
+      {hideLegend || lines.length <= 1 ? null : <div className="chart-legend">
         {lines.map((line, index) => (
           <span key={line.label}>
             <i style={{ backgroundColor: palette[line.tone ?? (index === 0 ? 'blue' : 'orange')] }} />
             {line.label}
           </span>
         ))}
-      </div>
-      <div className="chart-tooltip" role="status">
+      </div>}
+      {tooltip ? <div className="chart-tooltip" role="status">
         {tooltip}
-      </div>
-      <div className="chart-stat-grid">
+      </div> : null}
+      {hideStats ? null : <div className="chart-stat-grid">
         <span>最高值：{stats.max ?? '无'}{stats.max === null ? '' : unit}</span>
         <span>最低值：{stats.min ?? '无'}{stats.min === null ? '' : unit}</span>
         <span>平均值：{stats.avg ?? '无'}{stats.avg === null ? '' : unit}</span>
         <span>{comparisonNote ?? '相比昨日、前3日平均、前7日平均见当前对象说明'}</span>
-      </div>
+      </div>}
       {lines.some((line) => line.points.some((point) => !point.reliable)) ? (
         <p className="chart-note">标记为扫描不完整的日期不生成业务变化数值，当日无可靠结论。</p>
       ) : null}

@@ -2,9 +2,9 @@
 
 ## Current Status
 
-M1_UI_R2_DARK_CLIENT_EXPERIENCE
+M1_UI_R2_1_LAYOUT_CHART_CORRECTIONS
 
-当前仓库是项目 012 的独立后台系统。它包含可启动、可测试、可迁移的 FastAPI M0 后端基线，以及独立运行的 M1 前端演示壳。店铺监控已经进入第一版 UI 方向，M1-UI-R2 已完成暗色客户展示体验、页面层级去重、店铺汇总下钻和商品销量趋势语义重构；当前仍不是完整商品或店铺监控系统。
+当前仓库是项目 012 的独立后台系统。它包含可启动、可测试、可迁移的 FastAPI M0 后端基线，以及独立运行的 M1 前端演示壳。店铺监控已经进入第一版 UI 方向，M1-UI-R2.1 已完成数据总览 KPI 栅格、总览信息架构和变化中心单商品趋势布局修复；当前仍不是完整商品或店铺监控系统。
 
 ## Project Boundary
 
@@ -192,10 +192,20 @@ Run backend tests:
 - 顶部操作改为上下文相关：店铺页添加店铺、商品页添加商品、详情页返回对应列表、设置页不展示添加按钮。
 - 店铺监控工具栏压缩为搜索、筛选、状态说明同层结构；无筛选时显示 `筛选`，不显示 `筛选 0`。
 - 店铺汇总卡明确统计范围、单位、涉及店铺数和对比口径，并支持点击下钻到具体店铺和 Mock 商品。
-- 数据总览趋势改为全部监控商品的每日变化事件堆叠图，按价格、平台展示销量、优惠、库存和图片事件计数。
+- R2 曾加入全部监控商品的每日变化事件堆叠图；R2.1 已因跨商品、跨店铺、跨口径混合后缺乏业务解释力而删除。
 - 商品详情增加价格、平台展示销量、销量增量、库存、优惠和图片/状态切换；优惠与图片/状态使用时间线或版本对比，不强行画无意义折线。
 - 平台展示销量只表示页面展示值，不等于真实销量、真实成交量或订单量；销量平均对比基于相邻有效快照增量。
 - 缺失、重置或口径变化的数据断开趋势并标注原因，不按 0 或负销量处理。
+
+## Implemented In M1-UI-R2.1 Layout And Chart Corrections
+
+- 数据总览店铺动态 KPI 栅格修复为 1440px 六列、1024px 三列、小屏两列、手机单列，不再退化成桌面单列。
+- `异常翻译` 已全仓扫描并保持为 `异常扫描`。
+- 删除数据总览中无业务意义的全部商品混合趋势图和仅服务该图的 `StackedEventChart` 组件、Mock 类型与数据。
+- 数据总览改为 `今日重点变化` 与 `需要关注`：前者定位到具体商品、店铺、平台、变化结论和时间，后者区分业务变化与运行状态。
+- 变化中心单商品展开面板改为主图加右侧关键指标摘要，删除重复商品标题、单项图例、长轴说明和整行教学提示。
+- 单商品价格图保留非零 Y 轴范围，并展示当前值、本次变化、最高、最低、平均、较昨日、较前3日平均和较前7日平均。
+- sticky topbar 增加滚动偏移契约，展开记录和详情区域使用 `scroll-margin-top` 防止锚点/键盘定位被顶栏遮挡。
 
 ## Store Monitoring Semantics
 
@@ -216,7 +226,7 @@ Run backend tests:
 - The store monitoring UI cannot create real store monitoring tasks.
 - Store monitoring UI types are not official API contracts.
 - R1 comparison and chart data are frontend demonstration logic, not official payload or backend response models.
-- R2 dark dashboard, event chart, platform-displayed sales, sales-delta, image-version, and status-timeline fields remain `UiDemo*` mock presentation data only.
+- R2/R2.1 dark dashboard, platform-displayed sales, sales-delta, image-version, status-timeline, layout and chart fields remain `UiDemo*` mock presentation data only.
 - R2 screenshot files under `docs/previews/` contain Mock data only.
 - 拼多多 is not supported by the project and is absent from frontend demo data and platform filters.
 - `GET /api/v1/capabilities` still reports `admin_ui=false` because M1 is an independent UI demo shell, not an integrated backend capability.

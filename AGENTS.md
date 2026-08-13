@@ -3,7 +3,7 @@
 ## 项目身份
 
 - 项目暂定名：项目 012 后台系统 / 012-system
-- 当前阶段：M1_UI_R2_DARK_CLIENT_EXPERIENCE
+- 当前阶段：M1_UI_R2_1_LAYOUT_CHART_CORRECTIONS
 - 本仓库路径：`D:\work\012-system`
 - 插件端仓库路径：`D:\work\012`
 
@@ -26,7 +26,7 @@
 
 ## 当前已允许内容
 
-M1_UI_R2_DARK_CLIENT_EXPERIENCE 已允许建立：
+M1_UI_R2_1_LAYOUT_CHART_CORRECTIONS 已允许建立：
 
 - FastAPI
 - SQLite 本地开发数据库边界
@@ -43,13 +43,16 @@ M1_UI_R2_DARK_CLIENT_EXPERIENCE 已允许建立：
 - 暗色电商情报看板视觉系统
 - 上下文相关顶部操作、页面主标题去重和详情页返回入口
 - 店铺今日动态统计范围、涉及店铺数和 Mock 商品下钻
-- 全部监控商品每日变化事件堆叠图
+- 数据总览今日重点变化和需要关注摘要
+- 数据总览店铺动态 KPI 响应式栅格
+- 变化中心单商品趋势主图加指标摘要布局
+- sticky topbar 滚动偏移规则
 - 商品详情价格、平台展示销量、销量增量、库存、优惠、图片/状态多指标演示
 - 平台展示销量与真实成交量的语义隔离
 
 ## 当前禁止开发内容
 
-M1_UI_R2_DARK_CLIENT_EXPERIENCE 阶段不得实现：
+M1_UI_R2_1_LAYOUT_CHART_CORRECTIONS 阶段不得实现：
 
 - 商品页面采集
 - 真实店铺采集
@@ -67,7 +70,7 @@ M1_UI_R2_DARK_CLIENT_EXPERIENCE 阶段不得实现：
 - 正式后台管理能力
 - 服务器部署
 - 拼多多采集、监控、适配、契约、接口或占位能力
-- 把 R2 的销量、事件堆叠图、图片版本或状态时间线 Mock 字段升级为正式 payload、快照字段或后端响应模型
+- 把 R2/R2.1 的销量、图表、布局、图片版本或状态时间线 Mock 字段升级为正式 payload、快照字段或后端响应模型
 
 ## 工作规则
 
