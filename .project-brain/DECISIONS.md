@@ -69,3 +69,10 @@ M1 的 `UiDemoProduct`、`UiDemoChange`、`UiDemoTask`、`UiDemoCollector`、`Ui
 - Status: Accepted
 
 M1 是独立 UI 演示壳，尚未集成为正式后台能力。因此 `GET /api/v1/capabilities` 中的 `admin_ui` 继续保持 `false`。
+
+## DEC-011 - 店铺监控进入模拟 UI 方向但不冻结契约
+
+- Date: 2026-08-13
+- Status: Accepted
+
+M1-UI.1 保留店铺监控能力方向，并在前端加入店铺监控列表、店铺详情、扫描完整性、疑似下架、确认下架、缺货、补货和待确认变化展示。真实采集仍由插件端负责；店铺列表扫描与商品详情检查是两条不同能力；单次目录缺失不得确认下架；扫描不完整不得生成新增、上下架、缺货或补货结论；缺货和补货受地区、SKU 和账号口径影响。`UiDemoStore*` 类型只用于模拟 UI，不属于正式接口契约。

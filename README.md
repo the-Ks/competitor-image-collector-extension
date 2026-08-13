@@ -2,9 +2,9 @@
 
 ## Current Status
 
-M1_UI_DASHBOARD_SHELL
+M1_UI_STORE_MONITORING
 
-当前仓库是项目 012 的独立后台系统。它包含可启动、可测试、可迁移的 FastAPI M0 后端基线，以及独立运行的 M1 前端演示壳。当前仍不是完整商品监控系统。
+当前仓库是项目 012 的独立后台系统。它包含可启动、可测试、可迁移的 FastAPI M0 后端基线，以及独立运行的 M1 前端演示壳。店铺监控已经进入第一版 UI 方向，但当前仍不是完整商品或店铺监控系统。
 
 ## Project Boundary
 
@@ -14,6 +14,7 @@ M1_UI_DASHBOARD_SHELL
 - 插件负责在用户已登录的浏览器环境中读取电商页面。
 - 后台负责监控任务、快照接收、历史存储、差异分析、状态展示和后续通知的服务端基础。
 - M1 前端只展示明确标记的模拟数据，不代表真实业务闭环。
+- 店铺扫描未来由插件在用户已登录浏览器环境中执行，后台未来负责店铺目录快照、变化比较和展示。
 - 后台不直接登录淘宝、京东、拼多多等平台。
 - 后台不托管 Cookie、Token、浏览器 Profile 或账号池。
 - 后台和插件未来只通过版本化 API 契约连接。
@@ -157,11 +158,31 @@ Run backend tests:
 
 - Independent React/Vite frontend demo shell
 - Sidebar, topbar, global demo-data banner, and route outlet
-- Routes for overview, monitored products, product detail, changes, tasks, notifications, settings, and 404
+- Routes for overview, store monitoring, store detail, monitored products, product detail, changes, tasks, notifications, settings, and 404
 - Local mock data under `frontend/src/mocks/`
 - UI-only display models under `frontend/src/types/`
 - Local filtering, sorting, modal, read-state, and demo status interactions
 - Frontend tests for navigation, KPI display, routing, local filtering, dialog behavior, no request calls, and accessibility landmarks
+
+## Implemented In M1-UI.1 Store Monitoring
+
+- `店铺监控` navigation and `/stores` route
+- Store detail route `/stores/:storeId`
+- Store summary cards, local search and filters, scan status display, and disabled real-impact actions
+- Store detail sections for base information, dynamic summary, directory trend, event timeline, product directory, and pending changes
+- Add store dialog with disabled final action `等待插件能力接入`
+- Dashboard store dynamic summary and recent store changes
+- Store mock data and UI-only display models, including `UiDemoStore`, `UiDemoStoreProduct`, `UiDemoStoreScan`, `UiDemoStoreEvent`, and `UiDemoStoreSummary`
+
+## Store Monitoring Semantics
+
+- 新发现商品：本次完整店铺目录扫描中出现，但上一份完整目录扫描中不存在的商品。
+- 新发现不等于已证明的真实首次上架时间。
+- 单次完整目录扫描缺失只能显示为疑似下架，不得直接确认下架。
+- 确认下架当前只展示模拟状态；未来方向可能来自连续多次完整扫描缺失，或商品详情明确返回不可售、已下架或不存在。
+- 缺货和补货需要固定地区、SKU 和账号口径；店铺列表中的暂时缺失不得直接当作缺货。
+- 扫描不完整时不得生成新增、下架、缺货或补货数量结论。
+- 当前没有真实店铺数据或正式店铺快照契约。
 
 ## Current Demo Limits
 
@@ -169,6 +190,8 @@ Run backend tests:
 - The frontend does not call real backend business APIs.
 - The frontend does not connect to the plugin.
 - The frontend cannot create real monitoring tasks.
+- The store monitoring UI cannot create real store monitoring tasks.
+- Store monitoring UI types are not official API contracts.
 - `GET /api/v1/capabilities` still reports `admin_ui=false` because M1 is an independent UI demo shell, not an integrated backend capability.
 
 ## Explicitly Not Implemented
@@ -187,3 +210,5 @@ Run backend tests:
 - 正式后台管理能力
 - 服务器部署
 - 自动监控闭环
+- 真实店铺扫描
+- 正式店铺快照契约

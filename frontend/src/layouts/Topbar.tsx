@@ -8,6 +8,8 @@ type TopbarProps = {
 };
 
 const titleByPath = [
+  { prefix: '/stores/', title: '店铺详情' },
+  { prefix: '/stores', title: '店铺监控' },
   { prefix: '/products/', title: '商品详情' },
   { prefix: '/products', title: '监控商品' },
   { prefix: '/changes', title: '变化记录' },

@@ -5,6 +5,9 @@
 - React / TypeScript / Vite frontend under `frontend/`
 - React Router routes for first UI structure
 - Data overview, monitored products, product detail, changes, tasks, notifications, settings, and 404 pages
+- Store monitoring and store detail routes: `/stores`, `/stores/:storeId`
+- Store monitoring list, store detail, add store dialog, store event timeline, pending changes, and store directory table
+- Store monitoring status semantics for new discovery, suspected removal, confirmed removal, stock-out, restock, incomplete scan, and risk-control scan
 - Local mock data under `frontend/src/mocks/`
 - UI display models under `frontend/src/types/`
 - Local-only filtering, sorting, modal, read-state, and status interactions
@@ -31,11 +34,14 @@
 - 后台托管 Cookie、Token、浏览器 Profile 或账号池
 - 服务端 Playwright/Selenium 采集
 - 商品页面采集
+- 真实店铺采集
 - 快照接收接口
 - 插件任务领取
 - 商品图片下载
 - 业务数据表
 - 正式商品快照契约
+- 正式店铺快照契约
+- 店铺目录业务表
 - 差异算法
 - 定时任务
 - 通知发送

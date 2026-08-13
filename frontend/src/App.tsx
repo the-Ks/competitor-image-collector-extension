@@ -7,6 +7,8 @@ import { NotificationsPage } from './pages/NotificationsPage';
 import { ProductDetailPage } from './pages/ProductDetailPage';
 import { ProductsPage } from './pages/ProductsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { StoreDetailPage } from './pages/StoreDetailPage';
+import { StoresPage } from './pages/StoresPage';
 import { TasksPage } from './pages/TasksPage';
 
 export default function App() {
@@ -14,6 +16,8 @@ export default function App() {
     <AppShell>
       <Routes>
         <Route path="/" element={<DashboardPage />} />
+        <Route path="/stores" element={<StoresPage />} />
+        <Route path="/stores/:storeId" element={<StoreDetailPage />} />
         <Route path="/products" element={<ProductsPage />} />
         <Route path="/products/:productId" element={<ProductDetailPage />} />
         <Route path="/changes" element={<ChangesPage />} />

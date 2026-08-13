@@ -1,8 +1,9 @@
-import { Bell, ClipboardList, Home, PackageSearch, Settings, TrendingUp } from 'lucide-react';
+import { Bell, ClipboardList, Home, PackageSearch, Settings, Store, TrendingUp } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 
 const navItems = [
   { label: '数据总览', to: '/', icon: Home },
+  { label: '店铺监控', to: '/stores', icon: Store },
   { label: '监控商品', to: '/products', icon: PackageSearch },
   { label: '变化记录', to: '/changes', icon: TrendingUp },
   { label: '采集任务', to: '/tasks', icon: ClipboardList },

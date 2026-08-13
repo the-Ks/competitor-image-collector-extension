@@ -3,7 +3,7 @@
 ## 项目身份
 
 - 项目暂定名：项目 012 后台系统 / 012-system
-- 当前阶段：M1_UI_DASHBOARD_SHELL
+- 当前阶段：M1_UI_STORE_MONITORING
 - 本仓库路径：`D:\work\012-system`
 - 插件端仓库路径：`D:\work\012`
 
@@ -26,7 +26,7 @@
 
 ## 当前已允许内容
 
-M1_UI_DASHBOARD_SHELL 已允许建立：
+M1_UI_STORE_MONITORING 已允许建立：
 
 - FastAPI
 - SQLite 本地开发数据库边界
@@ -37,17 +37,21 @@ M1_UI_DASHBOARD_SHELL 已允许建立：
 - UI V1 概念文档
 - React / TypeScript / Vite 前端演示壳
 - 仅使用模拟数据的页面导航、筛选、弹窗和展示交互
+- 店铺监控列表与店铺详情的模拟 UI
+- 店铺扫描完整性、疑似下架、确认下架、缺货和补货的 UI 语义展示
 
 ## 当前禁止开发内容
 
-M1_UI_DASHBOARD_SHELL 阶段不得实现：
+M1_UI_STORE_MONITORING 阶段不得实现：
 
 - 商品页面采集
+- 真实店铺采集
 - 快照接收接口
 - 插件任务领取
 - 商品图片下载
 - 业务数据表
 - 正式商品快照契约
+- 正式店铺快照契约
 - 差异算法
 - 定时任务
 - 通知发送
