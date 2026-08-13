@@ -48,3 +48,24 @@ M0 只创建 Alembic 工程基线 revision，不创建商品表、监控目标�
 - Status: Accepted
 
 第一版前端结构已经确认并写入 `docs/UI_V1_CONCEPT.md`。本轮不开发正式前端页面，不保存效果图文件，不声称前端已经实现。
+
+## DEC-008 - M1 UI 使用独立 React/Vite 演示壳
+
+- Date: 2026-08-13
+- Status: Accepted
+
+M1 在 `frontend/` 中使用 React、TypeScript、Vite、React Router、Vitest、React Testing Library、ESLint、普通 CSS 和 `lucide-react` 建立独立前端演示壳。前端默认监听 `127.0.0.1:18013`。
+
+## DEC-009 - UI 展示模型不是正式快照契约
+
+- Date: 2026-08-13
+- Status: Accepted
+
+M1 的 `UiDemoProduct`、`UiDemoChange`、`UiDemoTask`、`UiDemoCollector`、`UiDemoNotification` 仅用于页面展示和模拟交互，不代表未来插件载荷、快照接收契约或后端响应模型。
+
+## DEC-010 - M1 前端不改变后端能力声明
+
+- Date: 2026-08-13
+- Status: Accepted
+
+M1 是独立 UI 演示壳，尚未集成为正式后台能力。因此 `GET /api/v1/capabilities` 中的 `admin_ui` 继续保持 `false`。

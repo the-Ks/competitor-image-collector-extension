@@ -9,16 +9,20 @@
 - 后台与插件继续物理隔离。
 - 项目 014 与本项目无关。
 
-## Frozen M0 Boundaries
+## Frozen M1-UI Boundaries
 
-- M0 只建立可启动、可测试、可迁移的后台基础。
-- M0 没有业务表。
-- M0 没有快照接收。
-- M0 没有正式前端。
-- M0 不实现插件任务领取。
-- M0 不实现差异算法、定时任务、通知发送或 AI 分析。
-- M0 不使用 Playwright 或 Selenium。
-- M0 不引入 React、Vue、Redis、Celery、消息队列、Docker、Kubernetes、微服务框架或复杂领域驱动设计。
+- M1 只实现 UI 演示壳。
+- 所有页面使用模拟数据。
+- UI 展示类型不是正式快照契约。
+- 前端没有调用后端业务 API。
+- 前端没有连接插件端。
+- 当前不能创建真实监控任务。
+- `admin_ui=false` 继续保持。
+- 真实数据尚未获得，禁止冻结字段模型。
+- M1 不创建业务表。
+- M1 不实现快照接收。
+- M1 不使用 Playwright 或 Selenium。
+- M1 不引入 Tailwind、Ant Design、Material UI、大型后台模板、外部 CDN、远程字体或远程图片。
 
 ## Frozen Git Boundaries
 

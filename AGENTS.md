@@ -3,7 +3,7 @@
 ## 项目身份
 
 - 项目暂定名：项目 012 后台系统 / 012-system
-- 当前阶段：M0_SYSTEM_FOUNDATION
+- 当前阶段：M1_UI_DASHBOARD_SHELL
 - 本仓库路径：`D:\work\012-system`
 - 插件端仓库路径：`D:\work\012`
 
@@ -26,7 +26,7 @@
 
 ## 当前已允许内容
 
-M0_SYSTEM_FOUNDATION 已允许建立：
+M1_UI_DASHBOARD_SHELL 已允许建立：
 
 - FastAPI
 - SQLite 本地开发数据库边界
@@ -35,21 +35,25 @@ M0_SYSTEM_FOUNDATION 已允许建立：
 - 健康检查、就绪检查和能力声明接口
 - 测试基线
 - UI V1 概念文档
+- React / TypeScript / Vite 前端演示壳
+- 仅使用模拟数据的页面导航、筛选、弹窗和展示交互
 
 ## 当前禁止开发内容
 
-M0_SYSTEM_FOUNDATION 阶段不得实现：
+M1_UI_DASHBOARD_SHELL 阶段不得实现：
 
 - 商品页面采集
 - 快照接收接口
 - 插件任务领取
 - 商品图片下载
 - 业务数据表
+- 正式商品快照契约
 - 差异算法
 - 定时任务
 - 通知发送
 - AI 分析
-- React/Vue 前端
+- 真实 API 接入
+- 正式后台管理能力
 - 服务器部署
 
 ## 工作规则

@@ -2,16 +2,14 @@
 
 ## Next Recommended Step
 
-定义快照契约、敏感字段拒绝规则和幂等接收策略。
+等待插件端产出稳定的真实结构化样本，再定义快照契约、敏感字段拒绝规则和幂等接收策略。
 
-## Suggested M1 Topics
+## If Real Data Is Still Missing
 
-- 版本化快照接收契约草案
-- 必拒绝字段清单：Cookie、Token、Authorization、LocalStorage、SessionStorage、DOM、HTML、浏览器 Profile、用户密码
-- 快照幂等键
-- 首次快照基线语义
-- 插件任务领取与上传边界
-- 测试夹具与脱敏样例规则
+- 可以继续完善 UI 空状态。
+- 可以继续完善可用性、响应式布局和演示文案。
+- 不得猜测正式业务字段。
+- 不得把 UI 展示模型提升为后端契约。
 
 ## Still Not Started
 
@@ -20,9 +18,11 @@
 - 插件任务领取
 - 商品图片下载
 - 业务数据表
+- 正式商品快照契约
 - 差异算法
 - 定时任务
 - 通知发送
 - AI 分析
-- React/Vue 前端
+- 真实 API 接入
+- 正式后台管理能力
 - 服务器部署
