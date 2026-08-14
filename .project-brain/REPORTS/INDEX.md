@@ -13,3 +13,4 @@
 - `M1_UI_R3_1R_SILK_SCROLL_STACK_CLOSURE.md` - R3.1R closure for real content ScrollStack, local ReactBits Silk, store trend corrections, status semantics and validation.
 - `M1_UI_R3_2_SILK_STACK_ACCENT_CORRECTIONS.md` - R3.2 Silk visibility, product accent visuals, ScrollStack geometry, tooltip regression and validation.
 - `M1_UI_R3_2R1_SILK_ROUTE_PRESENTATION.md` - R3.2R1 crisp login Silk, subdued app Silk, single Canvas reuse, foreground clarity and validation.
+- `2026-08-14-m4-c1-taobao-local-receiver-storage.md` - M4-C.1 Taobao local receiver, immutable snapshot storage, query APIs and frontend display.

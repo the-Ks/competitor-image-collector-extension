@@ -1015,7 +1015,8 @@ a {
 .timeline,
 .settings-list,
 .notification-list,
-.event-timeline {
+.event-timeline,
+.parameter-list {
   display: grid;
   gap: 10px;
 }
@@ -1038,6 +1039,7 @@ a {
 .collector-card,
 .timeline article,
 .event-timeline article,
+.parameter-list article,
 .compact-empty-state,
 .readable-chart,
 .trend-summary-panel {
@@ -1420,8 +1422,20 @@ input::placeholder {
 .metric-summary-grid article,
 .metric-tile,
 .pending-grid article,
-.semantic-grid span {
+.semantic-grid span,
+.parameter-list article {
   padding: 12px;
+}
+
+.parameter-list article {
+  display: grid;
+  grid-template-columns: minmax(140px, 0.36fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.safe-wrap-text {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .table-wrap {
@@ -2522,6 +2536,7 @@ fieldset {
 
   .comparison-toolbar,
   .toolbar-row,
+  .panel-header,
   .trend-panel-header,
   .chart-heading,
   .notification-summary,

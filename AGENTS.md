@@ -3,7 +3,7 @@
 ## 项目身份
 
 - 项目暂定名：项目 012 后台系统 / 012-system
-- 当前阶段：M1_UI_R3_2R1_SILK_ROUTE_PRESENTATION
+- 当前阶段：M4_C1_TAOBAO_LOCAL_RECEIVER_STORAGE
 - 本仓库路径：`D:\work\012-system`
 - 插件端仓库路径：`D:\work\012`
 
@@ -67,27 +67,28 @@ M1_UI_R3_2_SILK_STACK_ACCENT_CORRECTIONS 已允许建立：
 - R3.2R1 Silk 登录页清晰模式与登录后柔化降噪模式
 - R3.2R1 登录前后同一 Silk Canvas 复用、shader uniform 平滑过渡和前景清晰验证
 - R3.2R1 客户演示截图和 live UI 验证记录
+- M4-C.1 淘宝本机可见商品快照接收、严格合同校验、SQLite 存储、幂等快照和后台商品展示基础
+- M4-C.1 只读核对插件合同 `taobao-visible-product.v1`、`TAOBAO`、`VISIBLE_PAGE` 和 `taobao-selector-contract.v1`
+- M4-C.1 本机接收固定在 `127.0.0.1:18012`，不新增 wildcard CORS、局域网监听或公网入口
 
 ## 当前禁止开发内容
 
-M1_UI_R3_2_SILK_STACK_ACCENT_CORRECTIONS 阶段不得实现：
+M4_C1_TAOBAO_LOCAL_RECEIVER_STORAGE 阶段不得实现：
 
 - 真实登录 API
 - 用户表、账户表、权限表或数据库迁移
 - Token、JWT、Refresh Token 或真实权限认证
 - 商品页面采集
 - 真实店铺采集
-- 快照接收接口
 - 插件任务领取
 - 商品图片下载
-- 业务数据表
-- 正式商品快照契约
 - 正式店铺快照契约
 - 差异算法
 - 定时任务
 - 通知发送
 - AI 分析
-- 真实 API 接入
+- 插件手动同步、自动同步、扩展 Origin、配对机制或 Native Messaging
+- 图片传输、图片下载或商品图片处理服务
 - 正式后台管理能力
 - 服务器部署
 - 拼多多采集、监控、适配、契约、接口或占位能力

@@ -151,3 +151,10 @@ M1-UI-R3.2 将 ReactBits Silk 背景调整为更可见的灰白丝绸参数，�
 - Status: Accepted
 
 M1-UI-R3.2R1 将同一个 fixed Silk Canvas 拆分为 `login` 与 `app` 两种展示模式。登录页使用清晰、无 CSS blur、低遮罩且较 R3.2 更慢的 Silk；登录后后台只在 `.silk-canvas-layer` 应用柔化 blur 和更低速度，前景 AppShell、主内容、ScrollStack、图表、卡片、登录表单与品牌文字保持清晰。路由切换只更新 mode 和 shader 目标参数，uniforms 逐帧平滑插值，不重新挂载 Canvas。该阶段仍保持 Mock-only，`admin_ui=false` 继续保持，不代表真实认证、后台管理能力、正式接口契约或商品图片处理服务。
+
+## DEC-023 - M4-C.1 只建设淘宝本机接收、存储和展示基础
+
+- Date: 2026-08-14
+- Status: Accepted
+
+M4-C.1 授权后台系统根据插件冻结合同 `taobao-visible-product.v1` 建设本机 `127.0.0.1:18012` 接收、严格校验、SQLite 存储、幂等快照、查询 API 和前端商品列表/详情展示。后台仍不直接登录淘宝、天猫、京东等平台，不保存 Cookie、Token、浏览器 Profile、请求头或账号池，不接入插件真实发送，不实现扩展 Origin、配对机制、手动同步、自动同步、桌面 App、Native Messaging、图片传输、差异分析、通知或 AI 分析。M4-C.2 前不得修改插件端仓库或建立插件到后台的真实请求。

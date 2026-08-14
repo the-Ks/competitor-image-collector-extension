@@ -1,0 +1,47 @@
+{
+  "status": "ok",
+  "frontend": "http://127.0.0.1:18016",
+  "backend": "http://127.0.0.1:18015",
+  "health": {
+    "status": "ok",
+    "service": "012-system",
+    "mode": "local",
+    "bind_host": "127.0.0.1",
+    "port": 18012,
+    "platforms": [
+      "TAOBAO"
+    ],
+    "schemas": [
+      "taobao-visible-product.v1"
+    ]
+  },
+  "productId": 1,
+  "listTotal": 1,
+  "detailTitle": "ANON_LOCAL_RECEIVER_SAMPLE 商品标题",
+  "historyTotal": 2,
+  "responsive": [
+    {
+      "width": 1440,
+      "ok": true,
+      "htmlScrollWidth": 1440,
+      "bodyScrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    {
+      "width": 1024,
+      "ok": true,
+      "htmlScrollWidth": 1024,
+      "bodyScrollWidth": 1024,
+      "innerWidth": 1024
+    },
+    {
+      "width": 390,
+      "ok": true,
+      "htmlScrollWidth": 375,
+      "bodyScrollWidth": 375,
+      "innerWidth": 390
+    }
+  ],
+  "screenshot": "D:\\work\\012-system\\docs\\previews\\m4-c1-local-receiver-products.png",
+  "consoleErrors": []
+}

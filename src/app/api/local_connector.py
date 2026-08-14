@@ -1,0 +1,89 @@
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import ValidationError
+from sqlalchemy.orm import Session
+
+from app.core.config import Settings
+from app.db.deps import get_session
+from app.schemas.taobao_visible_product import TaobaoVisibleProductPayload
+from app.services.taobao_snapshots import (
+    MAX_TAOBAO_PAYLOAD_BYTES,
+    SUPPORTED_PLATFORM,
+    SUPPORTED_SCHEMA,
+    reject_sensitive_content,
+    store_taobao_product_snapshot,
+)
+
+router = APIRouter(prefix="/local-connector", tags=["local-connector"])
+
+
+def get_app_settings(request: Request) -> Settings:
+    return request.app.state.settings
+
+
+@router.get("/health")
+def local_connector_health(settings: Settings = Depends(get_app_settings)) -> dict[str, object]:
+    return {
+        "status": "ok",
+        "service": settings.app_name,
+        "mode": "local",
+        "bind_host": settings.local_connector_host,
+        "port": settings.local_connector_port,
+        "platforms": [SUPPORTED_PLATFORM],
+        "schemas": [SUPPORTED_SCHEMA],
+    }
+
+
+async def read_limited_json(request: Request, settings: Settings) -> object:
+    body = await request.body()
+    max_bytes = settings.local_connector_max_body_bytes or MAX_TAOBAO_PAYLOAD_BYTES
+    if len(body) > max_bytes:
+        raise HTTPException(
+            status_code=413,
+            detail={"code": "payload_too_large", "max_bytes": max_bytes},
+        )
+    try:
+        return json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "invalid_json", "message": "Request body must be valid UTF-8 JSON."},
+        ) from error
+
+
+@router.post("/taobao/products")
+async def receive_taobao_product(
+    request: Request,
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_app_settings),
+) -> dict[str, object]:
+    raw_payload = await read_limited_json(request, settings)
+    try:
+        reject_sensitive_content(raw_payload)
+        payload = TaobaoVisibleProductPayload.model_validate(raw_payload)
+    except ValidationError as error:
+        errors = [{key: value for key, value in item.items() if key != "ctx"} for item in error.errors()]
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "invalid_taobao_payload", "errors": errors},
+        ) from error
+    except ValueError as error:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "invalid_taobao_payload", "message": str(error)},
+        ) from error
+
+    received_at = datetime.now(timezone.utc)
+    product, snapshot, created = store_taobao_product_snapshot(session, payload, received_at=received_at)
+    return {
+        "status": "accepted",
+        "product_id": product.id,
+        "snapshot_id": snapshot.id,
+        "created": created,
+        "received_at": received_at.isoformat(),
+        "schema_version": payload.schema_version,
+    }

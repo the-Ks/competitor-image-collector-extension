@@ -5,11 +5,38 @@
 - 项目暂定名：项目 012 后台系统 / 012-system
 - 仓库路径：`D:\work\012-system`
 - 插件端仓库路径：`D:\work\012`
-- 当前阶段：M1_UI_R3_2R1_SILK_ROUTE_PRESENTATION
+- 当前阶段：M4_C1_TAOBAO_LOCAL_RECEIVER_STORAGE
 - 本仓库独立于 `D:\work\012` 插件端开发。
 - 后台与插件继续物理隔离，未来只通过版本化 API 契约连接。
-- 本轮没有访问或修改插件仓库。
+- 本轮只读核对插件仓库 `D:\work\012`，未修改、未提交、未切换、未复制真实数据。
 - M0 后端基线保留：FastAPI、SQLAlchemy 2、Alembic、SQLite 本地开发、健康检查、就绪检查和能力声明。
+- M4-C.1 已完成淘宝本机可见商品快照接收、严格合同校验、SQLite 存储、幂等快照、查询 API 和后台商品列表/详情展示基础。
+- M4-C.1 只接受插件冻结合同：`reportType=PROJECT_012_PRODUCT_DATA_EXPORT`、`schema_version=taobao-visible-product.v1`、`platform=TAOBAO`、`source=VISIBLE_PAGE`、`selector_contract_version=taobao-selector-contract.v1`。
+- M4-C.1 本机接收服务固定使用 `127.0.0.1:18012`，路径为 `GET /api/v1/local-connector/health` 和 `POST /api/v1/local-connector/taobao/products`。
+- M4-C.1 查询 API 为 `GET /api/v1/products`、`GET /api/v1/products/{product_id}`、`GET /api/v1/products/{product_id}/snapshots`。
+- M4-C.1 数据库新增 `products` 与不可变 `product_snapshots`，迁移 revision 为 `20260814_0002`。
+- M4-C.1 幂等规则：服务端规范化 JSON 后计算 SHA-256；同一商品完全相同 canonical payload 返回既有 snapshot id 且 `created=false`，不同 payload 创建新快照。
+- M4-C.1 前端 `/products` 与数字 `/products/:id` 读取本机系统 API；`/products/demo-*` 仍保留为 Mock UI/趋势回归路由。
+- M4_B_TAOBAO_PLUGIN = CLOSED
+- M4_C_TAOBAO_BACKEND_INTEGRATION = AUTHORIZED
+- M4_C1_LOOPBACK_RECEIVER = PASS
+- M4_C1_TAOBAO_SCHEMA_VALIDATION = PASS
+- M4_C1_PRODUCT_STORAGE = PASS
+- M4_C1_IMMUTABLE_SNAPSHOT_STORAGE = PASS
+- M4_C1_IDEMPOTENT_INGESTION = PASS
+- M4_C1_PRODUCT_LIST_API = PASS
+- M4_C1_PRODUCT_DETAIL_API = PASS
+- M4_C1_SNAPSHOT_HISTORY_API = PASS
+- M4_C1_FRONTEND_DISPLAY = PASS
+- M4_C1_LOOPBACK_ONLY = PASS
+- PLUGIN_MANUAL_SYNC = NOT_IMPLEMENTED
+- IMAGE_TRANSFER = NOT_IMPLEMENTED
+- AUTO_SYNC = NOT_IMPLEMENTED
+- DESKTOP_APP = NOT_IMPLEMENTED
+- NATIVE_MESSAGING = NOT_IMPLEMENTED
+- TMALL_BACKEND_INTEGRATION = NOT_AUTHORIZED
+- JD_BACKEND_INTEGRATION = NOT_AUTHORIZED
+- NEXT = WAITING_FOR_M4_C1_LOCAL_RECEIVER_REAL_CHECK
 - M1 只实现 UI 演示壳。
 - M1-UI.1 只实现店铺监控模拟 UI。
 - M1-UI.1 已使用隔离临时端口 `18014` 完成 live UI 验证；默认前端端口仍为 `18013`。
@@ -135,14 +162,10 @@
 ## UNKNOWN
 
 - 真实插件结构化样本
-- 正式商品快照契约
 - 真实店铺目录样本
 - 正式店铺快照契约
 - 店铺扫描完整性判定规则
-- 快照敏感字段拒绝规则
-- 幂等接收策略
 - 插件在线状态协议
-- 后端与前端集成方式
 - 正式部署环境
 - 插件端稳定真实样本
 
@@ -150,17 +173,13 @@
 
 - 商品页面采集
 - 真实店铺采集
-- 快照接收接口
 - 插件任务领取
 - 商品图片下载
-- 业务数据表
-- 正式商品快照契约
 - 正式店铺快照契约
 - 差异算法
 - 定时任务
 - 通知发送
 - AI 分析
-- 真实 API 接入
 - 正式后台管理能力
 - 服务器部署
 - 自动监控闭环

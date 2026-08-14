@@ -2,9 +2,9 @@
 
 ## Current Status
 
-M1_UI_R3_2R1_SILK_ROUTE_PRESENTATION
+M4_C1_TAOBAO_LOCAL_RECEIVER_STORAGE
 
-当前仓库是项目 012 的独立后台系统。它包含可启动、可测试、可迁移的 FastAPI M0 后端基线，以及独立运行的 M1 前端演示壳。M1-UI-R3.2R1 已在现有 R3.2 基础上仅修复 Silk 登录前后展示模式：登录页清晰、登录后柔化降噪、同一 Canvas 复用；当前仍不是完整商品或店铺监控系统。
+当前仓库是项目 012 的独立后台系统。它包含可启动、可测试、可迁移的 FastAPI 后端基线、独立运行的 M1 前端演示壳，以及 M4-C.1 本机淘宝可见商品快照接收、存储、查询和后台展示基础。当前仍不接入插件真实发送、真实淘宝、桌面 App、Native Messaging、自动同步、图片传输或差异分析。
 
 ## Project Boundary
 
@@ -87,6 +87,20 @@ The default backend service address is:
 http://127.0.0.1:18012
 ```
 
+The M4-C.1 local connector uses the same loopback backend service:
+
+```text
+http://127.0.0.1:18012/api/v1/local-connector
+```
+
+The connector is documented as loopback-only:
+
+```text
+LOCAL_CONNECTOR_HOST=127.0.0.1
+LOCAL_CONNECTOR_PORT=18012
+LOCAL_CONNECTOR_MAX_BODY_BYTES=65536
+```
+
 ## Frontend Setup
 
 Install frontend dependencies:
@@ -153,6 +167,17 @@ Run backend tests:
 - SQLite local development database boundary
 - UI V1 concept documentation
 - Test coverage for M0 foundation behavior
+
+## Implemented In M4-C.1 Taobao Local Receiver Storage
+
+- `GET /api/v1/local-connector/health`
+- `POST /api/v1/local-connector/taobao/products`
+- Strict server-side validation for `taobao-visible-product.v1`, `TAOBAO`, `VISIBLE_PAGE`, and `taobao-selector-contract.v1`
+- Loopback-only connector documentation using `127.0.0.1:18012`; no wildcard CORS or public/LAN listener was added
+- SQLAlchemy models and Alembic migration for `products` and immutable `product_snapshots`
+- Server-generated canonical JSON and SHA-256 idempotency: identical canonical payload returns the existing snapshot with `created=false`
+- Safe product list, product detail, and snapshot history APIs under `/api/v1/products`
+- `frontend/` product list and numeric product detail routes read the local system API; `demo-*` product detail routes remain available for prior UI/trend demos
 
 ## Implemented In M1-UI
 
@@ -260,8 +285,8 @@ Run backend tests:
 
 ## Current Demo Limits
 
-- The frontend only uses mock data.
-- The frontend does not call real backend business APIs.
+- Most frontend routes still use mock data; `/products` and numeric `/products/:id` now read local M4-C.1 backend APIs.
+- Demo product detail routes such as `/products/demo-001` remain mock-only for UI/trend regression.
 - The frontend does not connect to the plugin.
 - The frontend cannot create real monitoring tasks.
 - The store monitoring UI cannot create real store monitoring tasks.
@@ -272,16 +297,13 @@ Run backend tests:
 - R2 screenshot files under `docs/previews/` contain Mock data only.
 - R3 screenshot files under `docs/previews/` contain Mock data only.
 - 拼多多 is not supported by the project and is absent from frontend demo data and platform filters.
-- `GET /api/v1/capabilities` still reports `admin_ui=false` because M1 is an independent UI demo shell, not an integrated backend capability.
+- `GET /api/v1/capabilities` reports `snapshot_ingest=true` for M4-C.1 and still reports `admin_ui=false`.
 
 ## Explicitly Not Implemented
 
 - 商品页面采集
-- 快照接收接口
 - 插件任务领取
 - 商品图片下载
-- 业务数据表
-- 正式商品快照契约
 - 差异算法
 - 定时任务
 - 通知发送

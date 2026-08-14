@@ -45,8 +45,9 @@ def test_capabilities_report_unimplemented_features_as_false(tmp_path):
     assert response.status_code == 200
     payload = response.json()
     assert payload["api_version"] == "v1"
+    assert payload["snapshot_ingest"] is True
     for key, value in payload.items():
-        if key != "api_version":
+        if key not in {"api_version", "snapshot_ingest"}:
             assert value is False
 
 
@@ -59,6 +60,9 @@ def test_openapi_contains_m0_routes(tmp_path):
     assert "/health" in paths
     assert "/health/ready" in paths
     assert "/api/v1/capabilities" in paths
+    assert "/api/v1/local-connector/health" in paths
+    assert "/api/v1/local-connector/taobao/products" in paths
+    assert "/api/v1/products" in paths
 
 
 def test_database_error_response_does_not_leak_internals(tmp_path):

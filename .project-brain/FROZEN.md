@@ -34,6 +34,15 @@
 - 客户可读性优先于装饰性图表。
 - 图表必须绑定具体商品或店铺及单一指标，不得用无坐标、无单位、无精确数据的装饰线条替代。
 
+## Frozen M4-C.1 Boundaries
+
+- M4-C.1 只建设本机系统端的淘宝可见商品快照接收、存储、查询和后台展示基础。
+- 本机接收固定为 `127.0.0.1:18012`，不得绑定 `0.0.0.0`、局域网或公网。
+- M4-C.1 只接受 `taobao-visible-product.v1`、`TAOBAO`、`VISIBLE_PAGE` 和 `taobao-selector-contract.v1`。
+- M4-C.1 不接入插件真实发送，不实现手动同步、自动同步、扩展 Origin、配对机制或 Native Messaging。
+- M4-C.1 不访问真实淘宝，不读取浏览器资料，不保存 Cookie、Token、浏览器 Profile、请求头或账号池。
+- M4-C.1 不传输图片，不做差异分析、通知、AI 分析、桌面 App 或服务器部署。
+
 ## Frozen Git Boundaries
 
 - 默认本地 Git。

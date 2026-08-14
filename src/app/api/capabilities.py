@@ -6,7 +6,7 @@ router = APIRouter(tags=["capabilities"])
 
 class CapabilitiesResponse(BaseModel):
     api_version: str = "v1"
-    snapshot_ingest: bool = False
+    snapshot_ingest: bool = True
     binary_image_upload: bool = False
     diff_engine: bool = False
     scheduler: bool = False

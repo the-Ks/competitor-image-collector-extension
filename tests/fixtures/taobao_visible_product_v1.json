@@ -1,0 +1,28 @@
+{
+  "reportType": "PROJECT_012_PRODUCT_DATA_EXPORT",
+  "schema_version": "taobao-visible-product.v1",
+  "captured_at": "2026-08-14T01:02:03+08:00",
+  "platform": "TAOBAO",
+  "product_id": "12345678901",
+  "product_url": "https://item.taobao.com/item.htm?id=12345678901",
+  "selector_contract_version": "taobao-selector-contract.v1",
+  "source": "VISIBLE_PAGE",
+  "product": {
+    "title": "ANON_LOCAL_RECEIVER_SAMPLE 商品标题",
+    "current_price_display": "¥99.00",
+    "original_price_display": "¥129.00",
+    "promotion_texts": ["ANON 满100减10", "ANON 店铺券可叠加"],
+    "sales_display": "已售 100+",
+    "stock_display": "库存 88 件",
+    "store_display": "ANON 示例店铺"
+  },
+  "parameters": [
+    { "name": "ANON_PARAM_MATERIAL", "value": "ANON_VALUE_COTTON" },
+    { "name": "ANON_PARAM_SIZE", "value": "ANON_VALUE_STANDARD" }
+  ],
+  "reviews": {
+    "state": "PRESENT_WITH_ITEMS",
+    "summary_display": "共 10 条匿名评价",
+    "visible_contents": ["ANON_REVIEW_BODY_ALPHA", "ANON_REVIEW_BODY_BETA"]
+  }
+}

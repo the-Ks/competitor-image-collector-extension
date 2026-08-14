@@ -1,5 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import {
+  getBackendProduct,
+  listBackendProductSnapshots,
+  type BackendProduct,
+  type BackendProductSnapshot,
+} from '../api/products';
 import { EmptyState } from '../components/EmptyState';
 import { MetricTrendChart, type TrendLine } from '../components/MetricTrendChart';
 import { ScrollStack, ScrollStackItem } from '../components/ScrollStack';
@@ -11,6 +17,7 @@ import { productAccentStyle } from '../utils/productAccent';
 
 type MetricTab = 'price' | 'sales' | 'inventory' | 'promotion' | 'image-status';
 type SalesView = 'displayed' | 'delta';
+type LoadState = 'loading' | 'success' | 'error';
 
 const metricTabs: { id: MetricTab; label: string }[] = [
   { id: 'price', label: '价格' },
@@ -46,8 +53,168 @@ function line(label: string, points: UiDemoTrendPoint[], range: UiTrendRange, to
   return { label, tone, points: sliceTrend(points, range) };
 }
 
-export function ProductDetailPage() {
-  const { productId } = useParams();
+function formatDateTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString('zh-CN', {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function reviewTone(state: BackendProductSnapshot['reviews']['state']): Tone {
+  if (state === 'PRESENT_WITH_ITEMS') return 'green';
+  if (state === 'PRESENT_EMPTY') return 'blue';
+  if (state === 'AMBIGUOUS') return 'orange';
+  return 'gray';
+}
+
+function BackendProductDetailPage({ productId }: { productId: number }) {
+  const [loadState, setLoadState] = useState<LoadState>('loading');
+  const [product, setProduct] = useState<BackendProduct | null>(null);
+  const [history, setHistory] = useState<BackendProductSnapshot[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.all([
+      getBackendProduct(productId, controller.signal),
+      listBackendProductSnapshots(productId, controller.signal),
+    ])
+      .then(([productResponse, historyResponse]) => {
+        setProduct(productResponse);
+        setHistory(historyResponse.items);
+        setLoadState('success');
+      })
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return;
+        setProduct(null);
+        setHistory([]);
+        setLoadState('error');
+        setError(reason instanceof Error ? reason.message : '本机 API 请求失败');
+      });
+    return () => controller.abort();
+  }, [productId]);
+
+  if (loadState === 'loading') {
+    return <EmptyState title="正在读取本机商品详情" description="正在请求当前系统 API，不连接淘宝或外部网络。" actionLabel="返回监控商品" actionTo="/products" />;
+  }
+
+  if (loadState === 'error') {
+    return <EmptyState title="本机商品详情读取失败" description={error ?? '请确认后端本机服务正在运行。'} actionLabel="返回监控商品" actionTo="/products" />;
+  }
+
+  const latest = product?.latest_snapshot;
+  if (!product || !latest) {
+    return <EmptyState title="未找到本机商品快照" description="该商品没有可展示的安全快照字段。" actionLabel="返回监控商品" actionTo="/products" />;
+  }
+
+  return (
+    <ScrollStack>
+      <ScrollStackItem id="product-detail-overview" title="商品概览" summary={latest.store ?? '淘宝商品'} index={0} contentClassName="product-hero ecommerce-hero">
+        <span className="mock-thumb hero-thumb" aria-hidden="true">淘宝</span>
+        <div>
+          <div className="row-actions">
+            <span className="platform-tag">淘宝</span>
+            <StatusBadge tone="blue">本机接收</StatusBadge>
+            <StatusBadge tone="gray">{latest.schema_version}</StatusBadge>
+          </div>
+          <h2 className="safe-wrap-text">{latest.title}</h2>
+          <p className="domain-link safe-wrap-text">{product.canonical_url}</p>
+          <div className="detail-meta">
+            <span>商品 ID：{product.external_product_id}</span>
+            <span>店铺：{latest.store ?? '未显示'}</span>
+            <span>快照数：{product.snapshot_count}</span>
+            <span>最后接收：{formatDateTime(product.last_seen_at)}</span>
+          </div>
+        </div>
+      </ScrollStackItem>
+
+      <ScrollStackItem id="product-detail-current-fields" title="当前可见字段" summary="价格、销量、库存、优惠" index={1}>
+        <div className="panel-header">
+          <div>
+            <h2>当前可见商品字段</h2>
+            <p>字段按插件可见商品合同原样展示，不进行价格换算、销量推断或库存推断。</p>
+          </div>
+          <span className="pagination-look">采集 {formatDateTime(latest.source_captured_at)}</span>
+        </div>
+        <div className="metric-summary-grid">
+          <article><span>当前价</span><strong className="safe-wrap-text">{latest.current_price_text}</strong></article>
+          <article><span>原价</span><strong className="safe-wrap-text">{latest.original_price_text ?? '未显示'}</strong></article>
+          <article><span>平台展示销量</span><strong className="safe-wrap-text">{latest.sales_text ?? '未显示'}</strong></article>
+          <article><span>库存展示</span><strong className="safe-wrap-text">{latest.inventory_text ?? '未显示'}</strong></article>
+        </div>
+        {latest.promotion_texts.length > 0 ? (
+          <div className="event-timeline">
+            {latest.promotion_texts.map((text) => (
+              <article key={text}>
+                <strong>优惠展示文本</strong>
+                <span className="safe-wrap-text">{text}</span>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <EmptyState title="暂无优惠文本" description="当前最新快照没有可见优惠文本。" />
+        )}
+      </ScrollStackItem>
+
+      <ScrollStackItem id="product-detail-parameters" title="参数" summary={`${latest.parameters.length} 条`} index={2}>
+        <h2>商品参数</h2>
+        {latest.parameters.length > 0 ? (
+          <div className="parameter-list">
+            {latest.parameters.map((parameter) => (
+              <article key={`${parameter.name}-${parameter.value}`}>
+                <strong className="safe-wrap-text">{parameter.name}</strong>
+                <span className="safe-wrap-text">{parameter.value}</span>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <EmptyState title="暂无参数" description="当前最新快照没有可见参数。" />
+        )}
+      </ScrollStackItem>
+
+      <ScrollStackItem id="product-detail-reviews" title="评价" summary={latest.reviews.state} index={3}>
+        <div className="panel-header">
+          <div>
+            <h2>评价状态与可见评论</h2>
+            <p>只显示插件合同允许的匿名可见评论文本，不保存头像、昵称、用户标识或 DOM 证据。</p>
+          </div>
+          <StatusBadge tone={reviewTone(latest.reviews.state)}>{latest.reviews.state}</StatusBadge>
+        </div>
+        <p className="form-note safe-wrap-text">评价摘要：{latest.reviews.summary_display ?? '未显示'}</p>
+        {latest.reviews.visible_contents.length > 0 ? (
+          <div className="event-timeline">
+            {latest.reviews.visible_contents.map((comment) => (
+              <article key={comment}>
+                <strong>可见评论</strong>
+                <span className="safe-wrap-text">{comment}</span>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <EmptyState title="暂无可见评论" description="当前快照没有可展示的可见评论内容。" />
+        )}
+      </ScrollStackItem>
+
+      <ScrollStackItem id="product-detail-history" title="快照历史" summary={`${history.length} 条`} index={4}>
+        <h2>快照历史</h2>
+        <div className="timeline">
+          {history.map((snapshot) => (
+            <article key={snapshot.id}>
+              <strong className="safe-wrap-text">#{snapshot.id} · {formatDateTime(snapshot.server_received_at)} · {snapshot.current_price_text}</strong>
+              <span className="safe-wrap-text">采集 {formatDateTime(snapshot.source_captured_at)} · hash {snapshot.payload_sha256.slice(0, 12)}</span>
+            </article>
+          ))}
+        </div>
+      </ScrollStackItem>
+    </ScrollStack>
+  );
+}
+
+function DemoProductDetailPage({ productId }: { productId: string }) {
   const product = demoProducts.find((item) => item.id === productId);
   const [activeTab, setActiveTab] = useState<MetricTab>('price');
   const [range, setRange] = useState<UiTrendRange>('近7天');
@@ -227,30 +394,45 @@ export function ProductDetailPage() {
       </ScrollStackItem>
 
       <ScrollStackItem id="product-detail-recent" title="最近变化" summary="商品变化时间线" index={2}>
-          <h2>最近变化时间线</h2>
-          <div className="timeline">
-            {relatedChanges.map((change) => (
-              <article key={change.id}>
-                <strong>{change.changeContent}</strong>
-                <span>{change.before} 到 {change.after}，{change.foundAt}</span>
-              </article>
-            ))}
-          </div>
+        <h2>最近变化时间线</h2>
+        <div className="timeline">
+          {relatedChanges.map((change) => (
+            <article key={change.id}>
+              <strong>{change.changeContent}</strong>
+              <span>{change.before} 到 {change.after}，{change.foundAt}</span>
+            </article>
+          ))}
+        </div>
       </ScrollStackItem>
       <ScrollStackItem id="product-detail-tasks" title="采集摘要" summary="近期模拟任务" index={3}>
-          <h2>最近采集任务摘要</h2>
-          <div className="timeline">
-            {relatedTasks.map((task) => (
-              <article key={task.id}>
-                <strong>{task.id}</strong>
-                <span>{task.summary}</span>
-              </article>
-            ))}
-          </div>
-          <Link className="secondary-button" to="/tasks">
-            查看全部任务
-          </Link>
+        <h2>最近采集任务摘要</h2>
+        <div className="timeline">
+          {relatedTasks.map((task) => (
+            <article key={task.id}>
+              <strong>{task.id}</strong>
+              <span>{task.summary}</span>
+            </article>
+          ))}
+        </div>
+        <Link className="secondary-button" to="/tasks">
+          查看全部任务
+        </Link>
       </ScrollStackItem>
     </ScrollStack>
   );
+}
+
+export function ProductDetailPage() {
+  const { productId } = useParams();
+  if (!productId) {
+    return <EmptyState title="未找到商品" description="当前地址缺少商品 ID。" actionLabel="返回监控商品" actionTo="/products" />;
+  }
+  if (productId.startsWith('demo-')) {
+    return <DemoProductDetailPage productId={productId} />;
+  }
+  const numericId = Number(productId);
+  if (!Number.isInteger(numericId) || numericId <= 0) {
+    return <EmptyState title="商品 ID 无效" description="本机接收商品详情使用后端内部数字 ID。" actionLabel="返回监控商品" actionTo="/products" />;
+  }
+  return <BackendProductDetailPage productId={numericId} />;
 }

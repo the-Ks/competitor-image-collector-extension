@@ -42,6 +42,61 @@ function renderAt(route = '/', options: { authed?: boolean } = {}) {
   );
 }
 
+const apiSnapshot = {
+  id: 1,
+  schema_version: 'taobao-visible-product.v1',
+  selector_contract_version: 'taobao-selector-contract.v1',
+  source_captured_at: '2026-08-14T01:02:03+08:00',
+  server_received_at: '2026-08-14T01:03:00+08:00',
+  payload_sha256: 'abc123def4567890',
+  title: 'ANON_LOCAL_RECEIVER_SAMPLE 商品标题',
+  store: 'ANON 示例店铺',
+  current_price_text: '¥99.00',
+  original_price_text: '¥129.00',
+  sales_text: '已售 100+',
+  inventory_text: '库存 88 件',
+  promotion_texts: ['ANON 满100减10'],
+  parameters: [{ name: 'ANON_PARAM_MATERIAL', value: 'ANON_VALUE_COTTON' }],
+  reviews: { state: 'PRESENT_WITH_ITEMS', summary_display: '共 10 条匿名评价', visible_contents: ['ANON_REVIEW_BODY_ALPHA'] },
+};
+
+const apiProduct = {
+  id: 1,
+  platform: 'TAOBAO',
+  external_product_id: '12345678901',
+  canonical_url: 'https://item.taobao.com/item.htm?id=12345678901',
+  first_seen_at: '2026-08-14T01:03:00+08:00',
+  last_seen_at: '2026-08-14T01:03:00+08:00',
+  snapshot_count: 1,
+  latest_snapshot: apiSnapshot,
+};
+
+function jsonResponse(payload: unknown, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => payload,
+  } as Response;
+}
+
+function mockProductApi(items = [apiProduct]) {
+  const fetchSpy = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('/api/v1/products/1/snapshots')) {
+      return jsonResponse({ product_id: 1, items: [apiSnapshot], total: 1 });
+    }
+    if (url.includes('/api/v1/products/1')) {
+      return jsonResponse(apiProduct);
+    }
+    if (url.includes('/api/v1/products')) {
+      return jsonResponse({ items, page: 1, page_size: 100, total: items.length });
+    }
+    return jsonResponse({ detail: 'not found' }, 404);
+  });
+  vi.stubGlobal('fetch', fetchSpy);
+  return fetchSpy;
+}
+
 function scan(id: string, completeness: UiDemoStoreScan['completeness'], newProducts: number | null): UiDemoStoreScan {
   return {
     id,
@@ -317,10 +372,10 @@ describe('M1 UI R3 monochrome client shell', () => {
     expect(accentStyles[0]['--product-accent-rgb']).toMatch(/^\d+ \d+ \d+$/);
     expect(productAccentStyle(undefined) as Record<string, string>).toMatchObject({ '--product-accent': FALLBACK_PRODUCT_ACCENT });
 
-    renderAt('/products');
-    const productAccentCells = Array.from(document.querySelectorAll('[data-product-accent-id]')) as HTMLElement[];
-    expect(productAccentCells.length).toBeGreaterThanOrEqual(5);
-    expect(productAccentCells.map((cell) => cell.dataset.productAccentId)).toContain('demo-001');
+    renderAt('/products/demo-001');
+    const productHero = document.querySelector('.product-accent-surface') as HTMLElement;
+    expect(productHero).toBeInTheDocument();
+    expect(productHero.style.getPropertyValue('--product-accent')).toBeTruthy();
     expect(document.querySelector('.store-name-cell[data-product-accent-id]')).toBeNull();
     expect(cssRule('.status-badge-red')).not.toContain('product-accent');
   });
@@ -582,29 +637,37 @@ describe('M1 UI R3 monochrome client shell', () => {
     expect(screen.getAllByRole('button', { name: '查看依据' }).length).toBeGreaterThan(0);
   });
 
-  it('product search, filter, and sort stay local and URL-backed', async () => {
+  it('product search and sort stay local to the received backend list and URL-backed', async () => {
     const user = userEvent.setup();
+    const fetchSpy = mockProductApi();
     renderAt('/products');
 
-    const search = screen.getByLabelText('搜索商品名称或链接');
+    expect(screen.getByText('正在读取本机接收数据')).toBeInTheDocument();
+    expect(await screen.findByText('ANON_LOCAL_RECEIVER_SAMPLE 商品标题')).toBeInTheDocument();
+    expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('/api/v1/products?platform=TAOBAO'), expect.any(Object));
+    const search = screen.getByLabelText('搜索商品名称、店铺或商品 ID');
     expect(search).toHaveValue('');
-    await user.type(search, 'air-fryer');
-    expect(screen.getByText('家用空气炸锅 5L')).toBeInTheDocument();
-    expect(screen.queryByText('无线静音蓝牙键盘')).not.toBeInTheDocument();
+    await user.type(search, '示例店铺');
+    expect(screen.getByText('ANON_LOCAL_RECEIVER_SAMPLE 商品标题')).toBeInTheDocument();
+    await user.clear(search);
+    await user.type(search, 'missing-item');
+    expect(screen.getByText('没有符合搜索条件的商品')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: '筛选' }));
-    expect(screen.getByRole('dialog', { name: '筛选面板' })).toBeInTheDocument();
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog', { name: '筛选面板' })).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('本机商品排序'), '快照数量');
+    expect(screen.getByLabelText('本机商品排序')).toHaveValue('快照数量');
+    vi.unstubAllGlobals();
   });
 
   it('product detail return preserves list query state when reached from list state', async () => {
     const user = userEvent.setup();
-    renderAt('/products?q=light&field=销量&sort=商品名称');
+    mockProductApi();
+    renderAt('/products?q=ANON&sort=商品标题');
 
-    await user.click(screen.getAllByRole('link', { name: '查看详情' })[0]);
+    await user.click(await screen.findByRole('link', { name: '查看详情' }));
     expect(screen.getByRole('heading', { name: '商品详情' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '返回监控商品' })).toHaveAttribute('href', '/products?q=light&field=销量&sort=商品名称');
+    expect(await screen.findByText('当前可见商品字段')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '返回监控商品' })).toHaveAttribute('href', '/products?q=ANON&sort=商品标题');
+    vi.unstubAllGlobals();
   });
 
   it('direct product detail opens with default return list', () => {

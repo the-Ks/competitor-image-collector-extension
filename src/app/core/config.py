@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     log_level: str = Field(default="INFO")
     host: str = Field(default="127.0.0.1")
     port: int = Field(default=18012)
+    local_connector_host: str = Field(default="127.0.0.1")
+    local_connector_port: int = Field(default=18012)
+    local_connector_max_body_bytes: int = Field(default=65536)
 
 
 @lru_cache

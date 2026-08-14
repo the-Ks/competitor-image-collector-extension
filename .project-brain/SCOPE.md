@@ -1,56 +1,49 @@
 # SCOPE - 项目 012 后台系统
 
-## In Scope For M1-UI
+## In Scope For M4-C.1
 
-- React / TypeScript / Vite frontend under `frontend/`
-- React Router routes for first UI structure
-- Data overview, monitored products, product detail, changes, tasks, notifications, settings, and 404 pages
-- Store monitoring and store detail routes: `/stores`, `/stores/:storeId`
-- Store monitoring list, store detail, add store dialog, store event timeline, pending changes, and store directory table
-- Store monitoring status semantics for new discovery, suspected removal, confirmed removal, stock-out, restock, incomplete scan, and risk-control scan
-- Local mock data under `frontend/src/mocks/`
-- UI display models under `frontend/src/types/`
-- Local-only filtering, sorting, modal, read-state, and status interactions
-- Frontend lint, tests, build, dependency audit, and live local run verification
-- README and second brain updates
-- M1-UI-R1 customer-readable comparison cards, collapsed filters, change center, inline trend panels, and mock-only charting
+- 只读核对插件仓库 `D:\work\012` 的冻结淘宝可见商品合同。
+- FastAPI 本机连接器健康检查与淘宝商品快照接收。
+- Pydantic 严格合同校验：未知字段拒绝、大小限制、时区时间、淘宝商品 ID、canonical URL、selector contract、敏感内容递归拒绝。
+- SQLAlchemy `products` 与不可变 `product_snapshots` 本地 SQLite 存储。
+- Alembic migration `20260814_0002`。
+- 服务端 canonical JSON 和 SHA-256 幂等规则。
+- 商品列表、商品详情和快照历史查询 API。
+- 前端 `/products` 与数字 `/products/:id` 读取本机系统 API。
+- 保留 `demo-*` 商品详情路由作为既有 UI/趋势回归演示。
+- 后端、前端、迁移、lint、build、audit 和本机临时闭环验证。
 
-## Preserved M0 Scope
+## Preserved M0/M1 Scope
 
-- FastAPI app factory
-- Health endpoint
-- Readiness endpoint
-- Capabilities endpoint
-- Pydantic settings
-- SQLAlchemy 2 engine/session foundation
-- Alembic baseline revision without business tables
-- Backend tests
+- FastAPI app factory、健康检查、就绪检查和能力声明。
+- React / TypeScript / Vite frontend under `frontend/`。
+- M1/M1-UI-R 系列 Mock UI、Silk、ScrollStack、趋势图和演示登录回归路由。
+- README 和第二大脑更新。
 
 ## Out of Scope
 
-- 访问或修改 `D:\work\012`
+- 修改 `D:\work\012`
 - 复制插件业务代码
 - 项目 014 相关工作
 - 后台直接登录淘宝、天猫、京东等平台
 - 拼多多采集、监控、适配、契约、接口或占位能力
-- 后台托管 Cookie、Token、浏览器 Profile 或账号池
+- 后台托管 Cookie、Token、浏览器 Profile、请求头或账号池
 - 服务端 Playwright/Selenium 采集
 - 商品页面采集
 - 真实店铺采集
-- 快照接收接口
 - 插件任务领取
-- 商品图片下载
-- 业务数据表
-- 正式商品快照契约
+- 商品图片下载或图片传输
 - 正式店铺快照契约
 - 店铺目录业务表
 - 差异算法
 - 定时任务
 - 通知发送
 - AI 分析
-- 真实 API 接入
 - 正式后台管理能力
 - 服务器部署
+- 插件手动同步、自动同步、扩展 Origin、配对机制或 Native Messaging
+- 天猫后端集成
+- 京东后端集成
 
 ## Repository Boundary
 
