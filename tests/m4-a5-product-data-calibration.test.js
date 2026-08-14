@@ -1841,6 +1841,22 @@ function findAllByTag(node, tagName, result = []) {
   return result;
 }
 
+function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+  return { promise, resolve, reject };
+}
+
+async function flushAsyncTurns(count = 4) {
+  for (let index = 0; index < count; index += 1) {
+    await Promise.resolve();
+  }
+}
+
 function imageScanCollection(url = "https://item.taobao.com/item.htm?id=1000123") {
   return {
     platform: { platform: "TAOBAO", hostname: "item.taobao.com" },
@@ -1864,6 +1880,32 @@ function imageScanCollection(url = "https://item.taobao.com/item.htm?id=1000123"
       }]
     }
   };
+}
+
+function createTaobaoProductCalibrationAndVisibleReports({
+  productId = "1000123",
+  title = "匿名商品数据标题",
+  reviewContents = ["匿名评论"],
+  href = "https://item.taobao.com/item.htm?id=1000123"
+} = {}) {
+  const calibrationReport = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, promotionalPriceStructure: true }).documentRef,
+    { href }
+  );
+  const visibleReport = productCalibration.buildVisibleProductExportReport(
+    makeTaobaoCandidatePlanFixture({
+      nestedRoot: true,
+      promotionalPriceStructure: true,
+      currentPriceDisplay: "当前价 ¥88 起",
+      salesDisplay: "已售 800+",
+      multipleReviewContents: reviewContents
+    }).documentRef,
+    { href }
+  );
+  visibleReport.product_id = productId;
+  visibleReport.product_url = "https://item.taobao.com/item.htm?id=" + productId;
+  visibleReport.product.title = title;
+  return { calibrationReport, visibleReport };
 }
 
 test("M4-A.5R2 Side Panel syncs safe calibration diagnostics after automatic scan without export", async () => {
@@ -2455,8 +2497,206 @@ test("M4-B.1 Side Panel fails closed when visible product read is unavailable", 
   await instance.scan();
 
   assert.equal(instance.state.visibleProductReport, null);
-  assert.match(safeRenderedText(rootElement), /冻结合同读取失败/);
+  assert.match(safeRenderedText(rootElement), /当前页面未读取到商品数据/);
   assert.doesNotMatch(safeRenderedText(rootElement), /ANON_TITLE_ALPHA/);
+});
+
+test("M4-B.1R1 Side Panel renders visible product data before image scan resolves", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const { calibrationReport, visibleReport } = createTaobaoProductCalibrationAndVisibleReports({
+    title: "优先展示商品数据"
+  });
+  const imageScan = deferred();
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => imageScan.promise,
+    productDataCalibrationProvider: async () => ({ ok: true, report: calibrationReport, tabId: 15 }),
+    productDataVisibleExportProvider: async () => ({ ok: true, report: visibleReport, tabId: 15 })
+  });
+  instance.mount(rootElement);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  instance.state.assistant.routeBusy = false;
+  instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+
+  const scanPromise = instance.scan();
+  await flushAsyncTurns();
+
+  let text = safeRenderedText(rootElement);
+  assert.match(text, /优先展示商品数据/);
+  assert.match(text, /商品数据已读取/);
+  assert.doesNotMatch(text, /商品数据未校准/);
+  assert.equal(instance.state.candidates.length, 0);
+
+  imageScan.resolve(imageScanCollection("https://item.taobao.com/item.htm?id=1000123"));
+  await scanPromise;
+  text = safeRenderedText(rootElement);
+  assert.match(text, /图片素材 1/);
+  assert.match(text, /优先展示商品数据/);
+});
+
+test("M4-B.1R1 product data failure does not block image scan results", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const { calibrationReport } = createTaobaoProductCalibrationAndVisibleReports();
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => imageScanCollection("https://item.taobao.com/item.htm?id=1000123"),
+    productDataCalibrationProvider: async () => ({ ok: true, report: calibrationReport, tabId: 15 }),
+    productDataVisibleExportProvider: async () => {
+      throw new Error("只读商品数据读取失败");
+    }
+  });
+  instance.mount(rootElement);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  instance.state.assistant.routeBusy = false;
+  instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+
+  await instance.scan();
+
+  const text = safeRenderedText(rootElement);
+  assert.equal(instance.state.candidates.length, 1);
+  assert.match(text, /图片素材 1/);
+  assert.match(text, /当前页面未读取到商品数据/);
+  assert.doesNotMatch(text, /商品数据未校准/);
+});
+
+test("M4-B.1R1 image scan failure does not block visible product data display", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const { calibrationReport, visibleReport } = createTaobaoProductCalibrationAndVisibleReports({
+    title: "图片失败仍显示商品"
+  });
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => {
+      throw new Error("图片扫描失败");
+    },
+    productDataCalibrationProvider: async () => ({ ok: true, report: calibrationReport, tabId: 15 }),
+    productDataVisibleExportProvider: async () => ({ ok: true, report: visibleReport, tabId: 15 })
+  });
+  instance.mount(rootElement);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  instance.state.assistant.routeBusy = false;
+  instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+
+  await instance.scan();
+
+  const text = safeRenderedText(rootElement);
+  assert.equal(instance.state.candidates.length, 0);
+  assert.match(text, /图片失败仍显示商品/);
+  assert.match(text, /商品数据已读取/);
+  assert.match(text, /图片扫描失败/);
+});
+
+test("M4-B.1R1 duplicate automatic scans coalesce while product tab switching does not restart scan", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const { calibrationReport, visibleReport } = createTaobaoProductCalibrationAndVisibleReports({
+    title: "合并扫描商品"
+  });
+  const imageScan = deferred();
+  let imageCalls = 0;
+  let calibrationCalls = 0;
+  let visibleCalls = 0;
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => {
+      imageCalls += 1;
+      return imageScan.promise;
+    },
+    productDataCalibrationProvider: async () => {
+      calibrationCalls += 1;
+      return { ok: true, report: calibrationReport, tabId: 15 };
+    },
+    productDataVisibleExportProvider: async () => {
+      visibleCalls += 1;
+      return { ok: true, report: visibleReport, tabId: 15 };
+    }
+  });
+  instance.mount(rootElement);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  instance.state.assistant.routeBusy = false;
+  instance.state.activeTabId = 15;
+
+  const first = instance.requestScan().promise;
+  const second = instance.requestScan().promise;
+  instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+  instance.render();
+  await flushAsyncTurns();
+
+  assert.equal(imageCalls, 1);
+  assert.equal(calibrationCalls, 1);
+  assert.equal(visibleCalls, 1);
+  assert.match(safeRenderedText(rootElement), /合并扫描商品/);
+
+  imageScan.resolve(imageScanCollection("https://item.taobao.com/item.htm?id=1000123"));
+  await Promise.all([first, second]);
+  assert.equal(imageCalls, 1);
+  assert.equal(calibrationCalls, 1);
+  assert.equal(visibleCalls, 1);
+});
+
+test("M4-B.1R1 manual rescan forces refresh and rejects late old product result", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const firstReports = createTaobaoProductCalibrationAndVisibleReports({
+    productId: "1000123",
+    title: "迟到旧商品",
+    href: "https://item.taobao.com/item.htm?id=1000123"
+  });
+  const secondReports = createTaobaoProductCalibrationAndVisibleReports({
+    productId: "2000456",
+    title: "强制重扫商品",
+    href: "https://item.taobao.com/item.htm?id=2000456"
+  });
+  const firstImage = deferred();
+  const secondImage = deferred();
+  const firstVisible = deferred();
+  const secondVisible = deferred();
+  let imageCalls = 0;
+  let calibrationCalls = 0;
+  let visibleCalls = 0;
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => {
+      imageCalls += 1;
+      return imageCalls === 1 ? firstImage.promise : secondImage.promise;
+    },
+    productDataCalibrationProvider: async () => {
+      calibrationCalls += 1;
+      const reports = calibrationCalls === 1 ? firstReports : secondReports;
+      return { ok: true, report: reports.calibrationReport, tabId: 15 };
+    },
+    productDataVisibleExportProvider: async () => {
+      visibleCalls += 1;
+      const report = visibleCalls === 1 ? await firstVisible.promise : await secondVisible.promise;
+      return { ok: true, report, tabId: 15 };
+    }
+  });
+  instance.mount(rootElement);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  instance.state.assistant.routeBusy = false;
+  instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+
+  const oldScan = instance.scan();
+  await flushAsyncTurns();
+  const forcedScan = instance.scan({ force: true });
+  await flushAsyncTurns();
+  secondVisible.resolve(secondReports.visibleReport);
+  secondImage.resolve(imageScanCollection("https://item.taobao.com/item.htm?id=2000456"));
+  await forcedScan;
+  firstVisible.resolve(firstReports.visibleReport);
+  firstImage.resolve(imageScanCollection("https://item.taobao.com/item.htm?id=1000123"));
+  await oldScan;
+
+  const text = safeRenderedText(rootElement);
+  assert.equal(imageCalls, 2);
+  assert.equal(calibrationCalls, 2);
+  assert.equal(visibleCalls, 2);
+  assert.match(text, /强制重扫商品/);
+  assert.doesNotMatch(text, /迟到旧商品/);
+  assert.equal(instance.state.visibleProductReport.product_id, "2000456");
 });
 
 test("M4-B Side Panel exposes calibration evidence and enables local visible product export", async () => {

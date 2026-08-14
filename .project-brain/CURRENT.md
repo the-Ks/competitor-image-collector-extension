@@ -1,10 +1,22 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-b1r-product-data-ui-cleanup-implemented"
+status: "m4-b1r1-product-first-scan-performance-implemented"
 ---
 
 # 当前事实
+
+## KNOWN: M4-B.1R1 product-first scan performance closeout (2026-08-14)
+- KNOWN: User confirmed the M4-B.1R real UI retest passed: product data display was complete, visual color/hierarchy was acceptable, the three legacy modules were removed, and diagnostics were no longer on the main `商品数据` surface. The remaining user-visible issue was scan waiting time.
+- CONFIRMED_BY_CODE: Side Panel scan scheduling now starts visible product-data reading as a high-priority task independent from image material scanning. A valid `taobao-visible-product.v1` report can render immediately while image scanning continues in the background.
+- CONFIRMED_BY_CODE: Image scanning and product-data reading are non-blocking in both directions: image counts can update when product-data reading fails, and visible product data can display when image scanning fails.
+- CONFIRMED_BY_CODE: Same-page automatic scan triggers are coalesced by an in-flight key using tab identity, page URL, platform, and product id; switching to the `商品数据` tab does not start another scan; clicking the existing `重新扫描` action still forces a new full scan.
+- CONFIRMED_BY_CODE: Page/product switching and late results remain guarded by scan generation, tab identity, and product id. Old visible product reports are cleared or rejected instead of overwriting the current product.
+- CONFIRMED_BY_CODE: Product-data status copy no longer says `商品数据未校准`. It now distinguishes `正在读取商品数据…`, `商品数据已读取`, and `当前页面未读取到商品数据` without treating image scan state as product-data state.
+- CONFIRMED_BY_CODE: Product field extraction, selector contract/schema, JSON shape/download path, B.1R visual layout and colors, Manifest permissions, Tmall/JD/image-classification behavior, backend/upload boundary, and network behavior were not intentionally changed.
+- KNOWN: Focused M4-A.5/M4-B product-data tests are now `80/80 PASS`; full Node automation is now `267/267 PASS`; JavaScript syntax checks for all `extension/*.js` and `tests/*.js` passed.
+- KNOWN: `M4_B1R1_PRODUCT_FIRST_RENDER = PASS`; `M4_B1R1_IMAGE_SCAN_NON_BLOCKING = PASS`; `M4_B1R1_DUPLICATE_SCAN_COALESCING = PASS`; `M4_B1R1_MANUAL_RESCAN_FORCE_REFRESH = PASS`; `M4_B1R1_STALE_RESULT_ISOLATION = PASS`; `M4_B1R1_PRODUCT_STATUS_COPY = PASS`; `M4_B1R1_REAL_LATENCY_RETEST = NOT_RUN`.
+- KNOWN: `BACKEND_UPLOAD = NOT_IMPLEMENTED`; `NETWORK_UPLOAD = NOT_IMPLEMENTED`; `M4_C_BACKEND_INTEGRATION = NOT_AUTHORIZED`; `NEXT = WAITING_FOR_SINGLE_REAL_LATENCY_RETEST`.
 
 ## KNOWN: M4-B.1R product data UI cleanup (2026-08-14)
 - CONFIRMED_BY_CODE: Side Panel `商品数据` main interface now keeps only the `当前商品数据` section and the `导出商品数据` action/note. The old placeholder modules `商品相关`, `商品参数`, and `评论` were removed from the main panel without removing parameters or current visible reviews inside `当前商品数据`.

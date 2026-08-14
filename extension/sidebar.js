@@ -201,6 +201,12 @@ void main() {
   const LOCAL_VISIBLE_PRODUCT_EXPORT_READY_REASON = "LOCAL_VISIBLE_PRODUCT_EXPORT_READY";
   const TAOBAO_VISIBLE_PRODUCT_SCHEMA_VERSION = productDataApi?.TAOBAO_VISIBLE_PRODUCT_SCHEMA_VERSION || "taobao-visible-product.v1";
   const VISIBLE_PRODUCT_UNAVAILABLE_TEXT = "页面未显示";
+  const VISIBLE_PRODUCT_READ_STATUS = Object.freeze({
+    IDLE: "IDLE",
+    READING: "READING",
+    READY: "READY",
+    UNAVAILABLE: "UNAVAILABLE"
+  });
   const TOP_LEVEL_MODULES = Object.freeze([
     { id: ASSISTANT_ROUTE.PRODUCT_WORKBENCH, index: "01", label: "商品页工作台", status: "已开放" },
     { id: ASSISTANT_ROUTE.STORE_TRACKING_PLANNED, index: "02", label: "店铺追踪", status: "规划中" },
@@ -967,10 +973,14 @@ void main() {
       activeTabId: null,
       downloadSource: null,
       scanGeneration: 0,
+      scanInFlight: null,
       productData: createEmptyProductData(),
       productDataCalibrationReport: null,
+      productDataCalibrationTabId: null,
       visibleProductReport: null,
+      visibleProductReportTabId: null,
       visibleProductError: "",
+      visibleProductStatus: VISIBLE_PRODUCT_READ_STATUS.IDLE,
       annotationMode: false,
       jdCalibration: {
         pageStatus: null,
@@ -2004,7 +2014,7 @@ void main() {
     ui.productSummaryThumb.className = "product-summary-thumb";
     ui.productSummaryMain = element("div");
     ui.productSummaryMain.className = "product-summary-main";
-    ui.productSummaryTitle = element("p", "当前商品数据未校准");
+    ui.productSummaryTitle = element("p", "当前页面未读取到商品数据");
     ui.productSummaryTitle.className = "product-summary-title";
     ui.productSummaryGrid = element("div");
     ui.productSummaryGrid.className = "product-summary-grid";
@@ -3359,6 +3369,33 @@ void main() {
       return state.candidates.find((candidate) => (candidate.category || CATEGORY.OTHER) === CATEGORY.MAIN && candidate.previewSupported) || null;
     }
 
+    function getVisibleProductStatusText() {
+      if (state.visibleProductStatus === VISIBLE_PRODUCT_READ_STATUS.READING) {
+        return "正在读取商品数据…";
+      }
+      if (state.visibleProductStatus === VISIBLE_PRODUCT_READ_STATUS.READY && isTaobaoVisibleProductReport(state.visibleProductReport)) {
+        return "商品数据已读取";
+      }
+      if (state.visibleProductStatus === VISIBLE_PRODUCT_READ_STATUS.UNAVAILABLE || state.visibleProductError) {
+        return "当前页面未读取到商品数据";
+      }
+      return "当前页面未读取到商品数据";
+    }
+
+    function setVisibleProductReading() {
+      state.visibleProductReport = null;
+      state.visibleProductReportTabId = null;
+      state.visibleProductError = "正在读取商品数据…";
+      state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.READING;
+    }
+
+    function setVisibleProductUnavailable() {
+      state.visibleProductReport = null;
+      state.visibleProductReportTabId = null;
+      state.visibleProductError = "当前页面未读取到商品数据";
+      state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.UNAVAILABLE;
+    }
+
     function renderProductSummary() {
       const productData = state.productData || createEmptyProductData();
       const summary = productData.summary || {};
@@ -3378,8 +3415,11 @@ void main() {
         ui.productSummaryThumb.appendChild(element("span", "主图"));
       }
       const title = safeProductDataText(summary.title);
-      ui.productSummaryTitle.textContent = title || "商品数据未校准";
+      ui.productSummaryTitle.textContent = title || getVisibleProductStatusText();
       ui.productSummaryGrid.replaceChildren();
+      const statusChip = element("span", getVisibleProductStatusText());
+      statusChip.className = "product-summary-chip";
+      ui.productSummaryGrid.appendChild(statusChip);
       [
         ["当前价格", summary.currentPrice],
         ["原价", summary.originalPrice],
@@ -3398,7 +3438,7 @@ void main() {
         ui.productSummaryGrid.appendChild(chip);
       });
       if (ui.productSummaryGrid.children.length === 0) {
-        const chip = element("span", "当前仅展示图片素材；商品数据待校准");
+        const chip = element("span", "当前仅展示图片素材；" + getVisibleProductStatusText());
         chip.className = "product-summary-chip";
         ui.productSummaryGrid.appendChild(chip);
       }
@@ -3879,7 +3919,8 @@ void main() {
       }
       const reportPlatform = safeProductDataText(report.platform || report.page?.platform).toUpperCase();
       const statePlatform = safeProductDataText(state.platform?.platform).toUpperCase();
-      if (reportPlatform && statePlatform && reportPlatform !== statePlatform) {
+      const unknownPlatform = safeProductDataText(platformApi.UNKNOWN_PLATFORM).toUpperCase();
+      if (reportPlatform && statePlatform && statePlatform !== unknownPlatform && reportPlatform !== statePlatform) {
         return false;
       }
       if (report.selectorContract && !isKnownTaobaoSelectorContractSummary(report.selectorContract)) {
@@ -3908,7 +3949,13 @@ void main() {
       }
       const reportProductId = safeProductDataText(report.product_id);
       const stateProductId = safeProductDataText(state.productData?.productId || state.productDataCalibrationReport?.page?.product_id);
-      return Boolean(reportProductId && stateProductId && reportProductId === stateProductId);
+      if (!reportProductId) {
+        return false;
+      }
+      if (!stateProductId) {
+        return true;
+      }
+      return reportProductId === stateProductId;
     }
 
     async function refreshProductDataCalibrationDiagnostics(scanGeneration) {
@@ -3926,26 +3973,34 @@ void main() {
         if (!productDataCalibrationReportMatchesCurrentScan(report, response, scanGeneration)) {
           return null;
         }
+        const reportPlatform = safeProductDataText(report.platform || report.page?.platform).toUpperCase();
+        if (reportPlatform) {
+          state.platform = {
+            platform: reportPlatform,
+            hostname: safeProductDataText(report.page?.host || state.platform?.hostname)
+          };
+        }
         state.productDataCalibrationReport = buildProductDataCalibrationUiSummary(report);
+        state.productDataCalibrationTabId = Number.isInteger(response?.tabId) ? response.tabId : null;
         applyFrozenProductDataRetestPending(report, scanGeneration);
         return report;
       } catch (_error) {
         if (state.scanGeneration === scanGeneration) {
           state.productDataCalibrationReport = null;
+          state.productDataCalibrationTabId = null;
         }
         return null;
       }
     }
 
     async function refreshVisibleProductReport(scanGeneration) {
-      state.visibleProductReport = null;
-      state.visibleProductError = "";
+      setVisibleProductReading();
       if (!hasLocalVisibleProductExportReady(state)) {
-        state.visibleProductError = "当前商品数据不可用：未通过淘宝冻结合同或读取失败。";
+        setVisibleProductUnavailable();
         return null;
       }
       if (typeof options.productDataVisibleExportProvider !== "function") {
-        state.visibleProductError = "当前扩展上下文不支持读取页面可见商品数据。";
+        setVisibleProductUnavailable();
         return null;
       }
       try {
@@ -3959,21 +4014,128 @@ void main() {
           return null;
         }
         state.visibleProductReport = report;
+        state.visibleProductReportTabId = Number.isInteger(response?.tabId) ? response.tabId : null;
         state.visibleProductError = "";
+        state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.READY;
         return report;
       } catch (error) {
         if (state.scanGeneration === scanGeneration) {
-          state.visibleProductReport = null;
-          state.visibleProductError = error instanceof Error ? error.message : "当前页面可见商品数据读取失败。";
+          setVisibleProductUnavailable();
         }
         return null;
       }
     }
 
-    async function scan() {
+    async function refreshVisibleProductDataForScan(scanGeneration) {
+      if (state.scanGeneration !== scanGeneration) {
+        return null;
+      }
+      setVisibleProductReading();
+      render();
+      await refreshProductDataCalibrationDiagnostics(scanGeneration);
+      if (state.scanGeneration !== scanGeneration) {
+        return null;
+      }
+      const report = await refreshVisibleProductReport(scanGeneration);
+      if (state.scanGeneration === scanGeneration) {
+        render();
+      }
+      return report;
+    }
+
+    function getScanInFlightKey(scanTabId = state.activeTabId) {
+      const pageUrl = getPageUrl();
+      const platform = getInitialPlatform(pageUrl);
+      const productId = getProductIdFromPageUrl(platform.platform || platformApi.UNKNOWN_PLATFORM, pageUrl);
+      return [
+        Number.isInteger(scanTabId) ? String(scanTabId) : "ACTIVE_TAB_UNKNOWN",
+        safeProductDataText(platform.platform || platformApi.UNKNOWN_PLATFORM),
+        safeProductDataText(pageUrl),
+        safeProductDataText(productId)
+      ].join("|");
+    }
+
+    function applyImageScanCollection(collection, context, scanGeneration) {
+      if (!collection || !collection.report || !Array.isArray(collection.report.candidates)) {
+        throw new Error("扫描结果格式无效。");
+      }
+      const report = core.classifyReport(collection.report);
+      const normalized = normalizeWorkbenchReport(report, collection);
+      const platform = collection.platform && collection.platform.platform
+        ? collection.platform
+        : context.platform;
+      state.platform = platform;
+      state.mode = collection.mode || core.GENERIC_FALLBACK;
+      state.warnings = Array.isArray(collection.warnings) ? collection.warnings : [];
+      state.activeTabId = Number.isInteger(collection.tabId) ? collection.tabId : state.activeTabId;
+      if (Number.isInteger(state.activeTabId) &&
+        Number.isInteger(state.productDataCalibrationTabId) &&
+        state.productDataCalibrationTabId !== state.activeTabId) {
+        state.productDataCalibrationReport = null;
+        state.productDataCalibrationTabId = null;
+      }
+      if (Number.isInteger(state.activeTabId) &&
+        Number.isInteger(state.visibleProductReportTabId) &&
+        state.visibleProductReportTabId !== state.activeTabId) {
+        setVisibleProductUnavailable();
+      }
+      state.pageContext = collection.pageTitle || collection.hostname || context.pageTitle || "当前活动页面";
+      state.report = normalized;
+      state.candidates = normalized.candidates;
+      state.downloadSource = createDownloadSource(collection, normalized, platform, scanGeneration);
+      const productPageUrl = state.downloadSource?.pageUrl || normalized.pageUrl || normalized.sourcePageUrl || getPageUrl();
+      const productId = getProductIdFromPageUrl(platform.platform || platformApi.UNKNOWN_PLATFORM, productPageUrl);
+      const calibrationProductId = safeProductDataText(state.productDataCalibrationReport?.page?.product_id);
+      if (calibrationProductId && productId && calibrationProductId !== productId) {
+        state.productDataCalibrationReport = null;
+        state.productDataCalibrationTabId = null;
+      }
+      const visibleProductId = safeProductDataText(state.visibleProductReport?.product_id);
+      if (visibleProductId && productId && visibleProductId !== productId) {
+        setVisibleProductUnavailable();
+      }
+      const currentProductData = state.productData || createEmptyProductData();
+      const currentReady = currentProductData.availability === PRODUCT_DATA_STATUS.READY ||
+        currentProductData.statusReason === LOCAL_VISIBLE_PRODUCT_EXPORT_READY_REASON;
+      const sameProduct = !currentProductData.productId || !productId || currentProductData.productId === productId;
+      state.productData = createEmptyProductData({
+        platform: platform.platform || platformApi.UNKNOWN_PLATFORM,
+        pageUrl: productPageUrl,
+        canonicalUrl: currentProductData.canonicalUrl || productPageUrl,
+        productId,
+        pageIdentity: state.downloadSource?.pageUrl ? "BOUND_TO_SCAN_SOURCE" : currentProductData.pageIdentity,
+        generation: scanGeneration,
+        availability: currentReady && sameProduct ? PRODUCT_DATA_STATUS.READY : PRODUCT_DATA_STATUS.NOT_CALIBRATED,
+        statusReason: currentReady && sameProduct ? currentProductData.statusReason : "PRODUCT_DATA_SELECTOR_NOT_FROZEN"
+      });
+      state.selected.clear();
+      state.galleryActiveKeys.clear();
+      refreshFilterOptions();
+    }
+
+    function scan(scanOptions = {}) {
       stopNoticeTimer();
+      const force = scanOptions?.force === true;
+      const requestTabId = Number.isInteger(state.activeTabId)
+        ? state.activeTabId
+        : (Number.isInteger(state.scanInFlight?.tabId) ? state.scanInFlight.tabId : null);
+      const requestKey = getScanInFlightKey(requestTabId);
+      if (!force && state.scanInFlight?.key === requestKey && state.scanInFlight?.promise) {
+        return state.scanInFlight.promise;
+      }
       const scanGeneration = state.scanGeneration + 1;
       state.scanGeneration = scanGeneration;
+      const promise = runScan(scanGeneration, requestKey)
+        .finally(() => {
+          if (state.scanInFlight?.generation === scanGeneration) {
+            state.scanInFlight = null;
+          }
+        });
+      state.scanInFlight = { key: requestKey, tabId: requestTabId, generation: scanGeneration, promise };
+      return promise;
+    }
+
+    async function runScan(scanGeneration, requestKey) {
       const isCurrentScan = () => state.scanGeneration === scanGeneration;
       state.busy = true;
       state.warnings = [];
@@ -3987,23 +4149,30 @@ void main() {
       state.activeTabId = null;
       state.pageContext = "";
       state.productDataCalibrationReport = null;
+      state.productDataCalibrationTabId = null;
       state.visibleProductReport = null;
+      state.visibleProductReportTabId = null;
       state.visibleProductError = "";
+      state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.READING;
+      const context = {
+        pageTitle: documentRef.title || "",
+        pageUrl: getPageUrl(),
+        platform: getInitialPlatform(),
+        hostname: "",
+        document: documentRef
+      };
+      const initialProductId = getProductIdFromPageUrl(context.platform.platform || platformApi.UNKNOWN_PLATFORM, context.pageUrl);
       state.productData = createEmptyProductData({
-        platform: state.platform.platform || platformApi.UNKNOWN_PLATFORM,
+        platform: context.platform.platform || platformApi.UNKNOWN_PLATFORM,
+        pageUrl: context.pageUrl,
+        productId: initialProductId,
+        pageIdentity: context.pageUrl ? "CURRENT_PAGE_URL" : "",
         generation: scanGeneration,
         statusReason: "SCAN_PENDING"
       });
       updateStatus("正在扫描当前页面……");
       render();
       try {
-        const context = {
-          pageTitle: documentRef.title || "",
-          pageUrl: getPageUrl(),
-          platform: getInitialPlatform(),
-          hostname: "",
-          document: documentRef
-        };
         if (typeof options.pageStatusProvider === "function") {
           try {
             const pageStatus = await options.pageStatusProvider(context);
@@ -4020,6 +4189,10 @@ void main() {
               state.selected.clear();
               state.galleryActiveKeys.clear();
               clearManualLabels(state);
+              state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.UNAVAILABLE;
+              state.visibleProductError = "当前页面未读取到商品数据";
+              state.visibleProductReport = null;
+              state.visibleProductReportTabId = null;
               state.productData = createEmptyProductData({
                 platform: "JD",
                 pageIdentity: Number.isInteger(pageStatus.tabId) ? "JD_CALIBRATION_TAB" : "",
@@ -4038,55 +4211,53 @@ void main() {
             resetJdCalibrationState(state);
           }
         }
-        const collection = typeof options.scanProvider === "function"
-          ? await options.scanProvider(context)
-          : await adaptersApi.collectWithFallback(
-            context,
-            registry,
-            () => Promise.resolve(core.discoverPageImages()),
-            { enrich: true }
-          );
+
+        const productTask = refreshVisibleProductDataForScan(scanGeneration);
+        const imageTask = (async () => {
+          const collection = typeof options.scanProvider === "function"
+            ? await options.scanProvider(context)
+            : await adaptersApi.collectWithFallback(
+              context,
+              registry,
+              () => Promise.resolve(core.discoverPageImages()),
+              { enrich: true }
+            );
+          if (!isCurrentScan()) {
+            return { ignored: true };
+          }
+          applyImageScanCollection(collection, context, scanGeneration);
+          if (!isCurrentScan()) {
+            return { ignored: true };
+          }
+          updateStatus("扫描完成，已整理图片结果。", state.warnings.length > 0 ? "warning" : "success");
+          if (state.statusType === "success" && state.candidates.length > 0) {
+            emitSuccessParticles();
+          }
+          render();
+          return { ignored: false };
+        })();
+
+        const [productResult, imageResult] = await Promise.allSettled([productTask, imageTask]);
         if (!isCurrentScan()) {
           return { ignored: true };
         }
-        if (!collection || !collection.report || !Array.isArray(collection.report.candidates)) {
-          throw new Error("扫描结果格式无效。");
+        if (productResult.status === "rejected") {
+          setVisibleProductUnavailable();
         }
-        const report = core.classifyReport(collection.report);
-        const normalized = normalizeWorkbenchReport(report, collection);
-        const platform = collection.platform && collection.platform.platform
-          ? collection.platform
-          : context.platform;
-        state.platform = platform;
-        state.mode = collection.mode || core.GENERIC_FALLBACK;
-        state.warnings = Array.isArray(collection.warnings) ? collection.warnings : [];
-        state.activeTabId = Number.isInteger(collection.tabId) ? collection.tabId : null;
-        state.pageContext = collection.pageTitle || collection.hostname || context.pageTitle || "当前活动页面";
-        state.report = normalized;
-        state.candidates = normalized.candidates;
-        state.downloadSource = createDownloadSource(collection, normalized, platform, scanGeneration);
-        const productPageUrl = state.downloadSource?.pageUrl || normalized.pageUrl || normalized.sourcePageUrl || getPageUrl();
-        const productId = getProductIdFromPageUrl(platform.platform || platformApi.UNKNOWN_PLATFORM, productPageUrl);
-        state.productData = createEmptyProductData({
-          platform: platform.platform || platformApi.UNKNOWN_PLATFORM,
-          pageUrl: productPageUrl,
-          productId,
-          pageIdentity: state.downloadSource?.pageUrl ? "BOUND_TO_SCAN_SOURCE" : "",
-          generation: scanGeneration,
-          availability: PRODUCT_DATA_STATUS.NOT_CALIBRATED,
-          statusReason: "PRODUCT_DATA_SELECTOR_NOT_FROZEN"
-        });
-        await refreshProductDataCalibrationDiagnostics(scanGeneration);
-        await refreshVisibleProductReport(scanGeneration);
-        if (!isCurrentScan()) {
-          return { ignored: true };
-        }
-        state.selected.clear();
-        state.galleryActiveKeys.clear();
-        refreshFilterOptions();
-        updateStatus("扫描完成，已整理图片结果。", state.warnings.length > 0 ? "warning" : "success");
-        if (state.statusType === "success" && state.candidates.length > 0) {
-          emitSuccessParticles();
+        if (imageResult.status === "rejected") {
+          state.report = null;
+          state.candidates = [];
+          state.downloadSource = null;
+          state.selected.clear();
+          state.galleryActiveKeys.clear();
+          if (!isTaobaoVisibleProductReport(state.visibleProductReport)) {
+            state.productData = createEmptyProductData({
+              generation: scanGeneration,
+              statusReason: "SCAN_FAILED"
+            });
+          }
+          refreshFilterOptions();
+          updateStatus(imageResult.reason instanceof Error ? imageResult.reason.message : "图片扫描失败。", "error");
         }
       } catch (error) {
         if (!isCurrentScan()) {
@@ -4099,8 +4270,7 @@ void main() {
         state.galleryActiveKeys.clear();
         state.activeTabId = null;
         state.pageContext = "";
-        state.visibleProductReport = null;
-        state.visibleProductError = error instanceof Error ? error.message : "扫描失败。";
+        setVisibleProductUnavailable();
         state.productData = createEmptyProductData({
           generation: scanGeneration,
           statusReason: "SCAN_FAILED"
@@ -4109,6 +4279,9 @@ void main() {
       } finally {
         if (isCurrentScan()) {
           state.busy = false;
+          if (state.scanInFlight?.key === requestKey && state.scanInFlight.generation === scanGeneration) {
+            state.scanInFlight = null;
+          }
           render();
         }
       }
@@ -4365,7 +4538,9 @@ void main() {
             throw new Error("页面已经切换，请等待重新扫描。");
           }
           state.visibleProductReport = report;
+          state.visibleProductReportTabId = Number.isInteger(productResponse?.tabId) ? productResponse.tabId : null;
           state.visibleProductError = "";
+          state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.READY;
           const response = await options.productDataExportProvider(report);
           if (!response || response.ok !== true) {
             throw new Error(response?.error || "商品数据导出请求未被确认。");
@@ -4471,8 +4646,11 @@ void main() {
         statusReason: "RESULTS_CLEARED"
       });
       state.productDataCalibrationReport = null;
+      state.productDataCalibrationTabId = null;
       state.visibleProductReport = null;
+      state.visibleProductReportTabId = null;
       state.visibleProductError = "";
+      state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.IDLE;
       resetJdCalibrationState(state);
       state.filters = {
         category: "ALL",
@@ -4526,7 +4704,7 @@ void main() {
     ui.jdPermission.addEventListener("click", () => { playButtonPop(ui.jdPermission); requestJdCalibrationPermission(); });
     ui.jdCalibrate.addEventListener("click", () => { playButtonPop(ui.jdCalibrate); runJdCalibration(); });
     ui.jdExport.addEventListener("click", () => { playButtonPop(ui.jdExport); exportJdCalibrationReport(); });
-    ui.rescan.addEventListener("click", () => { playButtonPop(ui.rescan); scan(); });
+    ui.rescan.addEventListener("click", () => { playButtonPop(ui.rescan); scan({ force: true }); });
     ui.annotationToggle.addEventListener("click", () => { playButtonPop(ui.annotationToggle); state.annotationMode = !state.annotationMode; render(); });
     ui.exportAnnotations.addEventListener("click", () => { playButtonPop(ui.exportAnnotations); exportAnnotationReport(); });
     ui.exportProductCalibration.addEventListener("click", () => { playButtonPop(ui.exportProductCalibration); exportProductDataCalibrationEvidence(); });

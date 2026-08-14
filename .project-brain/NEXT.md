@@ -1,21 +1,26 @@
 ---
 type: project-brain-next
 project: "012"
-status: "waiting-for-single-real-ui-screenshot"
+status: "waiting-for-single-real-latency-retest"
 ---
 
 # 下一步
 
-## M4-B.1R product data UI cleanup: waiting for one real UI screenshot (2026-08-14)
+## M4-B.1R1 product-first scan performance: waiting for one real latency retest (2026-08-14)
 
-- Current status: `M4_B1R_LEGACY_MODULE_REMOVAL = PASS`, `M4_B1R_DIAGNOSTICS_MOVED_TO_TECH_DETAILS = PASS`, `M4_B1R_PRODUCT_VISUAL_HIERARCHY = PASS`, `M4_B1R_DATA_DISPLAY_REGRESSION = PASS`, `M4_B1R_PRODUCT_EXPORT_REGRESSION = PASS`, `M4_B1R_REAL_UI_RETEST = NOT_RUN`.
-- Validation status: focused M4-A.5/M4-B product-data tests `75/75 PASS`; full Node automation `262/262 PASS`; JavaScript syntax checks passed for all `extension/*.js` and `tests/*.js`; Manifest permission contract remains unchanged.
-- Display boundary: the `商品数据` main panel now contains only `当前商品数据` and `导出商品数据`; parameters and visible comments remain inside `当前商品数据`.
-- Technical boundary: `淘宝候选定位诊断` and `导出校准证据` now live under the existing top `技术详情`; diagnostic and calibration evidence export capability remains available.
-- Export boundary: the display still uses the same live `taobao-visible-product.v1` payload as local JSON export; clicking `导出商品数据` still performs a fresh current-page read, and stale generation/tab/product results remain rejected.
+- Current status: `M4_B1R_REAL_UI_RETEST = PASS`, `M4_B1R_SCAN_PERFORMANCE_FOLLOWUP = REQUIRED`, `M4_B1R1_PRODUCT_FIRST_RENDER = PASS`, `M4_B1R1_IMAGE_SCAN_NON_BLOCKING = PASS`, `M4_B1R1_DUPLICATE_SCAN_COALESCING = PASS`, `M4_B1R1_MANUAL_RESCAN_FORCE_REFRESH = PASS`, `M4_B1R1_STALE_RESULT_ISOLATION = PASS`, `M4_B1R1_PRODUCT_STATUS_COPY = PASS`, `M4_B1R1_REAL_LATENCY_RETEST = NOT_RUN`.
+- Validation status: focused M4-A.5/M4-B product-data tests `80/80 PASS`; full Node automation `267/267 PASS`; JavaScript syntax checks passed for all `extension/*.js` and `tests/*.js`; Manifest permission contract remains unchanged.
+- Scheduling boundary: visible product-data reading now runs before and independently from image material scanning. Product data may render while image scanning continues; each side can fail without blocking the other.
+- Coalescing boundary: Side Panel initialization, automatic scan triggers, and switching to `商品数据` share an in-flight same-page scan; only the existing `重新扫描` action forces a new full scan.
+- Product status copy: `商品数据未校准` is no longer used for the visible product-data state. The product-data surface now shows `正在读取商品数据…`, `商品数据已读取`, or `当前页面未读取到商品数据`.
 - Backend boundary: `BACKEND_UPLOAD = NOT_IMPLEMENTED`, `NETWORK_UPLOAD = NOT_IMPLEMENTED`, `M4_C_BACKEND_INTEGRATION = NOT_AUTHORIZED`.
-- User next action: reload the 012 extension, refresh one Taobao product page, open `商品数据`, and send one screenshot of the full `当前商品数据` display area.
-- Do not re-export JSON, test multiple products, start backend integration, change selectors, recalibrate pages, implement uploads, or add new visual/interaction tasks before that screenshot is reviewed.
+- User next action: reload the 012 extension, refresh one Taobao product page, observe whether `商品数据` appears before image counts finish updating, and report the approximate waiting time.
+- Do not re-export JSON, test multiple products, start backend integration, change selectors, recalibrate pages, implement uploads, or add new visual/interaction tasks before that latency retest is reviewed.
+
+## M4-B.1R product data UI cleanup: passed by user real UI retest, superseded by B.1R1 performance closeout (2026-08-14)
+
+- Historical status: `M4_B1R_LEGACY_MODULE_REMOVAL = PASS`, `M4_B1R_DIAGNOSTICS_MOVED_TO_TECH_DETAILS = PASS`, `M4_B1R_PRODUCT_VISUAL_HIERARCHY = PASS`, `M4_B1R_DATA_DISPLAY_REGRESSION = PASS`, `M4_B1R_PRODUCT_EXPORT_REGRESSION = PASS`, `M4_B1R_REAL_UI_RETEST = PASS`.
+- User confirmed the product-data display was complete, the visual hierarchy passed, legacy modules were removed, and diagnostics were no longer on the main panel; the remaining follow-up is scan latency only.
 
 ## M4-B.1 Taobao product data visualization: superseded by B.1R UI cleanup (2026-08-14)
 
