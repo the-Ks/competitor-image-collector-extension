@@ -1591,7 +1591,10 @@ void main() {
       .advanced-actions summary { min-height: 34px; padding: 8px 12px; border: 1px solid var(--studio-border); border-radius: 9px; color: var(--studio-muted); background: var(--studio-surface); cursor: pointer; font-size: 12px; font-weight: 800; list-style: none; }
       .advanced-actions summary::-webkit-details-marker { display: none; }
       .advanced-actions[open] summary { color: var(--studio-ink); border-color: var(--studio-accent); background: var(--studio-accent-soft); }
-      .advanced-actions-body { position: absolute; z-index: 6; top: calc(100% + 8px); right: 0; display: grid; gap: 8px; min-width: 220px; padding: 10px; border: 1px solid var(--studio-border); border-radius: 12px; background: var(--studio-surface); box-shadow: var(--studio-shadow); }
+      .advanced-actions-body { position: absolute; z-index: 6; top: calc(100% + 8px); right: 0; display: grid; gap: 8px; min-width: 220px; width: min(420px, calc(100vw - 36px)); max-height: min(78vh, 620px); overflow: auto; padding: 10px; border: 1px solid var(--studio-border); border-radius: 12px; background: var(--studio-surface); box-shadow: var(--studio-shadow); }
+      .advanced-diagnostics-section { border: 1px solid var(--studio-border); border-radius: 10px; background: var(--studio-surface-soft); overflow: hidden; }
+      .advanced-diagnostics-section summary { border: 0; border-radius: 0; background: transparent; }
+      .advanced-diagnostics-section[open] summary { background: var(--studio-accent-soft); }
       button, select, input { font: inherit; }
       button { min-height: 34px; padding: 0 12px; border: 1px solid var(--studio-border); border-radius: 9px; color: var(--studio-ink); background: var(--studio-surface); cursor: pointer; font-size: 12px; font-weight: 700; transition: background var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease); }
       button:hover:not(:disabled) { border-color: var(--studio-accent); background: var(--studio-accent-soft); transform: translateY(-1px); }
@@ -1724,19 +1727,27 @@ void main() {
       .product-data-row { display: grid; grid-template-columns: minmax(82px, .4fr) minmax(0, 1fr); gap: 10px; }
       .product-data-label { color: var(--studio-muted); }
       .product-data-value { min-width: 0; overflow-wrap: anywhere; color: var(--studio-ink); }
-      .visible-product-card { display: grid; gap: 10px; padding: 12px; border-radius: 12px; background: var(--studio-surface-soft); }
-      .visible-product-title { margin: 0; color: var(--studio-ink); font-size: 14px; font-weight: 850; line-height: 1.45; overflow-wrap: anywhere; }
-      .visible-product-store { margin: 0; color: var(--studio-muted); font-size: 12px; overflow-wrap: anywhere; }
+      .visible-product-card { display: grid; min-width: 0; gap: 12px; padding: 12px; border: 1px solid var(--studio-border); border-radius: 12px; background: #101319; }
+      .visible-product-title { margin: 0; color: var(--studio-ink); font-size: 14px; font-weight: 800; line-height: 1.45; overflow-wrap: anywhere; word-break: break-word; }
+      .visible-product-store { margin: -3px 0 0; color: var(--studio-muted); font-size: 12px; overflow-wrap: anywhere; word-break: break-word; }
       .visible-product-price-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-      .visible-product-price { display: grid; gap: 3px; padding: 10px; border: 1px solid var(--studio-border); border-radius: 10px; background: rgba(255, 255, 255, .56); }
+      .visible-product-price { display: grid; min-width: 0; gap: 3px; padding: 10px; border: 1px solid var(--studio-border); border-radius: 10px; background: #151922; }
       .visible-product-price span:first-child { color: var(--studio-muted); font-size: 11px; }
-      .visible-product-price span:last-child { color: var(--studio-ink); font-size: 13px; font-weight: 800; overflow-wrap: anywhere; }
+      .visible-product-price span:last-child { color: var(--studio-ink); font-size: 13px; font-weight: 800; overflow-wrap: anywhere; word-break: break-word; }
+      .visible-product-price-current { border-color: rgba(255, 106, 0, .42); background: rgba(255, 106, 0, .10); }
+      .visible-product-price-current span:last-child { color: #FF7A1A; font-size: 16px; font-weight: 950; }
+      .visible-product-price-original { background: #11141B; }
+      .visible-product-price-original span:last-child { color: #9CA3AF; font-weight: 700; text-decoration-color: rgba(156, 163, 175, .55); }
+      .visible-product-status-row { display: flex; flex-wrap: wrap; gap: 6px; }
+      .visible-product-status-chip { display: inline-flex; max-width: 100%; align-items: center; gap: 5px; padding: 5px 8px; border: 1px solid var(--studio-border); border-radius: 999px; color: var(--studio-muted); background: #131720; font-size: 11px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+      .visible-product-status-chip strong { color: var(--studio-ink); font-weight: 850; }
       .visible-product-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-      .visible-product-list li { padding: 8px 10px; border-radius: 9px; background: rgba(255, 255, 255, .54); color: var(--studio-ink); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+      .visible-product-list li { min-width: 0; padding: 8px 10px; border: 1px solid var(--studio-border); border-radius: 9px; background: #131720; color: var(--studio-ink); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; word-break: break-word; }
+      .visible-product-promotion-list li { border-color: rgba(255, 106, 0, .34); color: #FFD6BA; background: rgba(255, 106, 0, .10); }
       .visible-product-param-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-      .visible-product-param { padding: 8px 10px; border-radius: 9px; background: rgba(255, 255, 255, .54); color: var(--studio-ink); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
-      .review-card { display: grid; gap: 4px; padding: 10px; border-radius: 10px; background: var(--studio-surface-soft); }
-      .review-meta { color: var(--studio-muted); font-size: 10px; }
+      .visible-product-param { display: grid; min-width: 0; gap: 3px; padding: 8px 10px; border: 1px solid var(--studio-border); border-radius: 9px; background: #131720; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; word-break: break-word; }
+      .visible-product-param-name { color: var(--studio-muted); }
+      .visible-product-param-value { color: var(--studio-ink); font-weight: 750; }
       .product-data-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
       .product-data-export-note { margin: 0; color: var(--studio-muted); font-size: 11px; }
       .check-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin: 14px 0; padding: 9px 10px; border: 1px solid var(--studio-border); border-radius: 10px; color: var(--studio-muted); background: var(--studio-surface); font-size: 11px; font-weight: 700; cursor: pointer; }
@@ -1769,7 +1780,7 @@ void main() {
       @keyframes success-particle { 0% { opacity: 0; transform: translate(0, 0) scale(.7); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--particle-x, -18px), var(--particle-y, -42px)) scale(.2); } }
       @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } .assistant-route-page, .assistant-menu-item, .assistant-module-reveal-content { transition-duration: 1ms !important; transition-delay: 0ms !important; } .assistant-shell.is-initial-entering .assistant-reveal-layer, .assistant-shell.is-initial-entering .assistant-home-page, .assistant-shell.is-initial-entering .assistant-module-reveal-content, .assistant-shell.is-initial-entering .assistant-menu-index, .assistant-shell.is-initial-entering .assistant-menu-status { animation-duration: 1ms !important; animation-delay: 0ms !important; } .assistant-shell.is-initial-entering .assistant-module-reveal-content { transform: translate3d(0, 0, 0) !important; } .assistant-shell.is-initial-entering .assistant-menu-index, .assistant-shell.is-initial-entering .assistant-menu-status { opacity: 1 !important; } .success-particle { display: none !important; animation: none !important; } .notice.error.is-shaking { animation: none !important; } .notice { animation: none !important; } }
       @media (max-width: 760px) { :host { --drawer-width: 260px; } .shell { width: calc(100vw - 8px); } .assistant-home-page { padding: clamp(26px, 7vh, 56px) 18px 24px; } .assistant-menu-list { margin-top: clamp(24px, 8vh, 64px); } .results { overflow: auto; padding-right: 14px; padding-left: 14px; } .horizontal-gallery .card.is-gallery-active { --gallery-flex-grow: 3.2; } .masonry-grid { column-width: 118px; } }
-      @media (max-width: 480px) { .header { grid-template-columns: 1fr; padding: 16px 16px 14px; } .header-actions { justify-content: flex-start; width: 100%; } .advanced-actions-body { right: auto; left: 0; max-width: calc(100vw - 36px); } }
+      @media (max-width: 480px) { .header { grid-template-columns: 1fr; padding: 16px 16px 14px; } .header-actions { justify-content: flex-start; width: 100%; } .advanced-actions-body { right: auto; left: 0; max-width: calc(100vw - 36px); } .visible-product-price-grid, .visible-product-param-grid { grid-template-columns: 1fr; } }
       @media (max-width: 360px) { .header-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .header-actions > button, .header-actions > .advanced-actions { width: 100%; min-width: 0; } .advanced-actions summary { width: 100%; text-align: center; } }
     `;
 
@@ -1933,6 +1944,7 @@ void main() {
     const advancedBody = element("div");
     advancedBody.className = "advanced-actions-body";
     advancedBody.append(ui.autoScanPermission, ui.jdPermission, ui.jdCalibrate, ui.jdExport, ui.annotationToggle, ui.exportAnnotations);
+    ui.advancedActionsBody = advancedBody;
     advancedActions.append(advancedSummary, advancedBody);
     headerActions.append(ui.menuToggle, ui.rescan, advancedActions, ui.collapse);
     header.append(heading, headerActions);
@@ -3419,14 +3431,14 @@ void main() {
       return safeProductDataText(value) || VISIBLE_PRODUCT_UNAVAILABLE_TEXT;
     }
 
-    function appendVisibleProductPrice(grid, label, value) {
+    function appendVisibleProductPrice(grid, label, value, kind = "") {
       const box = element("div");
-      box.className = "visible-product-price";
+      box.className = ["visible-product-price", kind && "visible-product-price-" + kind].filter(Boolean).join(" ");
       box.append(element("span", label), element("span", getVisibleProductFieldText(value)));
       grid.appendChild(box);
     }
 
-    function appendVisibleProductList(container, items, emptyText) {
+    function appendVisibleProductList(container, items, emptyText, variantClass = "") {
       const safeItems = Array.isArray(items)
         ? items.map(safeProductDataText).filter(Boolean)
         : [];
@@ -3437,7 +3449,7 @@ void main() {
         return;
       }
       const list = element("ul");
-      list.className = "visible-product-list";
+      list.className = ["visible-product-list", variantClass].filter(Boolean).join(" ");
       safeItems.forEach((item) => {
         list.appendChild(element("li", item));
       });
@@ -3481,22 +3493,27 @@ void main() {
       store.className = "visible-product-store";
       const priceGrid = element("div");
       priceGrid.className = "visible-product-price-grid";
-      appendVisibleProductPrice(priceGrid, "当前价", product.current_price_display);
-      appendVisibleProductPrice(priceGrid, "原价", product.original_price_display);
+      appendVisibleProductPrice(priceGrid, "当前价", product.current_price_display, "current");
+      appendVisibleProductPrice(priceGrid, "原价", product.original_price_display, "original");
       card.append(title, store, priceGrid);
 
-      const statusRows = element("div");
-      statusRows.className = "product-data-body";
-      renderProductDataRows(statusRows, [
-        { label: "销量", value: getVisibleProductFieldText(product.sales_display) },
-        { label: "评论状态", value: getVisibleReviewStatusLabel(reviews) }
-      ], "");
-      card.appendChild(statusRows);
+      const statusRow = element("div");
+      statusRow.className = "visible-product-status-row";
+      [
+        ["销量", getVisibleProductFieldText(product.sales_display)],
+        ["评论状态", getVisibleReviewStatusLabel(reviews)]
+      ].forEach(([label, value]) => {
+        const chip = element("span");
+        chip.className = "visible-product-status-chip";
+        chip.append(element("strong", label), element("span", value));
+        statusRow.appendChild(chip);
+      });
+      card.appendChild(statusRow);
 
       const promotionTitle = element("p", "优惠信息");
       promotionTitle.className = "product-data-label";
       card.appendChild(promotionTitle);
-      appendVisibleProductList(card, product.promotion_texts, VISIBLE_PRODUCT_UNAVAILABLE_TEXT);
+      appendVisibleProductList(card, product.promotion_texts, VISIBLE_PRODUCT_UNAVAILABLE_TEXT, "visible-product-promotion-list");
 
       const paramTitle = element("p", "商品参数");
       paramTitle.className = "product-data-label";
@@ -3515,7 +3532,14 @@ void main() {
         const grid = element("div");
         grid.className = "visible-product-param-grid";
         params.forEach((item) => {
-          grid.appendChild(element("div", item.name + "：" + item.value)).className = "visible-product-param";
+          const param = element("div");
+          param.className = "visible-product-param";
+          const name = element("span", item.name + "：");
+          name.className = "visible-product-param-name";
+          const value = element("span", item.value);
+          value.className = "visible-product-param-value";
+          param.append(name, value);
+          grid.appendChild(param);
         });
         card.appendChild(grid);
       }
@@ -3525,42 +3549,6 @@ void main() {
       card.appendChild(reviewTitle);
       appendVisibleProductList(card, reviews.visible_contents, "页面暂无评价");
       container.appendChild(card);
-    }
-
-    function getProductSection(productData, sectionName) {
-      return productData?.sections?.[sectionName] || {};
-    }
-
-    function getSectionStatusLabel(section) {
-      const status = section?.status || PRODUCT_DATA_STATUS.NOT_CALIBRATED;
-      const labels = {
-        [PRODUCT_DATA_STATUS.NOT_CALIBRATED]: "未校准",
-        [PRODUCT_DATA_STATUS.NOT_PRESENT]: "页面未展示",
-        [PRODUCT_DATA_STATUS.NOT_VISIBLE]: "当前不可见",
-        [PRODUCT_DATA_STATUS.NOT_AVAILABLE]: "当前不可用",
-        [PRODUCT_DATA_STATUS.PARTIAL]: "部分可信",
-        [PRODUCT_DATA_STATUS.READY]: "可信",
-        [PRODUCT_DATA_STATUS.AMBIGUOUS]: "存在歧义",
-        [PRODUCT_DATA_STATUS.BLOCKED]: "已阻止"
-      };
-      return labels[status] || status;
-    }
-
-    function getSectionReasonLabel(section) {
-      const reason = safeProductDataText(section?.reasonCode);
-      if (!reason) {
-        return "";
-      }
-      const labels = {
-        PRODUCT_DATA_SELECTOR_NOT_FROZEN: "等待真实页面校准样本",
-        FROZEN_SELECTOR_REAL_RETEST_PENDING: "冻结合同等待真实复验",
-        LOCAL_VISIBLE_PRODUCT_EXPORT_READY: "本地商品 JSON 可导出",
-        SCAN_PENDING: "扫描进行中",
-        SCAN_FAILED: "扫描失败",
-        RESULTS_CLEARED: "结果已清空",
-        JD_READONLY_DOM_CALIBRATION_ONLY: "京东只读校准模式"
-      };
-      return labels[reason] || reason;
     }
 
     function getCandidateDiagnosticStatusLabel(status) {
@@ -3666,100 +3654,34 @@ void main() {
       container.appendChild(note);
     }
 
-    function renderProductReviews(container, reviews) {
-      container.replaceChildren();
-      const safeReviews = Array.isArray(reviews)
-        ? reviews.slice(0, PRODUCT_REVIEW_LIMIT).map((item) => ({
-          rating: safeProductDataText(item?.rating),
-          text: safeProductDataText(item?.text),
-          sku: safeProductDataText(item?.sku),
-          reviewedAt: safeProductDataText(item?.reviewedAt),
-          nickname: redactReviewNickname(item?.nickname)
-        })).filter((item) => item.text || item.rating || item.sku || item.reviewedAt || item.nickname)
-        : [];
-      if (safeReviews.length === 0) {
-        const empty = element("p", "当前商品或当前页面未展示评论信息");
-        empty.className = "product-data-empty";
-        container.appendChild(empty);
-        return;
-      }
-      safeReviews.forEach((item) => {
-        const card = element("article");
-        card.className = "review-card";
-        const text = element("p", item.text || "--");
-        const meta = element("p", [item.nickname, item.rating && "评分 " + item.rating, item.sku, item.reviewedAt].filter(Boolean).join(" · "));
-        meta.className = "review-meta";
-        card.append(text, meta);
-        container.appendChild(card);
-      });
-    }
-
     function ensureProductDataSections() {
-      if (ui.productRelatedBody) {
+      if (ui.visibleProductBody) {
         return;
       }
-      const makeSection = (title, open = true) => {
+      const makeSection = (parent, title, open = true, className = "product-data-section") => {
         const details = element("details");
-        details.className = "product-data-section";
+        details.className = className;
         details.open = open;
         const summary = element("summary", title);
         const body = element("div");
         body.className = "product-data-body";
         details.append(summary, body);
-        ui.productDataPanel.appendChild(details);
+        parent.appendChild(details);
         return body;
       };
-      ui.visibleProductBody = makeSection("当前商品数据", true);
-      ui.productRelatedBody = makeSection("商品相关", false);
-      ui.productAttributesBody = makeSection("商品参数", true);
-      ui.productReviewsBody = makeSection("评论", true);
-      ui.productCandidateDiagnosticsBody = makeSection("淘宝候选定位诊断", true);
+      ui.visibleProductBody = makeSection(ui.productDataPanel, "当前商品数据", true);
+      ui.productCandidateDiagnosticsBody = makeSection(ui.advancedActionsBody, "淘宝候选定位诊断", true, "advanced-diagnostics-section");
       const actions = element("div");
       actions.className = "product-data-actions";
-      actions.append(ui.exportProductCalibration, ui.exportProductData, ui.productDataExportNote);
+      ui.advancedActionsBody.appendChild(ui.exportProductCalibration);
+      actions.append(ui.exportProductData, ui.productDataExportNote);
       ui.productDataPanel.appendChild(actions);
     }
 
     function renderProductDataPanel() {
       ensureProductDataSections();
       const productData = state.productData || createEmptyProductData();
-      const summary = productData.summary || {};
-      const productInfoSection = getProductSection(productData, "productInfo");
-      const paramsSection = getProductSection(productData, "params");
-      const reviewsSection = getProductSection(productData, "reviews");
       renderVisibleProductReport(ui.visibleProductBody, state.visibleProductReport, state.visibleProductError);
-      renderProductDataRows(ui.productRelatedBody, [
-        { label: "区块状态", value: getSectionStatusLabel(productInfoSection) },
-        { label: "状态说明", value: getSectionReasonLabel(productInfoSection) },
-        { label: "标题", value: summary.title },
-        { label: "当前价格", value: summary.currentPrice },
-        { label: "原价", value: summary.originalPrice },
-        { label: "已售", value: summary.soldCount },
-        { label: "店铺", value: summary.shopName },
-        { label: "优惠", value: summary.promotion },
-        { label: "当前 SKU", value: summary.currentSku },
-        { label: "发货地", value: summary.shipFrom },
-        { label: "运费", value: summary.freight },
-        { label: "库存状态", value: summary.stockStatus },
-        { label: "评分", value: summary.rating },
-        { label: "评论数量", value: summary.reviewCount }
-      ], "当前商品数据选择器未校准，未从页面提取可信商品相关信息");
-      renderProductDataRows(ui.productAttributesBody, [
-        { label: "区块状态", value: getSectionStatusLabel(paramsSection) },
-        { label: "状态说明", value: getSectionReasonLabel(paramsSection) },
-        ...(Array.isArray(productData.attributes) ? productData.attributes : [])
-      ], "当前商品页面未提供可见的参数信息");
-      const reviewRows = [];
-      const reviewStatus = getSectionStatusLabel(reviewsSection);
-      const reviewReason = getSectionReasonLabel(reviewsSection);
-      if (reviewStatus) {
-        reviewRows.push({ text: "区块状态：" + reviewStatus });
-      }
-      if (reviewReason) {
-        reviewRows.push({ text: "状态说明：" + reviewReason });
-      }
-      reviewRows.push(...(Array.isArray(productData.reviews) ? productData.reviews : []));
-      renderProductReviews(ui.productReviewsBody, reviewRows);
       renderProductCandidateDiagnostics(ui.productCandidateDiagnosticsBody, state.productDataCalibrationReport, productData, state.busy);
       const legacyExportable = hasTrustedProductData(productData);
       const visibleExportable = hasLocalVisibleProductExportReady(state) && typeof options.productDataVisibleExportProvider === "function";

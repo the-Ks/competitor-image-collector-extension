@@ -2807,13 +2807,15 @@ test("M4-A 商品数据未校准时失败关闭，不伪造标题价格参数或
 
   findAllByClass(rootElement, "workbench-tab").find((node) => node.textContent === "商品数据").dispatch("click");
   const productDataPanel = findByClass(rootElement, "product-data-panel");
-  const exportButton = findByClass(rootElement, "product-data-export");
+  const technicalDetails = findByClass(rootElement, "advanced-actions");
+  const exportButton = findByClass(productDataPanel, "product-data-export");
   assert.equal(productDataPanel.hidden, false);
   assert.equal(exportButton.disabled, true);
-  assert.match(textTree(productDataPanel), /区块状态未校准/);
-  assert.match(textTree(productDataPanel), /等待真实页面校准样本/);
-  assert.match(textTree(productDataPanel), /导出校准证据/);
+  assert.match(textTree(productDataPanel), /当前商品数据不可用：未通过淘宝冻结合同或读取失败。/);
   assert.match(textTree(productDataPanel), /商品数据 JSON 需等待真实 selector 冻结/);
+  assert.doesNotMatch(textTree(productDataPanel), /区块状态未校准|等待真实页面校准样本|导出校准证据/);
+  assert.match(textTree(technicalDetails), /导出校准证据/);
+  assert.match(textTree(technicalDetails), /等待自动扫描生成校准诊断/);
   assert.equal(sidebar.hasTrustedProductData(instance.state.productData), false);
 });
 

@@ -1,10 +1,19 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-b1-taobao-product-data-visualization-implemented"
+status: "m4-b1r-product-data-ui-cleanup-implemented"
 ---
 
 # 当前事实
+
+## KNOWN: M4-B.1R product data UI cleanup (2026-08-14)
+- CONFIRMED_BY_CODE: Side Panel `商品数据` main interface now keeps only the `当前商品数据` section and the `导出商品数据` action/note. The old placeholder modules `商品相关`, `商品参数`, and `评论` were removed from the main panel without removing parameters or current visible reviews inside `当前商品数据`.
+- CONFIRMED_BY_CODE: Development diagnostics moved out of the main product-data panel. `淘宝候选定位诊断` now renders under the existing top `技术详情`, and `导出校准证据` remains available from that same technical details area.
+- CONFIRMED_BY_CODE: `当前商品数据` visual hierarchy now uses the existing dark Workbench style: current price is highlighted in Taobao orange, original price is subdued in a dark card, sales/review state render as compact chips, promotions use an orange-accent list, and parameters use dark bordered cards with gray names and white values. Long title, parameter, promotion, and review text remains wrapped, and parameter/price grids collapse to one column on narrow screens.
+- CONFIRMED_BY_CODE: The display/export shared `taobao-visible-product.v1` payload path, stale generation/tab/product isolation, JSON export button, selector contract, schema, extraction semantics, Manifest permissions, download path, backend/upload boundary, Tmall/JD/image-classification behavior, and safe `textContent` rendering remain unchanged.
+- KNOWN: Focused M4-A.5/M4-B product-data tests are now `75/75 PASS`; full Node automation is now `262/262 PASS`; JavaScript syntax checks for all `extension/*.js` and `tests/*.js` passed.
+- KNOWN: `M4_B1R_LEGACY_MODULE_REMOVAL = PASS`; `M4_B1R_DIAGNOSTICS_MOVED_TO_TECH_DETAILS = PASS`; `M4_B1R_PRODUCT_VISUAL_HIERARCHY = PASS`; `M4_B1R_DATA_DISPLAY_REGRESSION = PASS`; `M4_B1R_PRODUCT_EXPORT_REGRESSION = PASS`; `M4_B1R_REAL_UI_RETEST = NOT_RUN`.
+- KNOWN: `BACKEND_UPLOAD = NOT_IMPLEMENTED`; `NETWORK_UPLOAD = NOT_IMPLEMENTED`; `M4_C_BACKEND_INTEGRATION = NOT_AUTHORIZED`; `NEXT = WAITING_FOR_SINGLE_REAL_UI_SCREENSHOT`.
 
 ## KNOWN: M4-B.1 Taobao visible product data visualization (2026-08-14)
 - KNOWN: User confirmed the latest real local Taobao product JSON export `taobao-visible-product.v1` passed manual review: 14 parameters had correct name/value direction, visible sales was present, true promotions were preserved while price-role labels were excluded, current/original price display and two visible review contents were correct, product URL was cleaned, and no DOM/XPath/dynamic class/Cookie/Token/Storage payload was present.

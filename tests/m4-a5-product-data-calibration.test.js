@@ -1781,12 +1781,62 @@ function safeRenderedText(rootElement) {
   return JSON.stringify(rootElement, (key, value) => key === "parentNode" ? undefined : value);
 }
 
+function renderedNodeText(node) {
+  if (!node) {
+    return "";
+  }
+  const ownText = typeof node.textContent === "string" ? node.textContent : "";
+  return ownText + (node.children || []).map(renderedNodeText).join("");
+}
+
+function getRenderedAttribute(node, name) {
+  if (!node) {
+    return null;
+  }
+  if (typeof node[name] === "string" && node[name]) {
+    return node[name];
+  }
+  if (typeof node.getAttribute === "function") {
+    return node.getAttribute(name);
+  }
+  if (node.attributes instanceof Map) {
+    return node.attributes.get(name) || null;
+  }
+  return null;
+}
+
+function findByRenderedId(node, id) {
+  if (!node) {
+    return null;
+  }
+  if (getRenderedAttribute(node, "id") === id) {
+    return node;
+  }
+  for (const child of node.children || []) {
+    const found = findByRenderedId(child, id);
+    if (found) {
+      return found;
+    }
+  }
+  return null;
+}
+
 function findAllByClass(node, className, result = []) {
   if (node?.className?.split(/\s+/).includes(className)) {
     result.push(node);
   }
   for (const child of node?.children || []) {
     findAllByClass(child, className, result);
+  }
+  return result;
+}
+
+function findAllByTag(node, tagName, result = []) {
+  if (node?.tagName === tagName.toUpperCase()) {
+    result.push(node);
+  }
+  for (const child of node?.children || []) {
+    findAllByTag(child, tagName, result);
   }
   return result;
 }
@@ -2162,22 +2212,91 @@ test("M4-B.1 Side Panel renders current visible Taobao product data from the liv
 
   await instance.scan();
 
-  const text = safeRenderedText(rootElement);
-  assert.match(text, /当前商品数据/);
-  assert.match(text, /匿名标题 <img src=x onerror=alert\(1\)>/);
-  assert.match(text, /店铺：匿名店铺/);
-  assert.match(text, /当前价 ¥88 起/);
-  assert.match(text, /优惠前 ¥120/);
-  assert.match(text, /已售 800\+/);
-  assert.match(text, /已享受: 匿名优惠/);
-  assert.match(text, /店铺满减/);
-  assert.match(text, /参数名A：参数值A/);
-  assert.match(text, /参数名B：参数值B/);
-  assert.match(text, /页面显示 2 条可见评价/);
-  assert.match(text, /匿名评论A/);
-  assert.match(text, /匿名评论B/);
-  assert.doesNotMatch(text, /DOM|XPath|opaqueTextFingerprint|ItemTitle--AaBbCc12|selector_contract_version|candidateResolution/);
-  assert.equal(findAllByClass(rootElement, "visible-product-title")[0].children.length, 0);
+  const productPanel = findByRenderedId(rootElement, "project012-product-data-panel");
+  const panelText = renderedNodeText(productPanel);
+  assert.match(panelText, /当前商品数据/);
+  assert.match(panelText, /匿名标题 <img src=x onerror=alert\(1\)>/);
+  assert.match(panelText, /店铺：匿名店铺/);
+  assert.match(panelText, /当前价 ¥88 起/);
+  assert.match(panelText, /优惠前 ¥120/);
+  assert.match(panelText, /已售 800\+/);
+  assert.match(panelText, /已享受: 匿名优惠/);
+  assert.match(panelText, /店铺满减/);
+  assert.match(panelText, /参数名A：参数值A/);
+  assert.match(panelText, /参数名B：参数值B/);
+  assert.match(panelText, /页面显示 2 条可见评价/);
+  assert.match(panelText, /匿名评论A/);
+  assert.match(panelText, /匿名评论B/);
+  assert.doesNotMatch(panelText, /DOM|XPath|opaqueTextFingerprint|ItemTitle--AaBbCc12|selector_contract_version|candidateResolution/);
+  assert.equal(findAllByClass(productPanel, "visible-product-title")[0].children.length, 0);
+  assert.equal(findAllByClass(productPanel, "visible-product-price-current").length, 1);
+  assert.equal(findAllByClass(productPanel, "visible-product-price-original").length, 1);
+  assert.equal(findAllByClass(productPanel, "visible-product-status-chip").length, 2);
+  assert.equal(findAllByClass(productPanel, "visible-product-promotion-list").length, 1);
+  assert.equal(findAllByClass(productPanel, "visible-product-param-name").length, 2);
+  assert.equal(findAllByClass(productPanel, "visible-product-param-value").length, 2);
+});
+
+test("M4-B.1R Side Panel keeps product data main surface clean and moves diagnostics to technical details", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const calibrationReport = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, promotionalPriceStructure: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  const visibleReport = productCalibration.buildVisibleProductExportReport(
+    makeTaobaoCandidatePlanFixture({
+      nestedRoot: true,
+      promotionalPriceStructure: true,
+      paramPairs: [
+        { layout: "emphasis-name-in-subtitle", name: "参数名A", value: "参数值A" }
+      ],
+      multipleReviewContents: ["匿名评论A"]
+    }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  const calls = [];
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => imageScanCollection("https://item.taobao.com/item.htm?id=1000123"),
+    productDataCalibrationProvider: async () => ({ ok: true, report: calibrationReport, tabId: 15 }),
+    productDataCalibrationExportProvider: async (report) => {
+      calls.push(report.reportType);
+      return { ok: true, filename: "competitor-images/2026-08-14/product-data-calibration-20260814000000.json" };
+    },
+    productDataVisibleExportProvider: async () => ({ ok: true, report: visibleReport, tabId: 15 }),
+    productDataExportProvider: async () => ({ ok: true, filename: "competitor-images/2026-08-14/taobao-product-1000123-20260814000000.json" })
+  });
+  instance.mount(rootElement);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  instance.state.assistant.routeBusy = false;
+  instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+
+  await instance.scan();
+
+  const productPanel = findByRenderedId(rootElement, "project012-product-data-panel");
+  const productPanelText = renderedNodeText(productPanel);
+  const mainSummaries = findAllByTag(productPanel, "summary").map(renderedNodeText);
+  assert.deepEqual(mainSummaries, ["当前商品数据"]);
+  assert.match(productPanelText, /导出商品数据/);
+  assert.match(productPanelText, /参数名A：参数值A/);
+  assert.match(productPanelText, /当前可见评论/);
+  assert.match(productPanelText, /匿名评论A/);
+  assert.doesNotMatch(productPanelText, /商品相关|淘宝候选定位诊断|导出校准证据|候选方案版本|仅为候选定位诊断/);
+
+  const technicalDetails = findAllByClass(rootElement, "advanced-actions")[0];
+  const technicalText = renderedNodeText(technicalDetails);
+  assert.match(technicalText, /技术详情/);
+  assert.match(technicalText, /淘宝候选定位诊断/);
+  assert.match(technicalText, /导出校准证据/);
+  assert.match(technicalText, /候选方案版本/);
+  assert.match(technicalText, /仅为候选定位诊断，不是正式商品数据/);
+  assert.equal(findAllByClass(technicalDetails, "advanced-diagnostics-section").length, 1);
+
+  await instance.exportProductDataCalibrationEvidence();
+  assert.deepEqual(calls, [productCalibration.REPORT_TYPE]);
+  const exported = await instance.exportProductData();
+  assert.equal(exported.ok, true);
 });
 
 test("M4-B.1 Side Panel shows explicit null and empty review states", async () => {
@@ -2415,23 +2534,28 @@ test("M4-B Side Panel exposes calibration evidence and enables local visible pro
   instance.state.assistant.routeBusy = false;
   instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
   instance.render();
-  let text = JSON.stringify(rootElement, (key, value) => key === "parentNode" ? undefined : value);
-  assert.match(text, /导出校准证据/);
-  assert.match(text, /淘宝候选定位诊断/);
-  assert.match(text, /仅为候选定位诊断，不是正式商品数据/);
-  assert.doesNotMatch(text, /扫描当前商品页/);
+  const productPanel = findByRenderedId(rootElement, "project012-product-data-panel");
+  let productPanelText = renderedNodeText(productPanel);
+  let technicalText = renderedNodeText(findAllByClass(rootElement, "advanced-actions")[0]);
+  assert.match(productPanelText, /导出商品数据/);
+  assert.doesNotMatch(productPanelText, /导出校准证据|淘宝候选定位诊断|仅为候选定位诊断/);
+  assert.match(technicalText, /导出校准证据/);
+  assert.match(technicalText, /淘宝候选定位诊断/);
+  assert.match(technicalText, /仅为候选定位诊断，不是正式商品数据/);
+  assert.doesNotMatch(technicalText, /扫描当前商品页/);
   assert.equal(sidebar.hasTrustedProductData(instance.state.productData), false);
   await instance.exportProductDataCalibrationEvidence();
   assert.deepEqual(calls, [productCalibration.REPORT_TYPE]);
-  text = JSON.stringify(rootElement, (key, value) => key === "parentNode" ? undefined : value);
-  assert.match(text, /商品主体/);
-  assert.match(text, /商品标题/);
-  assert.match(text, /商品价格/);
-  assert.match(text, /隐私检查/);
-  assert.match(text, /商品数据/);
-  assert.match(text, /可导出/);
-  assert.match(text, /本地商品 JSON 可导出/);
-  assert.doesNotMatch(text, /ANON_TITLE_ALPHA|ANON_PARAM_VALUE|ANON_REVIEW_BODY|opaqueTextFingerprint|ItemTitle--AaBbCc12/);
+  productPanelText = renderedNodeText(productPanel);
+  technicalText = renderedNodeText(findAllByClass(rootElement, "advanced-actions")[0]);
+  assert.doesNotMatch(productPanelText, /商品主体|商品标题|商品价格|隐私检查|候选方案版本/);
+  assert.match(technicalText, /商品主体/);
+  assert.match(technicalText, /商品标题/);
+  assert.match(technicalText, /商品价格/);
+  assert.match(technicalText, /隐私检查/);
+  assert.match(technicalText, /商品数据/);
+  assert.match(technicalText, /可导出/);
+  assert.doesNotMatch(technicalText, /ANON_TITLE_ALPHA|ANON_PARAM_VALUE|ANON_REVIEW_BODY|opaqueTextFingerprint|ItemTitle--AaBbCc12/);
 });
 
 test("M4-A.5 Manifest permissions remain unchanged for product data calibration", () => {

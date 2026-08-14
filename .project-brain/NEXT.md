@@ -6,16 +6,23 @@ status: "waiting-for-single-real-ui-screenshot"
 
 # 下一步
 
-## M4-B.1 Taobao product data visualization: waiting for one real UI screenshot (2026-08-14)
+## M4-B.1R product data UI cleanup: waiting for one real UI screenshot (2026-08-14)
 
-- Current status: `M4_BR3_REAL_PRODUCT_JSON_RETEST = PASS`, `M4_B_LOCAL_PRODUCT_EXPORT = PASS`, `M4_B_LOCAL_EXPORT_CLOSED = true`.
-- Implementation status: `M4_B1_VISIBLE_PRODUCT_PANEL = PASS`, `M4_B1_DISPLAY_EXPORT_SHARED_PAYLOAD = PASS`, `M4_B1_NULL_STATE_DISPLAY = PASS`, `M4_B1_TAB_AND_PRODUCT_ISOLATION = PASS`, `M4_B1_REAL_UI_RETEST = NOT_RUN`.
-- Validation status: focused M4-A.5/M4-B product-data tests `74/74 PASS`; full Node automation `261/261 PASS`; JavaScript syntax checks passed for all `extension/*.js` and `tests/*.js`; Manifest permission contract remains unchanged.
-- Display boundary: the `当前商品数据` Side Panel section renders only the same live `taobao-visible-product.v1` payload used by local JSON export. It does not add a second extraction path, backend upload, network request, selector change, or schema change.
-- Export boundary: clicking `导出商品数据` still performs a fresh current-page read; old visible data is cleared or rejected across scan start, clear, product switch, stale tab/product reports, and late visible-product reads.
+- Current status: `M4_B1R_LEGACY_MODULE_REMOVAL = PASS`, `M4_B1R_DIAGNOSTICS_MOVED_TO_TECH_DETAILS = PASS`, `M4_B1R_PRODUCT_VISUAL_HIERARCHY = PASS`, `M4_B1R_DATA_DISPLAY_REGRESSION = PASS`, `M4_B1R_PRODUCT_EXPORT_REGRESSION = PASS`, `M4_B1R_REAL_UI_RETEST = NOT_RUN`.
+- Validation status: focused M4-A.5/M4-B product-data tests `75/75 PASS`; full Node automation `262/262 PASS`; JavaScript syntax checks passed for all `extension/*.js` and `tests/*.js`; Manifest permission contract remains unchanged.
+- Display boundary: the `商品数据` main panel now contains only `当前商品数据` and `导出商品数据`; parameters and visible comments remain inside `当前商品数据`.
+- Technical boundary: `淘宝候选定位诊断` and `导出校准证据` now live under the existing top `技术详情`; diagnostic and calibration evidence export capability remains available.
+- Export boundary: the display still uses the same live `taobao-visible-product.v1` payload as local JSON export; clicking `导出商品数据` still performs a fresh current-page read, and stale generation/tab/product results remain rejected.
 - Backend boundary: `BACKEND_UPLOAD = NOT_IMPLEMENTED`, `NETWORK_UPLOAD = NOT_IMPLEMENTED`, `M4_C_BACKEND_INTEGRATION = NOT_AUTHORIZED`.
 - User next action: reload the 012 extension, refresh one Taobao product page, open `商品数据`, and send one screenshot of the full `当前商品数据` display area.
 - Do not re-export JSON, test multiple products, start backend integration, change selectors, recalibrate pages, implement uploads, or add new visual/interaction tasks before that screenshot is reviewed.
+
+## M4-B.1 Taobao product data visualization: superseded by B.1R UI cleanup (2026-08-14)
+
+- Historical status: `M4_BR3_REAL_PRODUCT_JSON_RETEST = PASS`, `M4_B_LOCAL_PRODUCT_EXPORT = PASS`, `M4_B_LOCAL_EXPORT_CLOSED = true`.
+- Historical implementation status: `M4_B1_VISIBLE_PRODUCT_PANEL = PASS`, `M4_B1_DISPLAY_EXPORT_SHARED_PAYLOAD = PASS`, `M4_B1_NULL_STATE_DISPLAY = PASS`, `M4_B1_TAB_AND_PRODUCT_ISOLATION = PASS`, `M4_B1_REAL_UI_RETEST = NOT_RUN`.
+- B.1R keeps the same shared payload/export path and only cleans the presentation layer.
+
 ## M4-BR3 final visible field mapping fix: waiting for one-product re-export (2026-08-14)
 
 - Current status: `M4_BR3_EMPHASIS_PARAMETER_MAPPING = PASS`, `M4_BR3_GENERAL_PARAMETER_MAPPING = PASS`, `M4_BR3_MINIMAL_SALES_EXTRACTION = PASS`, `M4_BR3_PRICE_LABEL_PROMOTION_EXCLUSION = PASS`, `M4_BR3_PRICE_REGRESSION = PASS`, `M4_BR3_REVIEW_REGRESSION = PASS`.
