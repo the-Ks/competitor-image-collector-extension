@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -6,11 +6,17 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import { defaultDemoUser } from '../src/auth/DemoAuthContext';
-import { demoStores } from '../src/mocks/demoData';
+import { demoStoreEvents, demoStores } from '../src/mocks/demoData';
 import type { UiDemoStoreScan } from '../src/types/ui';
 import { calculateComparison } from '../src/utils/comparison';
 
 const cssText = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+const silkSource = readFileSync(resolve(process.cwd(), 'src/components/Silk.tsx'), 'utf8');
+const silkBackgroundSource = readFileSync(resolve(process.cwd(), 'src/components/SilkBackground.tsx'), 'utf8');
+const packageJson = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf8')) as {
+  dependencies: Record<string, string>;
+  devDependencies: Record<string, string>;
+};
 
 function cssRule(selector: string) {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -91,16 +97,71 @@ describe('M1 UI R3 monochrome client shell', () => {
     cookieSetter.mockRestore();
   });
 
-  it('renders monochrome shell variables, menu rail, and stable application surfaces', () => {
+  it('renders the persistent editorial sidebar, real content scroll stack, and silk background', () => {
     renderAt('/');
 
     expect(screen.getByRole('main', { name: '主内容区' })).toBeInTheDocument();
-    expect(screen.getByLabelText('后台菜单入口')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '菜单' })).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: '已浏览模块导航' })).toBeInTheDocument();
+    expect(screen.getByLabelText('后台常驻菜单')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: '主导航' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: '已浏览模块导航' })).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('已浏览模块');
+    expect(screen.queryByRole('button', { name: '菜单' })).not.toBeInTheDocument();
+    const silk = screen.getByTestId('silk-background');
+    expect(silk).toHaveAttribute('aria-hidden', 'true');
+    expect(cssRule('.silk-background')).toContain('position: fixed');
+    expect(cssRule('.silk-background')).toContain('pointer-events: none');
+    const stack = screen.getByTestId('content-scroll-stack');
+    expect(stack).toBeInTheDocument();
+    const stackItems = Array.from(document.querySelectorAll('[data-stack-item="true"]')) as HTMLElement[];
+    expect(stackItems.map((item) => item.id)).toEqual([
+      'dashboard-overview',
+      'dashboard-store-dynamic',
+      'dashboard-priority',
+      'dashboard-attention',
+      'dashboard-collectors',
+      'dashboard-latest',
+      'dashboard-store-events',
+    ]);
+    expect(stackItems[0].querySelector('.kpi-grid')).toBeInTheDocument();
     expect(cssText).toContain('--black: #000000');
     expect(cssText).toContain('--paper: #ffffff');
+    expect(cssText).toContain('--sidebar-width: 292px');
+    expect(cssText).not.toContain('--section-stack-width');
     expect(cssText).toContain('--motion-fast: 160ms');
+  });
+
+  it('keeps desktop navigation persistent and opens the drawer only in mobile mode', async () => {
+    const user = userEvent.setup();
+    const originalMatchMedia = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: query === '(max-width: 760px)',
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+
+    const { unmount } = renderAt('/');
+    const menuButton = await screen.findByRole('button', { name: '菜单' });
+    expect(screen.queryByLabelText('后台常驻菜单')).not.toBeInTheDocument();
+    await user.click(menuButton);
+    expect(screen.getByLabelText('移动端菜单')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '关闭菜单' }));
+    expect(screen.queryByLabelText('移动端菜单')).not.toBeInTheDocument();
+
+    unmount();
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: originalMatchMedia,
+    });
   });
 
   it('defines dashboard KPI grid contracts for desktop, tablet, small screen, and phone', () => {
@@ -111,24 +172,56 @@ describe('M1 UI R3 monochrome client shell', () => {
     expect(cssText).toMatch(/@media \(max-width: 520px\)[\s\S]*\.store-dashboard-grid[\s\S]*grid-template-columns: 1fr/);
   });
 
-  it('keeps the current editorial menu route visually identifiable', async () => {
-    const user = userEvent.setup();
+  it('keeps the current persistent menu route visually identifiable', () => {
     renderAt('/changes');
 
-    await user.click(screen.getByRole('button', { name: '菜单' }));
     const active = screen.getByRole('button', { name: /变化中心\s*04/ });
     expect(active).toHaveAttribute('aria-current', 'page');
     expect(active).toHaveClass('active');
   });
 
-  it('defines drawer, hover, motion, and reduced-motion rules without layout width animation', () => {
-    expect(cssText).toContain('drawer-in');
+  it('defines persistent sidebar, hover, stack, motion, and reduced-motion rules without drawer width animation', () => {
+    expect(cssText).toContain('.editorial-sidebar');
+    expect(cssText).toContain('.scroll-stack');
+    expect(cssText).toContain('.scroll-stack-item');
+    expect(cssText).toContain('.scroll-stack-handle');
+    expect(cssText).toContain('.silk-background');
     expect(cssText).toContain('prefers-reduced-motion: reduce');
     expect(cssText).toContain('transition: none !important');
     expect(cssText).toContain('transition-duration: 0s !important');
-    expect(cssText).toContain('transform: translateX(4px)');
-    expect(cssText).toContain('width: clamp(360px, 32vw, 480px);');
+    expect(cssText).toContain('transform: translateX(5px)');
+    expect(cssRule('.scroll-stack-item')).toContain('position: sticky');
+    expect(cssRule('.scroll-stack-item')).toContain('transform-origin: top center');
+    expect(cssRule('.scroll-stack-item')).toContain('scroll-margin-top: var(--sticky-scroll-offset)');
+    expect(cssText).not.toContain('.section-stack-trail');
+    expect(cssText).not.toContain('.section-stack-card');
+    expect(cssText).not.toContain('.sidebar-current-card');
     expect(cssText).not.toContain('width: 270px');
+    expect(cssText).not.toContain('editorial-menu-overlay');
+  });
+
+  it('keeps the ReactBits Silk shader local, low-speed, inaccessible, and fallback-safe', () => {
+    renderAt('/');
+
+    expect(packageJson.dependencies.three).toBeDefined();
+    expect(packageJson.dependencies['@react-three/fiber']).toBeDefined();
+    expect(packageJson.devDependencies['@types/three']).toBeDefined();
+    expect(silkSource).toContain('float pattern = 0.6 +');
+    expect(silkSource).toContain('noise(gl_FragCoord.xy)');
+    expect(silkSource).toContain('dpr={[1, 1.5]}');
+    expect(silkSource).toContain("frameloop={paused ? 'demand' : 'always'}");
+    expect(silkSource).toContain('speed = 0.8');
+    expect(silkSource).toContain("color = '#E8E8E4'");
+    expect(silkSource).toContain('noiseIntensity = 0.3');
+    expect(silkSource).not.toContain('#5227FF');
+    expect(silkSource).not.toContain('speed = 5');
+    expect(silkSource).not.toContain('noiseIntensity = 1.5');
+    expect(silkBackgroundSource).toContain('prefers-reduced-motion: reduce');
+    expect(silkBackgroundSource).toContain('visibilitychange');
+    expect(silkBackgroundSource).toContain('silk-static-fallback');
+    expect(document.querySelectorAll('.silk-background')).toHaveLength(1);
+    expect(cssRule('.silk-background')).toContain('pointer-events: none');
+    expect(cssRule('.silk-background::after')).toContain('pointer-events: none');
   });
 
   it('shows each route title once and removes the M1-UI label', () => {
@@ -289,12 +382,66 @@ describe('M1 UI R3 monochrome client shell', () => {
 
     expect(screen.getByRole('link', { name: '返回店铺列表' })).toHaveAttribute('href', '/stores?q=晨光&compare=avg7');
     expect(screen.getByRole('heading', { name: '店铺详情' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '每日变化趋势' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '蓝海数码配件旗舰店 · 每日变化趋势' })).toBeInTheDocument();
     expect(screen.queryByText(/蓝海数码配件旗舰店 · 每日变化事件数量/)).not.toBeInTheDocument();
-    expect(screen.getByText('纵坐标：变化事件数（条/日）')).toBeInTheDocument();
+    expect(screen.getByText('纵轴：变化事件数（条/日）')).toBeInTheDocument();
+    expect(document.querySelector('.chart-plot')).toHaveAttribute('data-zero-baseline', 'true');
+    const tickValues = Array.from(document.querySelectorAll('.chart-tick'))
+      .map((item) => item.textContent ?? '')
+      .filter((text) => /^-?\d+$/.test(text));
+    expect(tickValues.some((text) => text.startsWith('-'))).toBe(false);
+    expect(cssText).toMatch(/\.segmented-control,\s*\.metric-tab-row[\s\S]*white-space: nowrap/);
 
     await user.click(screen.getByRole('button', { name: '近30天' }));
     expect(screen.getByLabelText(/07-15 新发现/)).toBeInTheDocument();
+  });
+
+  it('store trend legend keeps one visible series, changes summaries, and marks incomplete scans as null', async () => {
+    const user = userEvent.setup();
+    renderAt('/stores/demo-store-001');
+
+    expect(screen.getByText('当日事件记录数：14条/日')).toBeInTheDocument();
+    expect(screen.getAllByText('新发现 6条/日').length).toBeGreaterThan(0);
+    const legend = screen.getByLabelText('趋势图图例');
+    const buttons = within(legend).getAllByRole('button');
+    expect(buttons).toHaveLength(5);
+    for (const button of buttons.slice(1)) {
+      await user.click(button);
+    }
+    expect(within(legend).getByRole('button', { name: '新发现' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('新发现最高值：6条/日')).toBeInTheDocument();
+    expect(screen.getByText('新发现今日值：6条/日')).toBeInTheDocument();
+    await user.click(within(legend).getByRole('button', { name: '新发现' }));
+    expect(within(legend).getByRole('button', { name: '新发现' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: '近30天' }));
+    expect(screen.getByLabelText(/07-26 扫描不完整，当日不生成业务结论/)).toBeInTheDocument();
+    expect(screen.getByText(/扫描不完整的日期使用断线和浅灰日期标记/)).toBeInTheDocument();
+  });
+
+  it('store timeline separates business conclusion from process status and keeps review local-only', async () => {
+    const user = userEvent.setup();
+    renderAt('/stores/demo-store-001');
+
+    expect(document.body.textContent).not.toContain('待确认');
+    expect(document.body.textContent).not.toContain('无需处理');
+    for (const [type, status] of [
+      ['新发现商品', '已记录'],
+      ['疑似下架', '系统观察中 1/3'],
+      ['商品缺货', '待人工复核'],
+      ['商品补货', '已记录'],
+      ['确认下架', '已确认'],
+    ] as const) {
+      const event = demoStoreEvents.find((item) => item.type === type && item.storeId === 'demo-store-001');
+      expect(event?.status).toBe(status);
+    }
+    expect(screen.getAllByRole('button', { name: '查看并复核' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: '查看依据' }).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: '查看并复核' }));
+    expect(screen.getByRole('dialog', { name: '查看依据' })).toBeInTheDocument();
+    expect(screen.getByText(/演示复核只改变当前标签页内存状态，刷新后不会保存/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '标记为已复核' }));
+    expect(screen.queryByRole('button', { name: '查看并复核' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: '查看依据' }).length).toBeGreaterThan(0);
   });
 
   it('product search, filter, and sort stay local and URL-backed', async () => {
@@ -359,19 +506,19 @@ describe('M1 UI R3 monochrome client shell', () => {
     renderAt('/products/demo-001');
 
     expect(screen.getByText('同一商品多指标分析')).toBeInTheDocument();
-    expect(screen.getByText('纵坐标：价格（元）')).toBeInTheDocument();
+    expect(screen.getByText('纵轴：价格（元）')).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: '销量' }));
-    expect(screen.getByText('纵坐标：平台展示销量（件）')).toBeInTheDocument();
+    expect(screen.getByText('纵轴：平台展示销量（件）')).toBeInTheDocument();
     expect(screen.getAllByText(/展示销量不等于真实销量、真实成交量或订单量/).length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole('button', { name: '每日增量' }));
-    expect(screen.getByText('纵坐标：销量增量（件/有效周期）')).toBeInTheDocument();
+    expect(screen.getByText('纵轴：销量增量（件/有效周期）')).toBeInTheDocument();
     expect(screen.getAllByText(/平均对比基于相邻有效快照增量/).length).toBeGreaterThan(0);
     expect(screen.getByText(/口径变化或数据重置，未计算增量/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: '库存' }));
-    expect(screen.getByText('纵坐标：库存（件）')).toBeInTheDocument();
+    expect(screen.getByText('纵轴：库存（件）')).toBeInTheDocument();
     expect(screen.getByText(/未知库存不会当作 0/)).toBeInTheDocument();
   });
 
@@ -381,12 +528,12 @@ describe('M1 UI R3 monochrome client shell', () => {
 
     await user.click(screen.getByRole('tab', { name: '优惠' }));
     expect(screen.getAllByText(/满 120 减 15/).length).toBeGreaterThan(0);
-    expect(screen.queryByText(/纵坐标：优惠/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/纵轴：优惠/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: '图片/状态' }));
     expect(screen.getByText(/旧图/)).toBeInTheDocument();
     expect(screen.getByText(/新图/)).toBeInTheDocument();
-    expect(screen.queryByText(/纵坐标：图片/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/纵轴：图片/)).not.toBeInTheDocument();
   });
 
   it('change center only includes business changes and separated system/user states', () => {
@@ -409,7 +556,7 @@ describe('M1 UI R3 monochrome client shell', () => {
     await user.click(priceRow);
     expect(screen.getByRole('heading', { name: '价格趋势｜淘宝｜蓝海数码配件旗舰店' })).toBeInTheDocument();
     expect(screen.queryByText(/便携式直播补光灯套餐 · 价格趋势/)).not.toBeInTheDocument();
-    expect(screen.queryByText('纵坐标：价格（元）')).not.toBeInTheDocument();
+    expect(screen.queryByText('纵轴：价格（元）')).not.toBeInTheDocument();
     expect(screen.queryByText('悬停或聚焦数据点查看精确数值')).not.toBeInTheDocument();
     expect(document.querySelector('.chart-legend')).not.toBeInTheDocument();
     const priceSummary = screen.getByLabelText('价格趋势关键指标摘要');
@@ -433,11 +580,11 @@ describe('M1 UI R3 monochrome client shell', () => {
     await user.click(screen.getByRole('button', { name: /无线静音蓝牙键盘.*库存减少/ }));
     expect(screen.getByRole('heading', { name: '库存趋势｜京东｜蓝海数码配件旗舰店' })).toBeInTheDocument();
     expect(screen.getByLabelText('库存趋势关键指标摘要')).toBeInTheDocument();
-    expect(screen.queryByText('纵坐标：库存（件）')).not.toBeInTheDocument();
+    expect(screen.queryByText('纵轴：库存（件）')).not.toBeInTheDocument();
   });
 
   it('defines sticky header scroll offsets and change-center split layout contracts', () => {
-    expect(cssText).toContain('--topbar-height: 82px');
+    expect(cssText).toContain('--topbar-height: 88px');
     expect(cssText).toContain('scroll-padding-top: var(--sticky-scroll-offset)');
     expect(cssText).toContain('scroll-margin-top: var(--sticky-scroll-offset)');
     expect(cssText).toContain('grid-template-columns: minmax(0, 7fr) minmax(250px, 3fr);');
@@ -451,7 +598,7 @@ describe('M1 UI R3 monochrome client shell', () => {
 
     await user.click(screen.getByRole('button', { name: /主图版本发生变化/ }));
     expect(screen.getByText(/图片版本对比/)).toBeInTheDocument();
-    expect(screen.queryByText(/纵坐标：图片/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/纵轴：图片/)).not.toBeInTheDocument();
   });
 
   it('keeps fetch unused while rendering the mock shell', () => {
@@ -484,29 +631,16 @@ describe('M1 UI R3 monochrome client shell', () => {
     expect(screen.getByRole('button', { name: '等待插件能力接入' })).toBeDisabled();
   });
 
-  it('opens and closes the editorial menu with close, Esc, overlay, and route selection', async () => {
+  it('uses the persistent editorial menu for direct route selection without drawer state', async () => {
     const user = userEvent.setup();
     renderAt('/');
 
-    await user.click(screen.getByRole('button', { name: '菜单' }));
     expect(screen.getByRole('navigation', { name: '主导航' })).toBeInTheDocument();
-    expect(document.body.style.overflow).toBe('hidden');
-    await user.click(screen.getByRole('button', { name: /关闭/ }));
-    expect(screen.queryByRole('navigation', { name: '主导航' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '菜单' })).toHaveFocus();
-
-    await user.click(screen.getByRole('button', { name: '菜单' }));
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('navigation', { name: '主导航' })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: '菜单' }));
-    await user.click(document.querySelector('.editorial-menu-overlay') as HTMLElement);
-    expect(screen.queryByRole('navigation', { name: '主导航' })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: '菜单' }));
+    expect(document.body.style.overflow).toBe('');
+    expect(document.querySelector('.editorial-menu-overlay')).toBeNull();
     await user.click(screen.getByRole('button', { name: /通知中心\s*06/ }));
     await waitFor(() => expect(screen.getByRole('heading', { name: '通知中心' })).toBeInTheDocument());
-    expect(screen.queryByRole('navigation', { name: '主导航' })).not.toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: '主导航' })).toBeInTheDocument();
   });
 
   it('updates account fields in memory and logs out to the demo login page', async () => {
@@ -559,30 +693,26 @@ describe('M1 UI R3 monochrome client shell', () => {
     expect(screen.getAllByText(/重要程度：高/).length).toBeGreaterThan(0);
   });
 
-  it('accumulates and removes SectionTrail items based only on passed modules', async () => {
-    const tops = new Map<string, number>([
-      ['dashboard-overview', 80],
-      ['dashboard-store-dynamic', 520],
-      ['dashboard-priority', 820],
-    ]);
-    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function mockRect(this: HTMLElement) {
-      const top = tops.get(this.id) ?? 900;
-      return { x: 0, y: top, top, bottom: top + 100, left: 0, right: 100, width: 100, height: 100, toJSON: () => ({}) } as DOMRect;
-    });
-
+  it('uses original business sections as clickable scroll-stack cards without stacking table rows', async () => {
+    const user = userEvent.setup();
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
     renderAt('/');
-    await waitFor(() => expect(screen.getByRole('button', { name: '概览' })).toBeInTheDocument());
-    expect(screen.queryByRole('button', { name: '店铺动态' })).not.toBeInTheDocument();
 
-    tops.set('dashboard-store-dynamic', 90);
-    fireEvent.scroll(window);
-    await waitFor(() => expect(screen.getByRole('button', { name: '店铺动态' })).toBeInTheDocument());
-    expect(screen.getByRole('button', { name: '店铺动态' })).toHaveAttribute('aria-current', 'true');
+    expect(screen.queryByText('已浏览模块')).not.toBeInTheDocument();
+    expect(document.querySelector('.section-stack-trail')).toBeNull();
+    const sections = Array.from(document.querySelectorAll('.scroll-stack-item')) as HTMLElement[];
+    expect(sections.length).toBeGreaterThan(0);
+    expect(sections.every((section) => section.dataset.stackItem === 'true')).toBe(true);
+    expect(document.querySelectorAll('tr[data-stack-item="true"]')).toHaveLength(0);
+    expect(document.querySelectorAll('.priority-change-item[data-stack-item="true"]')).toHaveLength(0);
+    expect(cssRule('.scroll-stack-item')).toContain('position: sticky');
+    expect(cssRule('.scroll-stack-item')).toContain('transform-origin: top center');
 
-    tops.set('dashboard-store-dynamic', 520);
-    fireEvent.scroll(window);
-    await waitFor(() => expect(screen.queryByRole('button', { name: '店铺动态' })).not.toBeInTheDocument());
-    expect(screen.getByRole('button', { name: '概览' })).toBeInTheDocument();
-    rectSpy.mockRestore();
+    await user.click(screen.getByRole('button', { name: /02店铺动态店铺监控今日口径/ }));
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+    expect(window.location.hash).toBe('#dashboard-store-dynamic');
+    HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
   });
 });

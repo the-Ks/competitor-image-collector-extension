@@ -128,7 +128,7 @@ describe('MetricTrendChart tooltip stability', () => {
     const user = userEvent.setup();
     renderAt('/products/demo-001');
 
-    expect(screen.getByText('纵坐标：价格（元）')).toBeInTheDocument();
+    expect(screen.getByText('纵轴：价格（元）')).toBeInTheDocument();
     expect(screen.getByLabelText(/08-13 价格 129元/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '近3天' }));
     expect(screen.queryByLabelText(/08-07 价格/)).not.toBeInTheDocument();
@@ -138,14 +138,14 @@ describe('MetricTrendChart tooltip stability', () => {
     expect(screen.getByLabelText(/07-15 价格 159元/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: '销量' }));
-    expect(screen.getByText('纵坐标：平台展示销量（件）')).toBeInTheDocument();
+    expect(screen.getByText('纵轴：平台展示销量（件）')).toBeInTheDocument();
     expect(screen.getByLabelText(/08-13 平台展示销量 1206件/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '每日增量' }));
-    expect(screen.getByText('纵坐标：销量增量（件/有效周期）')).toBeInTheDocument();
+    expect(screen.getByText('纵轴：销量增量（件/有效周期）')).toBeInTheDocument();
     expect(screen.getByLabelText(/08-13 每日增量 18件\/有效周期/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: '库存' }));
-    expect(screen.getByText('纵坐标：库存（件）')).toBeInTheDocument();
+    expect(screen.getByText('纵轴：库存（件）')).toBeInTheDocument();
     expect(screen.getByLabelText(/08-13 库存 31件/)).toBeInTheDocument();
   });
 

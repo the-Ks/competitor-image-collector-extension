@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { EmptyState } from '../components/EmptyState';
 import { MetricTrendChart, type TrendLine } from '../components/MetricTrendChart';
+import { ScrollStack, ScrollStackItem } from '../components/ScrollStack';
 import { StatusBadge } from '../components/StatusBadge';
 import { demoChanges, demoProducts, demoTasks } from '../mocks/demoData';
 import type { Tone, UiDemoTrendPoint, UiTrendRange } from '../types/ui';
@@ -96,8 +97,8 @@ export function ProductDetailPage() {
           : null;
 
   return (
-    <section className="page-stack">
-      <section id="product-detail-overview" className="panel product-hero ecommerce-hero">
+    <ScrollStack>
+      <ScrollStackItem id="product-detail-overview" title="商品概览" summary={product.storeName} index={0} contentClassName="product-hero ecommerce-hero">
         <span className="mock-thumb hero-thumb" aria-hidden="true">{product.thumbnailLabel}</span>
         <div>
           <div className="row-actions">
@@ -114,9 +115,9 @@ export function ProductDetailPage() {
             <span>下次计划：{product.nextRunAt}</span>
           </div>
         </div>
-      </section>
+      </ScrollStackItem>
 
-      <section id="product-detail-analysis" className="panel metric-analysis-panel">
+      <ScrollStackItem id="product-detail-analysis" title="多指标分析" summary="价格、销量、库存、优惠、图片" index={1} contentClassName="metric-analysis-panel">
         <div className="panel-header">
           <div>
             <h2>同一商品多指标分析</h2>
@@ -214,10 +215,9 @@ export function ProductDetailPage() {
             </div>
           </div>
         ) : null}
-      </section>
+      </ScrollStackItem>
 
-      <div className="two-column-grid">
-        <section id="product-detail-recent" className="panel">
+      <ScrollStackItem id="product-detail-recent" title="最近变化" summary="商品变化时间线" index={2}>
           <h2>最近变化时间线</h2>
           <div className="timeline">
             {relatedChanges.map((change) => (
@@ -227,8 +227,8 @@ export function ProductDetailPage() {
               </article>
             ))}
           </div>
-        </section>
-        <section id="product-detail-tasks" className="panel">
+      </ScrollStackItem>
+      <ScrollStackItem id="product-detail-tasks" title="采集摘要" summary="近期模拟任务" index={3}>
           <h2>最近采集任务摘要</h2>
           <div className="timeline">
             {relatedTasks.map((task) => (
@@ -241,8 +241,7 @@ export function ProductDetailPage() {
           <Link className="secondary-button" to="/tasks">
             查看全部任务
           </Link>
-        </section>
-      </div>
-    </section>
+      </ScrollStackItem>
+    </ScrollStack>
   );
 }

@@ -2,9 +2,9 @@
 
 ## Current Status
 
-M1_UI_R3_MONOCHROME_INTERACTION_SHELL
+M1_UI_R3_1R_SILK_SCROLL_STACK_CLOSURE
 
-当前仓库是项目 012 的独立后台系统。它包含可启动、可测试、可迁移的 FastAPI M0 后端基线，以及独立运行的 M1 前端演示壳。M1-UI-R3 已建立纯黑白交互壳、演示登录账户、编辑式菜单、区块浮层详情、徽章居中规范、已浏览模块导航和全站动效基线；当前仍不是完整商品或店铺监控系统。
+当前仓库是项目 012 的独立后台系统。它包含可启动、可测试、可迁移的 FastAPI M0 后端基线，以及独立运行的 M1 前端演示壳。M1-UI-R3.1R 已建立明亮黑白灰交互壳、演示登录账户、常驻编辑式侧栏、区块浮层详情、徽章居中规范、真实主内容 ScrollStack、ReactBits Silk 本地 Shader 背景、店铺趋势图和变化状态语义收口；当前仍不是完整商品或店铺监控系统。
 
 ## Project Boundary
 
@@ -218,6 +218,14 @@ Run backend tests:
 - `SectionTrail` 在长页面顶部展示已经浏览过的业务模块，支持点击回跳、当前项高亮、单行横向滚动和 reduced-motion 边界。
 - 全站 CSS 建立 Motion Token，页面内容、Drawer、Popover、按钮、卡片和图表切换统一使用 transform/opacity 动画，并支持 `prefers-reduced-motion: reduce`。
 
+## Implemented In M1-UI-R3.1R Silk Scroll Stack Closure
+
+- 删除右侧“已浏览模块”伪 Scroll Stack 和旧 `SectionTrail` 组件；页面不再生成额外模块导航列。
+- 数据总览、店铺详情和商品详情使用原始业务 section 作为 ScrollStack item，层叠时保留可点击标题层。
+- 全局背景使用本地 `Silk` Shader 组件，依赖 `three` 与 `@react-three/fiber`，并提供 WebGL fallback、低速灰白参数、DPR 限制、reduced-motion 和页面隐藏暂停。
+- 店铺每日变化趋势使用零基线、多曲线图例显隐和扫描不完整断线，不把不完整日期当作 0 或平均值。
+- 变化时间线将业务结论与流程状态拆开，使用已记录、系统观察中、待人工复核和已确认，不再使用笼统“待确认”。
+
 ## Store Monitoring Semantics
 
 - 新发现商品：本次完整店铺目录扫描中出现，但上一份完整目录扫描中不存在的商品。
@@ -238,7 +246,7 @@ Run backend tests:
 - Store monitoring UI types are not official API contracts.
 - R1 comparison and chart data are frontend demonstration logic, not official payload or backend response models.
 - R2/R2.1 dark dashboard, platform-displayed sales, sales-delta, image-version, status-timeline, layout and chart fields remain `UiDemo*` mock presentation data only.
-- R3 demo login, account fields, monochrome shell, card popovers, SectionTrail and motion rules remain Mock-only frontend presentation logic.
+- R3/R3.1R demo login, account fields, monochrome shell, card popovers, real-content ScrollStack, Silk background and motion rules remain Mock-only frontend presentation logic.
 - R2 screenshot files under `docs/previews/` contain Mock data only.
 - R3 screenshot files under `docs/previews/` contain Mock data only.
 - 拼多多 is not supported by the project and is absent from frontend demo data and platform filters.

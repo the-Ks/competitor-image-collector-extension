@@ -39,7 +39,7 @@ export const changeTypes: DemoChangeType[] = [
   '确认下架',
   '店铺在售商品数量变化',
 ];
-export const systemJudgements: DemoSystemJudgement[] = ['证据充分', '待确认', '扫描不完整，不生成结论'];
+export const systemJudgements: DemoSystemJudgement[] = ['已记录', '系统观察中', '待人工复核', '已确认', '扫描不完整，不生成结论'];
 export const userChangeStatuses: DemoUserChangeStatus[] = ['未读', '已读', '已关注', '已忽略'];
 export const severities: DemoSeverity[] = ['高', '中', '低'];
 const historyDates = Array.from({ length: 30 }, (_, index) => {
@@ -247,7 +247,7 @@ export const demoProducts: UiDemoProduct[] = [
     imageVersions: [{ date: '08-12', label: '键盘俯视图', tone: 'blue' }],
     statusTimeline: [
       { date: '08-01', label: '首次发现', description: '商品进入模拟监控。', tone: 'green' },
-      { date: '08-13', label: '疑似下架', description: '店铺目录单次完整扫描缺失，只能待确认。', tone: 'orange' },
+      { date: '08-13', label: '疑似下架', description: '店铺目录单次完整扫描缺失，系统继续观察。', tone: 'orange' },
     ],
   },
   {
@@ -273,7 +273,7 @@ export const demoProducts: UiDemoProduct[] = [
     inventoryHistory: inventoryTrendAir,
     promotionTimeline: [
       { date: '08-10', text: '平台券满 200 减 20', threshold: 200, discount: 20, note: '旧平台券仍可用' },
-      { date: '08-13', text: '平台券疑似变化', threshold: null, discount: null, note: '采集异常，优惠口径待确认' },
+      { date: '08-13', text: '平台券疑似变化', threshold: null, discount: null, note: '采集异常，优惠口径待人工复核' },
     ],
     imageVersions: [{ date: '08-09', label: '商品主图', tone: 'gray' }],
     statusTimeline: [
@@ -364,8 +364,8 @@ export const demoStoreEvents: UiDemoStoreEvent[] = [
     type: '新发现商品',
     foundAt: '11:36',
     basis: '本次完整目录扫描出现，上一份完整目录扫描不存在。新发现不等于已证明的真实首次上架时间。',
-    status: '待确认',
-    statusTone: 'orange',
+    status: '已记录',
+    statusTone: 'green',
   },
   {
     id: 'store-event-002',
@@ -375,8 +375,8 @@ export const demoStoreEvents: UiDemoStoreEvent[] = [
     platform: '京东',
     type: '疑似下架',
     foundAt: '11:32',
-    basis: '上一份完整目录快照存在，本次完整扫描没有发现。单次缺失只显示疑似下架。',
-    status: '待确认',
+    basis: '上一份完整目录快照存在，本次完整扫描没有发现。单次缺失只显示疑似下架，连续完整扫描规则当前为 1/3。',
+    status: '系统观察中 1/3',
     statusTone: 'orange',
   },
   {
@@ -387,8 +387,8 @@ export const demoStoreEvents: UiDemoStoreEvent[] = [
     platform: '天猫',
     type: '商品缺货',
     foundAt: '11:21',
-    basis: '同一商品在固定账号、固定地区口径下，从可售变为无货；库存结果可能受地区、SKU、账号状态影响。',
-    status: '待确认',
+    basis: '同一商品在固定账号 Chrome-主账号、华东地区、默认 SKU 口径下，从可售变为无货；该证据不能代表全地区和全 SKU，需要人工复核。',
+    status: '待人工复核',
     statusTone: 'purple',
   },
   {
@@ -400,7 +400,7 @@ export const demoStoreEvents: UiDemoStoreEvent[] = [
     type: '商品补货',
     foundAt: '10:58',
     basis: '同一商品在固定账号、固定地区口径下，从无货变为可售。',
-    status: '无需处理',
+    status: '已记录',
     statusTone: 'green',
   },
   {
@@ -412,7 +412,7 @@ export const demoStoreEvents: UiDemoStoreEvent[] = [
     type: '扫描不完整',
     foundAt: '10:40',
     basis: '分页未完成且商品数量异常下降，本次扫描不完整，未生成上下架和库存变化结论。',
-    status: '未判定',
+    status: '系统观察中',
     statusTone: 'red',
   },
   {
@@ -483,7 +483,7 @@ export const demoStores: UiDemoStore[] = [
     scanIssue: '扫描不完整：第4页加载失败，本次未生成上下架结论。',
     scans: morningStoreScans,
     products: [
-      { id: 'store-product-006', productId: null, name: '未判定商品批次', displayCode: 'JD-PENDING', directoryStatus: '待确认', directoryTone: 'purple', stockStatus: '库存不确定', stockTone: 'purple', firstSeenAt: '未知', lastSeenAt: '10:40', missingCount: 0, latestChange: '扫描不完整导致未判定' },
+      { id: 'store-product-006', productId: null, name: '未判定商品批次', displayCode: 'JD-PENDING', directoryStatus: '未判定', directoryTone: 'purple', stockStatus: '库存不确定', stockTone: 'purple', firstSeenAt: '未知', lastSeenAt: '10:40', missingCount: 0, latestChange: '扫描不完整导致未判定' },
     ],
     events: demoStoreEvents.filter((event) => event.storeId === 'demo-store-002'),
   },
@@ -557,8 +557,9 @@ const storeDynamicTrend: Record<string, UiDemoTrendPoint[]> = {
 };
 
 function changeTone(judgement: DemoSystemJudgement): Tone {
-  if (judgement === '证据充分') return 'green';
-  if (judgement === '待确认') return 'orange';
+  if (judgement === '已记录' || judgement === '已确认') return 'green';
+  if (judgement === '系统观察中') return 'orange';
+  if (judgement === '待人工复核') return 'purple';
   return 'red';
 }
 
@@ -588,8 +589,8 @@ export const demoChanges: UiDemoChange[] = [
     foundAt: '11:28',
     severity: '高',
     severityTone: 'red',
-    systemJudgement: '证据充分',
-    systemTone: changeTone('证据充分'),
+    systemJudgement: '已记录',
+    systemTone: changeTone('已记录'),
     userStatus: '未读',
     userTone: userTone('未读'),
     metricLabel: '价格',
@@ -614,8 +615,8 @@ export const demoChanges: UiDemoChange[] = [
     foundAt: '11:12',
     severity: '中',
     severityTone: 'orange',
-    systemJudgement: '证据充分',
-    systemTone: changeTone('证据充分'),
+    systemJudgement: '已记录',
+    systemTone: changeTone('已记录'),
     userStatus: '已读',
     userTone: userTone('已读'),
     metricLabel: '价格',
@@ -640,8 +641,8 @@ export const demoChanges: UiDemoChange[] = [
     foundAt: '10:12',
     severity: '高',
     severityTone: 'red',
-    systemJudgement: '证据充分',
-    systemTone: changeTone('证据充分'),
+    systemJudgement: '已记录',
+    systemTone: changeTone('已记录'),
     userStatus: '未读',
     userTone: userTone('未读'),
     metricLabel: '库存',
@@ -666,8 +667,8 @@ export const demoChanges: UiDemoChange[] = [
     foundAt: '11:21',
     severity: '高',
     severityTone: 'red',
-    systemJudgement: '待确认',
-    systemTone: changeTone('待确认'),
+    systemJudgement: '待人工复核',
+    systemTone: changeTone('待人工复核'),
     userStatus: '已关注',
     userTone: userTone('已关注'),
     metricLabel: '库存',
@@ -692,8 +693,8 @@ export const demoChanges: UiDemoChange[] = [
     foundAt: '10:58',
     severity: '中',
     severityTone: 'orange',
-    systemJudgement: '证据充分',
-    systemTone: changeTone('证据充分'),
+    systemJudgement: '已记录',
+    systemTone: changeTone('已记录'),
     userStatus: '已读',
     userTone: userTone('已读'),
     metricLabel: '库存',
@@ -718,8 +719,8 @@ export const demoChanges: UiDemoChange[] = [
     foundAt: '10:44',
     severity: '中',
     severityTone: 'orange',
-    systemJudgement: '证据充分',
-    systemTone: changeTone('证据充分'),
+    systemJudgement: '已记录',
+    systemTone: changeTone('已记录'),
     userStatus: '未读',
     userTone: userTone('未读'),
     metricLabel: '优惠',
@@ -745,8 +746,8 @@ export const demoChanges: UiDemoChange[] = [
     foundAt: '09:44',
     severity: '低',
     severityTone: 'blue',
-    systemJudgement: '证据充分',
-    systemTone: changeTone('证据充分'),
+    systemJudgement: '已记录',
+    systemTone: changeTone('已记录'),
     userStatus: '已忽略',
     userTone: userTone('已忽略'),
     metricLabel: '图片版本',
@@ -771,8 +772,8 @@ export const demoChanges: UiDemoChange[] = [
     foundAt: '11:36',
     severity: '中',
     severityTone: 'orange',
-    systemJudgement: '待确认',
-    systemTone: changeTone('待确认'),
+    systemJudgement: '已记录',
+    systemTone: changeTone('已记录'),
     userStatus: '未读',
     userTone: userTone('未读'),
     metricLabel: '商品动态',
@@ -798,8 +799,8 @@ export const demoChanges: UiDemoChange[] = [
     foundAt: '11:32',
     severity: '中',
     severityTone: 'orange',
-    systemJudgement: '待确认',
-    systemTone: changeTone('待确认'),
+    systemJudgement: '系统观察中',
+    systemTone: changeTone('系统观察中'),
     userStatus: '未读',
     userTone: userTone('未读'),
     metricLabel: '上下架证据',
@@ -829,8 +830,8 @@ export const demoChanges: UiDemoChange[] = [
     foundAt: '昨天 18:08',
     severity: '高',
     severityTone: 'red',
-    systemJudgement: '证据充分',
-    systemTone: changeTone('证据充分'),
+    systemJudgement: '已确认',
+    systemTone: changeTone('已确认'),
     userStatus: '已关注',
     userTone: userTone('已关注'),
     metricLabel: '上下架证据',

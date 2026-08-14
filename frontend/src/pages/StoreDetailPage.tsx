@@ -4,6 +4,7 @@ import { DataTable, type DataColumn } from '../components/DataTable';
 import { EmptyState } from '../components/EmptyState';
 import { MetricTrendChart, type TrendLine } from '../components/MetricTrendChart';
 import { Modal } from '../components/Modal';
+import { ScrollStack, ScrollStackItem } from '../components/ScrollStack';
 import { StatusBadge } from '../components/StatusBadge';
 import { demoStores } from '../mocks/demoData';
 import type { UiDemoStoreEvent, UiDemoStoreProduct, UiTrendRange } from '../types/ui';
@@ -44,6 +45,7 @@ export function StoreDetailPage() {
   const { storeId } = useParams();
   const store = demoStores.find((item) => item.id === storeId);
   const [selectedEvent, setSelectedEvent] = useState<UiDemoStoreEvent | null>(null);
+  const [reviewedEventIds, setReviewedEventIds] = useState<string[]>([]);
   const [trendRange, setTrendRange] = useState<UiTrendRange>('近7天');
 
   const productColumns = useMemo<DataColumn<UiDemoStoreProduct>[]>(
@@ -78,7 +80,7 @@ export function StoreDetailPage() {
             </Link>
           ) : (
             <button type="button" className="ghost-button small-button" disabled>
-              商品状态待确认
+              商品状态未判定
             </button>
           ),
       },
@@ -98,7 +100,7 @@ export function StoreDetailPage() {
   }
 
   const incompleteScan = store.scanResult !== '完整' && store.scanResult !== '等待扫描';
-  const pendingEvents = store.events.filter((event) => event.status === '待确认' || event.status === '未判定');
+  const pendingEvents = store.events.filter((event) => event.status === '待人工复核' || event.status.startsWith('系统观察中'));
   const suspectedProducts = store.products.filter((product) => product.directoryStatus === '疑似下架');
   const uncertainStockProducts = store.products.filter((product) => product.stockStatus === '库存不确定');
   const outOfStockProducts = store.products.filter((product) => product.stockStatus === '缺货');
@@ -111,9 +113,17 @@ export function StoreDetailPage() {
     toTrendLine('补货', store.scans, 'restocked', 'purple'),
   ].map((line) => ({ ...line, points: sliceTrend(line.points, trendRange) })) : [];
 
+  const statusForEvent = (event: UiDemoStoreEvent) => {
+    if (event.status === '待人工复核' && reviewedEventIds.includes(event.id)) {
+      return { label: '已确认', tone: 'green' as const };
+    }
+    return { label: event.status, tone: event.statusTone };
+  };
+
   return (
-    <section className="page-stack">
-      <section id="store-detail-overview" className="panel product-hero">
+    <>
+    <ScrollStack>
+      <ScrollStackItem id="store-detail-overview" title="店铺概览" summary={store.name} index={0} contentClassName="product-hero">
         <div>
           <span className="platform-tag">{store.platform}</span>
           <h2>{store.name}</h2>
@@ -129,12 +139,12 @@ export function StoreDetailPage() {
           <StatusBadge tone={store.scanTone}>{store.scanResult}</StatusBadge>
           <StatusBadge tone="blue">Mock-only</StatusBadge>
         </div>
-      </section>
-      <section className={incompleteScan ? 'panel warning-panel' : 'panel'}>
+      </ScrollStackItem>
+      <ScrollStackItem id="store-detail-scan" title="扫描口径" summary="完整性决定是否生成结论" index={1} contentClassName={incompleteScan ? 'warning-panel' : ''}>
         <strong>{store.scanCompletenessText}</strong>
         <span>库存结果可能受地区、SKU、账号状态影响；店铺列表中的暂时缺失不得直接当作缺货。</span>
-      </section>
-      <div id="store-detail-metrics" className="store-metric-grid">
+      </ScrollStackItem>
+      <ScrollStackItem id="store-detail-metrics" title="今日指标" summary="店铺目录事件数" index={2} contentClassName="store-metric-grid">
         {[
           ['本次发现商品', String(store.activeProducts)],
           ['新发现商品', conclusionLabel(store.newProducts)],
@@ -148,12 +158,11 @@ export function StoreDetailPage() {
             <strong>{value}</strong>
           </article>
         ))}
-      </div>
-      <div className="two-column-grid">
-        <section id="store-detail-trends" className="panel">
+      </ScrollStackItem>
+      <ScrollStackItem id="store-detail-trends" title="每日趋势" summary="零基线多指标事件图" index={3}>
           <div className="panel-header">
             <div>
-              <h2>每日变化趋势</h2>
+              <h2>{store.name} · 每日变化趋势</h2>
               <p>每日新发现、疑似下架、确认下架、缺货和补货事件；扫描不完整日期标为无可靠结论。</p>
             </div>
             <div className="segmented-control compact-segmented" aria-label="店铺详情趋势时间范围">
@@ -165,17 +174,19 @@ export function StoreDetailPage() {
             </div>
           </div>
           <MetricTrendChart
-            title="每日变化趋势"
+            title={`${store.name} · 每日变化趋势`}
             subtitle="扫描不完整的日期不生成业务变化数值，并标注为当日无可靠结论。"
             yLabel="变化事件数"
             unit="条/日"
             lines={trendLines}
             markerDate={store.scans.at(-1)?.scannedAt}
             comparisonNote={totalChangeNote(store.scans)}
+            zeroBaseline
+            interactiveLegend
             hideTitle
           />
-        </section>
-        <section className="panel">
+      </ScrollStackItem>
+      <ScrollStackItem id="store-detail-summary" title="店铺动态汇总" summary="库存、补货与下架摘要" index={4}>
           <h2>店铺动态汇总</h2>
           <div className="split-list">
             <span>缺货商品：{outOfStockProducts.length > 0 ? `${outOfStockProducts.length} 个` : '暂无缺货商品'}</span>
@@ -183,9 +194,8 @@ export function StoreDetailPage() {
             <span>疑似下架商品：{suspectedProducts.length} 个，单次缺失不得确认下架。</span>
             <span>库存状态不确定商品：{uncertainStockProducts.length} 个。</span>
           </div>
-        </section>
-      </div>
-      <section id="store-detail-timeline" className="panel">
+      </ScrollStackItem>
+      <ScrollStackItem id="store-detail-timeline" title="变化时间线" summary="结论与流程状态分离" index={5}>
         <div className="panel-header">
           <div>
             <h2>变化时间线</h2>
@@ -194,24 +204,27 @@ export function StoreDetailPage() {
         </div>
         <div className="timeline">
           {store.events.length > 0 ? (
-            store.events.map((event) => (
-              <article key={event.id}>
-                <strong>{event.type}：{event.productName}</strong>
-                <span>{event.foundAt}，{event.basis}</span>
-                <div className="row-actions">
-                  <StatusBadge tone={event.statusTone}>{event.status}</StatusBadge>
-                  <button type="button" className="secondary-button small-button" onClick={() => setSelectedEvent(event)}>
-                    查看依据
-                  </button>
-                </div>
-              </article>
-            ))
+            store.events.map((event) => {
+              const status = statusForEvent(event);
+              return (
+                <article key={event.id}>
+                  <strong>{event.type}：{event.productName}</strong>
+                  <span>{event.foundAt}，{event.basis}</span>
+                  <div className="row-actions">
+                    <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+                    <button type="button" className="secondary-button small-button" onClick={() => setSelectedEvent(event)}>
+                      {event.status === '待人工复核' && !reviewedEventIds.includes(event.id) ? '查看并复核' : '查看依据'}
+                    </button>
+                  </div>
+                </article>
+              );
+            })
           ) : (
             <span className="muted-text">扫描完整且没有变化，暂无变化时间线。</span>
           )}
         </div>
-      </section>
-      <section id="store-detail-directory" className="panel">
+      </ScrollStackItem>
+      <ScrollStackItem id="store-detail-directory" title="店铺商品目录" summary="商品目录当前状态" index={6}>
         <div className="panel-header">
           <div>
             <h2>店铺商品目录</h2>
@@ -219,12 +232,12 @@ export function StoreDetailPage() {
           </div>
         </div>
         <DataTable columns={productColumns} rows={store.products} rowKey={(row) => row.id} emptyText="尚未添加店铺目录商品" />
-      </section>
-      <section id="store-detail-pending" className="panel">
+      </ScrollStackItem>
+      <ScrollStackItem id="store-detail-pending" title="需复核或观察变化" summary="人工复核与系统观察分开" index={7}>
         <div className="panel-header">
           <div>
-            <h2>待确认变化</h2>
-            <p>包含疑似下架、库存状态不确定和扫描不完整导致的未判定事件。</p>
+            <h2>需复核或观察变化</h2>
+            <p>包含系统继续观察和库存口径需要人工复核的事件。</p>
           </div>
         </div>
         {incompleteScan ? <p className="form-note">本次扫描不完整，未生成上下架和库存变化结论。</p> : null}
@@ -238,15 +251,16 @@ export function StoreDetailPage() {
             <span>{uncertainStockProducts.length > 0 ? uncertainStockProducts.map((item) => item.name).join('、') : '暂无库存状态不确定商品'}</span>
           </article>
           <article>
-            <strong>未判定事件</strong>
-            <span>{pendingEvents.length > 0 ? `${pendingEvents.length} 条待查看依据` : '暂无未判定事件'}</span>
+            <strong>需查看依据事件</strong>
+            <span>{pendingEvents.length > 0 ? `${pendingEvents.length} 条需查看依据` : '暂无需查看依据事件'}</span>
           </article>
         </div>
-      </section>
+      </ScrollStackItem>
+    </ScrollStack>
       <Modal open={selectedEvent !== null} title="查看依据" onClose={() => setSelectedEvent(null)}>
         {selectedEvent ? (
           <div className="detail-dialog">
-            <p className="form-note">当前仅展示模拟判断过程，不允许真正确认、修改数据库或创建任务。</p>
+            <p className="form-note">当前仅展示模拟判断过程；演示复核只改变当前标签页内存状态，刷新后不会保存。</p>
             <dl>
               <dt>事件类型</dt>
               <dd>{selectedEvent.type}</dd>
@@ -258,12 +272,26 @@ export function StoreDetailPage() {
               <dd>{selectedEvent.basis}</dd>
               <dt>确认状态</dt>
               <dd>
-                <StatusBadge tone={selectedEvent.statusTone}>{selectedEvent.status}</StatusBadge>
+                <StatusBadge tone={statusForEvent(selectedEvent).tone}>{statusForEvent(selectedEvent).label}</StatusBadge>
               </dd>
             </dl>
+            {selectedEvent.status === '待人工复核' && !reviewedEventIds.includes(selectedEvent.id) ? (
+              <div className="dialog-actions">
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={() => {
+                    setReviewedEventIds((current) => [...current, selectedEvent.id]);
+                    setSelectedEvent(null);
+                  }}
+                >
+                  标记为已复核
+                </button>
+              </div>
+            ) : null}
           </div>
         ) : null}
       </Modal>
-    </section>
+    </>
   );
 }

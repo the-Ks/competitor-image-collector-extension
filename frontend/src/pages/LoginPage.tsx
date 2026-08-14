@@ -1,5 +1,5 @@
 import { Eye, EyeOff } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { defaultDemoUser, useDemoAuth } from '../auth/DemoAuthContext';
 
@@ -8,24 +8,30 @@ type LoginLocationState = {
 };
 
 export function LoginPage() {
-  const { login } = useDemoAuth();
+  const { user, login } = useDemoAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [account, setAccount] = useState(defaultDemoUser.email);
   const [password, setPassword] = useState('demo-pass');
   const [showPassword, setShowPassword] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [pendingReturnTo, setPendingReturnTo] = useState<string | null>(null);
   const state = location.state as LoginLocationState | null;
   const returnTo = state?.returnTo?.startsWith('/') ? state.returnTo : '/';
   const accountError = submitted && account.trim().length === 0;
   const passwordError = submitted && password.length === 0;
 
+  useEffect(() => {
+    if (!user || !pendingReturnTo) return;
+    navigate(pendingReturnTo, { replace: true });
+  }, [navigate, pendingReturnTo, user]);
+
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSubmitted(true);
     if (account.trim().length === 0 || password.length === 0) return;
+    setPendingReturnTo(returnTo);
     login(account);
-    navigate(returnTo, { replace: true });
   };
 
   return (
@@ -74,7 +80,7 @@ export function LoginPage() {
           </label>
           {passwordError ? <span id="password-error" className="form-error">请输入演示密码。</span> : null}
           <button type="submit" className="login-submit">进入演示系统</button>
-          <p className="login-boundary">演示会话只存在当前页面内存中；刷新后可以重新回到登录页。</p>
+          <p className="login-boundary">演示会话只存在当前标签页内存中；刷新后可以重新回到登录页。</p>
         </form>
       </section>
     </main>

@@ -124,3 +124,17 @@ M1-UI-R2.1 将变化中心单商品展开面板改为左侧主趋势图、右侧
 - Status: Accepted
 
 M1-UI-R3 将前端演示壳改为纯黑、灰、白视觉系统，并加入演示登录、演示账户、编辑式菜单、Dashboard 卡片浮层详情、共享徽章居中规范、已浏览模块导航和全站 Motion Token。演示会话只存在 React 内存中，不写 Cookie、LocalStorage 或 SessionStorage，不引入 Token/JWT/Refresh Token，不新增真实认证 API、用户表、账户表、权限表或数据库迁移。该阶段仍不接入真实插件、真实电商页面或真实后端业务 API，拼多多继续排除，`admin_ui=false` 继续保持。
+
+## DEC-019 - M1-UI-R3 Scroll Stack 视觉与导航修正仍保持 Mock-only
+
+- Date: 2026-08-14
+- Status: Accepted
+
+M1-UI-R3 Scroll Stack refinement 将桌面菜单从抽屉改为常驻编辑式侧栏，将 `SectionTrail` 从顶部横向标签栏改为右侧 Scroll Stack 卡片层叠导航，并将全局视觉从过暗纯黑调试面板改为明亮、圆润、丝绸光影质感的黑白灰现代界面。该修正只改变前端演示壳、CSS 视觉系统、可访问导航契约和测试，不改变 Mock 数据、后端能力、真实认证、插件对接、正式接口契约或 `admin_ui=false`。
+
+## DEC-020 - R3.1R 使用真实主内容 ScrollStack 和本地 Silk 背景
+
+- Date: 2026-08-14
+- Status: Accepted
+
+右侧“已浏览模块”伪导航不等同于用户要求的 Scroll Stack。R3.1R 删除旧 `SectionTrail` 和右侧伪导航，改为让数据总览、店铺详情和商品详情的原始业务 section 自身参与 sticky 层叠；变化中心的单条变化记录不参与页面级层叠。ReactBits Silk 以本地 Shader 组件集成，使用 `three` 和 `@react-three/fiber`，不通过远程 CDN、远程图片或 shadcn 工程初始化。该阶段仍保持 Mock-only，`admin_ui=false` 继续保持。

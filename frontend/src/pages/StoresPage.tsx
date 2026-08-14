@@ -12,7 +12,7 @@ type StoreFilters = {
   platform: '全部' | DemoPlatform;
   status: '全部' | DemoStoreStatus;
   scanResult: '全部' | DemoStoreScanResult;
-  pendingOnly: '全部' | '存在待确认变化' | '无待确认变化';
+  pendingOnly: '全部' | '存在复核或观察变化' | '无复核或观察变化';
 };
 
 const defaultFilters: StoreFilters = {
@@ -143,7 +143,7 @@ export function StoresPage() {
       platform: validOrDefault(searchParams.get('platform'), ['全部', ...platforms], '全部'),
       status: validOrDefault(searchParams.get('status'), ['全部', ...storeStatuses], '全部'),
       scanResult: validOrDefault(searchParams.get('scan'), ['全部', ...storeScanResults], '全部'),
-      pendingOnly: validOrDefault(searchParams.get('pending'), ['全部', '存在待确认变化', '无待确认变化'], '全部'),
+      pendingOnly: validOrDefault(searchParams.get('pending'), ['全部', '存在复核或观察变化', '无复核或观察变化'], '全部'),
     }),
     [searchParams],
   );
@@ -188,7 +188,7 @@ export function StoresPage() {
         const matchesScan = filters.scanResult === '全部' || store.scanResult === filters.scanResult;
         const matchesPending =
           filters.pendingOnly === '全部' ||
-          (filters.pendingOnly === '存在待确认变化' ? store.hasPendingChanges : !store.hasPendingChanges);
+          (filters.pendingOnly === '存在复核或观察变化' ? store.hasPendingChanges : !store.hasPendingChanges);
         const matchesDynamic = !activeMetric || (store[activeMetric] ?? 0) > 0;
         return matchesKeyword && matchesPlatform && matchesStatus && matchesScan && matchesPending && matchesDynamic;
       }),
@@ -363,11 +363,11 @@ export function StoresPage() {
                 </select>
               </label>
               <label>
-                是否有待确认事项
+                是否有复核或观察事项
                 <select value={draftFilters.pendingOnly} onChange={(event) => setDraftFilters((current) => ({ ...current, pendingOnly: event.target.value as StoreFilters['pendingOnly'] }))}>
                   <option>全部</option>
-                  <option>存在待确认变化</option>
-                  <option>无待确认变化</option>
+                  <option>存在复核或观察变化</option>
+                  <option>无复核或观察变化</option>
                 </select>
               </label>
             </div>
@@ -451,7 +451,7 @@ export function StoresPage() {
               </section>
               <section>
                 <h3>判断状态</h3>
-                <p>商品状态待确认表示系统证据不足，不代表等待用户处理。</p>
+                <p>系统观察中表示证据不足由后续完整扫描验证；待人工复核才需要用户查看依据。</p>
               </section>
               <section>
                 <h3>空结果</h3>

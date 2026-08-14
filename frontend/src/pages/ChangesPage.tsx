@@ -105,7 +105,7 @@ function summaryItems(changes: UiDemoChange[]) {
     { label: '涨价商品', value: changes.filter((change) => change.changeType === '涨价').length, filter: '涨价' as const },
     { label: '新增缺货', value: changes.filter((change) => change.changeType === '缺货').length, filter: '缺货' as const },
     { label: '恢复有货', value: changes.filter((change) => change.changeType === '补货').length, filter: '补货' as const },
-    { label: '待确认下架', value: changes.filter((change) => change.changeType === '疑似下架').length, filter: '疑似下架' as const },
+    { label: '观察中下架', value: changes.filter((change) => change.changeType === '疑似下架').length, filter: '疑似下架' as const },
   ];
 }
 
@@ -168,6 +168,8 @@ function TrendPanel({ change, range, onRangeChange }: { change: UiDemoChange; ra
             hideAxisCopy
             hideLegend={lines.length === 1}
             hideStats
+            zeroBaseline={change.trendKind === 'store-dynamic'}
+            interactiveLegend={change.trendKind === 'store-dynamic'}
             compact
           />
           <aside className="trend-summary-panel" aria-label={`${panelTitle}关键指标摘要`}>
@@ -273,7 +275,7 @@ export function ChangesPage() {
     <section className="page-stack">
       <section id="changes-overview" className="module-intro">
         <h2>今日变化概览</h2>
-        <p>只展示可靠或明确标注待确认的业务变化；采集失败、验证码、插件离线留在采集任务页。</p>
+        <p>只展示可靠记录、系统观察中或待人工复核的业务变化；采集失败、验证码、插件离线留在采集任务页。</p>
       </section>
       <section className="summary-action-grid" aria-label="今日变化汇总">
         {summaryItems(demoChanges).map((item) => (

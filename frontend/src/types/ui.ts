@@ -17,7 +17,7 @@ export type DemoChangeType =
   | '确认下架'
   | '店铺在售商品数量变化';
 
-export type DemoSystemJudgement = '证据充分' | '待确认' | '扫描不完整，不生成结论';
+export type DemoSystemJudgement = '已记录' | '系统观察中' | '待人工复核' | '已确认' | '扫描不完整，不生成结论';
 
 export type DemoUserChangeStatus = '未读' | '已读' | '已关注' | '已忽略';
 
@@ -45,11 +45,11 @@ export type DemoStoreEventType =
   | '扫描不完整'
   | '遇到风控';
 
-export type DemoStoreProductDirectoryStatus = '在售' | '新发现' | '疑似下架' | '确认下架' | '待确认';
+export type DemoStoreProductDirectoryStatus = '在售' | '新发现' | '疑似下架' | '确认下架' | '未判定';
 
 export type DemoStoreStockStatus = '可售' | '缺货' | '补货' | '库存不确定';
 
-export type DemoStoreConfirmStatus = '待确认' | '已确认' | '无需处理' | '未判定';
+export type DemoStoreConfirmStatus = '已记录' | '系统观察中 1/3' | '待人工复核' | '已确认' | '系统观察中';
 
 export type UiDemoProduct = {
   id: string;

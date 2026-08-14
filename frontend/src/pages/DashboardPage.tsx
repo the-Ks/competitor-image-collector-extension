@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { CardDetailPopover, type CardDetail } from '../components/CardDetailPopover';
 import { DataTable, type DataColumn } from '../components/DataTable';
 import { KpiCard } from '../components/KpiCard';
+import { ScrollStack, ScrollStackItem } from '../components/ScrollStack';
 import { StatusBadge } from '../components/StatusBadge';
 import { demoChanges, demoCollectors, demoStoreEvents, demoStoreSummary, demoStores, kpis } from '../mocks/demoData';
 import type { UiDemoChange, UiDemoStoreEvent } from '../types/ui';
@@ -159,15 +160,15 @@ export function DashboardPage() {
   const unreadImportantChanges = demoChanges.filter((change) => change.severity === '高' && change.userStatus === '未读').length;
 
   return (
-    <section className="page-stack">
-      <div id="dashboard-overview" className="kpi-grid">
+    <ScrollStack>
+      <ScrollStackItem id="dashboard-overview" title="概览" summary="核心指标与今日状态" index={0} contentClassName="kpi-grid">
         {kpis.map((item) => (
           <CardDetailPopover key={item.label} detail={kpiDetails[item.label]}>
             <KpiCard label={item.label} value={item.value} delta={item.delta} tone={item.tone} />
           </CardDetailPopover>
         ))}
-      </div>
-      <section id="dashboard-store-dynamic" className="panel">
+      </ScrollStackItem>
+      <ScrollStackItem id="dashboard-store-dynamic" title="店铺动态" summary="店铺监控今日口径" index={1}>
         <div className="panel-header">
           <div>
             <h2>店铺动态</h2>
@@ -184,9 +185,8 @@ export function DashboardPage() {
             </CardDetailPopover>
           ))}
         </div>
-      </section>
-      <div className="dashboard-action-grid">
-        <section id="dashboard-priority" className="panel priority-change-panel">
+      </ScrollStackItem>
+      <ScrollStackItem id="dashboard-priority" title="今日重点变化" summary="高优先级业务变化" index={2} className="priority-change-panel">
           <div className="panel-header">
             <div>
               <h2>今日重点变化</h2>
@@ -215,8 +215,8 @@ export function DashboardPage() {
               </CardDetailPopover>
             ))}
           </div>
-        </section>
-        <section id="dashboard-attention" className="panel attention-panel">
+      </ScrollStackItem>
+      <ScrollStackItem id="dashboard-attention" title="需要关注" summary="业务变化与运行状态" index={3} className="attention-panel">
           <div className="panel-header">
             <div>
               <h2>需要关注</h2>
@@ -226,14 +226,14 @@ export function DashboardPage() {
           <div className="attention-group-grid">
             <CardDetailPopover
               detail={{
-                title: '待确认业务变化',
+                title: '复核与观察业务变化',
                 items: [
                   { label: '疑似下架数量', value: `${demoStoreSummary.suspectedRemoved} 件` },
                   { label: '缺货数量', value: `${demoStoreSummary.outOfStock} 件` },
                   { label: '证据不足示例', value: '无线静音蓝牙键盘' },
                   { label: '库存口径不确定', value: 'SKU/地区/账号差异需复核' },
                 ],
-                conclusion: '待确认事项需要查看证据，不自动写入正式结论。',
+                conclusion: '复核与观察事项需要查看证据，不自动写入正式结论。',
                 to: '/changes',
               }}
             >
@@ -264,9 +264,8 @@ export function DashboardPage() {
               </div>
             </CardDetailPopover>
           </div>
-        </section>
-      </div>
-      <section id="dashboard-collectors" className="panel compact-status-panel">
+      </ScrollStackItem>
+      <ScrollStackItem id="dashboard-collectors" title="采集端状态" summary="模拟插件在线情况" index={4} className="compact-status-panel">
         <div className="panel-header">
           <div>
             <h2>采集端状态</h2>
@@ -284,8 +283,8 @@ export function DashboardPage() {
               </article>
             ))}
         </div>
-      </section>
-      <section id="dashboard-latest" className="panel">
+      </ScrollStackItem>
+      <ScrollStackItem id="dashboard-latest" title="最新变化" summary="商品级变化列表" index={5}>
         <div className="panel-header">
           <div>
             <h2>最新变化</h2>
@@ -293,8 +292,8 @@ export function DashboardPage() {
           </div>
         </div>
         <DataTable columns={latestColumns} rows={demoChanges} rowKey={(row) => row.id} />
-      </section>
-      <section id="dashboard-store-events" className="panel">
+      </ScrollStackItem>
+      <ScrollStackItem id="dashboard-store-events" title="最近店铺变化" summary="店铺目录事件" index={6}>
         <div className="panel-header">
           <div>
             <h2>最近店铺变化</h2>
@@ -302,7 +301,7 @@ export function DashboardPage() {
           </div>
         </div>
         <DataTable columns={storeEventColumns} rows={dashboardStoreEvents.slice(0, 5)} rowKey={(row) => row.id} />
-      </section>
-    </section>
+      </ScrollStackItem>
+    </ScrollStack>
   );
 }

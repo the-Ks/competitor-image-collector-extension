@@ -9,3 +9,5 @@
 - `M1_UI_R2_1_LAYOUT_CHART_CORRECTIONS.md` - R2.1 dashboard grid, overview action summary, stacked chart removal and change-center product trend layout corrections.
 - `M1_UI_R2_2_TOOLTIP_STABILITY.md` - R2.2 trend chart tooltip floating layer, stable hover hit area and live CDP validation.
 - `M1_UI_R3_MONOCHROME_INTERACTION_SHELL.md` - R3 monochrome shell, demo login/account, editorial menu, card popovers, SectionTrail and motion baseline.
+- `M1_UI_R3_SCROLL_STACK_REFINEMENT.md` - R3 refinement for persistent editorial sidebar, Scroll Stack module navigation, and bright silk black/white/gray visual system.
+- `M1_UI_R3_1R_SILK_SCROLL_STACK_CLOSURE.md` - R3.1R closure for real content ScrollStack, local ReactBits Silk, store trend corrections, status semantics and validation.

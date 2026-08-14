@@ -2,7 +2,7 @@ type TrendChartProps = {
   series: Record<string, number[]>;
 };
 
-const palette = ['#f5f5f5', '#bdbdbd', '#737373', '#404040'];
+const palette = ['#000000', '#404040', '#737373', '#b0b6bf'];
 
 function pointsFor(values: number[]) {
   const max = Math.max(...values);
