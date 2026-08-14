@@ -3166,12 +3166,11 @@
     return items;
   }
 
-  function firstDescendantTextByPrefix(parentItem, prefixes, limit) {
-    const match = descendantExportItems(parentItem).find((item) =>
+  function firstDescendantItemByPrefix(parentItem, prefixes) {
+    return descendantExportItems(parentItem).find((item) =>
       item.visibility?.cssRendered === true &&
       hasAnyPrefixFamily(item, prefixes, { ownOnly: true })
-    );
-    return readVisibleExportTextFromItem(match, limit);
+    ) || null;
   }
 
   function stableUniqueExportTexts(texts, limit = 240, maximum = Infinity) {
@@ -3243,24 +3242,110 @@
     );
   }
 
-  function hasPromotionExportSignal(item) {
+  function hasOwnPromotionClassSignal(item) {
+    const context = ownTokenValues(item).join(" ");
+    return /shopPromotion|couponTag|storePromotion|promotionText|promotionItem|promotionDesc|promoText|discountText/i.test(context);
+  }
+
+  function hasOwnPromotionExportSignal(item) {
     const text = normalizeTextForEvidence(readElementText(item?.elementRef));
-    const context = tokenContextForItem(item);
     return Boolean(
-      item?.semanticHints?.includes("STORE_PROMOTION_MARKER") ||
-      /coupon|promotion|discount|shopPromotion|couponTag|storePromotion/i.test(context) ||
+      hasOwnPromotionClassSignal(item) ||
       /\u4f18\u60e0|\u4fc3\u9500|\u6ee1\u51cf|\u8de8\u5e97|\u5238|\u6d25\u8d34|\u6298\u6263|\u7acb\u51cf|\u7ea2\u5305/.test(text)
     );
   }
 
-  function hasSalesExportSignal(item) {
+  function hasOwnSalesExportSignal(item) {
     const text = normalizeTextForEvidence(readElementText(item?.elementRef));
-    const context = tokenContextForItem(item);
+    const context = ownTokenValues(item).join(" ");
     return Boolean(
-      item?.semanticHints?.includes("SALES_MARKER") ||
       /sold|sales?|soldCount|saleCount|volume/i.test(context) ||
       /\u5df2\u552e|\u9500\u91cf|\u6708\u9500|\u4ef6\u5df2\u552e/.test(text)
     );
+  }
+
+  function hasPurchaseOrShippingText(item) {
+    const text = normalizeTextForEvidence(readElementText(item?.elementRef));
+    const context = ownTokenValues(item).join(" ");
+    return /add\s*to\s*cart|buy\s*now|purchase|favorite|collect|cart|shipping|freight|delivery|coupon\s*buy|\u52a0\u5165\u8d2d\u7269\u8f66|\u7acb\u5373\u8d2d\u4e70|\u9886\u5238\u8d2d\u4e70|\u6536\u85cf|\u53d1\u8d27|\u8fd0\u8d39|\u914d\u9001/i.test(text + " " + context);
+  }
+
+  function hasExportFieldConflict(item, options = {}) {
+    if (!item || item.contextType === "RECOMMENDATION") return true;
+    if (hasParamsContext(item) || hasReviewsContext(item) || hasReviewIdentityContext(item)) return true;
+    if (hasAnyPrefixFamily(item, CLASS_PREFIX_FAMILIES.PRODUCT_TITLE, { ownOnly: true })) return true;
+    if (hasAnyPrefixFamily(item, CLASS_PREFIX_FAMILIES.PRODUCT_PRICE, { ownOnly: true })) return true;
+    if (hasAnyPrefixFamily(item, CLASS_PREFIX_FAMILIES.PRODUCT_ORIGINAL_PRICE, { ownOnly: true })) return true;
+    if (item.semanticHints?.includes("PRODUCT_TITLE_CANDIDATE")) return true;
+    if (options.rejectPriceSemantic && item.semanticHints?.includes("PRICE_MARKER")) return true;
+    if (!options.allowSales && hasOwnSalesExportSignal(item)) return true;
+    if (!options.allowPromotion && hasOwnPromotionExportSignal(item)) return true;
+    if (hasPurchaseOrShippingText(item)) return true;
+    return false;
+  }
+
+  function hasDescendantExportSignal(item, predicate) {
+    return descendantExportItems(item).some((descendant) =>
+      descendant.visibility?.cssRendered === true &&
+      descendant.contextType === "PAGE_CONTENT" &&
+      predicate(descendant)
+    );
+  }
+
+  function hasMoreSpecificSalesDescendant(item) {
+    const text = readVisibleExportTextFromItem(item, 120);
+    return hasDescendantExportSignal(item, (descendant) => {
+      const descendantText = readVisibleExportTextFromItem(descendant, 120);
+      return hasOwnSalesExportSignal(descendant) &&
+        Boolean(descendantText) &&
+        (!text || descendantText.length < text.length);
+    });
+  }
+
+  function isMinimalSalesExportCandidate(productRoot, item) {
+    const text = readVisibleExportTextFromItem(item, 120);
+    return Boolean(
+      text &&
+      isCurrentProductExportItem(productRoot, item) &&
+      hasOwnSalesExportSignal(item) &&
+      !hasExportFieldConflict(item, { allowSales: true, rejectPriceSemantic: true }) &&
+      !hasDescendantExportSignal(item, (descendant) => hasExportFieldConflict(descendant, { allowSales: true, rejectPriceSemantic: true })) &&
+      !hasMoreSpecificSalesDescendant(item)
+    );
+  }
+
+  function hasMoreSpecificPromotionDescendant(item) {
+    const text = readVisibleExportTextFromItem(item, 120);
+    return hasDescendantExportSignal(item, (descendant) => {
+      const descendantText = readVisibleExportTextFromItem(descendant, 120);
+      return hasOwnPromotionClassSignal(descendant) &&
+        Boolean(descendantText) &&
+        (!text || descendantText.length < text.length);
+    });
+  }
+
+  function isPromotionExportCandidate(productRoot, item) {
+    const text = readVisibleExportTextFromItem(item, 120);
+    return Boolean(
+      text &&
+      isCurrentProductExportItem(productRoot, item) &&
+      hasOwnPromotionExportSignal(item) &&
+      !hasExportFieldConflict(item, { allowPromotion: true }) &&
+      !hasDescendantExportSignal(item, (descendant) => hasExportFieldConflict(descendant, { allowPromotion: true })) &&
+      !hasMoreSpecificPromotionDescendant(item)
+    );
+  }
+
+  function collapseContainedExportTexts(texts, limit = 120, maximum = Infinity) {
+    const unique = stableUniqueExportTexts(texts, limit, Infinity);
+    const filtered = unique.filter((text, index) =>
+      !unique.some((other, otherIndex) =>
+        otherIndex !== index &&
+        other.length > text.length &&
+        other.includes(text)
+      )
+    );
+    return filtered.slice(0, maximum);
   }
 
   function buildVisiblePromotionTexts(roles) {
@@ -3269,30 +3354,25 @@
       return [];
     }
     const texts = descendantExportItems(productRoot)
-      .filter((item) =>
-        isCurrentProductExportItem(productRoot, item) &&
-        hasPromotionExportSignal(item) &&
-        !hasAnyPrefixFamily(item, CLASS_PREFIX_FAMILIES.PRODUCT_PRICE, { ownOnly: true }) &&
-        !hasAnyPrefixFamily(item, CLASS_PREFIX_FAMILIES.PRODUCT_ORIGINAL_PRICE, { ownOnly: true })
-      )
+      .filter((item) => isPromotionExportCandidate(productRoot, item))
       .map((item) => readVisibleExportTextFromItem(item, 120));
-    return stableUniqueExportTexts(texts, 120, contract.MAX_PROMOTION_TEXTS || 12);
+    return collapseContainedExportTexts(texts, 120, contract.MAX_PROMOTION_TEXTS || 12);
   }
 
   function readVisibleSalesDisplay(roles) {
-    const selected = readSelectedVisibleText(roles.productSales, 120);
-    if (selected) {
-      return selected;
-    }
     const productRoot = productRootSelectedItem(roles);
     if (!productRoot) {
       return null;
     }
+    const selectedSales = sortedSelectedItems(roles.productSales).find((item) =>
+      isMinimalSalesExportCandidate(productRoot, item)
+    );
+    const selected = readVisibleExportTextFromItem(selectedSales, 120);
+    if (selected) {
+      return selected;
+    }
     const item = descendantExportItems(productRoot).find((candidate) =>
-      isCurrentProductExportItem(productRoot, candidate) &&
-      hasSalesExportSignal(candidate) &&
-      !hasAnyPrefixFamily(candidate, CLASS_PREFIX_FAMILIES.PRODUCT_PRICE, { ownOnly: true }) &&
-      !hasAnyPrefixFamily(candidate, CLASS_PREFIX_FAMILIES.PRODUCT_ORIGINAL_PRICE, { ownOnly: true })
+      isMinimalSalesExportCandidate(productRoot, candidate)
     );
     return readVisibleExportTextFromItem(item, 120) || null;
   }
@@ -3325,14 +3405,28 @@
     ) {
       return [];
     }
-    const nameItems = sortedSelectedItems(roles.paramValue);
-    const valueItems = sortedSelectedItems(roles.paramName);
+    const titleItems = sortedSelectedItems(roles.paramName);
+    const subtitleItems = sortedSelectedItems(roles.paramValue);
+    function titleItemFor(paramItem) {
+      return findChildSelection(paramItem, titleItems) ||
+        firstDescendantItemByPrefix(paramItem, CLASS_PREFIX_FAMILIES.PARAM_NAME);
+    }
+    function subtitleItemFor(paramItem) {
+      return findChildSelection(paramItem, subtitleItems) ||
+        firstDescendantItemByPrefix(paramItem, CLASS_PREFIX_FAMILIES.PARAM_VALUE);
+    }
+    function usesTitleAsName(paramItem) {
+      return hasAnyPrefixFamily(paramItem, ["emphasisParamsInfoItem--"], { ownOnly: true }) ||
+        Boolean(firstDescendantItemByPrefix(paramItem, ["emphasisParamsInfoItemTitle--"]));
+    }
     return sortedSelectedItems(roles.paramItems)
       .map((item) => {
-        const name = readVisibleExportTextFromItem(findChildSelection(item, nameItems), 120) ||
-          firstDescendantTextByPrefix(item, CLASS_PREFIX_FAMILIES.PARAM_VALUE, 120);
-        const value = readVisibleExportTextFromItem(findChildSelection(item, valueItems), 240) ||
-          firstDescendantTextByPrefix(item, CLASS_PREFIX_FAMILIES.PARAM_NAME, 240);
+        const titleItem = titleItemFor(item);
+        const subtitleItem = subtitleItemFor(item);
+        const nameItem = usesTitleAsName(item) ? titleItem : subtitleItem;
+        const valueItem = usesTitleAsName(item) ? subtitleItem : titleItem;
+        const name = readVisibleExportTextFromItem(nameItem, 120);
+        const value = readVisibleExportTextFromItem(valueItem, 240);
         return name && value ? { name, value } : null;
       })
       .filter(Boolean);
