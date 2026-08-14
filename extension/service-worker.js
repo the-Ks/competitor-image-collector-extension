@@ -61,6 +61,7 @@
   const PRODUCT_DATA_CALIBRATION_MESSAGE_TYPE = productDataCalibration.REQUEST_MESSAGE_TYPE;
   const PRODUCT_DATA_CALIBRATION_EXPORT_MESSAGE_TYPE = productDataCalibration.EXPORT_MESSAGE_TYPE;
   const PRODUCT_DATA_EXPORT_MESSAGE_TYPE = productDataContract.PRODUCT_DATA_EXPORT_MESSAGE_TYPE;
+  const VISIBLE_PRODUCT_DATA_MESSAGE_TYPE = productDataCalibration.VISIBLE_PRODUCT_REQUEST_MESSAGE_TYPE;
   const PAGE_STATUS_MESSAGE_TYPE = jdCalibration.PAGE_STATUS_MESSAGE_TYPE;
   const OPTIONAL_HOST_PERMISSIONS = platformApi.AUTOSCAN_OPTIONAL_HOST_PERMISSIONS;
   const JD_OPTIONAL_HOST_PERMISSIONS = platformApi.JD_CALIBRATION_OPTIONAL_HOST_PERMISSIONS;
@@ -760,12 +761,44 @@
     };
   }
 
+  async function collectCurrentVisibleProductDataTab(chromeApi) {
+    const target = await resolveAuthorizedScanTarget(chromeApi);
+    const tab = target.tab;
+    const platform = platformApi.identifyPlatform(tab.url || "");
+    if (platform.platform !== "TAOBAO" || !productDataCalibration.isTaobaoSelectorContractApplicable(platform.platform, tab.url || "")) {
+      throw productDataCalibration.createProductDataCalibrationError(
+        "TAOBAO_VISIBLE_EXPORT_UNSUPPORTED_PAGE",
+        "当前页面暂不支持商品数据导出。",
+        platform.platform || platformApi.UNKNOWN_PLATFORM
+      );
+    }
+    const report = await productDataCalibration.collectVisibleProductDataTab(chromeApi, tab);
+    await assertScanTargetStillCurrent(chromeApi, target);
+    const targetProductId = productDataContract.extractProductId("TAOBAO", tab.url || "");
+    if (!targetProductId || report?.product_id !== targetProductId) {
+      throw scanBridge.createScanBridgeError("STALE_SCAN_RESULT", "页面已经切换，请等待重新扫描。");
+    }
+    return {
+      ok: true,
+      report,
+      tabId: tab.id,
+      pageTitle: typeof tab.title === "string" ? tab.title : "",
+      productId: targetProductId
+    };
+  }
+
   function buildProductDataCalibrationReportFilename(now = new Date()) {
     return productDataCalibration.buildCalibrationReportFilename(now);
   }
 
   function buildProductDataReportFilename(now = new Date()) {
     return productDataContract.buildProductDataExportFilename(now);
+  }
+
+  function buildProductDataReportFilenameForReport(report, now = new Date()) {
+    return productDataContract.isTaobaoVisibleProductExport?.(report)
+      ? productDataContract.buildTaobaoVisibleProductExportFilename(report, now)
+      : buildProductDataReportFilename(now);
   }
 
   function isValidProductDataCalibrationExportMessage(message) {
@@ -781,6 +814,17 @@
   }
 
   function isValidProductDataExportMessage(message) {
+    const visibleProduct = productDataContract.isTaobaoVisibleProductExport?.(message?.report) === true;
+    if (visibleProduct) {
+      const validation = productDataContract.validateTaobaoVisibleProductExport(message.report);
+      return Boolean(
+        message &&
+        message.type === PRODUCT_DATA_EXPORT_MESSAGE_TYPE &&
+        validation.ok === true &&
+        core.isSafeRelativeFilename(message.filename || buildProductDataReportFilenameForReport(message.report)) &&
+        /\.json$/i.test(message.filename || ".json")
+      );
+    }
     return Boolean(
       message &&
       message.type === PRODUCT_DATA_EXPORT_MESSAGE_TYPE &&
@@ -848,12 +892,14 @@
   }
 
   async function downloadProductDataReport(message, chromeApi) {
-    const filename = message?.filename || buildProductDataReportFilename();
+    const filename = message?.filename || buildProductDataReportFilenameForReport(message?.report);
     const checkedMessage = { ...message, filename };
     if (!isValidProductDataExportMessage(checkedMessage)) {
       return { ok: false, error: "商品数据导出请求格式无效或隐私校验未通过。" };
     }
-    const privacy = productDataContract.validateExportPrivacy(checkedMessage.report);
+    const privacy = productDataContract.isTaobaoVisibleProductExport?.(checkedMessage.report)
+      ? productDataContract.validateTaobaoVisibleProductExport(checkedMessage.report)
+      : productDataContract.validateExportPrivacy(checkedMessage.report);
     if (!privacy.ok) {
       return { ok: false, error: "商品数据导出隐私校验未通过。", violations: privacy.violations };
     }
@@ -1159,6 +1205,7 @@
         JD_CALIBRATION_EXPORT_MESSAGE_TYPE,
         PRODUCT_DATA_CALIBRATION_MESSAGE_TYPE,
         PRODUCT_DATA_CALIBRATION_EXPORT_MESSAGE_TYPE,
+        VISIBLE_PRODUCT_DATA_MESSAGE_TYPE,
         PRODUCT_DATA_EXPORT_MESSAGE_TYPE
       ];
       if (!message || !knownMessageTypes.includes(message.type)) {
@@ -1205,6 +1252,12 @@
           .catch((error) => sendResponse({ ok: false, error: error.message }));
         return true;
       }
+      if (message.type === VISIBLE_PRODUCT_DATA_MESSAGE_TYPE) {
+        collectCurrentVisibleProductDataTab(chromeApi)
+          .then(sendResponse)
+          .catch((error) => sendResponse(productDataCalibration.toErrorResponse(error)));
+        return true;
+      }
       if (message.type === PRODUCT_DATA_EXPORT_MESSAGE_TYPE) {
         downloadProductDataReport(message, chromeApi)
           .then(sendResponse)
@@ -1233,11 +1286,14 @@
     PRODUCT_DATA_CALIBRATION_EXPORT_MESSAGE_TYPE,
     PRODUCT_DATA_CALIBRATION_MESSAGE_TYPE,
     PRODUCT_DATA_EXPORT_MESSAGE_TYPE,
+    VISIBLE_PRODUCT_DATA_MESSAGE_TYPE,
     SCAN_AUTHORIZED_TAB_MESSAGE_TYPE,
     buildJdCalibrationReportFilename,
     buildProductDataCalibrationReportFilename,
     buildProductDataReportFilename,
+    buildProductDataReportFilenameForReport,
     calibrateCurrentProductDataTab,
+    collectCurrentVisibleProductDataTab,
     calibrateCurrentJdTab,
     clearAuthorizedScanContext,
     containsJdCalibrationPermission,

@@ -17,11 +17,13 @@
     : root.Project012Platform;
 
   const BRIDGE_NAME = "PROJECT_012_PRODUCT_DATA_CALIBRATION_BRIDGE";
-  const BRIDGE_VERSION = "2026-08-12.1";
+  const BRIDGE_VERSION = "2026-08-13.1";
   const BRIDGE_KEY = "__project012ProductDataCalibrationBridge";
   const PING_MESSAGE_TYPE = "PROJECT_012_PRODUCT_DATA_CALIBRATION_PING";
   const COLLECT_MESSAGE_TYPE = "PROJECT_012_PRODUCT_DATA_CALIBRATION_COLLECT";
+  const VISIBLE_PRODUCT_COLLECT_MESSAGE_TYPE = "PROJECT_012_TAOBAO_VISIBLE_PRODUCT_COLLECT";
   const REQUEST_MESSAGE_TYPE = "PROJECT_012_REQUEST_PRODUCT_DATA_CALIBRATION";
+  const VISIBLE_PRODUCT_REQUEST_MESSAGE_TYPE = "PROJECT_012_REQUEST_TAOBAO_VISIBLE_PRODUCT_EXPORT";
   const EXPORT_MESSAGE_TYPE = "PROJECT_012_EXPORT_PRODUCT_DATA_CALIBRATION_REPORT";
   const REPORT_TYPE = "PROJECT_012_PRODUCT_DATA_CALIBRATION_REPORT";
   const STAGE = "M4-A.5_PRODUCT_DATA_CALIBRATION";
@@ -48,8 +50,8 @@
   const CANDIDATE_PLAN_VERSION = "taobao-selector-candidate-plan.v1";
   const TAOBAO_SELECTOR_CONTRACT_VERSION = contract.TAOBAO_SELECTOR_CONTRACT_VERSION || "taobao-selector-contract.v1";
   const FROZEN_SELECTOR_REAL_RETEST_PENDING_REASON = contract.PRODUCT_DATA_FROZEN_RETEST_PENDING_REASON || "FROZEN_SELECTOR_REAL_RETEST_PENDING";
-  const FROZEN_CONTRACT_REAL_RETEST = "NOT_RUN";
-  const TRUSTED_PRODUCT_DATA_EXPORT_GATE = "FAIL_CLOSED_PENDING_FROZEN_CONTRACT_RETEST";
+  const FROZEN_CONTRACT_REAL_RETEST = "PASS";
+  const TRUSTED_PRODUCT_DATA_EXPORT_GATE = "READY_LOCAL_VISIBLE_JSON_EXPORT";
   const CANDIDATE_STATUSES = Object.freeze([
     "SUPPORTED",
     "PARTIALLY_SUPPORTED",
@@ -2839,12 +2841,15 @@
     return "NO_PRICE_EVIDENCE";
   }
 
-  function buildCandidateResolution(inspected, platformId, options = {}) {
+  function resolveCandidateRoles(inspected, platformId, options = {}) {
     if (platformId !== "TAOBAO") {
       return {
-        status: "NOT_APPLICABLE_FOR_PLATFORM",
-        candidate_plan_ready: false,
-        candidate_plan_real_validation: "NOT_RUN"
+        resolution: {
+          status: "NOT_APPLICABLE_FOR_PLATFORM",
+          candidate_plan_ready: false,
+          candidate_plan_real_validation: "NOT_RUN"
+        },
+        roles: {}
       };
     }
     const realValidation = candidatePlanRealValidationFor(options.selectorContract);
@@ -2905,7 +2910,10 @@
     const normalizedParamValues = paramPairAmbiguous
       ? { ...publicRoleResult(paramValues), status: "AMBIGUOUS", ambiguityReason: "PARAM_NAME_VALUE_NOT_DISTINGUISHABLE" }
       : publicRoleResult(paramValues);
-    return {
+    const productSales = selectRole("PRODUCT_SALES", candidates, context);
+    const productStock = selectRole("PRODUCT_STOCK", candidates, context);
+    const storeField = selectRole("STORE_FIELD", candidates, context);
+    const resolution = {
       status: "READY_FOR_REAL_VALIDATION",
       candidate_plan_ready: true,
       candidate_plan_real_validation: realValidation,
@@ -2916,9 +2924,9 @@
       productPrice: publicRoleResult(productPrice),
       productOriginalPrice: publicRoleResult(productOriginalPrice),
       priceStructureType,
-      productSales: publicRoleResult(selectRole("PRODUCT_SALES", candidates, context)),
-      productStock: publicRoleResult(selectRole("PRODUCT_STOCK", candidates, context)),
-      storeField: publicRoleResult(selectRole("STORE_FIELD", candidates, context)),
+      productSales: publicRoleResult(productSales),
+      productStock: publicRoleResult(productStock),
+      storeField: publicRoleResult(storeField),
       paramsRoot: publicRoleResult(context.paramsRoot),
       paramItems: publicRoleResult(paramsItems),
       paramName: normalizedParamNames,
@@ -2930,6 +2938,31 @@
       reviewsEmptyState: publicRoleResult(reviewsEmptyState),
       reviewsState
     };
+    return {
+      resolution,
+      roles: {
+        productRoot: context.productRoot,
+        productTitle,
+        productPrice,
+        productOriginalPrice,
+        productSales,
+        productStock,
+        storeField,
+        paramsRoot: context.paramsRoot,
+        paramItems: paramsItems,
+        paramName: paramNames,
+        paramValue: paramValues,
+        reviewsRoot: context.reviewsRoot,
+        reviewsSummary,
+        reviewItems,
+        reviewContent,
+        reviewsEmptyState
+      }
+    };
+  }
+
+  function buildCandidateResolution(inspected, platformId, options = {}) {
+    return resolveCandidateRoles(inspected, platformId, options).resolution;
   }
 
   function evidenceStablePrefixes(evidence) {
@@ -3079,6 +3112,146 @@
     }
   }
 
+  function readVisibleExportTextFromItem(item, limit = 240) {
+    return contract.clampText(readElementText(item?.elementRef), limit);
+  }
+
+  function readSelectedVisibleText(result, limit = 240) {
+    return readVisibleExportTextFromItem(selectedItemFromResult(result), limit);
+  }
+
+  function readOriginalPriceDisplay(result) {
+    if (result?.status !== "SUPPORTED" || result?.selectedCount !== 1) {
+      return null;
+    }
+    const text = readSelectedVisibleText(result, 120);
+    if (!text) {
+      return null;
+    }
+    if (result.clusterResolutionReason === "ORIGINAL_PRICE_LABEL_PAIRED") {
+      const expressions = priceExpressionsInText(text);
+      if (expressions.length === 1) {
+        return expressions[0];
+      }
+      const withoutLabel = stripOriginalPriceLabels(text);
+      return withoutLabel || text;
+    }
+    return text;
+  }
+
+  function sortedSelectedItems(result) {
+    return selectedItemsFromResult(result).slice().sort((left, right) =>
+      (Number(left?.originalIndex) || 0) - (Number(right?.originalIndex) || 0)
+    );
+  }
+
+  function findChildSelection(parentItem, childItems) {
+    const parentElement = parentItem?.elementRef;
+    return childItems.find((child) => parentElement && child?.elementRef && isDescendantOrSame(parentElement, child.elementRef)) || null;
+  }
+
+  function buildVisibleParamPairs(roles) {
+    if (
+      roles.paramsRoot?.status !== "SUPPORTED" ||
+      roles.paramItems?.status !== "SUPPORTED" ||
+      roles.paramName?.status !== "SUPPORTED" ||
+      roles.paramValue?.status !== "SUPPORTED"
+    ) {
+      return [];
+    }
+    const nameItems = sortedSelectedItems(roles.paramName);
+    const valueItems = sortedSelectedItems(roles.paramValue);
+    return sortedSelectedItems(roles.paramItems)
+      .map((item) => {
+        const name = readVisibleExportTextFromItem(findChildSelection(item, nameItems), 120);
+        const value = readVisibleExportTextFromItem(findChildSelection(item, valueItems), 240);
+        return name && value ? { name, value } : null;
+      })
+      .filter(Boolean);
+  }
+
+  function buildVisibleReviews(roles, reviewsState) {
+    if (reviewsState === REVIEWS_STATE.PRESENT_EMPTY) {
+      return { state: REVIEWS_STATE.PRESENT_EMPTY, summary_display: null, visible_contents: [] };
+    }
+    if (reviewsState === REVIEWS_STATE.PRESENT_WITH_ITEMS && roles.reviewContent?.status === "SUPPORTED") {
+      const visibleContents = sortedSelectedItems(roles.reviewContent)
+        .map((item) => readVisibleExportTextFromItem(item, 240))
+        .filter(Boolean)
+        .slice(0, contract.MAX_VISIBLE_REVIEWS || 5);
+      return {
+        state: REVIEWS_STATE.PRESENT_WITH_ITEMS,
+        summary_display: readSelectedVisibleText(roles.reviewsSummary, 120) || null,
+        visible_contents: visibleContents
+      };
+    }
+    return { state: reviewsState || REVIEWS_STATE.NOT_FOUND, summary_display: null, visible_contents: [] };
+  }
+
+  function assertVisibleProductRoleSupported(roleResult, code, message) {
+    if (roleResult?.status !== "SUPPORTED" || roleResult?.selectedCount !== 1) {
+      throw createProductDataCalibrationError(code, message, roleResult?.ambiguityReason || roleResult?.status || "unsupported_role");
+    }
+  }
+
+  function buildVisibleProductExportReport(documentRef = root.document, locationRef = root.location, options = {}) {
+    const href = getLocationHref(locationRef) || documentRef?.baseURI || "";
+    const platform = getPlatform(href);
+    if (platform.platform !== "TAOBAO" || !isTaobaoSelectorContractApplicable(platform.platform, href)) {
+      throw createProductDataCalibrationError("TAOBAO_VISIBLE_EXPORT_UNSUPPORTED_PAGE", "当前页面暂不支持商品数据导出。", platform.platform || "UNKNOWN");
+    }
+    const selectorContract = getSelectorContractForPage(platform.platform, href);
+    if (!isKnownFrozenSelectorContract(selectorContract)) {
+      throw createProductDataCalibrationError("TAOBAO_VISIBLE_EXPORT_CONTRACT_UNKNOWN", "当前页面商品数据合同未冻结，不能导出商品数据。");
+    }
+    const collection = collectElements(documentRef);
+    if (collection.traversalTruncated) {
+      throw createProductDataCalibrationError("TAOBAO_VISIBLE_EXPORT_TRAVERSAL_TRUNCATED", "当前页面还没有读取完成，请稍后重新扫描。");
+    }
+    const sectionEvidence = buildSectionEvidence(collection, documentRef);
+    const { resolution, roles } = resolveCandidateRoles(sectionEvidence.inspected, platform.platform, { selectorContract });
+    assertVisibleProductRoleSupported(roles.productTitle, "TAOBAO_VISIBLE_EXPORT_TITLE_UNREADABLE", "商品标题读取失败。");
+    assertVisibleProductRoleSupported(roles.productPrice, "TAOBAO_VISIBLE_EXPORT_PRICE_UNREADABLE", "商品价格读取失败。");
+    const title = readSelectedVisibleText(roles.productTitle, 240);
+    const currentPrice = readSelectedVisibleText(roles.productPrice, 120);
+    if (!title) {
+      throw createProductDataCalibrationError("TAOBAO_VISIBLE_EXPORT_TITLE_UNREADABLE", "商品标题读取失败。");
+    }
+    if (!currentPrice) {
+      throw createProductDataCalibrationError("TAOBAO_VISIBLE_EXPORT_PRICE_UNREADABLE", "商品价格读取失败。");
+    }
+    const productId = contract.extractProductId(platform.platform, href);
+    const capturedAt = (options.now instanceof Date ? options.now : new Date()).toISOString();
+    const report = {
+      reportType: contract.PRODUCT_DATA_REPORT_TYPE,
+      schema_version: contract.TAOBAO_VISIBLE_PRODUCT_SCHEMA_VERSION || "taobao-visible-product.v1",
+      captured_at: capturedAt,
+      platform: "TAOBAO",
+      product_id: productId,
+      product_url: contract.buildCanonicalTaobaoProductUrl(productId),
+      selector_contract_version: TAOBAO_SELECTOR_CONTRACT_VERSION,
+      source: contract.TAOBAO_VISIBLE_PRODUCT_SOURCE || "VISIBLE_PAGE",
+      product: {
+        title,
+        current_price_display: currentPrice,
+        original_price_display: readOriginalPriceDisplay(roles.productOriginalPrice),
+        promotion_texts: [],
+        sales_display: readSelectedVisibleText(roles.productSales, 120) || null,
+        stock_display: readSelectedVisibleText(roles.productStock, 120) || null,
+        store_display: readSelectedVisibleText(roles.storeField, 120) || null
+      },
+      parameters: buildVisibleParamPairs(roles),
+      reviews: buildVisibleReviews(roles, resolution.reviewsState)
+    };
+    const validation = contract.validateTaobaoVisibleProductExport
+      ? contract.validateTaobaoVisibleProductExport(report)
+      : { ok: true, violations: [] };
+    if (!validation.ok) {
+      throw createProductDataCalibrationError("TAOBAO_VISIBLE_EXPORT_PRIVACY_FAILED", "商品数据导出隐私校验未通过。", validation.violations.join(", "));
+    }
+    return report;
+  }
+
   function buildCalibrationReport(documentRef = root.document, locationRef = root.location, options = {}) {
     const href = getLocationHref(locationRef) || documentRef?.baseURI || "";
     const platform = getPlatform(href);
@@ -3118,7 +3291,7 @@
         candidate_plan_real_validation: candidatePlan.candidate_plan_real_validation,
         frozen_contract_real_retest: selectorContractFrozen ? FROZEN_CONTRACT_REAL_RETEST : "NOT_APPLICABLE",
         trusted_product_data_export: selectorContractFrozen ? TRUSTED_PRODUCT_DATA_EXPORT_GATE : "NOT_CALIBRATED",
-        status: selectorContractFrozen ? FROZEN_SELECTOR_REAL_RETEST_PENDING_REASON : "WAITING_FOR_MANUAL_CALIBRATION"
+        status: selectorContractFrozen ? "LOCAL_VISIBLE_PRODUCT_EXPORT_READY" : "WAITING_FOR_MANUAL_CALIBRATION"
       },
       element_counts: {
         totalElementCount: collection.totalCount,
@@ -3225,7 +3398,7 @@
     try {
       return await pingContentBridge(tabId, chromeApi);
     } catch (error) {
-      if (!isNoReceivingEndError(error)) {
+      if (!isNoReceivingEndError(error) && error?.code !== "PRODUCT_DATA_BRIDGE_OUTDATED") {
         throw error;
       }
     }
@@ -3253,6 +3426,22 @@
     );
   }
 
+  async function collectVisibleProductDataTab(chromeApi, tab) {
+    if (!tab || !Number.isInteger(tab.id)) {
+      throw createProductDataCalibrationError("TAB_NOT_FOUND", "没有可导出的当前活动页面。");
+    }
+    await injectContentBridge(tab.id, chromeApi);
+    const response = await sendTabMessage(tab.id, { type: VISIBLE_PRODUCT_COLLECT_MESSAGE_TYPE }, chromeApi);
+    if (response?.ok === true && response.report) {
+      return response.report;
+    }
+    throw createProductDataCalibrationError(
+      response?.code || "TAOBAO_VISIBLE_EXPORT_FAILED",
+      response?.error || "商品数据导出失败。",
+      response?.diagnostic
+    );
+  }
+
   function registerContentBridge(chromeApi = root.chrome) {
     if (!chromeApi?.runtime?.onMessage || typeof chromeApi.runtime.onMessage.addListener !== "function") {
       return false;
@@ -3261,7 +3450,7 @@
       return true;
     }
     chromeApi.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-      if (!message || (message.type !== PING_MESSAGE_TYPE && message.type !== COLLECT_MESSAGE_TYPE)) {
+      if (!message || (message.type !== PING_MESSAGE_TYPE && message.type !== COLLECT_MESSAGE_TYPE && message.type !== VISIBLE_PRODUCT_COLLECT_MESSAGE_TYPE)) {
         return false;
       }
       if (message.type === PING_MESSAGE_TYPE) {
@@ -3269,7 +3458,9 @@
         return false;
       }
       try {
-        const report = buildCalibrationReport(root.document, root.location);
+        const report = message.type === VISIBLE_PRODUCT_COLLECT_MESSAGE_TYPE
+          ? buildVisibleProductExportReport(root.document, root.location)
+          : buildCalibrationReport(root.document, root.location);
         sendResponse({ ok: true, bridge: BRIDGE_NAME, version: BRIDGE_VERSION, report });
       } catch (error) {
         sendResponse(toErrorResponse(error));
@@ -3298,6 +3489,8 @@
     PING_MESSAGE_TYPE,
     REPORT_TYPE,
     REQUEST_MESSAGE_TYPE,
+    VISIBLE_PRODUCT_COLLECT_MESSAGE_TYPE,
+    VISIBLE_PRODUCT_REQUEST_MESSAGE_TYPE,
     STAGE,
     CANDIDATE_PLAN_VERSION,
     FROZEN_SELECTOR_REAL_RETEST_PENDING_REASON,
@@ -3305,9 +3498,11 @@
     TRUSTED_PRODUCT_DATA_EXPORT_GATE,
     buildCalibrationReport,
     buildCalibrationReportFilename,
+    buildVisibleProductExportReport,
     buildCandidatePlan,
     buildCandidateResolution,
     calibrateTab,
+    collectVisibleProductDataTab,
     consolidateCandidateEvidence,
     createProductDataCalibrationError,
     getSelectorContractForPage,

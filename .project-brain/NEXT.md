@@ -1,23 +1,26 @@
 ---
 type: project-brain-next
 project: "012"
-status: "waiting-for-three-sample-frozen-contract-retest"
+status: "waiting-for-local-product-json-real-check"
 ---
 
 # 下一步
 
-## M4-A.6 Taobao selector freeze: waiting for three-sample frozen-contract retest (2026-08-13)
+## M4-B Taobao visible product local JSON export: waiting for first real exported JSON check (2026-08-14)
 
-- Current status: `M4_A6_TAOBAO_SELECTOR_CONTRACT = PASS`, `M4_A6_PRODUCT_SELECTOR_FREEZE = PASS`, `M4_A6_PARAMS_SELECTOR_FREEZE = PASS`, `M4_A6_REVIEWS_SELECTOR_FREEZE = PASS`, `M4_A6_REAL_SELECTOR_FREEZE = PASS`.
-- Validation status: focused M4-A.5/M4-A.6 product-data tests `53/53 PASS`; full Node automation `240/240 PASS`; JavaScript syntax checks, Manifest permission contract, privacy/safety scans, and `git diff --check` passed.
-- Frozen contract: `selectorContract.version = taobao-selector-contract.v1`, `selectorContract.status = FROZEN`, `selectorContract.sourceAudit = M4-A.5R5`.
-- Scope remains strictly Taobao product detail pages: `platform = TAOBAO`, `host = item.taobao.com`, `pathname = /item.htm`, and a valid product id. The contract does not apply to Tmall, JD, Taobao non-product pages, login/risk pages, or other sites.
-- State split: `CANDIDATE_PLAN_REAL_VALIDATION = PASS`, but `FROZEN_CONTRACT_REAL_RETEST = NOT_RUN`. Automated tests do not count as real Chrome frozen-contract acceptance.
-- Trusted product data remains closed: `TRUSTED_PRODUCT_DATA_EXPORT = FAIL_CLOSED_PENDING_FROZEN_CONTRACT_RETEST`; only anonymous calibration evidence export remains available.
-- `M4_B = NOT_AUTHORIZED`. Do not open trusted product-data export, connect `D:\work\012-system`, upload data, or start M4-B before a separate authorization.
-- Next user action: reload the extension and retest the three existing Taobao samples in the original order. For each sample, wait for automatic scan, open `商品数据`, screenshot the complete `淘宝候选定位诊断`, then export calibration evidence. If any sample fails, stop and report that sample only.
-- Each new report should show `selectorContract.version = taobao-selector-contract.v1`, `selectorContract.status = FROZEN`, `candidate_plan_real_validation = PASS`, `frozen_contract_real_retest = NOT_RUN`, `real/product/params/reviews selector frozen = true`, privacy `PASS`, traversal not truncated, and trusted product-data export still fail-closed.
-- Do not add new Taobao samples in this retest round; do not click `导出商品数据`.
+- Current status: `M4_B_TAOBAO_VISIBLE_PRODUCT_EXPORT = PASS`, `FROZEN_CONTRACT_REAL_RETEST = PASS`, `LOCAL_PRODUCT_JSON_EXPORT = ENABLED`.
+- Validation status: focused M4-A.5/M4-B product-data tests `59/59 PASS`; full Node automation `246/246 PASS`; JavaScript syntax checks, Manifest permission contract, privacy/safety scans, and `git diff --check` passed.
+- Export schema: `taobao-visible-product.v1`, `source = VISIBLE_PAGE`, local JSON download only.
+- Export rule: capture only visible page text from the current frozen Taobao item page. Keep starting-price text such as `¥88起`; keep visible current/original price fields separate; export missing original price as `null`; do not infer final transaction price.
+- Safety boundary: no backend, no upload, no remote request, no `D:\work\012-system`, no Cookie/Token/Storage/Profile reads, no raw DOM/HTML/XPath/class/evidence/fingerprint export, and no Manifest permission expansion.
+- User next action: reload the extension, open one verified Taobao product page, wait for automatic scan, open `商品数据`, click `导出商品数据`, then provide the exported `taobao-product-{id}-{timestamp}.json` for inspection.
+- Expected real-check result: exported JSON should contain only the page-visible title/current price/original price when visible/params/review state, canonical product URL, product id, schema/version/source fields, and no sensitive or selector-evidence payload.
+- `M4_C_BACKEND_INTEGRATION = NOT_AUTHORIZED`; do not start backend upload, cloud storage, review download, AI analysis, product monitoring, or new platform work before the first local product JSON is reviewed.
+
+## M4-A.6 Taobao selector freeze: completed and superseded by M4-B local export gate (2026-08-13)
+
+- Historical M4-A.6 status: `M4_A6_TAOBAO_SELECTOR_CONTRACT = PASS`, `M4_A6_PRODUCT_SELECTOR_FREEZE = PASS`, `M4_A6_PARAMS_SELECTOR_FREEZE = PASS`, `M4_A6_REVIEWS_SELECTOR_FREEZE = PASS`, `M4_A6_REAL_SELECTOR_FREEZE = PASS`.
+- The previous frozen-contract retest gate has been closed for M4-B based on user-confirmed three-sample real retest and the three read-only calibration reports checked during M4-B.
 
 ## M4-A.5R5 Taobao selector freeze readiness review: eligible, waiting for explicit freeze authorization (2026-08-13)
 

@@ -9,6 +9,8 @@
   const PRODUCT_DATA_SCHEMA_VERSION = "product-data.v1";
   const PRODUCT_DATA_REPORT_TYPE = "PROJECT_012_PRODUCT_DATA_EXPORT";
   const PRODUCT_DATA_EXPORT_MESSAGE_TYPE = "PROJECT_012_EXPORT_PRODUCT_DATA_REPORT";
+  const TAOBAO_VISIBLE_PRODUCT_SCHEMA_VERSION = "taobao-visible-product.v1";
+  const TAOBAO_VISIBLE_PRODUCT_SOURCE = "VISIBLE_PAGE";
   const ADAPTER_VERSION = "product-data-unfrozen-v1";
   const EVIDENCE_PROFILE_VERSION = "product-data-calibration-evidence.v3";
   const TAOBAO_SELECTOR_CONTRACT_VERSION = "taobao-selector-contract.v1";
@@ -43,6 +45,9 @@
 
   const FORBIDDEN_PRIVACY_PATTERN = /cookie|localStorage|sessionStorage|indexedDB|authorization|password|passwd|secret|bearer|access[_-]?token|auth[_-]?token|innerHTML|outerHTML|fullHtml|pageText/i;
   const FORBIDDEN_STRING_PATTERN = /<html|<body|document\.cookie|localStorage|sessionStorage|authorization\s*:|bearer\s+[a-z0-9._-]+|access[_-]?token=|auth[_-]?token=|password=|passwd=/i;
+  const VISIBLE_PRODUCT_FORBIDDEN_KEY_PATTERN = /(?:^|_)(?:cookie|token|storage|headers?|profile|dom|html|xpath|csspath|css_path|class|classname|class_name|evidence|evidenceid|evidence_id|score|fingerprint|candidate|candidatecount|candidate_count)(?:_|$)/i;
+  const VISIBLE_PRODUCT_FORBIDDEN_STRING_PATTERN = /<html|<body|<script|<\/[a-z][^>]*>|document\.cookie|localStorage|sessionStorage|authorization\s*:|bearer\s+[a-z0-9._-]+|access[_-]?token=|auth[_-]?token=|password=|passwd=/i;
+  const REVIEW_STATES = Object.freeze(["PRESENT_WITH_ITEMS", "PRESENT_EMPTY", "NOT_FOUND", "AMBIGUOUS"]);
 
   function clampText(value, limit = MAX_TEXT_LENGTH) {
     if (value === 0) {
@@ -77,6 +82,11 @@
 
   function getCanonicalUrl(value) {
     return sanitizeUrl(value);
+  }
+
+  function buildCanonicalTaobaoProductUrl(productId) {
+    const id = clampText(productId, 80);
+    return /^\d{5,}$/.test(id) ? "https://item.taobao.com/item.htm?id=" + id : "";
   }
 
   function extractProductId(platform, pageUrl) {
@@ -419,6 +429,93 @@
     return { ok: true, report };
   }
 
+  function validateTaobaoVisibleProductPrivacy(value) {
+    const violations = [];
+    function visit(node, path) {
+      if (node === null || node === undefined) {
+        return;
+      }
+      if (Array.isArray(node)) {
+        node.forEach((item, index) => visit(item, path + "[" + index + "]"));
+        return;
+      }
+      if (typeof node === "object") {
+        Object.entries(node).forEach(([key, child]) => {
+          const nextPath = path ? path + "." + key : key;
+          if (VISIBLE_PRODUCT_FORBIDDEN_KEY_PATTERN.test(key)) {
+            violations.push("forbidden_key:" + nextPath);
+          }
+          visit(child, nextPath);
+        });
+        return;
+      }
+      if (typeof node === "string" && VISIBLE_PRODUCT_FORBIDDEN_STRING_PATTERN.test(node)) {
+        violations.push("forbidden_string:" + path);
+      }
+    }
+    visit(value, "");
+    return {
+      ok: violations.length === 0,
+      violations: Array.from(new Set(violations))
+    };
+  }
+
+  function isPlainObject(value) {
+    return Boolean(value && typeof value === "object" && !Array.isArray(value));
+  }
+
+  function hasOnlyStringPairs(items) {
+    return Array.isArray(items) && items.every((item) =>
+      isPlainObject(item) &&
+      typeof item.name === "string" &&
+      typeof item.value === "string" &&
+      Boolean(clampText(item.name, 120)) &&
+      Boolean(clampText(item.value, MAX_TEXT_LENGTH))
+    );
+  }
+
+  function isTaobaoVisibleProductExport(report) {
+    if (!isPlainObject(report)) {
+      return false;
+    }
+    const product = report.product;
+    const reviews = report.reviews;
+    const productId = clampText(report.product_id, 80);
+    const canonicalUrl = buildCanonicalTaobaoProductUrl(productId);
+    return report.reportType === PRODUCT_DATA_REPORT_TYPE &&
+      report.schema_version === TAOBAO_VISIBLE_PRODUCT_SCHEMA_VERSION &&
+      report.platform === "TAOBAO" &&
+      report.source === TAOBAO_VISIBLE_PRODUCT_SOURCE &&
+      report.selector_contract_version === TAOBAO_SELECTOR_CONTRACT_VERSION &&
+      /^\d{5,}$/.test(productId) &&
+      report.product_url === canonicalUrl &&
+      typeof report.captured_at === "string" &&
+      isPlainObject(product) &&
+      Boolean(clampText(product.title, MAX_TEXT_LENGTH)) &&
+      Boolean(clampText(product.current_price_display, 120)) &&
+      (product.original_price_display === null || typeof product.original_price_display === "string") &&
+      Array.isArray(product.promotion_texts) &&
+      hasOnlyStringPairs(report.parameters || []) &&
+      isPlainObject(reviews) &&
+      REVIEW_STATES.includes(reviews.state) &&
+      (reviews.summary_display === null || typeof reviews.summary_display === "string") &&
+      Array.isArray(reviews.visible_contents) &&
+      reviews.visible_contents.every((item) => typeof item === "string");
+  }
+
+  function validateTaobaoVisibleProductExport(report) {
+    const violations = [];
+    if (!isTaobaoVisibleProductExport(report)) {
+      violations.push("invalid_visible_product_schema");
+    }
+    const privacy = validateTaobaoVisibleProductPrivacy(report);
+    violations.push(...privacy.violations);
+    return {
+      ok: violations.length === 0,
+      violations: Array.from(new Set(violations))
+    };
+  }
+
   function validateExportPrivacy(value) {
     const violations = [];
     function visit(node, path) {
@@ -458,6 +555,20 @@
     return "competitor-images/" + year + "-" + month + "-" + day + "/product-data-" + timestamp + ".json";
   }
 
+  function buildTaobaoVisibleProductExportFilename(reportOrProductId, now = new Date()) {
+    const timestamp = now.toISOString().replace(/[-:.TZ]/g, "").slice(0, 14);
+    const year = String(now.getFullYear());
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    const rawProductId = typeof reportOrProductId === "object"
+      ? reportOrProductId?.product_id
+      : reportOrProductId;
+    const productId = /^\d{5,}$/.test(clampText(rawProductId, 80))
+      ? clampText(rawProductId, 80)
+      : "unknown";
+    return "competitor-images/" + year + "-" + month + "-" + day + "/taobao-product-" + productId + "-" + timestamp + ".json";
+  }
+
   return {
     ADAPTER_VERSION,
     EVIDENCE_PROFILE_VERSION,
@@ -468,8 +579,12 @@
     PRODUCT_DATA_FROZEN_RETEST_PENDING_REASON,
     SECTION_STATUS,
     TAOBAO_SELECTOR_CONTRACT_VERSION,
+    TAOBAO_VISIBLE_PRODUCT_SCHEMA_VERSION,
+    TAOBAO_VISIBLE_PRODUCT_SOURCE,
+    buildCanonicalTaobaoProductUrl,
     buildProductDataExport,
     buildProductDataExportFilename,
+    buildTaobaoVisibleProductExportFilename,
     clampText,
     createEmptyProductDataSnapshot,
     createEmptySections,
@@ -480,11 +595,14 @@
     hasExportableSection,
     hasTrustedIdentity,
     isTrustedProductDataExportable,
+    isTaobaoVisibleProductExport,
     normalizeParam,
     normalizeProductDataSnapshot,
     normalizeReview,
     sanitizeSnapshotForExport,
     sanitizeUrl,
-    validateExportPrivacy
+    validateExportPrivacy,
+    validateTaobaoVisibleProductExport,
+    validateTaobaoVisibleProductPrivacy
   };
 });

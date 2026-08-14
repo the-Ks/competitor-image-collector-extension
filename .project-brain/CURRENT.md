@@ -1,10 +1,29 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-a6-taobao-selector-freeze-implemented"
+status: "m4-b-taobao-visible-product-export-implemented"
 ---
 
 # 当前事实
+
+## KNOWN: M4-B Taobao visible product data local JSON export (2026-08-14)
+- KNOWN: User explicitly authorized `M4-B：启用淘宝页面可见商品数据的本地 JSON 导出` after the M4-A.6 Taobao selector contract freeze and the user-confirmed frozen-contract real retest.
+- KNOWN: Starting branch was `codex/m4-a6-taobao-selector-freeze` at `174d4ef91a0157cf3bbd273dfd88b662ca8388ac`; implementation branch is `codex/m4-b-taobao-local-product-export`.
+- KNOWN: User product decision for M4-B is: “页面展示什么，就采集什么，不推算最终成交价，不把简单事情复杂化.”
+- KNOWN: Three frozen-contract Taobao calibration reports were verified read-only outside the repo and not copied into Git: `product-data-calibration-20260813091749.json` (`179847`, SHA-256 `9B6F9FF55A61251BDC84D336473A266747CD24DEF4398B1B5D45E16680057902`), `product-data-calibration-20260813093025.json` (`195736`, SHA-256 `8270CAB7FCBFAD68AE04D82665CAE3D7E027CF843326A7DD03B35CCB84310180`), and `product-data-calibration-20260813093637.json` (`159153`, SHA-256 `B8380D536A9156E08902D012A6CBE6A664E47D3A428B12471FAC31B0A1FBF9B0`).
+- KNOWN: The three reports are distinct Taobao product ids `939060516605`, `1057961452815`, and `1069676659644`; their historical JSON contents still show the old M4-A.6 runtime field `frozen_contract_real_retest = NOT_RUN`, and M4-B does not modify those original JSON files.
+- CONFIRMED_BY_CODE: New formal local export schema is `taobao-visible-product.v1`, `reportType = PROJECT_012_PRODUCT_DATA_EXPORT`, and `source = VISIBLE_PAGE`.
+- CONFIRMED_BY_CODE: Export scope is only frozen Taobao item pages with a valid numeric product id. Export canonical URL is reduced to `https://item.taobao.com/item.htm?id={product_id}`; query, fragment, username, password, full DOM, XPath, class tokens, evidence ids, scores, fingerprints, raw HTML, page text, cookies, tokens, LocalStorage, SessionStorage, browser profile data, and backend identifiers are not exported.
+- CONFIRMED_BY_CODE: Visible product export reads fresh data from the current page through the Service Worker/content bridge at export time instead of reusing stale Side Panel snapshots.
+- CONFIRMED_BY_CODE: Required visible fields are title and current price display. Starting prices such as `¥88起` are preserved exactly as visible text. Original price is exported only when visibly and structurally paired; missing original price is exported as `null`, not synthesized.
+- CONFIRMED_BY_CODE: Product parameters export visible name/value pairs only when the frozen params structure remains supported; empty reviews and visible review contents are represented without exporting identity, avatar, user id, or profile data.
+- CONFIRMED_BY_CODE: Side Panel product-data diagnostics now show the frozen contract as real-retested and the local visible JSON export as available. Clicking `导出商品数据` first requests a fresh visible product report, verifies generation/tab/product identity, then uses the existing downloads permission to save `taobao-product-{product_id}-{timestamp}.json`.
+- CONFIRMED_BY_CODE: M4-B remains local-export only. It does not connect `D:\work\012-system`, implement backend upload, introduce network requests or telemetry, add Manifest permissions, push data remotely, or access real Taobao/Chrome from Codex.
+- KNOWN: Automated validation for this implementation is focused M4-A.5/M4-B product-data tests `59/59 PASS` and full Node automation `246/246 PASS`; JavaScript syntax checks, Manifest permission contract, privacy/safety scans, and `git diff --check` passed before commit.
+- KNOWN: Manifest permissions remain `activeTab`, `scripting`, `downloads`, `sidePanel`; `host_permissions` remains absent; `optional_host_permissions` remain `*://*.taobao.com/*`, `*://*.tmall.com/*`, and `https://item.jd.com/*`.
+- KNOWN: `M4_B_TAOBAO_VISIBLE_PRODUCT_EXPORT = PASS`; `FROZEN_CONTRACT_REAL_RETEST = PASS`; `LOCAL_PRODUCT_JSON_EXPORT = ENABLED`; `STARTING_PRICE_EXPORT = PASS`; `CURRENT_ORIGINAL_PRICE_EXPORT = PASS`; `PARAM_EXPORT = PASS`; `REVIEW_STATE_EXPORT = PASS`; `TAB_AND_PRODUCT_ISOLATION = PASS`.
+- KNOWN: `BACKEND_UPLOAD = NOT_IMPLEMENTED`; `NETWORK_UPLOAD = NOT_IMPLEMENTED`; `M4_C_BACKEND_INTEGRATION = NOT_AUTHORIZED`; `NEXT = WAITING_FOR_LOCAL_PRODUCT_JSON_REAL_CHECK`.
+- UNKNOWN: The first real `taobao-product-{id}-{timestamp}.json` exported from the user’s Chrome after this implementation has not yet been reviewed by Codex.
 
 ## KNOWN: M4-A.6 Taobao selector freeze implementation (2026-08-13)
 - KNOWN: User explicitly authorized `M4-A.6：实施淘宝 selector freeze，并建立冻结后真实回归门禁` after M4-A.5R5 judged product, params, reviews, and overall Taobao freeze readiness as `ELIGIBLE`.
