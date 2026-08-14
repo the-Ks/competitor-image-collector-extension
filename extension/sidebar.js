@@ -973,7 +973,8 @@ void main() {
       activeTabId: null,
       downloadSource: null,
       scanGeneration: 0,
-      scanInFlight: null,
+      imageScanInFlight: null,
+      visibleProductInFlight: null,
       productData: createEmptyProductData(),
       productDataCalibrationReport: null,
       productDataCalibrationTabId: null,
@@ -4055,6 +4056,49 @@ void main() {
       ].join("|");
     }
 
+    function getScanRequestTabId() {
+      if (Number.isInteger(state.activeTabId)) {
+        return state.activeTabId;
+      }
+      if (Number.isInteger(state.imageScanInFlight?.tabId)) {
+        return state.imageScanInFlight.tabId;
+      }
+      if (Number.isInteger(state.visibleProductInFlight?.tabId)) {
+        return state.visibleProductInFlight.tabId;
+      }
+      return null;
+    }
+
+    function getMatchingInFlightPromises(requestKey) {
+      return [state.imageScanInFlight, state.visibleProductInFlight]
+        .filter((task) => task?.key === requestKey && task.promise)
+        .map((task) => task.promise);
+    }
+
+    function createInFlightHandle() {
+      let resolve;
+      const promise = new Promise((resolvePromise) => {
+        resolve = resolvePromise;
+      });
+      return { promise, resolve };
+    }
+
+    function refreshScanInFlightIdentity(scanGeneration, tabId = state.activeTabId) {
+      if (!Number.isInteger(tabId)) {
+        return;
+      }
+      const key = getScanInFlightKey(tabId);
+      for (const name of ["imageScanInFlight", "visibleProductInFlight"]) {
+        if (state[name]?.generation === scanGeneration) {
+          state[name] = {
+            ...state[name],
+            key,
+            tabId
+          };
+        }
+      }
+    }
+
     function applyImageScanCollection(collection, context, scanGeneration) {
       if (!collection || !collection.report || !Array.isArray(collection.report.candidates)) {
         throw new Error("扫描结果格式无效。");
@@ -4068,6 +4112,7 @@ void main() {
       state.mode = collection.mode || core.GENERIC_FALLBACK;
       state.warnings = Array.isArray(collection.warnings) ? collection.warnings : [];
       state.activeTabId = Number.isInteger(collection.tabId) ? collection.tabId : state.activeTabId;
+      refreshScanInFlightIdentity(scanGeneration);
       if (Number.isInteger(state.activeTabId) &&
         Number.isInteger(state.productDataCalibrationTabId) &&
         state.productDataCalibrationTabId !== state.activeTabId) {
@@ -4116,26 +4161,122 @@ void main() {
     function scan(scanOptions = {}) {
       stopNoticeTimer();
       const force = scanOptions?.force === true;
-      const requestTabId = Number.isInteger(state.activeTabId)
-        ? state.activeTabId
-        : (Number.isInteger(state.scanInFlight?.tabId) ? state.scanInFlight.tabId : null);
+      const requestTabId = getScanRequestTabId();
       const requestKey = getScanInFlightKey(requestTabId);
-      if (!force && state.scanInFlight?.key === requestKey && state.scanInFlight?.promise) {
-        return state.scanInFlight.promise;
+      if (!force) {
+        const matchingPromises = getMatchingInFlightPromises(requestKey);
+        if (matchingPromises.length > 0) {
+          return Promise.allSettled(matchingPromises).then(() => ({ ignored: false, coalesced: true }));
+        }
       }
       const scanGeneration = state.scanGeneration + 1;
       state.scanGeneration = scanGeneration;
-      const promise = runScan(scanGeneration, requestKey)
-        .finally(() => {
-          if (state.scanInFlight?.generation === scanGeneration) {
-            state.scanInFlight = null;
+      const imageHandle = createInFlightHandle();
+      const visibleProductHandle = createInFlightHandle();
+      state.imageScanInFlight = { key: requestKey, tabId: requestTabId, generation: scanGeneration, promise: imageHandle.promise };
+      state.visibleProductInFlight = { key: requestKey, tabId: requestTabId, generation: scanGeneration, promise: visibleProductHandle.promise };
+      return runScan(scanGeneration, requestKey, requestTabId, force, imageHandle, visibleProductHandle);
+    }
+
+    function startImageScanTask(context, scanGeneration, requestKey, requestTabId, force, imageHandle = null) {
+      const isCurrentScan = () => state.scanGeneration === scanGeneration;
+      if (!imageHandle && !force && state.imageScanInFlight?.key === requestKey && state.imageScanInFlight?.promise) {
+        return state.imageScanInFlight.promise;
+      }
+      const promise = (async () => {
+        try {
+          const collection = typeof options.scanProvider === "function"
+            ? await options.scanProvider(context)
+            : await adaptersApi.collectWithFallback(
+              context,
+              registry,
+              () => Promise.resolve(core.discoverPageImages()),
+              { enrich: true }
+            );
+          if (!isCurrentScan()) {
+            return { ignored: true };
           }
-        });
-      state.scanInFlight = { key: requestKey, tabId: requestTabId, generation: scanGeneration, promise };
+          applyImageScanCollection(collection, context, scanGeneration);
+          if (!isCurrentScan()) {
+            return { ignored: true };
+          }
+          updateStatus("扫描完成，已整理图片结果。", state.warnings.length > 0 ? "warning" : "success");
+          if (state.statusType === "success" && state.candidates.length > 0) {
+            emitSuccessParticles();
+          }
+          return { ignored: false };
+        } catch (error) {
+          if (!isCurrentScan()) {
+            return { ignored: true };
+          }
+          state.report = null;
+          state.candidates = [];
+          state.downloadSource = null;
+          state.selected.clear();
+          state.galleryActiveKeys.clear();
+          if (!isTaobaoVisibleProductReport(state.visibleProductReport)) {
+            state.productData = createEmptyProductData({
+              generation: scanGeneration,
+              statusReason: "SCAN_FAILED"
+            });
+          }
+          refreshFilterOptions();
+          updateStatus(error instanceof Error ? error.message : "图片扫描失败。", "error");
+          return { ignored: false, error };
+        } finally {
+          if (state.imageScanInFlight?.generation === scanGeneration) {
+            state.imageScanInFlight = null;
+          }
+          if (isCurrentScan()) {
+            state.busy = false;
+            render();
+          }
+        }
+      })();
+      if (imageHandle) {
+        promise.then(
+          (result) => imageHandle.resolve(result),
+          (error) => imageHandle.resolve({ ignored: false, error })
+        );
+      } else {
+        state.imageScanInFlight = { key: requestKey, tabId: requestTabId, generation: scanGeneration, promise };
+      }
       return promise;
     }
 
-    async function runScan(scanGeneration, requestKey) {
+    function startVisibleProductTask(scanGeneration, requestKey, requestTabId, force, visibleProductHandle = null) {
+      if (!visibleProductHandle && !force && state.visibleProductInFlight?.key === requestKey && state.visibleProductInFlight?.promise) {
+        return state.visibleProductInFlight.promise;
+      }
+      const promise = (async () => {
+        try {
+          return await refreshVisibleProductDataForScan(scanGeneration);
+        } catch (error) {
+          if (state.scanGeneration === scanGeneration) {
+            setVisibleProductUnavailable();
+          }
+          return null;
+        } finally {
+          if (state.visibleProductInFlight?.generation === scanGeneration) {
+            state.visibleProductInFlight = null;
+          }
+          if (state.scanGeneration === scanGeneration) {
+            render();
+          }
+        }
+      })();
+      if (visibleProductHandle) {
+        promise.then(
+          (result) => visibleProductHandle.resolve(result),
+          (error) => visibleProductHandle.resolve({ ignored: false, error })
+        );
+      } else {
+        state.visibleProductInFlight = { key: requestKey, tabId: requestTabId, generation: scanGeneration, promise };
+      }
+      return promise;
+    }
+
+    async function runScan(scanGeneration, requestKey, requestTabId, force, imageHandle = null, visibleProductHandle = null) {
       const isCurrentScan = () => state.scanGeneration === scanGeneration;
       state.busy = true;
       state.warnings = [];
@@ -4212,52 +4353,11 @@ void main() {
           }
         }
 
-        const productTask = refreshVisibleProductDataForScan(scanGeneration);
-        const imageTask = (async () => {
-          const collection = typeof options.scanProvider === "function"
-            ? await options.scanProvider(context)
-            : await adaptersApi.collectWithFallback(
-              context,
-              registry,
-              () => Promise.resolve(core.discoverPageImages()),
-              { enrich: true }
-            );
-          if (!isCurrentScan()) {
-            return { ignored: true };
-          }
-          applyImageScanCollection(collection, context, scanGeneration);
-          if (!isCurrentScan()) {
-            return { ignored: true };
-          }
-          updateStatus("扫描完成，已整理图片结果。", state.warnings.length > 0 ? "warning" : "success");
-          if (state.statusType === "success" && state.candidates.length > 0) {
-            emitSuccessParticles();
-          }
-          render();
-          return { ignored: false };
-        })();
-
-        const [productResult, imageResult] = await Promise.allSettled([productTask, imageTask]);
+        const imageTask = startImageScanTask(context, scanGeneration, requestKey, requestTabId, force, imageHandle);
+        const productTask = startVisibleProductTask(scanGeneration, requestKey, requestTabId, force, visibleProductHandle);
+        await Promise.allSettled([imageTask, productTask]);
         if (!isCurrentScan()) {
           return { ignored: true };
-        }
-        if (productResult.status === "rejected") {
-          setVisibleProductUnavailable();
-        }
-        if (imageResult.status === "rejected") {
-          state.report = null;
-          state.candidates = [];
-          state.downloadSource = null;
-          state.selected.clear();
-          state.galleryActiveKeys.clear();
-          if (!isTaobaoVisibleProductReport(state.visibleProductReport)) {
-            state.productData = createEmptyProductData({
-              generation: scanGeneration,
-              statusReason: "SCAN_FAILED"
-            });
-          }
-          refreshFilterOptions();
-          updateStatus(imageResult.reason instanceof Error ? imageResult.reason.message : "图片扫描失败。", "error");
         }
       } catch (error) {
         if (!isCurrentScan()) {
@@ -4277,11 +4377,20 @@ void main() {
         });
         updateStatus(error instanceof Error ? error.message : "扫描失败。", "error");
       } finally {
+        if (state.imageScanInFlight?.generation === scanGeneration) {
+          state.imageScanInFlight = null;
+        }
+        if (state.visibleProductInFlight?.generation === scanGeneration) {
+          state.visibleProductInFlight = null;
+        }
+        if (imageHandle) {
+          imageHandle.resolve({ ignored: true });
+        }
+        if (visibleProductHandle) {
+          visibleProductHandle.resolve({ ignored: true });
+        }
         if (isCurrentScan()) {
           state.busy = false;
-          if (state.scanInFlight?.key === requestKey && state.scanInFlight.generation === scanGeneration) {
-            state.scanInFlight = null;
-          }
           render();
         }
       }
@@ -4638,6 +4747,8 @@ void main() {
       state.collapsedGroups = getDefaultCollapsedGroups();
       state.activeTabId = null;
       state.pageContext = "";
+      state.imageScanInFlight = null;
+      state.visibleProductInFlight = null;
       state.warnings = [];
       state.platform = getInitialPlatform();
       state.mode = core.GENERIC_FALLBACK;

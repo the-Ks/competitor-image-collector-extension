@@ -3458,8 +3458,8 @@ test("Side Panel 初始化、标签切换和当前页刷新后自动发起后台
   assert.equal(instance.state.activeTabId, 31);
   assert.deepEqual(runtimeCalls, [
     { type: serviceWorker.PAGE_STATUS_MESSAGE_TYPE },
-    { type: serviceWorker.PRODUCT_DATA_CALIBRATION_MESSAGE_TYPE },
-    { type: serviceWorker.SCAN_AUTHORIZED_TAB_MESSAGE_TYPE }
+    { type: serviceWorker.SCAN_AUTHORIZED_TAB_MESSAGE_TYPE },
+    { type: serviceWorker.PRODUCT_DATA_CALIBRATION_MESSAGE_TYPE }
   ]);
 
   const listeners = {};

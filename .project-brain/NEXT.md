@@ -6,16 +6,23 @@ status: "waiting-for-single-real-latency-retest"
 
 # 下一步
 
-## M4-B.1R1 product-first scan performance: waiting for one real latency retest (2026-08-14)
+## M4-B.1R2 scan performance regression fix: waiting for one real latency retest (2026-08-14)
 
-- Current status: `M4_B1R_REAL_UI_RETEST = PASS`, `M4_B1R_SCAN_PERFORMANCE_FOLLOWUP = REQUIRED`, `M4_B1R1_PRODUCT_FIRST_RENDER = PASS`, `M4_B1R1_IMAGE_SCAN_NON_BLOCKING = PASS`, `M4_B1R1_DUPLICATE_SCAN_COALESCING = PASS`, `M4_B1R1_MANUAL_RESCAN_FORCE_REFRESH = PASS`, `M4_B1R1_STALE_RESULT_ISOLATION = PASS`, `M4_B1R1_PRODUCT_STATUS_COPY = PASS`, `M4_B1R1_REAL_LATENCY_RETEST = NOT_RUN`.
-- Validation status: focused M4-A.5/M4-B product-data tests `80/80 PASS`; full Node automation `267/267 PASS`; JavaScript syntax checks passed for all `extension/*.js` and `tests/*.js`; Manifest permission contract remains unchanged.
-- Scheduling boundary: visible product-data reading now runs before and independently from image material scanning. Product data may render while image scanning continues; each side can fail without blocking the other.
-- Coalescing boundary: Side Panel initialization, automatic scan triggers, and switching to `商品数据` share an in-flight same-page scan; only the existing `重新扫描` action forces a new full scan.
-- Product status copy: `商品数据未校准` is no longer used for the visible product-data state. The product-data surface now shows `正在读取商品数据…`, `商品数据已读取`, or `当前页面未读取到商品数据`.
-- Backend boundary: `BACKEND_UPLOAD = NOT_IMPLEMENTED`, `NETWORK_UPLOAD = NOT_IMPLEMENTED`, `M4_C_BACKEND_INTEGRATION = NOT_AUTHORIZED`.
-- User next action: reload the 012 extension, refresh one Taobao product page, observe whether `商品数据` appears before image counts finish updating, and report the approximate waiting time.
-- Do not re-export JSON, test multiple products, start backend integration, change selectors, recalibrate pages, implement uploads, or add new visual/interaction tasks before that latency retest is reviewed.
+- Current status: `M4_B1R1_REAL_LATENCY_RETEST = FAIL`, `M4_B1R1_IMAGE_SCAN_PERFORMANCE = REGRESSION`, `M4_B1R2_ROOT_CAUSE_IDENTIFIED = PASS`, `M4_B1R2_IMAGE_FAST_PATH_RESTORED = PASS`, `M4_B1R2_PRODUCT_IMAGE_LOCK_SEPARATION = PASS`, `M4_B1R2_DUPLICATE_SCAN_CONTROL = PASS`, `M4_B1R2_NO_UNCONDITIONAL_LONG_DELAY = PASS`, `M4_B1R2_STALE_RESULT_ISOLATION = PASS`, `M4_B1R2_REAL_LATENCY_RETEST = NOT_RUN`.
+- Validation status: focused M3-B.1 image-workbench tests `81/81 PASS`; focused M4-A.5/M4-B product-data tests `84/84 PASS`; full Node automation `271/271 PASS`; JavaScript syntax checks passed for all `extension/*.js` and `tests/*.js`; Manifest permission contract remains unchanged.
+- Root cause: R1 reordered the Side Panel flow so visible product-data calibration/read ran before image scanning. On real Taobao pages that heavier DOM read queued ahead of the image fast path, and the single scan-level in-flight gate made image/product scheduling less independent.
+- Scheduling boundary: image scanning now starts immediately after page status and before visible product-data reads. Image and product reads have separate in-flight states, render independently, and fail independently.
+- Coalescing boundary: same-page automatic triggers coalesce while page-status precheck is pending, but image and visible product tasks are not locked behind one shared completion gate. Only the existing `重新扫描` action forces one new image read and one new visible product read.
+- Product status copy: `商品数据未校准` remains unused for the visible product-data state. The product-data surface still shows `正在读取商品数据…`, `商品数据已读取`, or `当前页面未读取到商品数据`.
+- Backend boundary: `M4_C_TAOBAO_BACKEND_INTEGRATION = AUTHORIZED`; `TMALL_BACKEND_INTEGRATION = NOT_AUTHORIZED`; `JD_BACKEND_INTEGRATION = NOT_AUTHORIZED`; `M4_C_EXECUTION = BLOCKED_BY_REAL_LATENCY_RETEST`. No backend/upload/network work is implemented in this task.
+- User next action: reload the 012 extension, refresh one similar Taobao product page, click `重新扫描` once, and report the approximate image-result and product-data appearance times.
+- Do not re-export JSON, test multiple products, start backend implementation, change selectors, recalibrate pages, implement uploads, or add new visual/interaction tasks before that latency retest is reviewed.
+
+## M4-B.1R1 product-first scan performance: real latency retest failed, superseded by B.1R2 (2026-08-14)
+
+- Historical R1 status: `M4_B1R_REAL_UI_RETEST = PASS`, `M4_B1R_SCAN_PERFORMANCE_FOLLOWUP = REQUIRED`, `M4_B1R1_PRODUCT_FIRST_RENDER = PASS`, `M4_B1R1_IMAGE_SCAN_NON_BLOCKING = PASS`, `M4_B1R1_DUPLICATE_SCAN_COALESCING = PASS`, `M4_B1R1_MANUAL_RESCAN_FORCE_REFRESH = PASS`, `M4_B1R1_STALE_RESULT_ISOLATION = PASS`, `M4_B1R1_PRODUCT_STATUS_COPY = PASS`.
+- Real latency retest status: `M4_B1R1_REAL_LATENCY_RETEST = FAIL`; `M4_B1R1_IMAGE_SCAN_PERFORMANCE = REGRESSION`.
+- Superseding fix: M4-B.1R2 restores image-first fast-path scheduling while keeping visible product data independently rendered.
 
 ## M4-B.1R product data UI cleanup: passed by user real UI retest, superseded by B.1R1 performance closeout (2026-08-14)
 

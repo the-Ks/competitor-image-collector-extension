@@ -1,10 +1,23 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-b1r1-product-first-scan-performance-implemented"
+status: "m4-b1r2-scan-performance-regression-fix-implemented"
 ---
 
 # 当前事实
+
+## KNOWN: M4-B.1R2 scan performance regression fix (2026-08-14)
+- KNOWN: User real latency retest for M4-B.1R1 failed. The read-only video evidence was `afa92e5a-3071-4dc2-a2ba-19c65575387a.mp4`, size `14233014`, SHA-256 `226CCBD8FF90845B763BB61B05EEA7C3E713886EA9802EE1185199A3DED43ADF`, duration approximately `19.97s`. Image results appeared around video second `9`, visible product data appeared around `16-17`, and image scan was slower than the known-good `330253c29b140058d71d727f952952828b27a0cf` version. The video was used only as read-only evidence and was not copied into Git.
+- KNOWN: `M4_B1R1_REAL_LATENCY_RETEST = FAIL`; `M4_B1R1_IMAGE_SCAN_PERFORMANCE = REGRESSION`.
+- CONFIRMED_BY_CODE: Root cause was the R1 Side Panel scheduling change from `PAGE_STATUS -> SCAN_AUTHORIZED_TAB -> PRODUCT_DATA_CALIBRATION` to `PAGE_STATUS -> PRODUCT_DATA_CALIBRATION -> SCAN_AUTHORIZED_TAB`, combined with a single scan-level in-flight gate. On real Taobao pages the heavier visible-product DOM read could queue before the image fast path, so `商品数据优先` did not produce visible benefit and image results were delayed.
+- CONFIRMED_BY_CODE: R2 restores the image fast path by starting image scanning immediately after page status and before visible product-data reads. Image results render as soon as they return and no longer wait for visible product data.
+- CONFIRMED_BY_CODE: Visible product-data reads now use a separate in-flight state from image scans. Product results render as soon as they return and image/product failures remain isolated.
+- CONFIRMED_BY_CODE: Same-page automatic triggers coalesce while page-status precheck is still pending, but image and visible product work are coalesced separately. Manual `重新扫描` still forces one new image read and one new visible product read.
+- CONFIRMED_BY_CODE: Page refresh, product switch, tab switch, scan generation, tab identity, and product id guards continue to reject late image or product results from stale pages.
+- CONFIRMED_BY_CODE: No product field extraction/mapping, selector contract/schema, JSON shape/download path, UI layout/color, Manifest permission, Tmall/JD logic, backend/upload, network request, Cookie/Token/Storage/Profile behavior, or image classification rule was intentionally changed.
+- KNOWN: Focused M3-B.1 image-workbench test is `81/81 PASS`; focused M4-A.5/M4-B product-data test is `84/84 PASS`; full Node automation is `271/271 PASS`; JavaScript syntax checks for all `extension/*.js` and `tests/*.js` passed.
+- KNOWN: `M4_B1R2_ROOT_CAUSE_IDENTIFIED = PASS`; `M4_B1R2_IMAGE_FAST_PATH_RESTORED = PASS`; `M4_B1R2_PRODUCT_IMAGE_LOCK_SEPARATION = PASS`; `M4_B1R2_DUPLICATE_SCAN_CONTROL = PASS`; `M4_B1R2_NO_UNCONDITIONAL_LONG_DELAY = PASS`; `M4_B1R2_STALE_RESULT_ISOLATION = PASS`; `M4_B1R2_REAL_LATENCY_RETEST = NOT_RUN`.
+- KNOWN: User has authorized future Taobao backend integration only, but this R2 task did not implement backend work. `M4_C_TAOBAO_BACKEND_INTEGRATION = AUTHORIZED`; `TMALL_BACKEND_INTEGRATION = NOT_AUTHORIZED`; `JD_BACKEND_INTEGRATION = NOT_AUTHORIZED`; `M4_C_EXECUTION = BLOCKED_BY_REAL_LATENCY_RETEST`; `NEXT = WAITING_FOR_SINGLE_REAL_LATENCY_RETEST`.
 
 ## KNOWN: M4-B.1R1 product-first scan performance closeout (2026-08-14)
 - KNOWN: User confirmed the M4-B.1R real UI retest passed: product data display was complete, visual color/hierarchy was acceptable, the three legacy modules were removed, and diagnostics were no longer on the main `商品数据` surface. The remaining user-visible issue was scan waiting time.
