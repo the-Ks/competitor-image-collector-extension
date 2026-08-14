@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { forwardRef, useLayoutEffect, useMemo, useRef } from 'react';
+import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Color, type Mesh, type PlaneGeometry, type ShaderMaterial } from 'three';
 
 type SilkProps = {
@@ -13,6 +13,7 @@ type SilkProps = {
 
 type SilkPlaneProps = {
   uniforms: SilkUniforms;
+  targetUniforms: SilkUniformTargets;
   paused: boolean;
 };
 
@@ -24,6 +25,17 @@ type SilkUniforms = {
   uRotation: { value: number };
   uNoiseIntensity: { value: number };
 };
+
+type SilkUniformTargets = {
+  speed: { current: number };
+  scale: { current: number };
+  color: { current: Color };
+  rotation: { current: number };
+  noiseIntensity: { current: number };
+};
+
+const SILK_UNIFORM_SMOOTHING = 5;
+const SILK_TIME_FACTOR = 0.45;
 
 function hexToNormalizedRGB(hex: string): [number, number, number] {
   const safeHex = /^#?[0-9a-f]{6}$/i.test(hex) ? hex.replace('#', '') : 'CBCBC7';
@@ -92,7 +104,7 @@ void main() {
 `;
 
 const SilkPlane = forwardRef<Mesh<PlaneGeometry, ShaderMaterial>, SilkPlaneProps>(function SilkPlane(
-  { uniforms, paused },
+  { uniforms, targetUniforms, paused },
   ref,
 ) {
   const { viewport } = useThree();
@@ -103,8 +115,17 @@ const SilkPlane = forwardRef<Mesh<PlaneGeometry, ShaderMaterial>, SilkPlaneProps
   }, [ref, viewport]);
 
   useFrame((_, delta) => {
-    if (paused || !ref || typeof ref === 'function' || !ref.current) return;
-    ref.current.material.uniforms.uTime.value += 0.68 * delta;
+    if (!ref || typeof ref === 'function' || !ref.current) return;
+    const materialUniforms = ref.current.material.uniforms as SilkUniforms;
+    const smoothing = 1 - Math.exp(-SILK_UNIFORM_SMOOTHING * delta);
+    materialUniforms.uSpeed.value += (targetUniforms.speed.current - materialUniforms.uSpeed.value) * smoothing;
+    materialUniforms.uScale.value += (targetUniforms.scale.current - materialUniforms.uScale.value) * smoothing;
+    materialUniforms.uNoiseIntensity.value +=
+      (targetUniforms.noiseIntensity.current - materialUniforms.uNoiseIntensity.value) * smoothing;
+    materialUniforms.uRotation.value += (targetUniforms.rotation.current - materialUniforms.uRotation.value) * smoothing;
+    materialUniforms.uColor.value.lerp(targetUniforms.color.current, smoothing);
+    if (paused) return;
+    materialUniforms.uTime.value += SILK_TIME_FACTOR * delta;
   });
 
   return (
@@ -118,26 +139,45 @@ const SilkPlane = forwardRef<Mesh<PlaneGeometry, ShaderMaterial>, SilkPlaneProps
 SilkPlane.displayName = 'SilkPlane';
 
 export default function Silk({
-  speed = 3,
-  scale = 1,
-  color = '#CBCBC7',
-  noiseIntensity = 0.5,
+  speed = 1.5,
+  scale = 1.2,
+  color = '#C9C9C5',
+  noiseIntensity = 0.3,
   rotation = 0.2,
   paused = false,
 }: SilkProps) {
   const meshRef = useRef<Mesh<PlaneGeometry, ShaderMaterial>>(null);
-
-  const uniforms = useMemo<SilkUniforms>(
+  const [uniforms] = useState<SilkUniforms>(() => ({
+    uSpeed: { value: speed },
+    uScale: { value: scale },
+    uNoiseIntensity: { value: noiseIntensity },
+    uColor: { value: new Color(...hexToNormalizedRGB(color)) },
+    uRotation: { value: rotation },
+    uTime: { value: 0 },
+  }));
+  const targetSpeed = useRef(speed);
+  const targetScale = useRef(scale);
+  const targetColor = useRef(new Color(...hexToNormalizedRGB(color)));
+  const targetNoiseIntensity = useRef(noiseIntensity);
+  const targetRotation = useRef(rotation);
+  const targetUniforms = useMemo<SilkUniformTargets>(
     () => ({
-      uSpeed: { value: speed },
-      uScale: { value: scale },
-      uNoiseIntensity: { value: noiseIntensity },
-      uColor: { value: new Color(...hexToNormalizedRGB(color)) },
-      uRotation: { value: rotation },
-      uTime: { value: 0 },
+      speed: targetSpeed,
+      scale: targetScale,
+      color: targetColor,
+      noiseIntensity: targetNoiseIntensity,
+      rotation: targetRotation,
     }),
-    [speed, scale, noiseIntensity, color, rotation],
+    [],
   );
+
+  useEffect(() => {
+    targetSpeed.current = speed;
+    targetScale.current = scale;
+    targetNoiseIntensity.current = noiseIntensity;
+    targetRotation.current = rotation;
+    targetColor.current = new Color(...hexToNormalizedRGB(color));
+  }, [color, noiseIntensity, rotation, scale, speed]);
 
   return (
     <Canvas
@@ -146,7 +186,7 @@ export default function Silk({
       frameloop={paused ? 'demand' : 'always'}
       gl={{ antialias: false, alpha: true, powerPreference: 'low-power' }}
     >
-      <SilkPlane ref={meshRef} uniforms={uniforms} paused={paused} />
+      <SilkPlane ref={meshRef} uniforms={uniforms} targetUniforms={targetUniforms} paused={paused} />
     </Canvas>
   );
 }

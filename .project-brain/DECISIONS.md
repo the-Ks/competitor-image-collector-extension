@@ -144,3 +144,10 @@ M1-UI-R3 Scroll Stack refinement 将桌面菜单从抽屉改为常驻编辑式�
 - Status: Accepted
 
 M1-UI-R3.2 将 ReactBits Silk 背景调整为更可见的灰白丝绸参数，并将登录页遮罩改为轻量透明表面；全站仍只使用一个 fixed Silk Canvas，路由切换不重复创建。商品主色只来自 `UiDemoProduct.visual.dominantColor` 或安全本地/同源 Canvas 提取 fallback，用于轻量视觉识别，不承载状态语义，也不代表正式商品图片字段、插件 payload、后端响应模型或数据库字段。店铺详情 01-08 作为同一 ScrollStack 容器的直接同级业务模块，起点由 topbar 和固定 gap 计算，并使用透明动态 runway 保证末尾模块完整进入层叠。
+
+## DEC-022 - R3.2R1 Silk 登录前后双模式仍保持 Mock-only
+
+- Date: 2026-08-14
+- Status: Accepted
+
+M1-UI-R3.2R1 将同一个 fixed Silk Canvas 拆分为 `login` 与 `app` 两种展示模式。登录页使用清晰、无 CSS blur、低遮罩且较 R3.2 更慢的 Silk；登录后后台只在 `.silk-canvas-layer` 应用柔化 blur 和更低速度，前景 AppShell、主内容、ScrollStack、图表、卡片、登录表单与品牌文字保持清晰。路由切换只更新 mode 和 shader 目标参数，uniforms 逐帧平滑插值，不重新挂载 Canvas。该阶段仍保持 Mock-only，`admin_ui=false` 继续保持，不代表真实认证、后台管理能力、正式接口契约或商品图片处理服务。

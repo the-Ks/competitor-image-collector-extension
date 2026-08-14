@@ -2,7 +2,7 @@
 
 ## Document Status
 
-这是已经确认的第一版产品设计方向。M1-UI 已实现独立前端演示壳，M1-UI.1 已把店铺监控纳入第一版 UI 方向，M1-UI-R1 已重构客户可读性、数据对比和变化中心可视化，M1-UI-R2 已重构暗色客户展示体验、页面层级、店铺汇总下钻和商品销量趋势语义，M1-UI-R2.1 已修复数据总览栅格、总览信息架构和单商品趋势布局，M1-UI-R3.2 已完成明亮黑白灰交互壳、演示登录账户、常驻编辑式侧栏、真实主内容 ScrollStack、ReactBits Silk 本地 Shader 背景可见性、商品 Mock 主色辅助识别、店铺详情 01-08 ScrollStack 几何修复和 tooltip 回归验证；当前仍不代表真实认证、插件对接、自动监控、差异分析、通知或正式接口契约已经实现。
+这是已经确认的第一版产品设计方向。M1-UI 已实现独立前端演示壳，M1-UI.1 已把店铺监控纳入第一版 UI 方向，M1-UI-R1 已重构客户可读性、数据对比和变化中心可视化，M1-UI-R2 已重构暗色客户展示体验、页面层级、店铺汇总下钻和商品销量趋势语义，M1-UI-R2.1 已修复数据总览栅格、总览信息架构和单商品趋势布局，M1-UI-R3.2R1 已完成明亮黑白灰交互壳、演示登录账户、常驻编辑式侧栏、真实主内容 ScrollStack、ReactBits Silk 本地 Shader 背景可见性、商品 Mock 主色辅助识别、店铺详情 01-08 ScrollStack 几何修复、tooltip 回归验证和 Silk 登录前后双模式展示边界；当前仍不代表真实认证、插件对接、自动监控、差异分析、通知或正式接口契约已经实现。
 
 ## Page Structure
 
@@ -130,6 +130,15 @@
 - ScrollStack 起点由 sticky topbar 底部和固定 gap 计算，不使用 `20vh`、`30vh` 或独立页面魔法数字；末尾 runway 透明且动态计算。
 - 露出的 ScrollStack 标题层可点击并使用 `history.replaceState` 更新 hash；reduced-motion 下不强制 smooth scroll。
 - 图表 tooltip 必须继续使用绝对定位悬浮层和 `pointer-events: none`，显示/隐藏时卡片、图表、SVG 和数据点位置保持稳定。
+
+## M1-UI-R3.2R1 Silk 登录前后展示规则
+
+- Silk 必须有明确 `login` / `app` 双模式；登录页使用清晰、无 CSS blur、低遮罩的 Silk，登录后后台使用更慢、更柔和的背景 Silk。
+- 登录模式使用 `speed=1.5`、`scale=1.2`、`color=#C9C9C5`、`noiseIntensity=0.3`、`rotation=0.2`；后台模式使用 `speed=0.5`、`scale=1.1`、`color=#D1D1CD`、`noiseIntensity=0.24`、`rotation=0.2`。
+- CSS blur 只能应用到 `.silk-canvas-layer`；不得对 AppShell、主内容区、ScrollStack、表格、图表、登录根容器或业务卡片使用 `filter: blur()`。
+- 登录页品牌区不得使用明显 `backdrop-filter: blur(...)`，允许轻度透明表面和边框；登录表单优先保证文字、输入框和按钮清晰可读。
+- `/login` 与登录后后台必须复用同一个 fixed Silk Canvas；路由切换只更新 mode、data attribute 和 shader 目标参数，不使用 route-specific key。
+- Shader uniforms 使用逐帧平滑插值，减少登录后从清晰纹理到柔化背景的突变；reduced-motion 下保留纹理但暂停时间推进。
 ## 添加监控商品流程
 
 1. 用户粘贴商品链接。

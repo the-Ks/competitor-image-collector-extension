@@ -5,7 +5,7 @@
 - 项目暂定名：项目 012 后台系统 / 012-system
 - 仓库路径：`D:\work\012-system`
 - 插件端仓库路径：`D:\work\012`
-- 当前阶段：M1_UI_R3_2_SILK_STACK_ACCENT_CORRECTIONS
+- 当前阶段：M1_UI_R3_2R1_SILK_ROUTE_PRESENTATION
 - 本仓库独立于 `D:\work\012` 插件端开发。
 - 后台与插件继续物理隔离，未来只通过版本化 API 契约连接。
 - 本轮没有访问或修改插件仓库。
@@ -51,6 +51,20 @@
 - R3.2 live UI 验证通过：店铺详情首张卡片位于 topbar 下方 22px，01-08 全部同级，透明 runway 无可见文字，点击 `06 变化时间线` 后 hash 为 `#store-detail-timeline`。
 - R3.2 tooltip 回归通过：变化中心价格趋势和商品详情指标趋势各连续采样 9 次，tooltip 持续显示，卡片/plot/SVG/目标节点最大漂移 0px，console errors 为空。
 - 第二大脑：已更新。原因：本轮修复 Silk 可见性、商品主色视觉识别以及店铺详情 01-08 模块的完整 Scroll Stack 几何结构。
+- M1-UI-R3.2R1 已完成 Silk 登录前后展示模式拆分：`/login` 与未登录状态使用清晰 `login` 模式，登录后后台路由使用柔化降噪 `app` 模式。
+- R3.2R1 登录模式参数为 `speed=1.5`、`scale=1.2`、`color=#C9C9C5`、`noiseIntensity=0.3`、`rotation=0.2`；后台模式参数为 `speed=0.5`、`scale=1.1`、`color=#D1D1CD`、`noiseIntensity=0.24`、`rotation=0.2`。
+- R3.2R1 模糊只应用在 `.silk-canvas-layer`：登录模式 `filter: none`，后台模式 `filter: blur(10px)` 与 `scale(1.035)`；AppShell、主内容、ScrollStack、图表和登录容器保持 `filter: none`。
+- R3.2R1 登录页品牌区和登录卡片不再使用 `backdrop-filter: blur(...)`；品牌文字对比度提高，登录表单保持清晰可读。
+- R3.2R1 `/login` 与登录后 AppShell 继续复用同一个 fixed Silk Canvas；路由切换只更新 mode、data attribute 和 shader 目标参数，不使用 route-specific key。
+- R3.2R1 `Silk` shader uniforms 使用逐帧平滑插值更新 `uSpeed`、`uScale`、`uNoiseIntensity`、`uColor` 和 `uRotation`；reduced-motion 与页面隐藏继续暂停时间推进。
+- R3.2R1 live UI 验证通过：登录和后台 Canvas 数均为 1，登录后复用同一 Canvas；`LOGIN_SILK_FILTER=none`、`APP_SILK_FILTER=blur(10px)`、`LOGIN_BRAND_BACKDROP_FILTER=none`、`APP_CONTENT_FILTER=none`。
+- R3.2R1 pixel diff 验证通过：loginMotionDiff changedRatio `0.889154`，appMotionDiff changedRatio `0.382323`，reducedMotionDiff changedRatio `0`。
+- R3.2R1 布局稳定性验证通过：登录卡片、品牌标题、AppShell、Dashboard 卡片、图表和 ScrollStack 最大漂移均为 `0px`，console errors 为空。
+- R3.2R1 1440px、1024px、390px 验证 `/login`、`/`、`/stores`、`/products`、`/changes`、`/settings`、`/account` 均无横向溢出。
+- R3.2R1 趋势回归通过：变化中心价格趋势近3天/近7天/近30天均正常，商品详情价格、平台展示销量、销量增量和库存趋势均正常。
+- R3.2R1 截图已保存到 `docs/previews/m1-ui-r3-2r1-login-crisp-silk-a.png`、`docs/previews/m1-ui-r3-2r1-login-crisp-silk-b.png`、`docs/previews/m1-ui-r3-2r1-app-soft-silk-a.png`、`docs/previews/m1-ui-r3-2r1-app-soft-silk-b.png`、`docs/previews/m1-ui-r3-2r1-login-mobile.png`、`docs/previews/m1-ui-r3-2r1-app-dashboard.png`。
+- R3.2R1 live UI 结构化验证结果已保存到 `docs/previews/m1-ui-r3-2r1-silk-route-verification.json`。
+- 第二大脑：已更新。原因：本轮建立登录页清晰 Silk 与登录后柔化减速 Silk 的双模式视觉边界，并验证同一 Canvas 复用、前景清晰和动效稳定性。
 - R2.2 tooltip 抖动原因：原 tooltip 作为普通块级内容出现/消失时改变图表卡片布局，导致数据点离开鼠标并触发循环显示/隐藏。
 - R2.2 修复方式：`MetricTrendChart` 使用稳定 `.chart-plot` 包裹 SVG 与常驻 `.chart-tooltip`，tooltip 使用 `position: absolute` 和 `pointer-events: none`；数据点增加透明 `.chart-hit-area`，并在真实浏览器中使用 `pointer-events: all` 接收 hover/focus。
 - R2.2 tooltip 边缘位置通过 `data-x-edge` 和 `data-y-edge` 自动切换，避免贴近图表边缘时被裁掉；键盘聚焦数据点同样显示稳定 tooltip。
@@ -94,6 +108,7 @@
 - R3 演示登录、账户字段、黑白交互壳、卡片浮层、已浏览模块导航和 Motion Token 仍是 Mock-only 前端展示逻辑。
 - R3.1R 的常驻侧栏、明亮丝绸质感视觉、真实主内容 ScrollStack、Silk 背景和店铺趋势图仍是 Mock-only 前端展示逻辑，不代表正式后台导航、认证、权限、接口能力或正式快照契约。
 - R3.2 的 Silk 可见性参数、商品 Mock 主色、ScrollStack 动态 runway、1024px 横向溢出修复和截图验证仍是 Mock-only 前端展示逻辑，不代表正式商品图片处理、真实主色提取服务、接口契约或后台管理能力。
+- R3.2R1 的 Silk route presentation、登录清晰模式、后台柔化模式、Canvas 复用验证和截图仍是 Mock-only 前端展示逻辑，不代表正式后台导航、认证、权限、接口能力、商品图片处理服务或接口契约。
 - 前端没有调用后端业务 API。
 - 前端没有连接插件端。
 - `admin_ui=false` 继续保持。

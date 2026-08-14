@@ -19,6 +19,7 @@ import {
 } from '../src/utils/productAccent';
 
 const cssText = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+const appSource = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8');
 const silkSource = readFileSync(resolve(process.cwd(), 'src/components/Silk.tsx'), 'utf8');
 const silkBackgroundSource = readFileSync(resolve(process.cwd(), 'src/components/SilkBackground.tsx'), 'utf8');
 const scrollStackSource = readFileSync(resolve(process.cwd(), 'src/components/ScrollStack.tsx'), 'utf8');
@@ -209,7 +210,7 @@ describe('M1 UI R3 monochrome client shell', () => {
     expect(cssText).not.toContain('editorial-menu-overlay');
   });
 
-  it('keeps the ReactBits Silk shader local, low-speed, inaccessible, and fallback-safe', () => {
+  it('keeps the ReactBits Silk shader local, route-configured, inaccessible, and fallback-safe', () => {
     renderAt('/');
 
     expect(packageJson.dependencies.three).toBeDefined();
@@ -219,16 +220,25 @@ describe('M1 UI R3 monochrome client shell', () => {
     expect(silkSource).toContain('noise(gl_FragCoord.xy)');
     expect(silkSource).toContain('dpr={[1, 1.5]}');
     expect(silkSource).toContain("frameloop={paused ? 'demand' : 'always'}");
-    expect(silkSource).toContain('speed = 3');
-    expect(silkSource).toContain('scale = 1');
-    expect(silkSource).toContain("color = '#CBCBC7'");
-    expect(silkSource).toContain('noiseIntensity = 0.5');
-    expect(silkSource).toContain('0.68 * delta');
+    expect(silkSource).toContain('speed = 1.5');
+    expect(silkSource).toContain('scale = 1.2');
+    expect(silkSource).toContain("color = '#C9C9C5'");
+    expect(silkSource).toContain('noiseIntensity = 0.3');
+    expect(silkSource).toContain('SILK_UNIFORM_SMOOTHING');
+    expect(silkSource).toContain('Math.exp');
+    expect(silkSource).toContain('.lerp(');
+    expect(silkSource).toContain('SILK_TIME_FACTOR * delta');
+    expect(silkSource).not.toContain('0.68 * delta');
     expect(silkSource).not.toContain('#5227FF');
     expect(silkSource).not.toContain('speed = 0.8');
     expect(silkSource).not.toContain("color = '#E8E8E4'");
     expect(silkSource).not.toContain('speed = 5');
     expect(silkSource).not.toContain('noiseIntensity = 1.5');
+    expect(silkBackgroundSource).toContain("export type SilkPresentationMode = 'login' | 'app'");
+    expect(silkBackgroundSource).toContain('SILK_PRESENTATION_CONFIGS');
+    expect(silkBackgroundSource).toContain('speed: 1.5');
+    expect(silkBackgroundSource).toContain('speed: 0.5');
+    expect(silkBackgroundSource).not.toContain('speed={3}');
     expect(silkBackgroundSource).toContain('prefers-reduced-motion: reduce');
     expect(silkBackgroundSource).toContain('visibilitychange');
     expect(silkBackgroundSource).toContain('silk-static-fallback');
@@ -237,21 +247,68 @@ describe('M1 UI R3 monochrome client shell', () => {
     expect(cssRule('.silk-background::after')).toContain('pointer-events: none');
   });
 
-  it('mounts one visible Silk background on login and authenticated routes', () => {
+  it('mounts one route-aware Silk background on login and authenticated routes', () => {
     const login = renderAt('/login', { authed: false });
-    expect(screen.getByTestId('silk-background')).toBeInTheDocument();
+    const loginSilk = screen.getByTestId('silk-background');
+    expect(loginSilk).toBeInTheDocument();
+    expect(loginSilk).toHaveAttribute('data-mode', 'login');
+    expect(loginSilk).toHaveAttribute('data-speed', '1.5');
     expect(document.querySelectorAll('.silk-background')).toHaveLength(1);
+    expect(document.querySelectorAll('.silk-canvas-layer')).toHaveLength(1);
     expect(cssRule('.silk-background')).toContain('position: fixed');
     expect(cssRule('.silk-background')).toContain('inset: 0');
     expect(cssRule('.silk-background')).toContain('pointer-events: none');
-    expect(cssRule('.silk-background::after')).toContain('rgba(255, 255, 255, 0.1)');
+    expect(cssRule(".silk-background[data-mode='login'] .silk-canvas-layer")).toContain('filter: none');
+    expect(cssRule(".silk-background[data-mode='app'] .silk-canvas-layer")).toContain('filter: blur(10px)');
+    expect(cssRule(".silk-background[data-mode='login']::after")).toContain('rgba(255, 255, 255, 0.06)');
+    expect(cssRule(".silk-background[data-mode='app']::after")).toContain('rgba(255, 255, 255, 0.24)');
     expect(cssRule('.login-screen')).toContain('background: transparent');
-    expect(cssRule('.login-brand')).toContain('rgba(255, 255, 255, 0.18)');
+    expect(cssRule('.login-brand')).toContain('rgba(255, 255, 255, 0.06)');
+    expect(cssRule('.login-brand')).toContain('backdrop-filter: none');
+    expect(cssRule('.login-panel')).toContain('backdrop-filter: none');
     login.unmount();
 
     renderAt('/');
+    const appSilk = screen.getByTestId('silk-background');
+    expect(appSilk).toHaveAttribute('data-mode', 'app');
+    expect(appSilk).toHaveAttribute('data-speed', '0.5');
     expect(document.querySelectorAll('.silk-background')).toHaveLength(1);
     expect(screen.getByLabelText('演示数据提示')).toHaveTextContent('演示数据');
+  });
+
+  it('keeps Silk mounted outside routes and switches modes through auth state', async () => {
+    const user = userEvent.setup();
+    renderAt('/products/demo-001', { authed: false });
+
+    const loginSilk = screen.getByTestId('silk-background');
+    expect(loginSilk).toHaveAttribute('data-mode', 'login');
+    expect(appSource).toContain('<RoutedSilkBackground />');
+    expect(appSource.indexOf('<RoutedSilkBackground />')).toBeLessThan(appSource.indexOf('<Routes>'));
+    expect(appSource).not.toContain('<SilkBackground key=');
+    expect(appSource).not.toContain('<SilkBackground />');
+
+    await user.click(screen.getByRole('button', { name: '进入演示系统' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: '商品详情' })).toBeInTheDocument());
+    expect(screen.getByTestId('silk-background')).toBe(loginSilk);
+    expect(loginSilk).toHaveAttribute('data-mode', 'app');
+
+    await user.click(screen.getByRole('button', { name: /林亦然/ }));
+    await user.click(screen.getByRole('menuitem', { name: '退出演示登录' }));
+    expect(screen.getByRole('main', { name: '演示登录页面' })).toBeInTheDocument();
+    expect(screen.getByTestId('silk-background')).toBe(loginSilk);
+    expect(loginSilk).toHaveAttribute('data-mode', 'login');
+  });
+
+  it('keeps foreground layout containers sharp while app mode softens only the Silk layer', () => {
+    expect(cssRule('.app-shell')).not.toMatch(/filter:\s*blur/i);
+    expect(cssRule('.app-main')).not.toMatch(/filter:\s*blur/i);
+    expect(cssRule('.content-area')).not.toMatch(/filter:\s*blur/i);
+    expect(cssRule('.login-screen')).not.toMatch(/filter:\s*blur|backdrop-filter:\s*blur/i);
+    expect(cssRule('.scroll-stack')).not.toMatch(/filter:\s*blur|backdrop-filter:\s*blur/i);
+    expect(cssRule('.chart-plot')).not.toMatch(/filter:\s*blur|backdrop-filter:\s*blur/i);
+    expect(cssRule('.silk-canvas-layer')).toContain('pointer-events: none');
+    expect(cssRule('.silk-canvas-layer')).toContain('transition:');
+    expect(cssRule(".silk-background[data-mode='app'] .silk-canvas-layer")).toMatch(/filter:\s*blur\(10px\)/);
   });
 
   it('applies per-product accent variables only to product-owned UI surfaces', () => {
@@ -588,18 +645,27 @@ describe('M1 UI R3 monochrome client shell', () => {
 
     expect(screen.getByText('同一商品多指标分析')).toBeInTheDocument();
     expect(screen.getByText('纵轴：价格（元）')).toBeInTheDocument();
+    expect(screen.getByLabelText(/08-07 价格 132元/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '近3天' }));
+    expect(screen.getByLabelText(/08-11 价格 139元/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/08-07 价格 132元/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '近30天' }));
+    expect(screen.getByLabelText(/07-15 价格 159元/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: '销量' }));
     expect(screen.getByText('纵轴：平台展示销量（件）')).toBeInTheDocument();
+    expect(screen.getByLabelText(/08-13 平台展示销量 1206件/)).toBeInTheDocument();
     expect(screen.getAllByText(/展示销量不等于真实销量、真实成交量或订单量/).length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole('button', { name: '每日增量' }));
     expect(screen.getByText('纵轴：销量增量（件/有效周期）')).toBeInTheDocument();
+    expect(screen.getByLabelText(/08-13 每日增量 18件\/有效周期/)).toBeInTheDocument();
     expect(screen.getAllByText(/平均对比基于相邻有效快照增量/).length).toBeGreaterThan(0);
     expect(screen.getByText(/口径变化或数据重置，未计算增量/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: '库存' }));
     expect(screen.getByText('纵轴：库存（件）')).toBeInTheDocument();
+    expect(screen.getByLabelText(/08-13 库存 31件/)).toBeInTheDocument();
     expect(screen.getByText(/未知库存不会当作 0/)).toBeInTheDocument();
   });
 
@@ -652,6 +718,11 @@ describe('M1 UI R3 monochrome client shell', () => {
     expect(within(priceSummary).getByText('较前7日平均')).toBeInTheDocument();
     expect(screen.getByLabelText(/08-07 价格 132元/)).toBeInTheDocument();
     expect(screen.getByLabelText(/08-13 价格 129元/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '近3天' }));
+    expect(screen.getByLabelText(/08-11 价格 139元/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/08-07 价格 132元/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '近7天' }));
+    expect(screen.getByLabelText(/08-07 价格 132元/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '近30天' }));
     expect(screen.getByLabelText(/07-15 价格 159元/)).toBeInTheDocument();
 

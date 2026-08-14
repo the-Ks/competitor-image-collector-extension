@@ -122,10 +122,11 @@ a {
   border: 1px solid rgba(255, 255, 255, 0.42);
   border-radius: var(--radius-lg);
   background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.18), rgba(240, 242, 245, 0.08)),
-    radial-gradient(circle at 18% 0%, rgba(255, 255, 255, 0.22), transparent 34%);
+    linear-gradient(145deg, rgba(255, 255, 255, 0.06), rgba(240, 242, 245, 0.04)),
+    radial-gradient(circle at 18% 0%, rgba(255, 255, 255, 0.1), transparent 34%);
   box-shadow: 0 34px 110px rgba(18, 22, 30, 0.1);
-  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .login-brand-code {
@@ -150,14 +151,19 @@ a {
 .login-brand p {
   max-width: 540px;
   margin: 0;
-  color: var(--muted-strong);
+  color: var(--ink);
   font-size: clamp(18px, 2vw, 28px);
+  text-shadow: 0 1px 18px rgba(255, 255, 255, 0.42);
 }
 
-.login-brand small,
 .login-panel p,
 .login-boundary {
   color: var(--muted);
+}
+
+.login-brand small {
+  color: var(--muted-strong);
+  text-shadow: 0 1px 16px rgba(255, 255, 255, 0.46);
 }
 
 .login-panel {
@@ -170,7 +176,8 @@ a {
   border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, 0.92);
   box-shadow: var(--silk-shadow);
-  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .login-eyebrow {
@@ -630,6 +637,29 @@ a {
   overflow: hidden;
 }
 
+.silk-canvas-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform-origin: center;
+  transition:
+    filter 520ms var(--motion-easing),
+    opacity 520ms var(--motion-easing),
+    transform 520ms var(--motion-easing);
+}
+
+.silk-background[data-mode='login'] .silk-canvas-layer {
+  opacity: 1;
+  filter: none;
+  transform: scale(1);
+}
+
+.silk-background[data-mode='app'] .silk-canvas-layer {
+  opacity: 0.9;
+  filter: blur(10px);
+  transform: scale(1.035);
+}
+
 .silk-background canvas {
   display: block;
   width: 100% !important;
@@ -641,7 +671,14 @@ a {
   inset: 0;
   content: "";
   pointer-events: none;
-  background: rgba(255, 255, 255, 0.1);
+}
+
+.silk-background[data-mode='login']::after {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.silk-background[data-mode='app']::after {
+  background: rgba(255, 255, 255, 0.24);
 }
 
 .silk-static-fallback {

@@ -3,7 +3,7 @@
 ## 项目身份
 
 - 项目暂定名：项目 012 后台系统 / 012-system
-- 当前阶段：M1_UI_R3_2_SILK_STACK_ACCENT_CORRECTIONS
+- 当前阶段：M1_UI_R3_2R1_SILK_ROUTE_PRESENTATION
 - 本仓库路径：`D:\work\012-system`
 - 插件端仓库路径：`D:\work\012`
 
@@ -64,6 +64,9 @@ M1_UI_R3_2_SILK_STACK_ACCENT_CORRECTIONS 已允许建立：
 - 店铺详情 01-08 原始业务模块同级 ScrollStack 几何结构
 - ScrollStack 动态透明底部 runway、标题点击 hash 回跳和 1024px 页面横向溢出修复
 - R3.2 客户演示截图和 live UI 验证记录
+- R3.2R1 Silk 登录页清晰模式与登录后柔化降噪模式
+- R3.2R1 登录前后同一 Silk Canvas 复用、shader uniform 平滑过渡和前景清晰验证
+- R3.2R1 客户演示截图和 live UI 验证记录
 
 ## 当前禁止开发内容
 
@@ -89,7 +92,7 @@ M1_UI_R3_2_SILK_STACK_ACCENT_CORRECTIONS 阶段不得实现：
 - 服务器部署
 - 拼多多采集、监控、适配、契约、接口或占位能力
 - 把 R2/R2.1 的销量、图表、布局、图片版本或状态时间线 Mock 字段升级为正式 payload、快照字段或后端响应模型
-- 把 R3/R3.1R/R3.2 的演示登录、账户字段、主内容 ScrollStack、Silk 背景、商品主色视觉、浮层详情或 Motion Token 升级为正式后台能力
+- 把 R3/R3.1R/R3.2/R3.2R1 的演示登录、账户字段、主内容 ScrollStack、Silk 背景、Silk route presentation、商品主色视觉、浮层详情或 Motion Token 升级为正式后台能力
 
 ## 工作规则
 

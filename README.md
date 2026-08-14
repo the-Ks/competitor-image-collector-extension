@@ -2,9 +2,9 @@
 
 ## Current Status
 
-M1_UI_R3_2_SILK_STACK_ACCENT_CORRECTIONS
+M1_UI_R3_2R1_SILK_ROUTE_PRESENTATION
 
-当前仓库是项目 012 的独立后台系统。它包含可启动、可测试、可迁移的 FastAPI M0 后端基线，以及独立运行的 M1 前端演示壳。M1-UI-R3.2 已收口 Silk 可见性、商品主色辅助识别、店铺详情 01-08 ScrollStack 几何结构和 tooltip 回归验证；当前仍不是完整商品或店铺监控系统。
+当前仓库是项目 012 的独立后台系统。它包含可启动、可测试、可迁移的 FastAPI M0 后端基线，以及独立运行的 M1 前端演示壳。M1-UI-R3.2R1 已在现有 R3.2 基础上仅修复 Silk 登录前后展示模式：登录页清晰、登录后柔化降噪、同一 Canvas 复用；当前仍不是完整商品或店铺监控系统。
 
 ## Project Boundary
 
@@ -237,6 +237,17 @@ Run backend tests:
 - ScrollStack 露出的标题层可点击并通过 `history.replaceState` 更新 hash；reduced-motion 下使用即时滚动。
 - 1024px 宽度下修复主内容 grid 子项最小宽度撑开页面的问题，表格继续在内部容器横向滚动，页面本身无横向溢出。
 
+## Implemented In M1-UI-R3.2R1 Silk Route Presentation
+
+- Silk 背景建立 `login` / `app` 双展示模式：`/login` 与未登录状态使用清晰无 blur 的登录模式，登录后后台路由使用柔化降噪的 app 模式。
+- 登录模式参数为 `speed=1.5`、`scale=1.2`、`color=#C9C9C5`、`noiseIntensity=0.3`、`rotation=0.2`，不再沿用 R3.2 过快的 `speed=3`。
+- App 模式参数为 `speed=0.5`、`scale=1.1`、`color=#D1D1CD`、`noiseIntensity=0.24`、`rotation=0.2`，并只在 `.silk-canvas-layer` 上应用 `blur(10px)` 与轻微 scale。
+- `SilkBackground` 仍挂载在路由外层，登录前后只更新 `mode` 与 shader 目标参数；Canvas DOM 节点不因路由切换重新创建。
+- shader uniforms 使用逐帧平滑插值，避免从清晰登录态切换到柔化后台态时速度、颜色、噪声或缩放突变。
+- 登录品牌区和登录卡片不再使用 `backdrop-filter: blur(...)`；AppShell、主内容、ScrollStack、图表和业务卡片不应用 `filter: blur()`。
+- Reduced Motion 下继续保留 Silk 纹理但暂停时间推进；页面 hidden 状态继续暂停动画。
+- Live UI 验证截图和结构化结果保存到 `docs/previews/m1-ui-r3-2r1-*`，确认 1440/1024/390 路由无横向溢出、console errors 为空、布局漂移为 0px。
+
 ## Store Monitoring Semantics
 
 - 新发现商品：本次完整店铺目录扫描中出现，但上一份完整目录扫描中不存在的商品。
@@ -257,7 +268,7 @@ Run backend tests:
 - Store monitoring UI types are not official API contracts.
 - R1 comparison and chart data are frontend demonstration logic, not official payload or backend response models.
 - R2/R2.1 dark dashboard, platform-displayed sales, sales-delta, image-version, status-timeline, layout and chart fields remain `UiDemo*` mock presentation data only.
-- R3/R3.1R/R3.2 demo login, account fields, monochrome shell, card popovers, real-content ScrollStack, Silk background, product accent visuals and motion rules remain Mock-only frontend presentation logic.
+- R3/R3.1R/R3.2/R3.2R1 demo login, account fields, monochrome shell, card popovers, real-content ScrollStack, Silk background, product accent visuals, route presentation modes and motion rules remain Mock-only frontend presentation logic.
 - R2 screenshot files under `docs/previews/` contain Mock data only.
 - R3 screenshot files under `docs/previews/` contain Mock data only.
 - 拼多多 is not supported by the project and is absent from frontend demo data and platform filters.

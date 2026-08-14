@@ -1,0 +1,287 @@
+{
+  "tempPort": 18015,
+  "chromeDebugPort": 9224,
+  "canvas": {
+    "loginCount": 1,
+    "appCount": 1,
+    "reused": true,
+    "backgroundCountLogin": 1,
+    "backgroundCountApp": 1
+  },
+  "configs": {
+    "login": {
+      "mode": "login",
+      "speed": "1.5",
+      "scale": "1.2",
+      "noiseIntensity": "0.3"
+    },
+    "app": {
+      "mode": "app",
+      "speed": "0.5",
+      "scale": "1.1",
+      "noiseIntensity": "0.24"
+    }
+  },
+  "computedStyles": {
+    "LOGIN_SILK_FILTER": "none",
+    "APP_SILK_FILTER": "blur(10px)",
+    "LOGIN_BRAND_BACKDROP_FILTER": "none",
+    "LOGIN_PANEL_FILTER": "none",
+    "APP_CONTENT_FILTER": "none",
+    "APP_MAIN_FILTER": "none",
+    "APP_SHELL_FILTER": "none",
+    "APP_CHART_FILTER": "none",
+    "APP_SCROLL_STACK_FILTER": "none"
+  },
+  "pixelDiff": {
+    "loginMotionDiff": {
+      "changedRatio": 0.889154,
+      "meanDelta": 146.6556
+    },
+    "appMotionDiff": {
+      "changedRatio": 0.382323,
+      "meanDelta": 12.6691
+    },
+    "reducedMotionDiff": {
+      "changedRatio": 0,
+      "meanDelta": 0
+    }
+  },
+  "layoutStability": {
+    "loginCardMaxDrift": 0,
+    "brandTextMaxDrift": 0,
+    "appShellMaxDrift": 0,
+    "dashboardCardMaxDrift": 0,
+    "chartMaxDrift": 0,
+    "scrollStackMaxDrift": 0
+  },
+  "reducedMotion": {
+    "beforePaused": "true",
+    "afterPaused": "true",
+    "loginSilkFilter": "none"
+  },
+  "responsive": {
+    "loginMobile": {
+      "mode": "login",
+      "horizontalOverflow": 0
+    },
+    "appMobile": {
+      "mode": "app",
+      "horizontalOverflow": 0
+    },
+    "app1024": {
+      "mode": "app",
+      "horizontalOverflow": 0
+    },
+    "routes1440": [
+      {
+        "route": "/login",
+        "mode": "login",
+        "canvasCount": 1,
+        "backgroundCount": 1,
+        "horizontalOverflow": 0
+      },
+      {
+        "route": "/",
+        "mode": "app",
+        "canvasCount": 1,
+        "backgroundCount": 1,
+        "horizontalOverflow": 0
+      },
+      {
+        "route": "/stores",
+        "mode": "app",
+        "canvasCount": 1,
+        "backgroundCount": 1,
+        "horizontalOverflow": 0
+      },
+      {
+        "route": "/products",
+        "mode": "app",
+        "canvasCount": 1,
+        "backgroundCount": 1,
+        "horizontalOverflow": 0
+      },
+      {
+        "route": "/changes",
+        "mode": "app",
+        "canvasCount": 1,
+        "backgroundCount": 1,
+        "horizontalOverflow": 0
+      },
+      {
+        "route": "/settings",
+        "mode": "app",
+        "canvasCount": 1,
+        "backgroundCount": 1,
+        "horizontalOverflow": 0
+      },
+      {
+        "route": "/account",
+        "mode": "app",
+        "canvasCount": 1,
+        "backgroundCount": 1,
+        "horizontalOverflow": 0
+      }
+    ],
+    "routes1024": [
+      {
+        "route": "/login",
+        "mode": "login",
+        "canvasCount": 1,
+        "backgroundCount": 1,
+        "horizontalOverflow": 0
+      },
+      {
+        "route": "/",
+        "mode": "app",
+        "canvasCount": 1,
+        "backgroundCount": 1,
+        "horizontalOverflow": 0
+      },
+      {
+        "route": "/stores",
+        "mode": "app",
+        "canvasCount": 1,
+        "backgroundCount": 1,
+        "horizontalOverflow": 0
+      },
+      {
+        "route": "/products",
+        "mode": "app",
+        "canvasCount": 1,
+        "backgroundCount": 1,
+        "horizontalOverflow": 0
+      },
+      {
+        "route": "/changes",
+        "mode": "app",
+        "canvasCount": 1,
+        "backgroundCount": 1,
+        "horizontalOverflow": 0
+      },
+      {
+        "route": "/settings",
+        "mode": "app",
+        "canvasCount": 1,
+        "backgroundCount": 1,
+        "horizontalOverflow": 0
+      },
+      {
+        "route": "/account",
+        "mode": "app",
+        "canvasCount": 1,
+        "backgroundCount": 1,
+        "horizontalOverflow": 0
+      }
+    ],
+    "routes390": [
+      {
+        "route": "/login",
+        "mode": "login",
+        "canvasCount": 1,
+        "backgroundCount": 1,
+        "horizontalOverflow": 0
+      },
+      {
+        "route": "/",
+        "mode": "app",
+        "canvasCount": 1,
+        "backgroundCount": 1,
+        "horizontalOverflow": 0
+      },
+      {
+        "route": "/stores",
+        "mode": "app",
+        "canvasCount": 1,
+        "backgroundCount": 1,
+        "horizontalOverflow": 0
+      },
+      {
+        "route": "/products",
+        "mode": "app",
+        "canvasCount": 1,
+        "backgroundCount": 1,
+        "horizontalOverflow": 0
+      },
+      {
+        "route": "/changes",
+        "mode": "app",
+        "canvasCount": 1,
+        "backgroundCount": 1,
+        "horizontalOverflow": 0
+      },
+      {
+        "route": "/settings",
+        "mode": "app",
+        "canvasCount": 1,
+        "backgroundCount": 1,
+        "horizontalOverflow": 0
+      },
+      {
+        "route": "/account",
+        "mode": "app",
+        "canvasCount": 1,
+        "backgroundCount": 1,
+        "horizontalOverflow": 0
+      }
+    ]
+  },
+  "trendChecks": {
+    "changesTrend": [
+      {
+        "index": 0,
+        "hasChart": true,
+        "hasPriceTrend": true
+      },
+      {
+        "index": 1,
+        "hasChart": true,
+        "hasPriceTrend": true
+      },
+      {
+        "index": 2,
+        "hasChart": true,
+        "hasPriceTrend": true
+      }
+    ],
+    "productTrend": [
+      {
+        "index": 0,
+        "metric": "price",
+        "chart": true
+      },
+      {
+        "index": 1,
+        "metric": "price",
+        "chart": true
+      },
+      {
+        "index": 2,
+        "metric": "price",
+        "chart": true
+      },
+      {
+        "metric": "displayed-sales",
+        "chart": true
+      },
+      {
+        "metric": "sales-delta",
+        "chart": true
+      },
+      {
+        "metric": "inventory",
+        "chart": true
+      }
+    ]
+  },
+  "consoleErrors": [],
+  "screenshots": [
+    "m1-ui-r3-2r1-login-crisp-silk-a.png",
+    "m1-ui-r3-2r1-login-crisp-silk-b.png",
+    "m1-ui-r3-2r1-app-soft-silk-a.png",
+    "m1-ui-r3-2r1-app-soft-silk-b.png",
+    "m1-ui-r3-2r1-login-mobile.png",
+    "m1-ui-r3-2r1-app-dashboard.png"
+  ]
+}
