@@ -1,7 +1,7 @@
 import { Eye, EyeOff } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useDemoAuth } from '../auth/DemoAuthContext';
+import { defaultDemoUser, useDemoAuth } from '../auth/DemoAuthContext';
 
 type LoginLocationState = {
   returnTo?: string;
@@ -11,8 +11,8 @@ export function LoginPage() {
   const { login } = useDemoAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [account, setAccount] = useState('');
-  const [password, setPassword] = useState('');
+  const [account, setAccount] = useState(defaultDemoUser.email);
+  const [password, setPassword] = useState('demo-pass');
   const [showPassword, setShowPassword] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const state = location.state as LoginLocationState | null;
@@ -40,7 +40,7 @@ export function LoginPage() {
         <div>
           <span className="login-eyebrow">演示登录</span>
           <h2>登录</h2>
-          <p>当前为演示登录，不验证真实账户，不发送网络请求，不保存浏览器登录态。</p>
+          <p>当前为演示登录，不验证真实账户；已预填演示账号，不发送网络请求，不保存浏览器登录态。</p>
         </div>
         <form className="login-form" onSubmit={onSubmit} noValidate>
           <label>
@@ -50,7 +50,7 @@ export function LoginPage() {
               onChange={(event) => setAccount(event.target.value)}
               aria-invalid={accountError}
               aria-describedby={accountError ? 'account-error' : undefined}
-              placeholder="demo-user@012.local"
+              placeholder={defaultDemoUser.email}
               autoComplete="username"
             />
           </label>
@@ -64,7 +64,7 @@ export function LoginPage() {
                 onChange={(event) => setPassword(event.target.value)}
                 aria-invalid={passwordError}
                 aria-describedby={passwordError ? 'password-error' : undefined}
-                placeholder="仅用于演示表单校验"
+                placeholder="demo-pass"
                 autoComplete="current-password"
               />
               <button type="button" className="password-toggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? '隐藏密码' : '显示密码'}>

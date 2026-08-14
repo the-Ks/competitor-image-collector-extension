@@ -50,7 +50,15 @@ describe('M1 UI R3 monochrome client shell', () => {
     expect(screen.getByText(/当前为演示登录，不验证真实账户/)).toBeInTheDocument();
   });
 
-  it('validates empty login fields, toggles password display, and returns to deep links after login', async () => {
+  it('enters the demo system directly with prefilled credentials', async () => {
+    const user = userEvent.setup();
+    renderAt('/', { authed: false });
+
+    await user.click(screen.getByRole('button', { name: '进入演示系统' }));
+
+    expect(screen.getByRole('heading', { name: '数据总览' })).toBeInTheDocument();
+  });
+  it('prefills demo credentials, validates when cleared, toggles password display, and returns to deep links after login', async () => {
     const user = userEvent.setup();
     const fetchSpy = vi.fn();
     const cookieGetter = vi.spyOn(Document.prototype, 'cookie', 'get');
@@ -58,6 +66,10 @@ describe('M1 UI R3 monochrome client shell', () => {
     vi.stubGlobal('fetch', fetchSpy);
     renderAt('/products/demo-001', { authed: false });
 
+    expect(screen.getByLabelText('账号')).toHaveValue('demo-user@012.local');
+    expect(screen.getByLabelText('密码')).toHaveValue('demo-pass');
+    await user.clear(screen.getByLabelText('账号'));
+    await user.clear(screen.getByLabelText('密码'));
     await user.click(screen.getByRole('button', { name: '进入演示系统' }));
     expect(screen.getByText('请输入演示账号。')).toBeInTheDocument();
     expect(screen.getByText('请输入演示密码。')).toBeInTheDocument();
