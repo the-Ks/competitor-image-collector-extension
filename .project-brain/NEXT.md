@@ -1,11 +1,21 @@
 ---
 type: project-brain-next
 project: "012"
-status: "waiting-for-single-product-json-reexport"
+status: "waiting-for-single-real-ui-screenshot"
 ---
 
 # 下一步
 
+## M4-B.1 Taobao product data visualization: waiting for one real UI screenshot (2026-08-14)
+
+- Current status: `M4_BR3_REAL_PRODUCT_JSON_RETEST = PASS`, `M4_B_LOCAL_PRODUCT_EXPORT = PASS`, `M4_B_LOCAL_EXPORT_CLOSED = true`.
+- Implementation status: `M4_B1_VISIBLE_PRODUCT_PANEL = PASS`, `M4_B1_DISPLAY_EXPORT_SHARED_PAYLOAD = PASS`, `M4_B1_NULL_STATE_DISPLAY = PASS`, `M4_B1_TAB_AND_PRODUCT_ISOLATION = PASS`, `M4_B1_REAL_UI_RETEST = NOT_RUN`.
+- Validation status: focused M4-A.5/M4-B product-data tests `74/74 PASS`; full Node automation `261/261 PASS`; JavaScript syntax checks passed for all `extension/*.js` and `tests/*.js`; Manifest permission contract remains unchanged.
+- Display boundary: the `当前商品数据` Side Panel section renders only the same live `taobao-visible-product.v1` payload used by local JSON export. It does not add a second extraction path, backend upload, network request, selector change, or schema change.
+- Export boundary: clicking `导出商品数据` still performs a fresh current-page read; old visible data is cleared or rejected across scan start, clear, product switch, stale tab/product reports, and late visible-product reads.
+- Backend boundary: `BACKEND_UPLOAD = NOT_IMPLEMENTED`, `NETWORK_UPLOAD = NOT_IMPLEMENTED`, `M4_C_BACKEND_INTEGRATION = NOT_AUTHORIZED`.
+- User next action: reload the 012 extension, refresh one Taobao product page, open `商品数据`, and send one screenshot of the full `当前商品数据` display area.
+- Do not re-export JSON, test multiple products, start backend integration, change selectors, recalibrate pages, implement uploads, or add new visual/interaction tasks before that screenshot is reviewed.
 ## M4-BR3 final visible field mapping fix: waiting for one-product re-export (2026-08-14)
 
 - Current status: `M4_BR3_EMPHASIS_PARAMETER_MAPPING = PASS`, `M4_BR3_GENERAL_PARAMETER_MAPPING = PASS`, `M4_BR3_MINIMAL_SALES_EXTRACTION = PASS`, `M4_BR3_PRICE_LABEL_PROMOTION_EXCLUSION = PASS`, `M4_BR3_PRICE_REGRESSION = PASS`, `M4_BR3_REVIEW_REGRESSION = PASS`.

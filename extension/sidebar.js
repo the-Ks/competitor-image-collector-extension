@@ -200,6 +200,7 @@ void main() {
   const FROZEN_SELECTOR_REAL_RETEST_PENDING_REASON = productDataApi?.PRODUCT_DATA_FROZEN_RETEST_PENDING_REASON || "FROZEN_SELECTOR_REAL_RETEST_PENDING";
   const LOCAL_VISIBLE_PRODUCT_EXPORT_READY_REASON = "LOCAL_VISIBLE_PRODUCT_EXPORT_READY";
   const TAOBAO_VISIBLE_PRODUCT_SCHEMA_VERSION = productDataApi?.TAOBAO_VISIBLE_PRODUCT_SCHEMA_VERSION || "taobao-visible-product.v1";
+  const VISIBLE_PRODUCT_UNAVAILABLE_TEXT = "页面未显示";
   const TOP_LEVEL_MODULES = Object.freeze([
     { id: ASSISTANT_ROUTE.PRODUCT_WORKBENCH, index: "01", label: "商品页工作台", status: "已开放" },
     { id: ASSISTANT_ROUTE.STORE_TRACKING_PLANNED, index: "02", label: "店铺追踪", status: "规划中" },
@@ -968,6 +969,8 @@ void main() {
       scanGeneration: 0,
       productData: createEmptyProductData(),
       productDataCalibrationReport: null,
+      visibleProductReport: null,
+      visibleProductError: "",
       annotationMode: false,
       jdCalibration: {
         pageStatus: null,
@@ -1721,6 +1724,17 @@ void main() {
       .product-data-row { display: grid; grid-template-columns: minmax(82px, .4fr) minmax(0, 1fr); gap: 10px; }
       .product-data-label { color: var(--studio-muted); }
       .product-data-value { min-width: 0; overflow-wrap: anywhere; color: var(--studio-ink); }
+      .visible-product-card { display: grid; gap: 10px; padding: 12px; border-radius: 12px; background: var(--studio-surface-soft); }
+      .visible-product-title { margin: 0; color: var(--studio-ink); font-size: 14px; font-weight: 850; line-height: 1.45; overflow-wrap: anywhere; }
+      .visible-product-store { margin: 0; color: var(--studio-muted); font-size: 12px; overflow-wrap: anywhere; }
+      .visible-product-price-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .visible-product-price { display: grid; gap: 3px; padding: 10px; border: 1px solid var(--studio-border); border-radius: 10px; background: rgba(255, 255, 255, .56); }
+      .visible-product-price span:first-child { color: var(--studio-muted); font-size: 11px; }
+      .visible-product-price span:last-child { color: var(--studio-ink); font-size: 13px; font-weight: 800; overflow-wrap: anywhere; }
+      .visible-product-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+      .visible-product-list li { padding: 8px 10px; border-radius: 9px; background: rgba(255, 255, 255, .54); color: var(--studio-ink); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+      .visible-product-param-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+      .visible-product-param { padding: 8px 10px; border-radius: 9px; background: rgba(255, 255, 255, .54); color: var(--studio-ink); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
       .review-card { display: grid; gap: 4px; padding: 10px; border-radius: 10px; background: var(--studio-surface-soft); }
       .review-meta { color: var(--studio-muted); font-size: 10px; }
       .product-data-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -3401,6 +3415,118 @@ void main() {
       });
     }
 
+    function getVisibleProductFieldText(value) {
+      return safeProductDataText(value) || VISIBLE_PRODUCT_UNAVAILABLE_TEXT;
+    }
+
+    function appendVisibleProductPrice(grid, label, value) {
+      const box = element("div");
+      box.className = "visible-product-price";
+      box.append(element("span", label), element("span", getVisibleProductFieldText(value)));
+      grid.appendChild(box);
+    }
+
+    function appendVisibleProductList(container, items, emptyText) {
+      const safeItems = Array.isArray(items)
+        ? items.map(safeProductDataText).filter(Boolean)
+        : [];
+      if (safeItems.length === 0) {
+        const empty = element("p", emptyText);
+        empty.className = "product-data-empty";
+        container.appendChild(empty);
+        return;
+      }
+      const list = element("ul");
+      list.className = "visible-product-list";
+      safeItems.forEach((item) => {
+        list.appendChild(element("li", item));
+      });
+      container.appendChild(list);
+    }
+
+    function getVisibleReviewStatusLabel(reviews) {
+      const stateLabel = safeProductDataText(reviews?.state);
+      const visibleCount = Array.isArray(reviews?.visible_contents)
+        ? reviews.visible_contents.map(safeProductDataText).filter(Boolean).length
+        : 0;
+      if (visibleCount > 0) {
+        return "页面显示 " + String(visibleCount) + " 条可见评价";
+      }
+      if (stateLabel === "PRESENT_EMPTY" || stateLabel === "NOT_FOUND" || !stateLabel) {
+        return "页面暂无评价";
+      }
+      if (stateLabel === "AMBIGUOUS") {
+        return "页面评价状态不明确";
+      }
+      return "页面暂无评价";
+    }
+
+    function renderVisibleProductReport(container, report, errorText) {
+      container.replaceChildren();
+      if (!isTaobaoVisibleProductReport(report)) {
+        const message = safeProductDataText(errorText) || "当前商品数据不可用：未通过淘宝冻结合同或读取失败。";
+        const empty = element("p", message);
+        empty.className = "product-data-empty";
+        container.appendChild(empty);
+        return;
+      }
+
+      const product = report.product || {};
+      const reviews = report.reviews || {};
+      const card = element("article");
+      card.className = "visible-product-card";
+      const title = element("h3", getVisibleProductFieldText(product.title));
+      title.className = "visible-product-title";
+      const store = element("p", "店铺：" + getVisibleProductFieldText(product.store_display));
+      store.className = "visible-product-store";
+      const priceGrid = element("div");
+      priceGrid.className = "visible-product-price-grid";
+      appendVisibleProductPrice(priceGrid, "当前价", product.current_price_display);
+      appendVisibleProductPrice(priceGrid, "原价", product.original_price_display);
+      card.append(title, store, priceGrid);
+
+      const statusRows = element("div");
+      statusRows.className = "product-data-body";
+      renderProductDataRows(statusRows, [
+        { label: "销量", value: getVisibleProductFieldText(product.sales_display) },
+        { label: "评论状态", value: getVisibleReviewStatusLabel(reviews) }
+      ], "");
+      card.appendChild(statusRows);
+
+      const promotionTitle = element("p", "优惠信息");
+      promotionTitle.className = "product-data-label";
+      card.appendChild(promotionTitle);
+      appendVisibleProductList(card, product.promotion_texts, VISIBLE_PRODUCT_UNAVAILABLE_TEXT);
+
+      const paramTitle = element("p", "商品参数");
+      paramTitle.className = "product-data-label";
+      card.appendChild(paramTitle);
+      const params = Array.isArray(report.parameters)
+        ? report.parameters.map((item) => ({
+          name: safeProductDataText(item?.name),
+          value: safeProductDataText(item?.value)
+        })).filter((item) => item.name && item.value)
+        : [];
+      if (params.length === 0) {
+        const empty = element("p", VISIBLE_PRODUCT_UNAVAILABLE_TEXT);
+        empty.className = "product-data-empty";
+        card.appendChild(empty);
+      } else {
+        const grid = element("div");
+        grid.className = "visible-product-param-grid";
+        params.forEach((item) => {
+          grid.appendChild(element("div", item.name + "：" + item.value)).className = "visible-product-param";
+        });
+        card.appendChild(grid);
+      }
+
+      const reviewTitle = element("p", "当前可见评论");
+      reviewTitle.className = "product-data-label";
+      card.appendChild(reviewTitle);
+      appendVisibleProductList(card, reviews.visible_contents, "页面暂无评价");
+      container.appendChild(card);
+    }
+
     function getProductSection(productData, sectionName) {
       return productData?.sections?.[sectionName] || {};
     }
@@ -3583,7 +3709,8 @@ void main() {
         ui.productDataPanel.appendChild(details);
         return body;
       };
-      ui.productRelatedBody = makeSection("商品相关", true);
+      ui.visibleProductBody = makeSection("当前商品数据", true);
+      ui.productRelatedBody = makeSection("商品相关", false);
       ui.productAttributesBody = makeSection("商品参数", true);
       ui.productReviewsBody = makeSection("评论", true);
       ui.productCandidateDiagnosticsBody = makeSection("淘宝候选定位诊断", true);
@@ -3600,6 +3727,7 @@ void main() {
       const productInfoSection = getProductSection(productData, "productInfo");
       const paramsSection = getProductSection(productData, "params");
       const reviewsSection = getProductSection(productData, "reviews");
+      renderVisibleProductReport(ui.visibleProductBody, state.visibleProductReport, state.visibleProductError);
       renderProductDataRows(ui.productRelatedBody, [
         { label: "区块状态", value: getSectionStatusLabel(productInfoSection) },
         { label: "状态说明", value: getSectionReasonLabel(productInfoSection) },
@@ -3887,6 +4015,39 @@ void main() {
       }
     }
 
+    async function refreshVisibleProductReport(scanGeneration) {
+      state.visibleProductReport = null;
+      state.visibleProductError = "";
+      if (!hasLocalVisibleProductExportReady(state)) {
+        state.visibleProductError = "当前商品数据不可用：未通过淘宝冻结合同或读取失败。";
+        return null;
+      }
+      if (typeof options.productDataVisibleExportProvider !== "function") {
+        state.visibleProductError = "当前扩展上下文不支持读取页面可见商品数据。";
+        return null;
+      }
+      try {
+        const response = await options.productDataVisibleExportProvider({
+          tabId: state.activeTabId,
+          productId: state.productData?.productId || state.productDataCalibrationReport?.page?.product_id || "",
+          generation: scanGeneration
+        });
+        const report = response?.report || response;
+        if (!visibleProductReportMatchesCurrentScan(report, response, scanGeneration)) {
+          return null;
+        }
+        state.visibleProductReport = report;
+        state.visibleProductError = "";
+        return report;
+      } catch (error) {
+        if (state.scanGeneration === scanGeneration) {
+          state.visibleProductReport = null;
+          state.visibleProductError = error instanceof Error ? error.message : "当前页面可见商品数据读取失败。";
+        }
+        return null;
+      }
+    }
+
     async function scan() {
       stopNoticeTimer();
       const scanGeneration = state.scanGeneration + 1;
@@ -3904,6 +4065,8 @@ void main() {
       state.activeTabId = null;
       state.pageContext = "";
       state.productDataCalibrationReport = null;
+      state.visibleProductReport = null;
+      state.visibleProductError = "";
       state.productData = createEmptyProductData({
         platform: state.platform.platform || platformApi.UNKNOWN_PLATFORM,
         generation: scanGeneration,
@@ -3992,6 +4155,7 @@ void main() {
           statusReason: "PRODUCT_DATA_SELECTOR_NOT_FROZEN"
         });
         await refreshProductDataCalibrationDiagnostics(scanGeneration);
+        await refreshVisibleProductReport(scanGeneration);
         if (!isCurrentScan()) {
           return { ignored: true };
         }
@@ -4013,6 +4177,8 @@ void main() {
         state.galleryActiveKeys.clear();
         state.activeTabId = null;
         state.pageContext = "";
+        state.visibleProductReport = null;
+        state.visibleProductError = error instanceof Error ? error.message : "扫描失败。";
         state.productData = createEmptyProductData({
           generation: scanGeneration,
           statusReason: "SCAN_FAILED"
@@ -4276,6 +4442,8 @@ void main() {
           if (!visibleProductReportMatchesCurrentScan(report, productResponse, exportGeneration)) {
             throw new Error("页面已经切换，请等待重新扫描。");
           }
+          state.visibleProductReport = report;
+          state.visibleProductError = "";
           const response = await options.productDataExportProvider(report);
           if (!response || response.ok !== true) {
             throw new Error(response?.error || "商品数据导出请求未被确认。");
@@ -4381,6 +4549,8 @@ void main() {
         statusReason: "RESULTS_CLEARED"
       });
       state.productDataCalibrationReport = null;
+      state.visibleProductReport = null;
+      state.visibleProductError = "";
       resetJdCalibrationState(state);
       state.filters = {
         category: "ALL",

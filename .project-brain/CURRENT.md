@@ -1,11 +1,20 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-br3-final-visible-field-mapping-fix-implemented"
+status: "m4-b1-taobao-product-data-visualization-implemented"
 ---
 
 # 当前事实
 
+## KNOWN: M4-B.1 Taobao visible product data visualization (2026-08-14)
+- KNOWN: User confirmed the latest real local Taobao product JSON export `taobao-visible-product.v1` passed manual review: 14 parameters had correct name/value direction, visible sales was present, true promotions were preserved while price-role labels were excluded, current/original price display and two visible review contents were correct, product URL was cleaned, and no DOM/XPath/dynamic class/Cookie/Token/Storage payload was present.
+- KNOWN: Codex did not copy, commit, or quote the real JSON payload or real product content; the real export was used only as user-provided closeout evidence for M4-BR3 and M4-B local export.
+- CONFIRMED_BY_CODE: Side Panel `商品数据` now includes a `当前商品数据` section that renders the same live `taobao-visible-product.v1` payload used by local JSON export. It shows title, store, current price, original price, sales, promotions, parameters, review state, and current visible review text without a second extraction or mapping path.
+- CONFIRMED_BY_CODE: Missing store/original price/sales/promotions display as `页面未显示`; empty visible reviews display as `页面暂无评价`; parameters render as `参数名：参数值`; page text is rendered through DOM node creation and `textContent`, not `innerHTML`.
+- CONFIRMED_BY_CODE: Scan start, clear, product switch, stale tab/product reports, and late visible-product reads clear or reject old display data using the existing generation/tab/product identity boundary. Clicking `导出商品数据` still performs a fresh current-page read and then updates the display with that same report before local download.
+- KNOWN: Focused M4-A.5/M4-B product-data tests are now `74/74 PASS`; full Node automation is now `261/261 PASS`; JavaScript syntax checks for all `extension/*.js` and `tests/*.js` passed. Manifest permissions remain `activeTab`, `scripting`, `downloads`, `sidePanel`; `host_permissions` remains absent; optional hosts remain the existing Taobao/Tmall/JD scopes.
+- KNOWN: `M4_BR3_REAL_PRODUCT_JSON_RETEST = PASS`; `M4_B_LOCAL_PRODUCT_EXPORT = PASS`; `M4_B_LOCAL_EXPORT_CLOSED = true`; `M4_B1_VISIBLE_PRODUCT_PANEL = PASS`; `M4_B1_DISPLAY_EXPORT_SHARED_PAYLOAD = PASS`; `M4_B1_NULL_STATE_DISPLAY = PASS`; `M4_B1_TAB_AND_PRODUCT_ISOLATION = PASS`; `M4_B1_REAL_UI_RETEST = NOT_RUN`.
+- KNOWN: `BACKEND_UPLOAD = NOT_IMPLEMENTED`; `NETWORK_UPLOAD = NOT_IMPLEMENTED`; `M4_C_BACKEND_INTEGRATION = NOT_AUTHORIZED`; `NEXT = WAITING_FOR_SINGLE_REAL_UI_SCREENSHOT`.
 ## KNOWN: M4-BR3 final Taobao visible field mapping fix (2026-08-14)
 - KNOWN: User reported a second real Taobao local JSON retest where price display, original price display, comments, canonical product URL, and privacy boundary remained correct, but final visible-field mapping still had three defects: all parameters were reversed, `sales_display` was `null` despite visible sales, and price role labels such as pure post-discount/pre-discount labels could leak into `promotion_texts`.
 - KNOWN: The named real export file `taobao-product-1056590237955-20260814030952.json` was not found in the allowed non-recursive search locations under Project 012 diagnostics and the current user's Downloads root. Codex did not broaden the search, copy the file into Git, or commit any real product JSON.
