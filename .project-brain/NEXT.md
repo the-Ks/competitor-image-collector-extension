@@ -1,10 +1,21 @@
 ---
 type: project-brain-next
 project: "012"
-status: "waiting-for-single-real-latency-retest"
+status: "waiting-for-single-product-latency-retest"
 ---
 
 # 下一步
+
+## M4-B.1R3 product read latency fix: waiting for one product latency retest (2026-08-14)
+
+- Current status: `M4_B1R2_IMAGE_FAST_PATH_REAL_RETEST = PASS`, `M4_B1R2_PRODUCT_DATA_LATENCY = FAIL`, `M4_B1R2_OVERALL_REAL_LATENCY_RETEST = PARTIAL_PASS`, `M4_B1R3_PRODUCT_LATENCY_ROOT_CAUSE_IDENTIFIED = PASS`, `M4_B1R3_IMMEDIATE_FIRST_READ = PASS`, `M4_B1R3_UNCONDITIONAL_WAIT_REMOVED = PASS`, `M4_B1R3_SINGLE_READ_PER_IDENTITY = PASS`, `M4_B1R3_BOUNDED_RETRY = PASS`, `M4_B1R3_EXTRACTION_PARITY = PASS`, `M4_B1R3_IMAGE_PATH_UNCHANGED = PASS`, `M4_B1R3_REAL_LATENCY_RETEST = NOT_RUN`.
+- Validation status: focused M3-B.1 image-workbench tests `81/81 PASS`; focused M4-A.5/M4-B product-data tests `85/85 PASS`; full Node automation `272/272 PASS`.
+- Root cause: Side Panel visible product display waited for the calibration diagnostics request before calling the live visible export reader. On real Taobao pages this placed a heavier diagnostics DOM collection before the actual display payload.
+- Scheduling boundary: image scanning still starts first and is not changed by R3. Visible product data now starts immediately and renders as soon as the live `taobao-visible-product.v1` report returns. Calibration diagnostics remain background-only for technical details.
+- Bridge boundary: visible product collection now pings/reuses the existing content bridge before injection, avoiding unconditional bridge reinjection when a bridge is already present.
+- Backend boundary: `M4_C_TAOBAO_BACKEND_INTEGRATION = AUTHORIZED`; `TMALL_BACKEND_INTEGRATION = NOT_AUTHORIZED`; `JD_BACKEND_INTEGRATION = NOT_AUTHORIZED`; `M4_C_EXECUTION = BLOCKED_BY_REAL_LATENCY_RETEST`. No backend/upload/network work is implemented in this task.
+- User next action: reload the 012 extension, refresh one similar Taobao product page, click `重新扫描` once, and report the approximate product-data appearance time. No JSON export or image-specific retest is required.
+- Do not start backend implementation, change selectors, recalibrate pages, implement uploads, modify image scanning, or add new visual/interaction tasks before that product latency retest is reviewed.
 
 ## M4-B.1R2 scan performance regression fix: waiting for one real latency retest (2026-08-14)
 

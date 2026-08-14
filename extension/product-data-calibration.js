@@ -3742,7 +3742,7 @@
     if (!tab || !Number.isInteger(tab.id)) {
       throw createProductDataCalibrationError("TAB_NOT_FOUND", "没有可导出的当前活动页面。");
     }
-    await injectContentBridge(tab.id, chromeApi);
+    await ensureContentBridge(tab.id, chromeApi);
     const response = await sendTabMessage(tab.id, { type: VISIBLE_PRODUCT_COLLECT_MESSAGE_TYPE }, chromeApi);
     if (response?.ok === true && response.report) {
       return response.report;

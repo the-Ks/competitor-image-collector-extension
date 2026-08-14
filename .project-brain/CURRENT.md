@@ -1,10 +1,23 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-b1r2-scan-performance-regression-fix-implemented"
+status: "m4-b1r3-product-read-latency-fix-implemented"
 ---
 
 # 当前事实
+
+## KNOWN: M4-B.1R3 product read latency fix (2026-08-14)
+- KNOWN: User real latency retest for M4-B.1R2 was a partial pass. The read-only video evidence was `7b8cf3e3-8c9a-413c-8aaf-458ce5022d0e.mp4`, size `14994946`, SHA-256 `00E734D6C572A102E8B81388F76894BC30716DF90F70A19460375B3FBD878FAF`, duration approximately `20.39s`. User clicked `重新扫描` around second `1.5`; image results appeared around second `3.5` and the image fast path passed; visible product data appeared around second `16.5`, so product-data latency still failed. The video was used only as read-only evidence and was not copied into Git.
+- KNOWN: `M4_B1R2_IMAGE_FAST_PATH_REAL_RETEST = PASS`; `M4_B1R2_PRODUCT_DATA_LATENCY = FAIL`; `M4_B1R2_OVERALL_REAL_LATENCY_RETEST = PARTIAL_PASS`.
+- CONFIRMED_BY_CODE: The first confirmed 15s product-data bottleneck was Side Panel scheduling: `refreshVisibleProductDataForScan()` awaited `refreshProductDataCalibrationDiagnostics()` before calling the live `taobao-visible-product.v1` visible export reader. That serialized the heavy calibration diagnostics DOM collection ahead of the display payload.
+- CONFIRMED_BY_CODE: R3 sends the visible product-data read immediately after scan start and no longer waits for calibration diagnostics. The diagnostics request remains available and runs only as a background technical-detail update after the visible payload path returns.
+- CONFIRMED_BY_CODE: The visible product-data reader now relies on the Service Worker/current-tab bridge to fail closed for unsupported pages and stale identity, then backfills Side Panel product identity from the accepted `taobao-visible-product.v1` report. It does not require a fresh calibration summary before the first display read.
+- CONFIRMED_BY_CODE: The visible-product content bridge path now reuses/pings an existing product-data bridge before injection, avoiding unconditional reinjection when the bridge is already alive.
+- CONFIRMED_BY_CODE: The image fast path remains unchanged in production ordering and still sends image scanning before product-data reads. M3-B.1 image-workbench focused regression is `81/81 PASS`.
+- CONFIRMED_BY_CODE: Product extraction semantics, selector contract/schema, JSON download shape/path, current product-data UI colors/layout, Manifest permissions, Tmall/JD logic, backend/upload/network behavior, Cookie/Token/Storage/Profile behavior, and image discovery/classification rules were not intentionally changed.
+- KNOWN: Focused M4-A.5/M4-B product-data tests are now `85/85 PASS`; focused M3-B.1 image-workbench tests are `81/81 PASS`; full Node automation is `272/272 PASS`.
+- KNOWN: `M4_B1R3_PRODUCT_LATENCY_ROOT_CAUSE_IDENTIFIED = PASS`; `M4_B1R3_IMMEDIATE_FIRST_READ = PASS`; `M4_B1R3_UNCONDITIONAL_WAIT_REMOVED = PASS`; `M4_B1R3_SINGLE_READ_PER_IDENTITY = PASS`; `M4_B1R3_BOUNDED_RETRY = PASS`; `M4_B1R3_EXTRACTION_PARITY = PASS`; `M4_B1R3_IMAGE_PATH_UNCHANGED = PASS`; `M4_B1R3_REAL_LATENCY_RETEST = NOT_RUN`.
+- KNOWN: User has authorized future Taobao backend integration only, but this R3 task did not implement backend work. `M4_C_TAOBAO_BACKEND_INTEGRATION = AUTHORIZED`; `TMALL_BACKEND_INTEGRATION = NOT_AUTHORIZED`; `JD_BACKEND_INTEGRATION = NOT_AUTHORIZED`; `M4_C_EXECUTION = BLOCKED_BY_REAL_LATENCY_RETEST`; `NEXT = WAITING_FOR_SINGLE_PRODUCT_LATENCY_RETEST`.
 
 ## KNOWN: M4-B.1R2 scan performance regression fix (2026-08-14)
 - KNOWN: User real latency retest for M4-B.1R1 failed. The read-only video evidence was `afa92e5a-3071-4dc2-a2ba-19c65575387a.mp4`, size `14233014`, SHA-256 `226CCBD8FF90845B763BB61B05EEA7C3E713886EA9802EE1185199A3DED43ADF`, duration approximately `19.97s`. Image results appeared around video second `9`, visible product data appeared around `16-17`, and image scan was slower than the known-good `330253c29b140058d71d727f952952828b27a0cf` version. The video was used only as read-only evidence and was not copied into Git.

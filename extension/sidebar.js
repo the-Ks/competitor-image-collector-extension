@@ -705,10 +705,37 @@ void main() {
     );
   }
 
+  function getVisibleProductReadProductId(sidebarState) {
+    return safeProductDataText(sidebarState?.productData?.productId || sidebarState?.productDataCalibrationReport?.page?.product_id);
+  }
+
+  function canReadLocalVisibleProductReport(sidebarState) {
+    const platform = safeProductDataText(
+      sidebarState?.platform?.platform ||
+      sidebarState?.productData?.platform ||
+      sidebarState?.productDataCalibrationReport?.platform ||
+      sidebarState?.productDataCalibrationReport?.page?.platform
+    ).toUpperCase();
+    const unknownPlatform = safeProductDataText(platformApi.UNKNOWN_PLATFORM).toUpperCase();
+    return !platform || platform === unknownPlatform || platform === "TAOBAO";
+  }
+
+  function hasCurrentVisibleProductReport(sidebarState) {
+    const productId = getVisibleProductReadProductId(sidebarState);
+    const reportProductId = safeProductDataText(sidebarState?.visibleProductReport?.product_id);
+    return Boolean(
+      isTaobaoVisibleProductReport(sidebarState?.visibleProductReport) &&
+      productId &&
+      reportProductId === productId
+    );
+  }
+
   function hasLocalVisibleProductExportReady(sidebarState) {
-    return isVisibleProductExportReadySummary(sidebarState?.productDataCalibrationReport) &&
-      safeProductDataText(sidebarState?.productData?.productId || sidebarState?.productDataCalibrationReport?.page?.product_id) &&
-      safeProductDataText(sidebarState?.platform?.platform).toUpperCase() === "TAOBAO";
+    return canReadLocalVisibleProductReport(sidebarState) &&
+      (
+        isVisibleProductExportReadySummary(sidebarState?.productDataCalibrationReport) ||
+        hasCurrentVisibleProductReport(sidebarState)
+      );
   }
 
   function isTaobaoVisibleProductReport(report) {
@@ -3996,7 +4023,7 @@ void main() {
 
     async function refreshVisibleProductReport(scanGeneration) {
       setVisibleProductReading();
-      if (!hasLocalVisibleProductExportReady(state)) {
+      if (!canReadLocalVisibleProductReport(state)) {
         setVisibleProductUnavailable();
         return null;
       }
@@ -4018,6 +4045,16 @@ void main() {
         state.visibleProductReportTabId = Number.isInteger(response?.tabId) ? response.tabId : null;
         state.visibleProductError = "";
         state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.READY;
+        state.productData = createEmptyProductData({
+          platform: "TAOBAO",
+          pageUrl: safeProductDataText(report.product_url || state.productData?.pageUrl),
+          canonicalUrl: safeProductDataText(report.product_url || state.productData?.canonicalUrl || state.productData?.pageUrl),
+          productId: safeProductDataText(report.product_id || state.productData?.productId),
+          pageIdentity: state.productData?.pageIdentity || "VISIBLE_PRODUCT_REPORT",
+          generation: scanGeneration,
+          availability: PRODUCT_DATA_STATUS.READY,
+          statusReason: LOCAL_VISIBLE_PRODUCT_EXPORT_READY_REASON
+        });
         return report;
       } catch (error) {
         if (state.scanGeneration === scanGeneration) {
@@ -4033,13 +4070,16 @@ void main() {
       }
       setVisibleProductReading();
       render();
-      await refreshProductDataCalibrationDiagnostics(scanGeneration);
-      if (state.scanGeneration !== scanGeneration) {
-        return null;
-      }
       const report = await refreshVisibleProductReport(scanGeneration);
       if (state.scanGeneration === scanGeneration) {
         render();
+        refreshProductDataCalibrationDiagnostics(scanGeneration)
+          .then(() => {
+            if (state.scanGeneration === scanGeneration) {
+              render();
+            }
+          })
+          .catch(() => {});
       }
       return report;
     }

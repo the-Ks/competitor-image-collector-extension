@@ -2146,6 +2146,7 @@ test("M4-B service worker collects visible Taobao product data and downloads ver
   assert.equal(collected.productId, "1000123");
   assert.equal(calls.some((call) => call.sendMessage?.type === productCalibration.VISIBLE_PRODUCT_COLLECT_MESSAGE_TYPE), true);
   assert.equal(calls.some((call) => call.sendMessage?.type === productCalibration.COLLECT_MESSAGE_TYPE), false);
+  assert.equal(calls.some((call) => call.executeScript), false);
 
   const downloaded = await serviceWorker.downloadProductDataReport({
     type: serviceWorker.PRODUCT_DATA_EXPORT_MESSAGE_TYPE,
@@ -2572,6 +2573,52 @@ test("M4-B.1R2 Side Panel sends image scan before product data reads to preserve
   assert.match(safeRenderedText(rootElement), /图片优先路径商品/);
 });
 
+test("M4-B.1R3 visible product read is not blocked by calibration diagnostics", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const { calibrationReport, visibleReport } = createTaobaoProductCalibrationAndVisibleReports({
+    title: "R3 visible product first"
+  });
+  const calibration = deferred();
+  const imageScan = deferred();
+  const events = [];
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => {
+      events.push("image-scan");
+      return imageScan.promise;
+    },
+    productDataCalibrationProvider: async () => {
+      events.push("product-calibration");
+      return calibration.promise;
+    },
+    productDataVisibleExportProvider: async () => {
+      events.push("visible-product");
+      return { ok: true, report: visibleReport, tabId: 15 };
+    }
+  });
+  instance.mount(rootElement);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  instance.state.assistant.routeBusy = false;
+  instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+
+  const scanPromise = instance.scan({ force: true });
+  await flushAsyncTurns();
+
+  assert.deepEqual(events.slice(0, 2), ["image-scan", "visible-product"]);
+  if (events.includes("product-calibration")) {
+    assert.ok(events.indexOf("visible-product") < events.indexOf("product-calibration"));
+  }
+  assert.equal(instance.state.visibleProductReport, visibleReport);
+  assert.match(safeRenderedText(rootElement), /R3 visible product first/);
+  assert.match(safeRenderedText(rootElement), /商品数据已读取/);
+
+  imageScan.resolve(imageScanCollection("https://item.taobao.com/item.htm?id=1000123"));
+  await flushAsyncTurns();
+  calibration.resolve({ ok: true, report: calibrationReport, tabId: 15 });
+  await scanPromise;
+});
+
 test("M4-B.1R1 product data failure does not block image scan results", async () => {
   const { documentRef, rootElement } = createSidebarFixtureDocument();
   const { calibrationReport } = createTaobaoProductCalibrationAndVisibleReports();
@@ -2767,14 +2814,14 @@ test("M4-B.1R2 duplicate automatic scans coalesce after image scan resolves tab 
   const first = instance.requestScan().promise;
   await flushAsyncTurns();
   assert.equal(imageCalls, 1);
-  assert.equal(calibrationCalls, 1);
+  assert.equal(calibrationCalls, 0);
   assert.equal(visibleCalls, 1);
   assert.equal(instance.state.activeTabId, 15);
 
   const second = instance.requestScan().promise;
   await flushAsyncTurns();
   assert.equal(imageCalls, 1);
-  assert.equal(calibrationCalls, 1);
+  assert.equal(calibrationCalls, 0);
   assert.equal(visibleCalls, 1);
 
   visibleProduct.resolve(visibleReport);
@@ -2855,7 +2902,7 @@ test("M4-B.1R1 manual rescan forces refresh and rejects late old product result"
 
   const text = safeRenderedText(rootElement);
   assert.equal(imageCalls, 2);
-  assert.equal(calibrationCalls, 2);
+  assert.equal(calibrationCalls, 1);
   assert.equal(visibleCalls, 2);
   assert.match(text, /强制重扫商品/);
   assert.doesNotMatch(text, /迟到旧商品/);
