@@ -138,3 +138,9 @@ M1-UI-R3 Scroll Stack refinement 将桌面菜单从抽屉改为常驻编辑式�
 - Status: Accepted
 
 右侧“已浏览模块”伪导航不等同于用户要求的 Scroll Stack。R3.1R 删除旧 `SectionTrail` 和右侧伪导航，改为让数据总览、店铺详情和商品详情的原始业务 section 自身参与 sticky 层叠；变化中心的单条变化记录不参与页面级层叠。ReactBits Silk 以本地 Shader 组件集成，使用 `three` 和 `@react-three/fiber`，不通过远程 CDN、远程图片或 shadcn 工程初始化。该阶段仍保持 Mock-only，`admin_ui=false` 继续保持。
+## DEC-021 - R3.2 Silk、商品主色与 ScrollStack 几何仍保持 Mock-only
+
+- Date: 2026-08-14
+- Status: Accepted
+
+M1-UI-R3.2 将 ReactBits Silk 背景调整为更可见的灰白丝绸参数，并将登录页遮罩改为轻量透明表面；全站仍只使用一个 fixed Silk Canvas，路由切换不重复创建。商品主色只来自 `UiDemoProduct.visual.dominantColor` 或安全本地/同源 Canvas 提取 fallback，用于轻量视觉识别，不承载状态语义，也不代表正式商品图片字段、插件 payload、后端响应模型或数据库字段。店铺详情 01-08 作为同一 ScrollStack 容器的直接同级业务模块，起点由 topbar 和固定 gap 计算，并使用透明动态 runway 保证末尾模块完整进入层叠。

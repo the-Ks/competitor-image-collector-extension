@@ -64,7 +64,7 @@ export function Topbar({ onAddProduct, onAddStore }: TopbarProps) {
         <h1 className="topbar-title">{title}</h1>
       </div>
       <div className="topbar-tools">
-        <span className="collector-pill">模拟状态：插件在线 {onlineCount}/{demoCollectors.length}</span>
+        <span className="collector-pill demo-data-pill" aria-label="演示数据提示">演示数据 · 插件在线 {onlineCount}/{demoCollectors.length}</span>
         {location.pathname === '/stores' ? (
           <button type="button" className="primary-button" onClick={onAddStore}>
             <Plus size={17} aria-hidden="true" />

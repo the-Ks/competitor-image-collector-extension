@@ -45,7 +45,7 @@ export function SilkBackground() {
       data-paused={reducedMotion || pageHidden ? 'true' : 'false'}
     >
       {webglReady ? (
-        <Silk speed={0.8} scale={1.15} color="#E8E8E4" noiseIntensity={0.3} rotation={0.2} paused={reducedMotion || pageHidden} />
+        <Silk speed={3} scale={1} color="#CBCBC7" noiseIntensity={0.5} rotation={0.2} paused={reducedMotion || pageHidden} />
       ) : (
         <div className="silk-static-fallback" />
       )}

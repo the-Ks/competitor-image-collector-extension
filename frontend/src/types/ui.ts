@@ -51,6 +51,11 @@ export type DemoStoreStockStatus = '可售' | '缺货' | '补货' | '库存不�
 
 export type DemoStoreConfirmStatus = '已记录' | '系统观察中 1/3' | '待人工复核' | '已确认' | '系统观察中';
 
+export type UiDemoProductVisual = {
+  mainImageKey?: string;
+  dominantColor?: string;
+};
+
 export type UiDemoProduct = {
   id: string;
   title: string;
@@ -59,6 +64,7 @@ export type UiDemoProduct = {
   storeName: string;
   demoLink: string;
   thumbnailLabel: string;
+  visual?: UiDemoProductVisual;
   currentPrice: string;
   monitorFields: string[];
   lastCollectedAt: string;

@@ -11,3 +11,4 @@
 - `M1_UI_R3_MONOCHROME_INTERACTION_SHELL.md` - R3 monochrome shell, demo login/account, editorial menu, card popovers, SectionTrail and motion baseline.
 - `M1_UI_R3_SCROLL_STACK_REFINEMENT.md` - R3 refinement for persistent editorial sidebar, Scroll Stack module navigation, and bright silk black/white/gray visual system.
 - `M1_UI_R3_1R_SILK_SCROLL_STACK_CLOSURE.md` - R3.1R closure for real content ScrollStack, local ReactBits Silk, store trend corrections, status semantics and validation.
+- `M1_UI_R3_2_SILK_STACK_ACCENT_CORRECTIONS.md` - R3.2 Silk visibility, product accent visuals, ScrollStack geometry, tooltip regression and validation.

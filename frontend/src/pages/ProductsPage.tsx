@@ -6,6 +6,7 @@ import { FilterPopover } from '../components/FilterPopover';
 import { StatusBadge } from '../components/StatusBadge';
 import { demoProducts, platforms, productStatuses } from '../mocks/demoData';
 import type { DemoPlatform, DemoProductStatus, UiDemoProduct } from '../types/ui';
+import { productAccentStyle } from '../utils/productAccent';
 
 type ProductFilters = {
   platform: '全部' | DemoPlatform;
@@ -92,7 +93,11 @@ export function ProductsPage() {
         key: 'product',
         header: '商品',
         render: (row) => (
-          <div className="product-cell rich-product-cell">
+          <div
+            className="product-cell rich-product-cell product-accent-surface"
+            style={productAccentStyle(row.visual)}
+            data-product-accent-id={row.id}
+          >
             <span className="mock-thumb small-thumb" aria-hidden="true">{row.thumbnailLabel}</span>
             <div>
               <strong>{row.title}</strong>

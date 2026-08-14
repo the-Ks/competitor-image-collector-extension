@@ -7,6 +7,7 @@ import { StatusBadge } from '../components/StatusBadge';
 import { demoChanges, demoProducts, demoTasks } from '../mocks/demoData';
 import type { Tone, UiDemoTrendPoint, UiTrendRange } from '../types/ui';
 import { sliceTrend } from '../utils/comparison';
+import { productAccentStyle } from '../utils/productAccent';
 
 type MetricTab = 'price' | 'sales' | 'inventory' | 'promotion' | 'image-status';
 type SalesView = 'displayed' | 'delta';
@@ -98,7 +99,15 @@ export function ProductDetailPage() {
 
   return (
     <ScrollStack>
-      <ScrollStackItem id="product-detail-overview" title="商品概览" summary={product.storeName} index={0} contentClassName="product-hero ecommerce-hero">
+      <ScrollStackItem
+        id="product-detail-overview"
+        title="商品概览"
+        summary={product.storeName}
+        index={0}
+        className="product-accent-surface"
+        contentClassName="product-hero ecommerce-hero"
+        style={productAccentStyle(product.visual)}
+      >
         <span className="mock-thumb hero-thumb" aria-hidden="true">{product.thumbnailLabel}</span>
         <div>
           <div className="row-actions">

@@ -6,13 +6,22 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import { defaultDemoUser } from '../src/auth/DemoAuthContext';
-import { demoStoreEvents, demoStores } from '../src/mocks/demoData';
+import { demoProducts, demoStoreEvents, demoStores } from '../src/mocks/demoData';
 import type { UiDemoStoreScan } from '../src/types/ui';
 import { calculateComparison } from '../src/utils/comparison';
+import {
+  FALLBACK_PRODUCT_ACCENT,
+  clearProductAccentCacheForTests,
+  extractDominantColorFromImage,
+  normalizeProductAccent,
+  productAccentStyle,
+  productAccentCacheSizeForTests,
+} from '../src/utils/productAccent';
 
 const cssText = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
 const silkSource = readFileSync(resolve(process.cwd(), 'src/components/Silk.tsx'), 'utf8');
 const silkBackgroundSource = readFileSync(resolve(process.cwd(), 'src/components/SilkBackground.tsx'), 'utf8');
+const scrollStackSource = readFileSync(resolve(process.cwd(), 'src/components/ScrollStack.tsx'), 'utf8');
 const packageJson = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf8')) as {
   dependencies: Record<string, string>;
   devDependencies: Record<string, string>;
@@ -210,10 +219,14 @@ describe('M1 UI R3 monochrome client shell', () => {
     expect(silkSource).toContain('noise(gl_FragCoord.xy)');
     expect(silkSource).toContain('dpr={[1, 1.5]}');
     expect(silkSource).toContain("frameloop={paused ? 'demand' : 'always'}");
-    expect(silkSource).toContain('speed = 0.8');
-    expect(silkSource).toContain("color = '#E8E8E4'");
-    expect(silkSource).toContain('noiseIntensity = 0.3');
+    expect(silkSource).toContain('speed = 3');
+    expect(silkSource).toContain('scale = 1');
+    expect(silkSource).toContain("color = '#CBCBC7'");
+    expect(silkSource).toContain('noiseIntensity = 0.5');
+    expect(silkSource).toContain('0.68 * delta');
     expect(silkSource).not.toContain('#5227FF');
+    expect(silkSource).not.toContain('speed = 0.8');
+    expect(silkSource).not.toContain("color = '#E8E8E4'");
     expect(silkSource).not.toContain('speed = 5');
     expect(silkSource).not.toContain('noiseIntensity = 1.5');
     expect(silkBackgroundSource).toContain('prefers-reduced-motion: reduce');
@@ -224,6 +237,74 @@ describe('M1 UI R3 monochrome client shell', () => {
     expect(cssRule('.silk-background::after')).toContain('pointer-events: none');
   });
 
+  it('mounts one visible Silk background on login and authenticated routes', () => {
+    const login = renderAt('/login', { authed: false });
+    expect(screen.getByTestId('silk-background')).toBeInTheDocument();
+    expect(document.querySelectorAll('.silk-background')).toHaveLength(1);
+    expect(cssRule('.silk-background')).toContain('position: fixed');
+    expect(cssRule('.silk-background')).toContain('inset: 0');
+    expect(cssRule('.silk-background')).toContain('pointer-events: none');
+    expect(cssRule('.silk-background::after')).toContain('rgba(255, 255, 255, 0.1)');
+    expect(cssRule('.login-screen')).toContain('background: transparent');
+    expect(cssRule('.login-brand')).toContain('rgba(255, 255, 255, 0.18)');
+    login.unmount();
+
+    renderAt('/');
+    expect(document.querySelectorAll('.silk-background')).toHaveLength(1);
+    expect(screen.getByLabelText('演示数据提示')).toHaveTextContent('演示数据');
+  });
+
+  it('applies per-product accent variables only to product-owned UI surfaces', () => {
+    const accentStyles = demoProducts.map((product) => productAccentStyle(product.visual) as Record<string, string>);
+    expect(new Set(accentStyles.map((style) => style['--product-accent'])).size).toBeGreaterThanOrEqual(5);
+    expect(accentStyles[0]['--product-accent-rgb']).toMatch(/^\d+ \d+ \d+$/);
+    expect(productAccentStyle(undefined) as Record<string, string>).toMatchObject({ '--product-accent': FALLBACK_PRODUCT_ACCENT });
+
+    renderAt('/products');
+    const productAccentCells = Array.from(document.querySelectorAll('[data-product-accent-id]')) as HTMLElement[];
+    expect(productAccentCells.length).toBeGreaterThanOrEqual(5);
+    expect(productAccentCells.map((cell) => cell.dataset.productAccentId)).toContain('demo-001');
+    expect(document.querySelector('.store-name-cell[data-product-accent-id]')).toBeNull();
+    expect(cssRule('.status-badge-red')).not.toContain('product-accent');
+  });
+
+  it('normalizes extreme product colors and caches safe canvas fallback results in memory', () => {
+    clearProductAccentCacheForTests();
+    expect(normalizeProductAccent('#FFFFFF')).not.toBe('#FFFFFF');
+    expect(normalizeProductAccent('#000000')).not.toBe('#000000');
+    expect(normalizeProductAccent('#FF0000')).not.toBe('#FF0000');
+
+    const canvas = document.createElement('canvas');
+    expect(extractDominantColorFromImage(canvas, 'empty-canvas')).toBe(FALLBACK_PRODUCT_ACCENT);
+    expect(productAccentCacheSizeForTests()).toBe(1);
+    expect(extractDominantColorFromImage(canvas, 'empty-canvas')).toBe(FALLBACK_PRODUCT_ACCENT);
+    expect(productAccentCacheSizeForTests()).toBe(1);
+    expect(readFileSync(resolve(process.cwd(), 'src/utils/productAccent.ts'), 'utf8')).not.toMatch(/localStorage|sessionStorage|fetch\(/);
+  });
+
+  it('keeps store detail sections 01-08 as direct ScrollStack siblings with transparent dynamic runway', () => {
+    renderAt('/stores/demo-store-001');
+
+    const stack = screen.getByTestId('content-scroll-stack');
+    const stackChildren = Array.from(stack.children) as HTMLElement[];
+    const stackItems = stackChildren.filter((child) => child.dataset.stackItem === 'true');
+    expect(stackItems.map((item) => item.id)).toEqual([
+      'store-detail-overview',
+      'store-detail-scan',
+      'store-detail-metrics',
+      'store-detail-trends',
+      'store-detail-summary',
+      'store-detail-timeline',
+      'store-detail-directory',
+      'store-detail-pending',
+    ]);
+    expect(stack.lastElementChild).toHaveAttribute('data-stack-runway', 'true');
+    expect(stack.lastElementChild).toBeEmptyDOMElement();
+    expect(cssRule('.scroll-stack-runway')).toContain('background: transparent');
+    expect(scrollStackSource).toContain('ResizeObserver');
+    expect(scrollStackSource).toContain('history.replaceState');
+    expect(cssText).not.toMatch(/20vh|30vh|--stack-start-offset: 150px|top: min\(/);
+  });
   it('shows each route title once and removes the M1-UI label', () => {
     const routes = [
       ['/', '数据总览'],

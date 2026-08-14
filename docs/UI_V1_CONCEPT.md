@@ -2,7 +2,7 @@
 
 ## Document Status
 
-这是已经确认的第一版产品设计方向。M1-UI 已实现独立前端演示壳，M1-UI.1 已把店铺监控纳入第一版 UI 方向，M1-UI-R1 已重构客户可读性、数据对比和变化中心可视化，M1-UI-R2 已重构暗色客户展示体验、页面层级、店铺汇总下钻和商品销量趋势语义，M1-UI-R2.1 已修复数据总览栅格、总览信息架构和单商品趋势布局，M1-UI-R3.1R 已完成明亮黑白灰交互壳、演示登录账户、常驻编辑式侧栏、真实主内容 ScrollStack、ReactBits Silk 本地 Shader 背景、店铺趋势图和变化状态语义收口；当前仍不代表真实认证、插件对接、自动监控、差异分析、通知或正式接口契约已经实现。
+这是已经确认的第一版产品设计方向。M1-UI 已实现独立前端演示壳，M1-UI.1 已把店铺监控纳入第一版 UI 方向，M1-UI-R1 已重构客户可读性、数据对比和变化中心可视化，M1-UI-R2 已重构暗色客户展示体验、页面层级、店铺汇总下钻和商品销量趋势语义，M1-UI-R2.1 已修复数据总览栅格、总览信息架构和单商品趋势布局，M1-UI-R3.2 已完成明亮黑白灰交互壳、演示登录账户、常驻编辑式侧栏、真实主内容 ScrollStack、ReactBits Silk 本地 Shader 背景可见性、商品 Mock 主色辅助识别、店铺详情 01-08 ScrollStack 几何修复和 tooltip 回归验证；当前仍不代表真实认证、插件对接、自动监控、差异分析、通知或正式接口契约已经实现。
 
 ## Page Structure
 
@@ -112,10 +112,24 @@
 
 - ReactBits Silk 以本地 TSX Shader 组件集成，不通过远程 CDN、远程图片、远程字体或 shadcn 工程初始化实现。
 - Silk 背景只作为全局 fixed 背景层，`pointer-events: none`，不抢占登录、菜单、图表或表格交互；页面路由切换后仍只有一个背景层。
-- Silk 参数保持低速灰白：`speed=0.8`、`scale=1.15`、`color=#E8E8E4`、`noiseIntensity=0.3`、`rotation=0.2`。
+- R3.1R 初始 Silk 参数偏保守；R3.2 已将可见性基线调整为 `speed=3`、`scale=1`、`color=#CBCBC7`、`noiseIntensity=0.5`、`rotation=0.2`。
 - 数据总览、店铺详情和商品详情使用原始业务卡片层叠；变化中心的单条变化记录不参与页面级 ScrollStack。
 - 店铺每日变化趋势从 0 开始，图例可显隐且至少保留一条曲线；扫描不完整日期使用 null 断线，不进入平均值。
 - 变化时间线状态表达流程阶段：已记录、系统观察中、待人工复核、已确认；业务结论继续由事件标题表达。
+
+## M1-UI-R3.2 Silk、商品主色与 Scroll Stack 修正规则
+
+- Silk 必须覆盖 `/login` 和登录后 AppShell，且全站只存在一个 fixed 背景实例；Canvas 使用 `pointer-events: none`，不参与布局、不抢占点击和滚动。
+- 登录页左侧品牌区使用透明或轻度半透明表面，登录表单保持约 90% 白色不透明度；业务页卡片仍以浅色可读表面为主，但间隙和边缘可见 Silk 背景。
+- 正常动画模式下两秒截图必须有可测像素差异；reduced-motion 下 Silk 纹理保留但动画暂停，截图差异应接近 0。
+- 商品主色只来自 `UiDemo*` Mock 展示数据或本地/同源图片提取结果；当前优先使用 Mock `dominantColor`，不请求真实远程商品图片。
+- 商品主色需要归一化 saturation/lightness，极亮、极暗、极饱和颜色不得直接涂满卡片；fallback 为中性银灰 `#A8A8A3`。
+- 商品主色只能用于卡片浅色晕染、细边线、缩略图底色和 hover 轻阴影，不改变状态标签、按钮或业务结论语义。
+- 店铺详情顶部只保留紧凑页头；独立大号“演示数据”banner 不再占据 ScrollStack 前置高度，Mock 提示进入 `01 店铺概览`。
+- 店铺详情 01-08 必须是同一 ScrollStack 容器的直接同级项；06 变化时间线、07 店铺商品目录、08 需复核或观察变化不得嵌套到前一张卡片内。
+- ScrollStack 起点由 sticky topbar 底部和固定 gap 计算，不使用 `20vh`、`30vh` 或独立页面魔法数字；末尾 runway 透明且动态计算。
+- 露出的 ScrollStack 标题层可点击并使用 `history.replaceState` 更新 hash；reduced-motion 下不强制 smooth scroll。
+- 图表 tooltip 必须继续使用绝对定位悬浮层和 `pointer-events: none`，显示/隐藏时卡片、图表、SVG 和数据点位置保持稳定。
 ## 添加监控商品流程
 
 1. 用户粘贴商品链接。

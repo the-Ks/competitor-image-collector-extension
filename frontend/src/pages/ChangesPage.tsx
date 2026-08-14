@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { FilterPopover } from '../components/FilterPopover';
 import { MetricTrendChart, type TrendLine } from '../components/MetricTrendChart';
 import { StatusBadge } from '../components/StatusBadge';
-import { changeTypes, demoChanges, platforms, severities, systemJudgements, userChangeStatuses } from '../mocks/demoData';
+import { changeTypes, demoChanges, demoProducts, platforms, severities, systemJudgements, userChangeStatuses } from '../mocks/demoData';
 import type {
   DemoChangeType,
   DemoPlatform,
@@ -13,6 +13,13 @@ import type {
   UiTrendRange,
 } from '../types/ui';
 import { sliceTrend } from '../utils/comparison';
+import { productAccentStyle } from '../utils/productAccent';
+
+const demoProductById = new Map(demoProducts.map((product) => [product.id, product]));
+
+function productVisual(productId: string | null) {
+  return productId ? demoProductById.get(productId)?.visual : undefined;
+}
 
 type ChangeFilters = {
   platform: '全部' | DemoPlatform;
@@ -138,7 +145,11 @@ function TrendPanel({ change, range, onRangeChange }: { change: UiDemoChange; ra
       : [{ label: change.metricLabel, points: sliceTrend(change.trend, range), tone: change.trendKind === 'price' ? 'blue' : 'green' }];
 
   return (
-    <div className="inline-trend-panel">
+    <div
+      className={`inline-trend-panel${change.productId ? ' product-accent-surface' : ''}`}
+      style={productAccentStyle(productVisual(change.productId))}
+      data-product-accent-id={change.productId ?? undefined}
+    >
       <div className="trend-panel-header">
         <div>
           <h3>{change.objectType === '商品' ? `${panelTitle}｜${change.platform}｜${change.storeName}` : panelTitle}</h3>
@@ -401,7 +412,12 @@ export function ChangesPage() {
       </section>
       <section id="changes-list" className="change-list" aria-label={`变化中心列表 ${range}`}>
         {filtered.map((change) => (
-          <article key={change.id} className="change-card">
+          <article
+            key={change.id}
+            className={`change-card${change.productId ? ' product-accent-surface' : ''}`}
+            style={productAccentStyle(productVisual(change.productId))}
+            data-product-accent-id={change.productId ?? undefined}
+          >
             <button
               type="button"
               className="change-card-main"

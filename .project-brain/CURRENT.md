@@ -5,7 +5,7 @@
 - 项目暂定名：项目 012 后台系统 / 012-system
 - 仓库路径：`D:\work\012-system`
 - 插件端仓库路径：`D:\work\012`
-- 当前阶段：M1_UI_R3_1R_SILK_SCROLL_STACK_CLOSURE
+- 当前阶段：M1_UI_R3_2_SILK_STACK_ACCENT_CORRECTIONS
 - 本仓库独立于 `D:\work\012` 插件端开发。
 - 后台与插件继续物理隔离，未来只通过版本化 API 契约连接。
 - 本轮没有访问或修改插件仓库。
@@ -26,6 +26,14 @@
 - M1-UI-R3.1R 已集成本地 ReactBits Silk Shader 背景；背景使用低速灰白参数、DPR 上限、WebGL fallback、reduced-motion 和页面隐藏暂停，并设置 `pointer-events: none`。
 - M1-UI-R3.1R 已收口店铺每日变化趋势：零基线、多曲线图例显隐、扫描不完整日期 null 断线且不进入平均值。
 - M1-UI-R3.1R 已将变化时间线流程状态拆为已记录、系统观察中、待人工复核、已确认，不再使用笼统“待确认”或“无需处理”。
+- M1-UI-R3.2 已将 Silk 可见性参数调整为 `speed=3`、`scale=1`、`color=#CBCBC7`、`noiseIntensity=0.5`、`rotation=0.2`，并降低全局白色遮罩到轻量透明层。
+- M1-UI-R3.2 已确认 `/login` 和登录后 AppShell 共用同一个 fixed Silk 背景层；Canvas 为 `pointer-events: none`，路由切换不重新创建。
+- M1-UI-R3.2 已为带 Mock 商品主图语义的模块加入商品主色辅助识别；主色来自 `UiDemoProduct.visual.dominantColor`，只用于浅色晕染、边线、缩略图底色和 hover 轻阴影，不承载状态语义。
+- M1-UI-R3.2 已新增 `productAccent.ts`，提供主色归一化、中性 fallback `#A8A8A3`、安全 Canvas 提取和内存缓存；不访问网络、Cookie、LocalStorage 或 SessionStorage。
+- M1-UI-R3.2 已修复店铺详情 ScrollStack 起点：独立大号“演示数据”横幅删除，Mock 提示进入 `01 店铺概览`，首张卡片由 sticky topbar 底部和固定 gap 决定。
+- M1-UI-R3.2 已确认店铺详情 01-08 全部是同一 `ScrollStack` 容器下的直接同级项，06 变化时间线、07 店铺商品目录、08 需复核或观察变化不再结构异常。
+- M1-UI-R3.2 已加入透明动态 bottom runway，根据 viewport 与最后卡片尺寸计算滚动距离，保证 06-08 也能进入同一层叠结构。
+- M1-UI-R3.2 已修复 1024px `/stores` 页面横向溢出；主内容 grid 子项允许收缩，表格仍在内部 `.table-wrap` 中滚动。
 - M1-UI-R3 Scroll Stack refinement 已将全局视觉从过暗纯黑面板改为明亮、圆润、丝绸光影质感的黑白灰界面；黑色主要作为当前导航、关键按钮和状态强调色。
 - R3 演示登录和账户页只是 Mock UI，不具备真实认证能力；演示会话只存在 React 内存中，不写 Cookie、LocalStorage 或 SessionStorage。
 - R3 后台路由保护支持未登录跳转 `/login`，深层链接演示登录后返回原路径，退出演示登录后回到 `/login`。
@@ -37,7 +45,12 @@
 - R3 截图已保存到 `docs/previews/m1-ui-r3-login.png`、`docs/previews/m1-ui-r3-editorial-menu.png`、`docs/previews/m1-ui-r3-card-detail-popover.png`、`docs/previews/m1-ui-r3-section-trail.png`、`docs/previews/m1-ui-r3-account.png`。
 - R3 Scroll Stack refinement 截图已保存到 `docs/previews/m1-ui-r3-scroll-stack-refinement.png`。
 - R3.1R 截图已保存到 `docs/previews/m1-ui-r3-1r-reactbits-silk-dashboard.png`、`docs/previews/m1-ui-r3-1r-real-scroll-stack-two-layers.png`、`docs/previews/m1-ui-r3-1r-real-scroll-stack-three-layers.png`、`docs/previews/m1-ui-r3-1r-store-trend-all-series.png`、`docs/previews/m1-ui-r3-1r-store-trend-single-series.png`、`docs/previews/m1-ui-r3-1r-change-timeline-statuses.png`、`docs/previews/m1-ui-r3-1r-mobile-silk-menu.png`。
-- 第二大脑：已更新。原因：本轮记录真实主内容 ScrollStack、ReactBits Silk 背景、店铺趋势图和变化状态语义收口。
+- R3.2 截图已保存到 `docs/previews/m1-ui-r3-2-login-silk-frame-a.png`、`docs/previews/m1-ui-r3-2-login-silk-frame-b.png`、`docs/previews/m1-ui-r3-2-app-silk-surface.png`、`docs/previews/m1-ui-r3-2-product-dominant-accents.png`、`docs/previews/m1-ui-r3-2-change-product-accents.png`、`docs/previews/m1-ui-r3-2-store-stack-start.png`、`docs/previews/m1-ui-r3-2-store-stack-all-sections.png`、`docs/previews/m1-ui-r3-2-mobile.png`。
+- R3.2 live UI 验证通过：正常动画两秒帧差 ratio 0.7689979166666666，reduced-motion 帧差 ratio 0，登录卡片漂移 0px，路由切换复用同一 Silk Canvas，1440/1024/390 三个 viewport 均无页面横向溢出。
+- R3.2 live UI 验证通过：商品主色识别 5 个 Mock 商品且 5 个不同主色；状态标签和店铺行未误用商品主色。
+- R3.2 live UI 验证通过：店铺详情首张卡片位于 topbar 下方 22px，01-08 全部同级，透明 runway 无可见文字，点击 `06 变化时间线` 后 hash 为 `#store-detail-timeline`。
+- R3.2 tooltip 回归通过：变化中心价格趋势和商品详情指标趋势各连续采样 9 次，tooltip 持续显示，卡片/plot/SVG/目标节点最大漂移 0px，console errors 为空。
+- 第二大脑：已更新。原因：本轮修复 Silk 可见性、商品主色视觉识别以及店铺详情 01-08 模块的完整 Scroll Stack 几何结构。
 - R2.2 tooltip 抖动原因：原 tooltip 作为普通块级内容出现/消失时改变图表卡片布局，导致数据点离开鼠标并触发循环显示/隐藏。
 - R2.2 修复方式：`MetricTrendChart` 使用稳定 `.chart-plot` 包裹 SVG 与常驻 `.chart-tooltip`，tooltip 使用 `position: absolute` 和 `pointer-events: none`；数据点增加透明 `.chart-hit-area`，并在真实浏览器中使用 `pointer-events: all` 接收 hover/focus。
 - R2.2 tooltip 边缘位置通过 `data-x-edge` 和 `data-y-edge` 自动切换，避免贴近图表边缘时被裁掉；键盘聚焦数据点同样显示稳定 tooltip。
@@ -80,6 +93,7 @@
 - `UiDemoProduct` 的平台展示销量、销量增量、优惠时间线、图片版本和状态时间线仍是 Mock UI 展示字段，不是正式接口契约。
 - R3 演示登录、账户字段、黑白交互壳、卡片浮层、已浏览模块导航和 Motion Token 仍是 Mock-only 前端展示逻辑。
 - R3.1R 的常驻侧栏、明亮丝绸质感视觉、真实主内容 ScrollStack、Silk 背景和店铺趋势图仍是 Mock-only 前端展示逻辑，不代表正式后台导航、认证、权限、接口能力或正式快照契约。
+- R3.2 的 Silk 可见性参数、商品 Mock 主色、ScrollStack 动态 runway、1024px 横向溢出修复和截图验证仍是 Mock-only 前端展示逻辑，不代表正式商品图片处理、真实主色提取服务、接口契约或后台管理能力。
 - 前端没有调用后端业务 API。
 - 前端没有连接插件端。
 - `admin_ui=false` 继续保持。

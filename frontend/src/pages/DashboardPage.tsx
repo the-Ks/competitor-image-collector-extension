@@ -4,8 +4,15 @@ import { DataTable, type DataColumn } from '../components/DataTable';
 import { KpiCard } from '../components/KpiCard';
 import { ScrollStack, ScrollStackItem } from '../components/ScrollStack';
 import { StatusBadge } from '../components/StatusBadge';
-import { demoChanges, demoCollectors, demoStoreEvents, demoStoreSummary, demoStores, kpis } from '../mocks/demoData';
+import { demoChanges, demoCollectors, demoProducts, demoStoreEvents, demoStoreSummary, demoStores, kpis } from '../mocks/demoData';
 import type { UiDemoChange, UiDemoStoreEvent } from '../types/ui';
+import { productAccentStyle } from '../utils/productAccent';
+
+const demoProductById = new Map(demoProducts.map((product) => [product.id, product]));
+
+function productVisual(productId: string | null) {
+  return productId ? demoProductById.get(productId)?.visual : undefined;
+}
 
 const latestColumns: DataColumn<UiDemoChange>[] = [
   { key: 'platform', header: '平台', render: (row) => <span className="platform-tag">{row.platform}</span> },
@@ -13,7 +20,11 @@ const latestColumns: DataColumn<UiDemoChange>[] = [
     key: 'product',
     header: '商品',
     render: (row) => (
-      <div className="product-cell rich-product-cell">
+      <div
+        className={`product-cell rich-product-cell${row.productId ? ' product-accent-surface' : ''}`}
+        style={productAccentStyle(productVisual(row.productId))}
+        data-product-accent-id={row.productId ?? undefined}
+      >
         <span className="mock-thumb small-thumb" aria-hidden="true">{row.thumbnailLabel ?? row.objectType}</span>
         <Link className="table-link" to={`/products/${row.productId}`}>
           {row.productName}
@@ -54,7 +65,19 @@ const storeEventColumns: DataColumn<UiDemoStoreEvent>[] = [
   },
   { key: 'platform', header: '平台', render: (row) => <span className="platform-tag">{row.platform}</span> },
   { key: 'type', header: '变化类型', render: (row) => row.type },
-  { key: 'product', header: '涉及商品', render: (row) => row.productName },
+  {
+    key: 'product',
+    header: '涉及商品',
+    render: (row) => (
+      <span
+        className={row.productId ? 'product-accent-inline' : ''}
+        style={productAccentStyle(productVisual(row.productId))}
+        data-product-accent-id={row.productId ?? undefined}
+      >
+        {row.productName}
+      </span>
+    ),
+  },
   { key: 'time', header: '发现时间', render: (row) => row.foundAt },
   { key: 'status', header: '确认状态', render: (row) => <StatusBadge tone={row.statusTone}>{row.status}</StatusBadge> },
 ];
@@ -196,7 +219,11 @@ export function DashboardPage() {
           <div className="priority-change-list">
             {priorityChanges.map((change) => (
               <CardDetailPopover key={change.id} detail={changeDetail(change)}>
-                <article className="priority-change-item">
+                <article
+                  className="priority-change-item product-accent-surface"
+                  style={productAccentStyle(productVisual(change.productId))}
+                  data-product-accent-id={change.productId ?? undefined}
+                >
                   <span className="mock-thumb small-thumb" aria-hidden="true">
                     {change.thumbnailLabel ?? change.objectType}
                   </span>

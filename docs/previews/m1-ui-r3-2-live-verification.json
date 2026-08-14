@@ -1,0 +1,431 @@
+{
+  "baseUrl": "http://127.0.0.1:18015",
+  "screenshots": [
+    "D:\\work\\012-system\\docs\\previews\\m1-ui-r3-2-login-silk-frame-a.png",
+    "D:\\work\\012-system\\docs\\previews\\m1-ui-r3-2-login-silk-frame-b.png",
+    "D:\\work\\012-system\\docs\\previews\\m1-ui-r3-2-app-silk-surface.png",
+    "D:\\work\\012-system\\docs\\previews\\m1-ui-r3-2-product-dominant-accents.png",
+    "D:\\work\\012-system\\docs\\previews\\m1-ui-r3-2-change-product-accents.png",
+    "D:\\work\\012-system\\docs\\previews\\m1-ui-r3-2-store-stack-start.png",
+    "D:\\work\\012-system\\docs\\previews\\m1-ui-r3-2-store-stack-all-sections.png",
+    "D:\\work\\012-system\\docs\\previews\\m1-ui-r3-2-mobile.png"
+  ],
+  "consoleErrors": [],
+  "silk": {
+    "normalDiff": {
+      "changed": 1107357,
+      "ratio": 0.7689979166666666,
+      "totalDelta": 152077314
+    },
+    "loginCardDrift": 0,
+    "loginContract": {
+      "url": "/login",
+      "silkBackgrounds": 1,
+      "silkCanvases": 1,
+      "horizontalOverflow": 0,
+      "hasPseudoTrail": false,
+      "mobileButton": false
+    },
+    "sameCanvasAfterRouteSwitch": true,
+    "reducedDiff": {
+      "changed": 0,
+      "ratio": 0,
+      "totalDelta": 11
+    },
+    "reducedPaused": "true"
+  },
+  "productAccents": {
+    "products": {
+      "count": 5,
+      "uniqueAccentCount": 5,
+      "vars": [
+        {
+          "id": "demo-003",
+          "accent": "#C28B63",
+          "rgb": "194 139 99"
+        },
+        {
+          "id": "demo-002",
+          "accent": "#7F8FA6",
+          "rgb": "127 143 166"
+        },
+        {
+          "id": "demo-001",
+          "accent": "#D6B572",
+          "rgb": "214 181 114"
+        },
+        {
+          "id": "demo-005",
+          "accent": "#BCA36E",
+          "rgb": "188 163 110"
+        },
+        {
+          "id": "demo-004",
+          "accent": "#78A98D",
+          "rgb": "120 169 141"
+        }
+      ],
+      "statusLabelUsesAccent": false,
+      "storeRowsUseAccent": false
+    },
+    "hoverShadowChanged": false
+  },
+  "stack": {
+    "start": {
+      "topbarBottom": 106,
+      "firstTop": 128,
+      "startGap": 22,
+      "directIds": [
+        "store-detail-overview",
+        "store-detail-scan",
+        "store-detail-metrics",
+        "store-detail-trends",
+        "store-detail-summary",
+        "store-detail-timeline",
+        "store-detail-directory",
+        "store-detail-pending"
+      ],
+      "directCount": 8,
+      "hasLargeDemoBanner": false,
+      "compactDemoInsideOverview": true,
+      "runwayPresent": true,
+      "runwayText": ""
+    },
+    "bottom": [
+      {
+        "id": "store-detail-overview",
+        "top": 120,
+        "height": 275,
+        "visible": true
+      },
+      {
+        "id": "store-detail-scan",
+        "top": 158,
+        "height": 109,
+        "visible": true
+      },
+      {
+        "id": "store-detail-metrics",
+        "top": 196,
+        "height": 191,
+        "visible": true
+      },
+      {
+        "id": "store-detail-trends",
+        "top": 234,
+        "height": 614,
+        "visible": true
+      },
+      {
+        "id": "store-detail-summary",
+        "top": 272,
+        "height": 272.8125,
+        "visible": true
+      },
+      {
+        "id": "store-detail-timeline",
+        "top": 257.8125,
+        "height": 672,
+        "visible": true
+      },
+      {
+        "id": "store-detail-directory",
+        "top": 295.8125,
+        "height": 634,
+        "visible": true
+      },
+      {
+        "id": "store-detail-pending",
+        "top": 386,
+        "height": 229,
+        "visible": true
+      }
+    ],
+    "clickHash": "#store-detail-timeline"
+  },
+  "tooltip": {
+    "changesPrice": {
+      "maxLayoutDrift": 0,
+      "allVisible": true,
+      "sampleCount": 9
+    },
+    "productMetric": {
+      "maxLayoutDrift": 0,
+      "allVisible": true,
+      "sampleCount": 9
+    }
+  },
+  "routes": {
+    "390": {
+      "/login": {
+        "url": "/login",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      },
+      "/": {
+        "url": "/",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": true
+      },
+      "/stores": {
+        "url": "/stores",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": true
+      },
+      "/stores/demo-store-001": {
+        "url": "/stores/demo-store-001",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": true
+      },
+      "/products": {
+        "url": "/products",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": true
+      },
+      "/products/demo-001": {
+        "url": "/products/demo-001",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": true
+      },
+      "/changes": {
+        "url": "/changes",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": true
+      },
+      "/tasks": {
+        "url": "/tasks",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": true
+      },
+      "/notifications": {
+        "url": "/notifications",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": true
+      },
+      "/settings": {
+        "url": "/settings",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": true
+      },
+      "/account": {
+        "url": "/account",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": true
+      }
+    },
+    "1024": {
+      "/login": {
+        "url": "/login",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      },
+      "/": {
+        "url": "/",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      },
+      "/stores": {
+        "url": "/stores",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      },
+      "/stores/demo-store-001": {
+        "url": "/stores/demo-store-001",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      },
+      "/products": {
+        "url": "/products",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      },
+      "/products/demo-001": {
+        "url": "/products/demo-001",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      },
+      "/changes": {
+        "url": "/changes",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      },
+      "/tasks": {
+        "url": "/tasks",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      },
+      "/notifications": {
+        "url": "/notifications",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      },
+      "/settings": {
+        "url": "/settings",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      },
+      "/account": {
+        "url": "/account",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      }
+    },
+    "1440": {
+      "/login": {
+        "url": "/login",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      },
+      "/": {
+        "url": "/",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      },
+      "/stores": {
+        "url": "/stores",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      },
+      "/stores/demo-store-001": {
+        "url": "/stores/demo-store-001",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      },
+      "/products": {
+        "url": "/products",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      },
+      "/products/demo-001": {
+        "url": "/products/demo-001",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      },
+      "/changes": {
+        "url": "/changes",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      },
+      "/tasks": {
+        "url": "/tasks",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      },
+      "/notifications": {
+        "url": "/notifications",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      },
+      "/settings": {
+        "url": "/settings",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      },
+      "/account": {
+        "url": "/account",
+        "silkBackgrounds": 1,
+        "silkCanvases": 1,
+        "horizontalOverflow": 0,
+        "hasPseudoTrail": false,
+        "mobileButton": false
+      }
+    },
+    "mobileDrawerVisible": 1
+  }
+}

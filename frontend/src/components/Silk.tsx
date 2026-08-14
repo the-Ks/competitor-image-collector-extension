@@ -26,7 +26,7 @@ type SilkUniforms = {
 };
 
 function hexToNormalizedRGB(hex: string): [number, number, number] {
-  const safeHex = /^#?[0-9a-f]{6}$/i.test(hex) ? hex.replace('#', '') : 'E8E8E4';
+  const safeHex = /^#?[0-9a-f]{6}$/i.test(hex) ? hex.replace('#', '') : 'CBCBC7';
   return [
     Number.parseInt(safeHex.slice(0, 2), 16) / 255,
     Number.parseInt(safeHex.slice(2, 4), 16) / 255,
@@ -104,7 +104,7 @@ const SilkPlane = forwardRef<Mesh<PlaneGeometry, ShaderMaterial>, SilkPlaneProps
 
   useFrame((_, delta) => {
     if (paused || !ref || typeof ref === 'function' || !ref.current) return;
-    ref.current.material.uniforms.uTime.value += 0.1 * delta;
+    ref.current.material.uniforms.uTime.value += 0.68 * delta;
   });
 
   return (
@@ -118,10 +118,10 @@ const SilkPlane = forwardRef<Mesh<PlaneGeometry, ShaderMaterial>, SilkPlaneProps
 SilkPlane.displayName = 'SilkPlane';
 
 export default function Silk({
-  speed = 0.8,
-  scale = 1.15,
-  color = '#E8E8E4',
-  noiseIntensity = 0.3,
+  speed = 3,
+  scale = 1,
+  color = '#CBCBC7',
+  noiseIntensity = 0.5,
   rotation = 0.2,
   paused = false,
 }: SilkProps) {

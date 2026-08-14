@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router-dom';
 import { DemoAuthProvider, type DemoUser } from './auth/DemoAuthContext';
 import { RequireDemoAuth } from './auth/RequireDemoAuth';
+import { SilkBackground } from './components/SilkBackground';
 import { AppShell } from './layouts/AppShell';
 import { AccountPage } from './pages/AccountPage';
 import { ChangesPage } from './pages/ChangesPage';
@@ -22,6 +23,7 @@ type AppProps = {
 export default function App({ initialUser = null }: AppProps = {}) {
   return (
     <DemoAuthProvider initialUser={initialUser}>
+      <SilkBackground />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route

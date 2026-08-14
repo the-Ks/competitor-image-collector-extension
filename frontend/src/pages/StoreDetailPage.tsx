@@ -6,9 +6,16 @@ import { MetricTrendChart, type TrendLine } from '../components/MetricTrendChart
 import { Modal } from '../components/Modal';
 import { ScrollStack, ScrollStackItem } from '../components/ScrollStack';
 import { StatusBadge } from '../components/StatusBadge';
-import { demoStores } from '../mocks/demoData';
+import { demoProducts, demoStores } from '../mocks/demoData';
 import type { UiDemoStoreEvent, UiDemoStoreProduct, UiTrendRange } from '../types/ui';
 import { sliceTrend } from '../utils/comparison';
+import { productAccentStyle } from '../utils/productAccent';
+
+const demoProductById = new Map(demoProducts.map((product) => [product.id, product]));
+
+function productVisual(productId: string | null) {
+  return productId ? demoProductById.get(productId)?.visual : undefined;
+}
 
 function conclusionLabel(value: number | null) {
   return value === null ? '未生成结论' : String(value);
@@ -54,8 +61,14 @@ export function StoreDetailPage() {
         key: 'product',
         header: '商品',
         render: (row) => (
-          <div className="store-product-cell">
-            <span className="image-placeholder" aria-hidden="true" />
+          <div
+            className={row.productId ? 'store-product-cell product-accent-surface' : 'store-product-cell'}
+            style={productAccentStyle(productVisual(row.productId))}
+            data-product-accent-id={row.productId ?? undefined}
+          >
+            <span className="image-placeholder product-accent-thumb" aria-hidden="true">
+              {row.productId ? demoProductById.get(row.productId)?.thumbnailLabel : null}
+            </span>
             <div>
               <strong>{row.name}</strong>
               <span>{row.displayCode}</span>
@@ -128,6 +141,7 @@ export function StoreDetailPage() {
           <span className="platform-tag">{store.platform}</span>
           <h2>{store.name}</h2>
           <p className="domain-link">demo.local · 打开店铺</p>
+          <p className="form-note compact-demo-note">演示数据：店铺详情仅用于确认页面结构、Scroll Stack 和 Mock 变化口径，未接入真实插件或业务 API。</p>
           <div className="detail-meta">
             <span>最近扫描：{store.lastScanAt}</span>
             <span>下次计划：{store.nextScanAt}</span>
