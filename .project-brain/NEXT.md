@@ -6,6 +6,16 @@ status: "waiting-for-single-product-json-reexport"
 
 # 下一步
 
+## M4-BR3 final visible field mapping fix: waiting for one-product re-export (2026-08-14)
+
+- Current status: `M4_BR3_EMPHASIS_PARAMETER_MAPPING = PASS`, `M4_BR3_GENERAL_PARAMETER_MAPPING = PASS`, `M4_BR3_MINIMAL_SALES_EXTRACTION = PASS`, `M4_BR3_PRICE_LABEL_PROMOTION_EXCLUSION = PASS`, `M4_BR3_PRICE_REGRESSION = PASS`, `M4_BR3_REVIEW_REGRESSION = PASS`.
+- Validation status: focused M4-A.5/M4-B product-data tests `69/69 PASS`; full Node automation `256/256 PASS`; JavaScript syntax checks passed for all `extension/*.js` and `tests/*.js`; Manifest permission contract remains unchanged.
+- Export boundary: `schema_version = taobao-visible-product.v1`, `source = VISIBLE_PAGE`, local JSON download only. `SELECTOR_CONTRACT_CHANGED = false`; `LOCAL_PRODUCT_JSON_EXPORT = ENABLED`; `BACKEND_UPLOAD = NOT_IMPLEMENTED`; `M4_C_BACKEND_INTEGRATION = NOT_AUTHORIZED`.
+- What changed: ordinary and emphasis parameter families now use explicit in-item structural directions; sales export extracts only a bounded sales phrase from current-product evidence; promotion export excludes pure price-role labels while preserving real promotion statements.
+- What did not change: current price export, original price export, review export/de-duplication, selector contract, Manifest permissions, Tmall/JD/image classification, download architecture, backend/upload behavior, and calibration evidence export.
+- User next action: reload the 012 extension, refresh any one Taobao product page, wait for automatic scan to finish, click `导出商品数据`, then provide the new `taobao-product-*.json`.
+- Do not test multiple products, start M4-C backend integration, change selectors, recalibrate pages, implement uploads, or add new visual/interaction tasks before the returned JSON is reviewed.
+
 ## M4-BR2 structural params, sales, and promotion tightening: waiting for one-product re-export (2026-08-14)
 
 - Current status: `M4_BR2_MIXED_PARAMETER_MAPPING = PASS`, `M4_BR2_ITEM_LOCAL_PAIRING = PASS`, `M4_BR2_MINIMAL_SALES_TEXT = PASS`, `M4_BR2_PROMOTION_BOUNDARY = PASS`, `M4_BR2_PRICE_REGRESSION = PASS`, `M4_BR2_REVIEW_REGRESSION = PASS`.

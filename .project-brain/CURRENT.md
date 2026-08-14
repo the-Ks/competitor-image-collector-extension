@@ -1,10 +1,21 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-br2-structural-params-sales-promotion-implemented"
+status: "m4-br3-final-visible-field-mapping-fix-implemented"
 ---
 
 # 当前事实
+
+## KNOWN: M4-BR3 final Taobao visible field mapping fix (2026-08-14)
+- KNOWN: User reported a second real Taobao local JSON retest where price display, original price display, comments, canonical product URL, and privacy boundary remained correct, but final visible-field mapping still had three defects: all parameters were reversed, `sales_display` was `null` despite visible sales, and price role labels such as pure post-discount/pre-discount labels could leak into `promotion_texts`.
+- KNOWN: The named real export file `taobao-product-1056590237955-20260814030952.json` was not found in the allowed non-recursive search locations under Project 012 diagnostics and the current user's Downloads root. Codex did not broaden the search, copy the file into Git, or commit any real product JSON.
+- CONFIRMED_BY_CODE: M4-BR3 keeps the existing `taobao-visible-product.v1` schema, `taobao-selector-contract.v1`, local download flow, Manifest permissions, image/JD/Tmall modules, current price export, original price export, and review export unchanged in behavior.
+- CONFIRMED_BY_CODE: Parameter export now maps by structural class family within each `PARAM_ITEM`: ordinary `generalParamsInfoItemTitle--` is the parameter name and `generalParamsInfoItemSubTitle--` is the value; emphasis `emphasisParamsInfoItemTitle--` is the value and `emphasisParamsInfoItemSubTitle--` is the name. It does not use global arrays, text guessing, or cross-item pairing.
+- CONFIRMED_BY_CODE: `product.sales_display` now extracts only a bounded sales phrase anchored by visible sales markers from the current product root, including when the selected candidate is an oversized container. Non-sales counts such as comments, add-to-cart interest, shipping, buttons, title, and price text are not exported as sales.
+- CONFIRMED_BY_CODE: `product.promotion_texts` now keeps true promotion statements while excluding pure price-role labels already represented by current/original price fields. Parent/child duplicate collapse, current-product boundary, and page-order de-duplication remain in place.
+- KNOWN: Focused M4-A.5/M4-B product-data tests are now `69/69 PASS`; full Node automation is now `256/256 PASS`; JavaScript syntax checks for all `extension/*.js` and `tests/*.js` passed. Manifest permissions remain `activeTab`, `scripting`, `downloads`, `sidePanel`; `host_permissions` remains absent; optional hosts remain the existing Taobao/Tmall/JD scopes.
+- KNOWN: `M4_BR3_EMPHASIS_PARAMETER_MAPPING = PASS`; `M4_BR3_GENERAL_PARAMETER_MAPPING = PASS`; `M4_BR3_MINIMAL_SALES_EXTRACTION = PASS`; `M4_BR3_PRICE_LABEL_PROMOTION_EXCLUSION = PASS`; `M4_BR3_PRICE_REGRESSION = PASS`; `M4_BR3_REVIEW_REGRESSION = PASS`.
+- KNOWN: `SELECTOR_CONTRACT_CHANGED = false`; `LOCAL_PRODUCT_JSON_EXPORT = ENABLED`; `BACKEND_UPLOAD = NOT_IMPLEMENTED`; `M4_C_BACKEND_INTEGRATION = NOT_AUTHORIZED`; `NEXT = WAITING_FOR_SINGLE_PRODUCT_JSON_REEXPORT`.
 
 ## KNOWN: M4-BR2 structural params, sales, and promotion tightening (2026-08-14)
 - KNOWN: User reported that the BR1 real Taobao JSON retest passed for current price display, original price display, review body de-duplication, canonical product URL, and privacy boundary, but still exposed two narrow defects: mixed parameter layouts could still produce reversed `name`/`value`, and sales/promotion extraction could capture oversized ancestor containers.

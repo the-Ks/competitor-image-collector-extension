@@ -1441,7 +1441,6 @@ test("M4-B visible Taobao product export supports empty reviews and 17 parameter
 test("M4-BR1 visible export maps parameter names and values by item without crossing rows", () => {
   const fixture = makeTaobaoCandidatePlanFixture({
     nestedRoot: true,
-    paramNameInSubtitle: true,
     paramPairs: [
       { name: "ANON_PARAM_NAME_ALPHA", value: "ANON_PARAM_VALUE_ALPHA" },
       { name: "ANON_PARAM_NAME_BETA", value: "ANON_PARAM_VALUE_BETA" },
@@ -1523,10 +1522,10 @@ test("M4-BR2 visible export pairs mixed parameter structures item-locally", () =
   const fixture = makeTaobaoCandidatePlanFixture({
     nestedRoot: true,
     paramPairs: [
-      { name: "ANON_PARAM_LABEL_ALPHA", value: "ANON_PARAM_VALUE_ALPHA", layout: "general-name-in-subtitle" },
-      { name: "ANON_PARAM_LABEL_BETA", value: "ANON_PARAM_VALUE_BETA", layout: "emphasis-name-in-title" },
-      { name: "ANON_PARAM_LABEL_GAMMA", value: "ANON_PARAM_VALUE_GAMMA", layout: "general-name-in-subtitle" },
-      { name: "ANON_PARAM_LABEL_SKIP", value: "ANON_PARAM_VALUE_SKIP", layout: "emphasis-name-in-title", omitSubtitle: true }
+      { name: "ANON_PARAM_LABEL_ALPHA", value: "ANON_PARAM_VALUE_ALPHA", layout: "general-name-in-title" },
+      { name: "ANON_PARAM_LABEL_BETA", value: "ANON_PARAM_VALUE_BETA", layout: "emphasis-name-in-subtitle" },
+      { name: "ANON_PARAM_LABEL_GAMMA", value: "ANON_PARAM_VALUE_GAMMA", layout: "general-name-in-title" },
+      { name: "ANON_PARAM_LABEL_SKIP", value: "ANON_PARAM_VALUE_SKIP", layout: "emphasis-name-in-subtitle", omitSubtitle: true }
     ]
   });
   const report = productCalibration.buildVisibleProductExportReport(
@@ -1540,6 +1539,33 @@ test("M4-BR2 visible export pairs mixed parameter structures item-locally", () =
     { name: "ANON_PARAM_LABEL_GAMMA", value: "ANON_PARAM_VALUE_GAMMA" }
   ]);
   assert.doesNotMatch(JSON.stringify(report.parameters), /ANON_PARAM_LABEL_SKIP|ANON_PARAM_VALUE_SKIP/);
+});
+
+test("M4-BR3 visible export maps emphasis and general params by class family without global swapping", () => {
+  const fixture = makeTaobaoCandidatePlanFixture({
+    nestedRoot: true,
+    paramPairs: [
+      { name: "ANON_GENERAL_LABEL_ONE", value: "ANON_GENERAL_VALUE_ONE", layout: "general-name-in-title" },
+      { name: "ANON_EMPHASIS_LABEL_ONE", value: "ANON_EMPHASIS_VALUE_ONE", layout: "emphasis-name-in-subtitle" },
+      { name: "ANON_GENERAL_LABEL_TWO", value: "ANON_GENERAL_VALUE_TWO", layout: "general-name-in-title" },
+      { name: "ANON_EMPHASIS_LABEL_SKIP", value: "ANON_EMPHASIS_VALUE_SKIP", layout: "emphasis-name-in-subtitle", omitTitle: true }
+    ]
+  });
+  const report = productCalibration.buildVisibleProductExportReport(
+    fixture.documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+
+  assert.deepEqual(report.parameters, [
+    { name: "ANON_GENERAL_LABEL_ONE", value: "ANON_GENERAL_VALUE_ONE" },
+    { name: "ANON_EMPHASIS_LABEL_ONE", value: "ANON_EMPHASIS_VALUE_ONE" },
+    { name: "ANON_GENERAL_LABEL_TWO", value: "ANON_GENERAL_VALUE_TWO" }
+  ]);
+  assert.doesNotMatch(JSON.stringify(report.parameters), /ANON_EMPHASIS_LABEL_SKIP|ANON_EMPHASIS_VALUE_SKIP/);
+  for (const parameter of report.parameters) {
+    assert.doesNotMatch(parameter.name, /VALUE/);
+    assert.doesNotMatch(parameter.value, /LABEL/);
+  }
 });
 
 test("M4-BR2 visible export chooses minimal sales text and rejects ancestor-only sales", () => {
@@ -1575,7 +1601,36 @@ test("M4-BR2 visible export chooses minimal sales text and rejects ancestor-only
     ancestorOnly.documentRef,
     { href: "https://item.taobao.com/item.htm?id=1000123" }
   );
-  assert.equal(ancestorOnlyReport.product.sales_display, null);
+  assert.equal(ancestorOnlyReport.product.sales_display, "Sold 456");
+});
+
+test("M4-BR3 visible export extracts only anchored sales phrase from oversized containers", () => {
+  const fixture = makeTaobaoCandidatePlanFixture({
+    nestedRoot: true,
+    promotionalPriceStructure: true,
+    currentPriceDisplay: "店铺优惠后 ¥88",
+    originalPriceDisplay: "优惠前 ¥199",
+    salesDisplay: "ANON_TITLE_ALPHA ¥88 店铺优惠后 已售 800+ 评论 12 加购 44 发货 快速购买",
+    promotionTexts: ["已享受: 官方立减15%省35元"]
+  });
+  const report = productCalibration.buildVisibleProductExportReport(
+    fixture.documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+
+  assert.equal(report.product.sales_display, "已售 800+");
+  assert.doesNotMatch(report.product.sales_display, /ANON_TITLE_ALPHA|¥88|店铺优惠后|评论|加购|发货|购买/);
+
+  const noReliableSales = makeTaobaoCandidatePlanFixture({
+    nestedRoot: true,
+    promotionalPriceStructure: true,
+    salesDisplay: "评论 33 加购 300 发货 快速购买"
+  });
+  const noReliableReport = productCalibration.buildVisibleProductExportReport(
+    noReliableSales.documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(noReliableReport.product.sales_display, null);
 });
 
 test("M4-BR2 visible export keeps only complete promotion statements within product boundary", () => {
@@ -1600,6 +1655,28 @@ test("M4-BR2 visible export keeps only complete promotion statements within prod
   assert.doesNotMatch(JSON.stringify(report.product.promotion_texts), /ANON_TITLE_ALPHA|\$123|Sold 123|Add to cart|Favorite|Freight|ANON_RECOMMENDED_ITEM|ANON_PROMO_RECOMMEND/);
   assert.equal(report.product.current_price_display, "$123");
   assert.equal(report.product.original_price_display, "$456");
+  assert.deepEqual(report.reviews.visible_contents, ["ANON_REVIEW_BODY"]);
+});
+
+test("M4-BR3 visible export keeps real promotions but excludes price role labels", () => {
+  const fixture = makeTaobaoCandidatePlanFixture({
+    nestedRoot: true,
+    promotionalPriceStructure: true,
+    currentPriceDisplay: "店铺优惠后 ¥88",
+    originalPriceDisplay: "优惠前 ¥199",
+    salesDisplay: "已售 3000+",
+    promotionBoundaryFixture: true,
+    promotionShellIncludesControlText: false,
+    promotionTexts: ["店铺优惠后", "已享受: 官方立减15%省35元", "优惠前", "店铺满减"]
+  });
+  const report = productCalibration.buildVisibleProductExportReport(
+    fixture.documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+
+  assert.deepEqual(report.product.promotion_texts, ["已享受: 官方立减15%省35元", "店铺满减"]);
+  assert.equal(report.product.current_price_display, "店铺优惠后 ¥88");
+  assert.equal(report.product.original_price_display, "优惠前 ¥199");
   assert.deepEqual(report.reviews.visible_contents, ["ANON_REVIEW_BODY"]);
 });
 

@@ -3255,6 +3255,10 @@
     );
   }
 
+  function isPriceRoleOnlyPromotionText(text) {
+    return /^(?:\u5e97\u94fa\u4f18\u60e0\u540e|\u4f18\u60e0\u524d)\s*[:：]?$/.test(normalizeTextForEvidence(text || ""));
+  }
+
   function hasOwnSalesExportSignal(item) {
     const text = normalizeTextForEvidence(readElementText(item?.elementRef));
     const context = ownTokenValues(item).join(" ");
@@ -3302,6 +3306,38 @@
     });
   }
 
+  function extractSalesDisplayPhrase(text) {
+    const normalized = normalizeTextForEvidence(text || "");
+    const patterns = [
+      /(?:\u5df2\u552e|\u6708\u9500|\u9500\u91cf)\s*[:：]?\s*\d+(?:[.,]\d+)?\s*(?:[万萬千百十])?\+?\s*(?:件|人|笔|筆|单|單|套|个|個)?/,
+      /\d+(?:[.,]\d+)?\s*(?:[万萬千百十])?\+?\s*(?:件|人|笔|筆|单|單|套|个|個)?\s*\u5df2\u552e/,
+      /\bSold\s+\d+(?:[.,]\d+)?\+?\b/i
+    ];
+    for (const pattern of patterns) {
+      const match = normalized.match(pattern);
+      if (match?.[0]) {
+        return contract.clampText(match[0], 120);
+      }
+    }
+    return null;
+  }
+
+  function salesPhraseFromItem(productRoot, item) {
+    if (
+      !productRoot ||
+      !item ||
+      item.visibility?.cssRendered !== true ||
+      item.contextType !== "PAGE_CONTENT" ||
+      !isWithinSelected(productRoot, item) ||
+      hasParamsContext(item) ||
+      hasReviewsContext(item) ||
+      hasReviewIdentityContext(item)
+    ) {
+      return null;
+    }
+    return extractSalesDisplayPhrase(readElementText(item.elementRef));
+  }
+
   function isMinimalSalesExportCandidate(productRoot, item) {
     const text = readVisibleExportTextFromItem(item, 120);
     return Boolean(
@@ -3330,6 +3366,7 @@
       text &&
       isCurrentProductExportItem(productRoot, item) &&
       hasOwnPromotionExportSignal(item) &&
+      !isPriceRoleOnlyPromotionText(text) &&
       !hasExportFieldConflict(item, { allowPromotion: true }) &&
       !hasDescendantExportSignal(item, (descendant) => hasExportFieldConflict(descendant, { allowPromotion: true })) &&
       !hasMoreSpecificPromotionDescendant(item)
@@ -3364,17 +3401,22 @@
     if (!productRoot) {
       return null;
     }
-    const selectedSales = sortedSelectedItems(roles.productSales).find((item) =>
-      isMinimalSalesExportCandidate(productRoot, item)
-    );
-    const selected = readVisibleExportTextFromItem(selectedSales, 120);
-    if (selected) {
-      return selected;
+    const selectedSalesPhrase = sortedSelectedItems(roles.productSales)
+      .map((item) => salesPhraseFromItem(productRoot, item))
+      .find(Boolean);
+    if (selectedSalesPhrase) {
+      return selectedSalesPhrase;
+    }
+    const descendantSalesPhrase = descendantExportItems(productRoot)
+      .map((item) => salesPhraseFromItem(productRoot, item))
+      .find(Boolean);
+    if (descendantSalesPhrase) {
+      return descendantSalesPhrase;
     }
     const item = descendantExportItems(productRoot).find((candidate) =>
       isMinimalSalesExportCandidate(productRoot, candidate)
     );
-    return readVisibleExportTextFromItem(item, 120) || null;
+    return extractSalesDisplayPhrase(readElementText(item?.elementRef)) || null;
   }
 
   function readVisibleOriginalPriceDisplay(roles) {
@@ -3415,7 +3457,7 @@
       return findChildSelection(paramItem, subtitleItems) ||
         firstDescendantItemByPrefix(paramItem, CLASS_PREFIX_FAMILIES.PARAM_VALUE);
     }
-    function usesTitleAsName(paramItem) {
+    function isEmphasisParamItem(paramItem) {
       return hasAnyPrefixFamily(paramItem, ["emphasisParamsInfoItem--"], { ownOnly: true }) ||
         Boolean(firstDescendantItemByPrefix(paramItem, ["emphasisParamsInfoItemTitle--"]));
     }
@@ -3423,8 +3465,9 @@
       .map((item) => {
         const titleItem = titleItemFor(item);
         const subtitleItem = subtitleItemFor(item);
-        const nameItem = usesTitleAsName(item) ? titleItem : subtitleItem;
-        const valueItem = usesTitleAsName(item) ? subtitleItem : titleItem;
+        const emphasis = isEmphasisParamItem(item);
+        const nameItem = emphasis ? subtitleItem : titleItem;
+        const valueItem = emphasis ? titleItem : subtitleItem;
         const name = readVisibleExportTextFromItem(nameItem, 120);
         const value = readVisibleExportTextFromItem(valueItem, 240);
         return name && value ? { name, value } : null;
