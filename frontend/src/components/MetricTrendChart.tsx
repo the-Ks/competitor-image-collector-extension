@@ -31,13 +31,21 @@ type TooltipState = {
 };
 
 const palette: Record<Tone, string> = {
-  blue: '#3b82f6',
-  green: '#22c55e',
-  orange: '#f59e0b',
-  red: '#ef4444',
-  purple: '#a855f7',
-  gray: '#94a3b8',
+  blue: '#111111',
+  green: '#404040',
+  orange: '#737373',
+  red: '#000000',
+  purple: '#bdbdbd',
+  gray: '#8a8a8a',
 };
+
+const lineStyles = [
+  { width: 3.5, dash: '', marker: 'circle' },
+  { width: 3, dash: '8 5', marker: 'square' },
+  { width: 2.5, dash: '2 5', marker: 'circle' },
+  { width: 4, dash: '10 4 2 4', marker: 'square' },
+  { width: 2, dash: '14 5', marker: 'circle' },
+] as const;
 
 function numericValues(lines: TrendLine[]) {
   return lines.flatMap((line) => line.points.map((point) => point.value).filter((value): value is number => value !== null));
@@ -177,9 +185,17 @@ export function MetricTrendChart({
           })}
           {lines.map((line, lineIndex) => {
             const color = palette[line.tone ?? (lineIndex === 0 ? 'blue' : 'orange')];
+            const visual = lineStyles[lineIndex % lineStyles.length];
             return (
               <g key={line.label}>
-                <path d={linePath(line.points, min, max)} fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" />
+                <path
+                  d={linePath(line.points, min, max)}
+                  fill="none"
+                  stroke={color}
+                  strokeWidth={visual.width}
+                  strokeLinecap="round"
+                  strokeDasharray={visual.dash}
+                />
                 {line.points.map((point, index) => {
                   if (!point.reliable || point.value === null) return null;
                   const x = 48 + index * (352 / Math.max(line.points.length - 1, 1));
@@ -189,15 +205,28 @@ export function MetricTrendChart({
                   const nextTooltip = tooltipState(label, x, y);
                   return (
                     <g key={`${line.label}-${point.date}`}>
-                      <circle
-                        cx={x}
-                        cy={y}
-                        r={isMarker ? 6 : 4}
-                        fill={isMarker ? '#f8fafc' : color}
-                        stroke={isMarker ? color : 'transparent'}
-                        strokeWidth={isMarker ? 3 : 0}
-                        aria-hidden="true"
-                      />
+                      {visual.marker === 'square' ? (
+                        <rect
+                          x={x - (isMarker ? 6 : 4)}
+                          y={y - (isMarker ? 6 : 4)}
+                          width={isMarker ? 12 : 8}
+                          height={isMarker ? 12 : 8}
+                          fill={isMarker ? '#f5f5f5' : color}
+                          stroke={isMarker ? color : 'transparent'}
+                          strokeWidth={isMarker ? 3 : 0}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <circle
+                          cx={x}
+                          cy={y}
+                          r={isMarker ? 6 : 4}
+                          fill={isMarker ? '#f5f5f5' : color}
+                          stroke={isMarker ? color : 'transparent'}
+                          strokeWidth={isMarker ? 3 : 0}
+                          aria-hidden="true"
+                        />
+                      )}
                       <circle
                         className="chart-hit-area"
                         cx={x}
@@ -238,7 +267,13 @@ export function MetricTrendChart({
       {hideLegend || lines.length <= 1 ? null : <div className="chart-legend">
         {lines.map((line, index) => (
           <span key={line.label}>
-            <i style={{ backgroundColor: palette[line.tone ?? (index === 0 ? 'blue' : 'orange')] }} />
+            <i
+              data-shape={lineStyles[index % lineStyles.length].marker}
+              style={{
+                backgroundColor: palette[line.tone ?? (index === 0 ? 'blue' : 'orange')],
+                borderStyle: lineStyles[index % lineStyles.length].dash ? 'dashed' : 'solid',
+              }}
+            />
             {line.label}
           </span>
         ))}

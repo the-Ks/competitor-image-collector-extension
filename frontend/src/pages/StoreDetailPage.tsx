@@ -113,7 +113,7 @@ export function StoreDetailPage() {
 
   return (
     <section className="page-stack">
-      <section className="panel product-hero">
+      <section id="store-detail-overview" className="panel product-hero">
         <div>
           <span className="platform-tag">{store.platform}</span>
           <h2>{store.name}</h2>
@@ -134,7 +134,7 @@ export function StoreDetailPage() {
         <strong>{store.scanCompletenessText}</strong>
         <span>库存结果可能受地区、SKU、账号状态影响；店铺列表中的暂时缺失不得直接当作缺货。</span>
       </section>
-      <div className="store-metric-grid">
+      <div id="store-detail-metrics" className="store-metric-grid">
         {[
           ['本次发现商品', String(store.activeProducts)],
           ['新发现商品', conclusionLabel(store.newProducts)],
@@ -150,7 +150,7 @@ export function StoreDetailPage() {
         ))}
       </div>
       <div className="two-column-grid">
-        <section className="panel">
+        <section id="store-detail-trends" className="panel">
           <div className="panel-header">
             <div>
               <h2>每日变化趋势</h2>
@@ -185,7 +185,7 @@ export function StoreDetailPage() {
           </div>
         </section>
       </div>
-      <section className="panel">
+      <section id="store-detail-timeline" className="panel">
         <div className="panel-header">
           <div>
             <h2>变化时间线</h2>
@@ -211,7 +211,7 @@ export function StoreDetailPage() {
           )}
         </div>
       </section>
-      <section className="panel">
+      <section id="store-detail-directory" className="panel">
         <div className="panel-header">
           <div>
             <h2>店铺商品目录</h2>
@@ -220,7 +220,7 @@ export function StoreDetailPage() {
         </div>
         <DataTable columns={productColumns} rows={store.products} rowKey={(row) => row.id} emptyText="尚未添加店铺目录商品" />
       </section>
-      <section className="panel">
+      <section id="store-detail-pending" className="panel">
         <div className="panel-header">
           <div>
             <h2>待确认变化</h2>

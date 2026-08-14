@@ -8,3 +8,4 @@
 - `M1_UI_R2_DARK_CLIENT_EXPERIENCE.md` - R2 dark client experience, page hierarchy, store drilldown and displayed-sales trend semantics.
 - `M1_UI_R2_1_LAYOUT_CHART_CORRECTIONS.md` - R2.1 dashboard grid, overview action summary, stacked chart removal and change-center product trend layout corrections.
 - `M1_UI_R2_2_TOOLTIP_STABILITY.md` - R2.2 trend chart tooltip floating layer, stable hover hit area and live CDP validation.
+- `M1_UI_R3_MONOCHROME_INTERACTION_SHELL.md` - R3 monochrome shell, demo login/account, editorial menu, card popovers, SectionTrail and motion baseline.

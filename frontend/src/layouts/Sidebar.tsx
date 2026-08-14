@@ -1,60 +1,123 @@
-import { Bell, ClipboardList, Home, PackageSearch, Settings, Store, TrendingUp } from 'lucide-react';
-import type { PointerEvent } from 'react';
-import { NavLink } from 'react-router-dom';
+import { Menu, X } from 'lucide-react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { accountNavItem, navItems, resolveTitle } from '../navigation';
 
-const navItems = [
-  { label: '数据总览', to: '/', icon: Home },
-  { label: '店铺监控', to: '/stores', icon: Store },
-  { label: '监控商品', to: '/products', icon: PackageSearch },
-  { label: '变化中心', to: '/changes', icon: TrendingUp },
-  { label: '采集任务', to: '/tasks', icon: ClipboardList },
-  { label: '通知中心', to: '/notifications', icon: Bell },
-  { label: '系统设置', to: '/settings', icon: Settings },
-];
+function focusableItems(container: HTMLElement | null) {
+  if (!container) return [];
+  return Array.from(container.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'));
+}
 
 export function Sidebar() {
-  const runRipple = (event: PointerEvent<HTMLAnchorElement>) => {
-    const link = event.currentTarget;
-    const rect = link.getBoundingClientRect();
-    link.style.setProperty('--ripple-x', `${event.clientX - rect.left}px`);
-    link.style.setProperty('--ripple-y', `${event.clientY - rect.top}px`);
-    link.classList.remove('ripple-run');
-    void link.offsetWidth;
-    link.classList.add('ripple-run');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const title = resolveTitle(location.pathname);
+
+  const closeMenu = (returnFocus = true) => {
+    setOpen(false);
+    if (returnFocus) window.setTimeout(() => menuButtonRef.current?.focus(), 0);
+  };
+
+  const navigateWithClose = (to: string) => {
+    setOpen(false);
+    window.setTimeout(() => {
+      navigate(to);
+      menuButtonRef.current?.focus();
+    }, 170);
+  };
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.setTimeout(() => closeButtonRef.current?.focus(), 0);
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') closeMenu();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  const trapFocus = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Tab') return;
+    const items = focusableItems(drawerRef.current);
+    const first = items[0];
+    const last = items.at(-1);
+    if (!first || !last) return;
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   };
 
   return (
-    <nav className="sidebar" aria-label="主导航">
-      <div className="brand-block">
-        <span className="brand-mark">012</span>
-        <div>
-          <strong>后台系统</strong>
-          <small>电商情报看板</small>
-        </div>
-      </div>
-      <div className="nav-list">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          return (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === '/'}
-              className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-              onPointerDown={runRipple}
-              onKeyDown={(event) => {
-                if (event.key === ' ') {
-                  event.preventDefault();
-                  event.currentTarget.click();
-                }
-              }}
+    <>
+      <aside className="menu-rail" aria-label="后台菜单入口">
+        <span className="rail-brand">012</span>
+        <button ref={menuButtonRef} type="button" className="rail-menu-button" onClick={() => setOpen(true)} aria-expanded={open} aria-controls="main-editorial-menu">
+          <Menu size={22} aria-hidden="true" />
+          <span>菜单</span>
+        </button>
+        <span className="rail-page" title={title}>{title}</span>
+      </aside>
+      {open ? (
+        <div className="editorial-menu-overlay" role="presentation" onPointerDown={() => closeMenu(false)}>
+          <nav
+            ref={drawerRef}
+            id="main-editorial-menu"
+            className="editorial-menu"
+            aria-label="主导航"
+            onPointerDown={(event) => event.stopPropagation()}
+            onKeyDown={trapFocus}
+          >
+            <div className="editorial-menu-top">
+              <div>
+                <span className="editorial-kicker">012 System</span>
+                <strong>后台系统</strong>
+              </div>
+              <button ref={closeButtonRef} type="button" className="editorial-close" onClick={() => closeMenu()} aria-label="关闭菜单">
+                关闭 <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="editorial-nav-list">
+              {navItems.map((item) => {
+                const active = item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to);
+                return (
+                  <button
+                    key={item.to}
+                    type="button"
+                    className={`editorial-nav-item${active ? ' active' : ''}`}
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => navigateWithClose(item.to)}
+                  >
+                    <span>{item.label}</span>
+                    <small>{item.code}</small>
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              className={`editorial-account-link${location.pathname.startsWith('/account') ? ' active' : ''}`}
+              aria-current={location.pathname.startsWith('/account') ? 'page' : undefined}
+              onClick={() => navigateWithClose(accountNavItem.to)}
             >
-              <Icon size={19} aria-hidden="true" />
-              <span>{item.label}</span>
-            </NavLink>
-          );
-        })}
-      </div>
-    </nav>
+              <span>{accountNavItem.label}</span>
+              <small>{accountNavItem.code}</small>
+            </button>
+          </nav>
+        </div>
+      ) : null}
+    </>
   );
 }

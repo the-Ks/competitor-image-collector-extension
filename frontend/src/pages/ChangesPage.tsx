@@ -271,7 +271,7 @@ export function ChangesPage() {
 
   return (
     <section className="page-stack">
-      <section className="module-intro">
+      <section id="changes-overview" className="module-intro">
         <h2>今日变化概览</h2>
         <p>只展示可靠或明确标注待确认的业务变化；采集失败、验证码、插件离线留在采集任务页。</p>
       </section>
@@ -293,7 +293,7 @@ export function ChangesPage() {
           </button>
         ))}
       </section>
-      <section className="panel">
+      <section id="changes-filter" className="panel">
         <div className="toolbar-row change-toolbar">
           <FilterPopover label="筛选" count={appliedCount(filters)} open={filterOpen} onToggle={() => setFilterOpen((value) => !value)} onClose={() => setFilterOpen(false)}>
             <div className="filter-grid">
@@ -397,7 +397,7 @@ export function ChangesPage() {
           </div>
         ) : null}
       </section>
-      <section className="change-list" aria-label={`变化中心列表 ${range}`}>
+      <section id="changes-list" className="change-list" aria-label={`变化中心列表 ${range}`}>
         {filtered.map((change) => (
           <article key={change.id} className="change-card">
             <button

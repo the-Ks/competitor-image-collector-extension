@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { CardDetailPopover, type CardDetail } from '../components/CardDetailPopover';
 import { DataTable, type DataColumn } from '../components/DataTable';
 import { KpiCard } from '../components/KpiCard';
 import { StatusBadge } from '../components/StatusBadge';
@@ -60,17 +61,113 @@ const storeEventColumns: DataColumn<UiDemoStoreEvent>[] = [
 const dashboardStoreEvents = demoStoreEvents.filter((event) => event.type !== '扫描不完整' && event.type !== '遇到风控');
 const priorityChanges = demoChanges.filter((change) => change.severity === '高').slice(0, 3);
 
+const kpiDetails: Record<string, CardDetail> = {
+  监控商品: {
+    title: '监控商品',
+    items: [
+      { label: '当前监控商品数', value: `${kpis[0].value} 件` },
+      { label: '平台分布', value: '淘宝 2 / 天猫 2 / 京东 1' },
+      { label: '涉及店铺数', value: `${demoStoreSummary.monitoredStores} 家` },
+      { label: '今日有效采集', value: `${demoStoreSummary.completedScansToday} 家店铺完成` },
+      { label: '最近采集', value: '11:36 蓝海数码配件旗舰店' },
+    ],
+    conclusion: '商品监控仍为 Mock 数据，不代表真实平台覆盖。',
+    to: '/products',
+  },
+  今日变化: {
+    title: '今日变化',
+    items: [
+      { label: '价格变化', value: `${demoChanges.filter((change) => change.trendKind === 'price').length} 条` },
+      { label: '库存变化', value: `${demoChanges.filter((change) => change.trendKind === 'inventory').length} 条` },
+      { label: '优惠变化', value: '1 条' },
+      { label: '图片/状态变化', value: '1 条' },
+    ],
+    conclusion: '仅展示可定位商品、店铺和变化依据的业务变化。',
+    to: '/changes',
+  },
+  待采集任务: {
+    title: '待采集任务',
+    items: [
+      { label: '待领取任务', value: 'TASK-20260813-002' },
+      { label: '在线采集端', value: `${demoCollectors.filter((collector) => collector.status === '在线').length} / ${demoCollectors.length}` },
+      { label: '下一计划', value: '15:30 无线静音蓝牙键盘' },
+      { label: '任务入口', value: '采集任务页' },
+    ],
+    conclusion: '当前不会创建、调度或重试真实采集任务。',
+    to: '/tasks',
+  },
+  异常任务: {
+    title: '异常任务',
+    items: [
+      { label: '异常店铺', value: '晨光家电专营店' },
+      { label: '异常原因', value: '第4页加载失败 / 遇到风控' },
+      { label: '发生时间', value: '10:40 / 10:49' },
+      { label: '对应任务', value: 'TASK-20260813-005' },
+    ],
+    conclusion: '采集异常只进入任务和状态说明，不伪装成商品变化。',
+    to: '/tasks',
+  },
+};
+
+function storeDynamicDetail(label: string): CardDetail {
+  const common = [
+    { label: '监控店铺', value: `${demoStoreSummary.monitoredStores} 家` },
+    { label: '有效扫描', value: `${demoStoreSummary.completedScansToday} 家` },
+    { label: '代表店铺', value: '蓝海数码配件旗舰店' },
+  ];
+  if (label === '异常扫描') {
+    return {
+      title: '异常扫描',
+      items: [
+        { label: '异常店铺', value: '晨光家电专营店' },
+        { label: '异常原因', value: '第4页加载失败，本次未生成上下架结论' },
+        { label: '发生时间', value: '10:40' },
+        { label: '处理入口', value: '采集任务 / 状态说明' },
+      ],
+      conclusion: '异常扫描不进入变化中心可靠结论。',
+      to: '/stores',
+    };
+  }
+  return {
+    title: label,
+    items: [
+      ...common,
+      { label: '涉及商品示例', value: '便携式直播补光灯套餐 / 无线静音蓝牙键盘' },
+      { label: '判断口径', value: '完整目录扫描 + 固定地区/SKU/账号' },
+    ],
+    conclusion: `${label} 只展示本地模拟口径下的店铺动态。`,
+    to: '/stores',
+  };
+}
+
+function changeDetail(change: UiDemoChange): CardDetail {
+  return {
+    title: change.productName,
+    items: [
+      { label: '所属店铺', value: change.storeName },
+      { label: '平台', value: change.platform },
+      { label: '变化内容', value: change.changeContent },
+      { label: '变化前后', value: `${change.before} → ${change.after}` },
+      { label: '发现时间', value: change.foundAt },
+    ],
+    conclusion: change.conclusion,
+    to: '/changes',
+  };
+}
+
 export function DashboardPage() {
   const unreadImportantChanges = demoChanges.filter((change) => change.severity === '高' && change.userStatus === '未读').length;
 
   return (
     <section className="page-stack">
-      <div className="kpi-grid">
+      <div id="dashboard-overview" className="kpi-grid">
         {kpis.map((item) => (
-          <KpiCard key={item.label} label={item.label} value={item.value} delta={item.delta} tone={item.tone} />
+          <CardDetailPopover key={item.label} detail={kpiDetails[item.label]}>
+            <KpiCard label={item.label} value={item.value} delta={item.delta} tone={item.tone} />
+          </CardDetailPopover>
         ))}
       </div>
-      <section className="panel">
+      <section id="dashboard-store-dynamic" className="panel">
         <div className="panel-header">
           <div>
             <h2>店铺动态</h2>
@@ -82,12 +179,14 @@ export function DashboardPage() {
         </div>
         <div className="store-dashboard-grid">
           {storeDynamicCards.map((item) => (
-            <KpiCard key={item.label} label={item.label} value={item.value} delta={item.delta} tone={item.tone} />
+            <CardDetailPopover key={item.label} detail={storeDynamicDetail(item.label)}>
+              <KpiCard label={item.label} value={item.value} delta={item.delta} tone={item.tone} />
+            </CardDetailPopover>
           ))}
         </div>
       </section>
       <div className="dashboard-action-grid">
-        <section className="panel priority-change-panel">
+        <section id="dashboard-priority" className="panel priority-change-panel">
           <div className="panel-header">
             <div>
               <h2>今日重点变化</h2>
@@ -96,26 +195,28 @@ export function DashboardPage() {
           </div>
           <div className="priority-change-list">
             {priorityChanges.map((change) => (
-              <article key={change.id} className="priority-change-item">
-                <span className="mock-thumb small-thumb" aria-hidden="true">
-                  {change.thumbnailLabel ?? change.objectType}
-                </span>
-                <div>
-                  <strong>{change.productName}</strong>
-                  <span>{change.storeName}｜{change.platform}</span>
-                  <em>{change.conclusion}｜{change.foundAt}</em>
-                </div>
-                <div className="priority-change-actions">
-                  <StatusBadge tone={change.severityTone}>{`重要程度：${change.severity}`}</StatusBadge>
-                  <Link className="secondary-button small-button" to="/changes">
-                    进入变化详情
-                  </Link>
-                </div>
-              </article>
+              <CardDetailPopover key={change.id} detail={changeDetail(change)}>
+                <article className="priority-change-item">
+                  <span className="mock-thumb small-thumb" aria-hidden="true">
+                    {change.thumbnailLabel ?? change.objectType}
+                  </span>
+                  <div>
+                    <strong>{change.productName}</strong>
+                    <span>{change.storeName}｜{change.platform}</span>
+                    <em>{change.conclusion}｜{change.foundAt}</em>
+                  </div>
+                  <div className="priority-change-actions">
+                    <StatusBadge tone={change.severityTone}>{`重要程度：${change.severity}`}</StatusBadge>
+                    <Link className="secondary-button small-button" to="/changes">
+                      进入变化详情
+                    </Link>
+                  </div>
+                </article>
+              </CardDetailPopover>
             ))}
           </div>
         </section>
-        <section className="panel attention-panel">
+        <section id="dashboard-attention" className="panel attention-panel">
           <div className="panel-header">
             <div>
               <h2>需要关注</h2>
@@ -123,21 +224,49 @@ export function DashboardPage() {
             </div>
           </div>
           <div className="attention-group-grid">
-            <div className="attention-group business-attention">
-              <strong>业务变化</strong>
-              <span>疑似下架商品：{demoStoreSummary.suspectedRemoved} 件</span>
-              <span>缺货商品：{demoStoreSummary.outOfStock} 件</span>
-              <span>尚未查看的重要变化：{unreadImportantChanges} 条</span>
-            </div>
-            <div className="attention-group runtime-attention">
-              <strong>运行状态</strong>
-              <span>扫描异常店铺：{demoStoreSummary.abnormalScans} 家</span>
-              <span>异常只进入采集任务和状态说明</span>
-            </div>
+            <CardDetailPopover
+              detail={{
+                title: '待确认业务变化',
+                items: [
+                  { label: '疑似下架数量', value: `${demoStoreSummary.suspectedRemoved} 件` },
+                  { label: '缺货数量', value: `${demoStoreSummary.outOfStock} 件` },
+                  { label: '证据不足示例', value: '无线静音蓝牙键盘' },
+                  { label: '库存口径不确定', value: 'SKU/地区/账号差异需复核' },
+                ],
+                conclusion: '待确认事项需要查看证据，不自动写入正式结论。',
+                to: '/changes',
+              }}
+            >
+              <div className="attention-group business-attention">
+                <strong>业务变化</strong>
+                <span>疑似下架商品：{demoStoreSummary.suspectedRemoved} 件</span>
+                <span>缺货商品：{demoStoreSummary.outOfStock} 件</span>
+                <span>尚未查看的重要变化：{unreadImportantChanges} 条</span>
+              </div>
+            </CardDetailPopover>
+            <CardDetailPopover
+              detail={{
+                title: '运行状态',
+                items: [
+                  { label: '扫描异常店铺', value: '晨光家电专营店' },
+                  { label: '异常原因', value: '分页未完成 / 风控提示' },
+                  { label: '发生时间', value: '10:40' },
+                  { label: '对应入口', value: '采集任务页' },
+                ],
+                conclusion: '运行异常与商品变化分离展示。',
+                to: '/tasks',
+              }}
+            >
+              <div className="attention-group runtime-attention">
+                <strong>运行状态</strong>
+                <span>扫描异常店铺：{demoStoreSummary.abnormalScans} 家</span>
+                <span>异常只进入采集任务和状态说明</span>
+              </div>
+            </CardDetailPopover>
           </div>
         </section>
       </div>
-      <section className="panel compact-status-panel">
+      <section id="dashboard-collectors" className="panel compact-status-panel">
         <div className="panel-header">
           <div>
             <h2>采集端状态</h2>
@@ -156,7 +285,7 @@ export function DashboardPage() {
             ))}
         </div>
       </section>
-      <section className="panel">
+      <section id="dashboard-latest" className="panel">
         <div className="panel-header">
           <div>
             <h2>最新变化</h2>
@@ -165,7 +294,7 @@ export function DashboardPage() {
         </div>
         <DataTable columns={latestColumns} rows={demoChanges} rowKey={(row) => row.id} />
       </section>
-      <section className="panel">
+      <section id="dashboard-store-events" className="panel">
         <div className="panel-header">
           <div>
             <h2>最近店铺变化</h2>

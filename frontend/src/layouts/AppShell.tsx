@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { AddProductDialog } from '../components/AddProductDialog';
 import { AddStoreDialog } from '../components/AddStoreDialog';
 import { DemoDataBanner } from '../components/DemoDataBanner';
+import { SectionTrail } from '../components/SectionTrail';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 
@@ -19,9 +20,12 @@ export function AppShell({ children }: AppShellProps) {
       <Sidebar />
       <div className="app-main">
         <Topbar onAddProduct={() => setProductDialogOpen(true)} onAddStore={() => setStoreDialogOpen(true)} />
+        <SectionTrail />
         <main className="content-area" aria-label="主内容区">
           <DemoDataBanner />
-          {children}
+          <div className="route-transition">
+            {children}
+          </div>
         </main>
       </div>
       <AddProductDialog open={productDialogOpen} onClose={() => setProductDialogOpen(false)} />

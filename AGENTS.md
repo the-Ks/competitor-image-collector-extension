@@ -3,7 +3,7 @@
 ## 项目身份
 
 - 项目暂定名：项目 012 后台系统 / 012-system
-- 当前阶段：M1_UI_R2_1_LAYOUT_CHART_CORRECTIONS
+- 当前阶段：M1_UI_R3_MONOCHROME_INTERACTION_SHELL
 - 本仓库路径：`D:\work\012-system`
 - 插件端仓库路径：`D:\work\012`
 
@@ -26,7 +26,7 @@
 
 ## 当前已允许内容
 
-M1_UI_R2_1_LAYOUT_CHART_CORRECTIONS 已允许建立：
+M1_UI_R3_MONOCHROME_INTERACTION_SHELL 已允许建立：
 
 - FastAPI
 - SQLite 本地开发数据库边界
@@ -49,11 +49,22 @@ M1_UI_R2_1_LAYOUT_CHART_CORRECTIONS 已允许建立：
 - sticky topbar 滚动偏移规则
 - 商品详情价格、平台展示销量、销量增量、库存、优惠、图片/状态多指标演示
 - 平台展示销量与真实成交量的语义隔离
+- 纯黑、灰、白前端演示视觉系统
+- 演示登录页、演示账户页和仅内存存在的演示会话
+- 后台路由保护与深层链接演示登录返回
+- 编辑式大字抽屉菜单和稳定黑色窄栏入口
+- 数据总览关键区块 Hover 上浮和 Portal/fixed 浮层详情
+- 共享 `Badge` / `StatusBadge` 垂直居中规范
+- 已浏览模块顶部堆栈导航 `SectionTrail`
+- 全站 Motion Token、稳定 Tooltip/Popover 浮层原则和 reduced-motion 样式
 
 ## 当前禁止开发内容
 
-M1_UI_R2_1_LAYOUT_CHART_CORRECTIONS 阶段不得实现：
+M1_UI_R3_MONOCHROME_INTERACTION_SHELL 阶段不得实现：
 
+- 真实登录 API
+- 用户表、账户表、权限表或数据库迁移
+- Token、JWT、Refresh Token 或真实权限认证
 - 商品页面采集
 - 真实店铺采集
 - 快照接收接口
@@ -71,6 +82,7 @@ M1_UI_R2_1_LAYOUT_CHART_CORRECTIONS 阶段不得实现：
 - 服务器部署
 - 拼多多采集、监控、适配、契约、接口或占位能力
 - 把 R2/R2.1 的销量、图表、布局、图片版本或状态时间线 Mock 字段升级为正式 payload、快照字段或后端响应模型
+- 把 R3 的演示登录、账户字段、已浏览模块导航、浮层详情或 Motion Token 升级为正式后台能力
 
 ## 工作规则
 

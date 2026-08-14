@@ -1,4 +1,5 @@
 import type { Tone } from '../types/ui';
+import { Badge } from './Badge';
 
 type StatusBadgeProps = {
   children: string;
@@ -6,5 +7,5 @@ type StatusBadgeProps = {
 };
 
 export function StatusBadge({ children, tone = 'gray' }: StatusBadgeProps) {
-  return <span className={`status-badge status-badge-${tone}`}>{children}</span>;
+  return <Badge tone={tone} className="status-badge">{children}</Badge>;
 }

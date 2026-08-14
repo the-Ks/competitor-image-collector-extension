@@ -5,7 +5,7 @@
 - 项目暂定名：项目 012 后台系统 / 012-system
 - 仓库路径：`D:\work\012-system`
 - 插件端仓库路径：`D:\work\012`
-- 当前阶段：M1_UI_R2_2_TOOLTIP_STABILITY
+- 当前阶段：M1_UI_R3_MONOCHROME_INTERACTION_SHELL
 - 本仓库独立于 `D:\work\012` 插件端开发。
 - 后台与插件继续物理隔离，未来只通过版本化 API 契约连接。
 - 本轮没有访问或修改插件仓库。
@@ -20,6 +20,17 @@
 - M1-UI-R2 已完成暗色客户展示体验、页面层级去重、左侧菜单交互、上下文顶部操作、店铺汇总下钻和商品详情销量语义重构。
 - M1-UI-R2.1 已完成桌面栅格、数据总览信息架构和单商品趋势布局修复。
 - M1-UI-R2.2 已完成趋势图 tooltip 悬停稳定性修复；tooltip 改为图表内部绝对定位浮层，不进入正常文档流。
+- M1-UI-R3 已完成纯黑白交互壳、演示登录账户、编辑式菜单、区块浮层详情、徽章居中规范、已浏览模块导航和全站动效基线。
+- R3 演示登录和账户页只是 Mock UI，不具备真实认证能力；演示会话只存在 React 内存中，不写 Cookie、LocalStorage 或 SessionStorage。
+- R3 后台路由保护支持未登录跳转 `/login`，深层链接演示登录后返回原路径，退出演示登录后回到 `/login`。
+- R3 黑白灰设计系统覆盖应用背景、顶部栏、菜单、面板、表格、筛选器、输入框、按钮、下拉菜单、Drawer、Popover、Tooltip、徽章、趋势图和空状态。
+- R3 编辑式菜单使用稳定黑色窄栏入口和白色全高抽屉；打开期间锁定背景滚动，支持 Close、遮罩、Esc、焦点回收、键盘操作和路由切换。
+- R3 `CardDetailPopover` 为 Portal/fixed 覆盖层，不进入正常文档流；Dashboard KPI、店铺动态、今日重点变化、需要关注和业务异常摘要可展示具体 Mock 详情。
+- R3 `Badge` 与 `StatusBadge` 统一 inline-flex 居中规范，禁止对单个徽章使用 top、translateY、负 margin 或字符补位。
+- R3 `SectionTrail` 只累积已经越过顶部阈值的业务模块，滚回上方后移除未再经过的后续模块；点击用 `replaceState` 更新 hash。
+- R3 全站 Motion Token 已建立，Drawer、Popover、页面内容、按钮、卡片和图表切换优先使用 transform/opacity，并支持 reduced motion。
+- R3 截图已保存到 `docs/previews/m1-ui-r3-login.png`、`docs/previews/m1-ui-r3-editorial-menu.png`、`docs/previews/m1-ui-r3-card-detail-popover.png`、`docs/previews/m1-ui-r3-section-trail.png`、`docs/previews/m1-ui-r3-account.png`。
+- 第二大脑：已更新。原因：本轮建立纯黑白交互壳、演示登录账户、区块浮层详情、已浏览模块导航和全站动效基线。
 - R2.2 tooltip 抖动原因：原 tooltip 作为普通块级内容出现/消失时改变图表卡片布局，导致数据点离开鼠标并触发循环显示/隐藏。
 - R2.2 修复方式：`MetricTrendChart` 使用稳定 `.chart-plot` 包裹 SVG 与常驻 `.chart-tooltip`，tooltip 使用 `position: absolute` 和 `pointer-events: none`；数据点增加透明 `.chart-hit-area`，并在真实浏览器中使用 `pointer-events: all` 接收 hover/focus。
 - R2.2 tooltip 边缘位置通过 `data-x-edge` 和 `data-y-edge` 自动切换，避免贴近图表边缘时被裁掉；键盘聚焦数据点同样显示稳定 tooltip。
@@ -60,6 +71,7 @@
 - UI 展示类型不是正式快照契约。
 - `UiDemoStore`、`UiDemoStoreProduct`、`UiDemoStoreScan`、`UiDemoStoreEvent`、`UiDemoStoreSummary` 不是正式接口契约。
 - `UiDemoProduct` 的平台展示销量、销量增量、优惠时间线、图片版本和状态时间线仍是 Mock UI 展示字段，不是正式接口契约。
+- R3 演示登录、账户字段、黑白交互壳、卡片浮层、已浏览模块导航和 Motion Token 仍是 Mock-only 前端展示逻辑。
 - 前端没有调用后端业务 API。
 - 前端没有连接插件端。
 - `admin_ui=false` 继续保持。
@@ -117,3 +129,4 @@
 - 自动监控闭环
 - 拼多多采集或监控支持
 - 真实销量、真实成交量或订单量统计
+- 真实认证 API、用户表、账户表、权限表、Token、JWT 或 Refresh Token

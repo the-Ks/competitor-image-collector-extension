@@ -2,9 +2,9 @@
 
 ## Current Status
 
-M1_UI_R2_1_LAYOUT_CHART_CORRECTIONS
+M1_UI_R3_MONOCHROME_INTERACTION_SHELL
 
-当前仓库是项目 012 的独立后台系统。它包含可启动、可测试、可迁移的 FastAPI M0 后端基线，以及独立运行的 M1 前端演示壳。店铺监控已经进入第一版 UI 方向，M1-UI-R2.1 已完成数据总览 KPI 栅格、总览信息架构和变化中心单商品趋势布局修复；当前仍不是完整商品或店铺监控系统。
+当前仓库是项目 012 的独立后台系统。它包含可启动、可测试、可迁移的 FastAPI M0 后端基线，以及独立运行的 M1 前端演示壳。M1-UI-R3 已建立纯黑白交互壳、演示登录账户、编辑式菜单、区块浮层详情、徽章居中规范、已浏览模块导航和全站动效基线；当前仍不是完整商品或店铺监控系统。
 
 ## Project Boundary
 
@@ -207,6 +207,17 @@ Run backend tests:
 - 单商品价格图保留非零 Y 轴范围，并展示当前值、本次变化、最高、最低、平均、较昨日、较前3日平均和较前7日平均。
 - sticky topbar 增加滚动偏移契约，展开记录和详情区域使用 `scroll-margin-top` 防止锚点/键盘定位被顶栏遮挡。
 
+## Implemented In M1-UI-R3 Monochrome Interaction Shell
+
+- 新增 `/login` 演示登录页和 `/account` 演示账户页；登录状态只保存在 React 内存中，刷新后不会持久化。
+- 未登录访问后台路由会跳转 `/login`，深层链接在演示登录后返回原路径；退出演示登录后回到 `/login`。
+- 全站视觉改为纯黑、灰、白系统，覆盖应用壳、菜单、按钮、面板、表格、徽章、浮窗、Tooltip 和趋势图。
+- 左侧导航改为黑色窄栏加白色编辑式抽屉菜单，支持 Close、遮罩、Esc、焦点回收、背景滚动锁定和键盘操作。
+- 数据总览关键区块支持克制 Hover 上浮和 `CardDetailPopover` 浮层详情；浮层使用 Portal/fixed 覆盖层，不进入正常文档流。
+- `Badge` 和 `StatusBadge` 统一使用 inline-flex 居中规范，避免单个徽章用 `top`、`translateY`、负 margin 或字符补位修正。
+- `SectionTrail` 在长页面顶部展示已经浏览过的业务模块，支持点击回跳、当前项高亮、单行横向滚动和 reduced-motion 边界。
+- 全站 CSS 建立 Motion Token，页面内容、Drawer、Popover、按钮、卡片和图表切换统一使用 transform/opacity 动画，并支持 `prefers-reduced-motion: reduce`。
+
 ## Store Monitoring Semantics
 
 - 新发现商品：本次完整店铺目录扫描中出现，但上一份完整目录扫描中不存在的商品。
@@ -227,7 +238,9 @@ Run backend tests:
 - Store monitoring UI types are not official API contracts.
 - R1 comparison and chart data are frontend demonstration logic, not official payload or backend response models.
 - R2/R2.1 dark dashboard, platform-displayed sales, sales-delta, image-version, status-timeline, layout and chart fields remain `UiDemo*` mock presentation data only.
+- R3 demo login, account fields, monochrome shell, card popovers, SectionTrail and motion rules remain Mock-only frontend presentation logic.
 - R2 screenshot files under `docs/previews/` contain Mock data only.
+- R3 screenshot files under `docs/previews/` contain Mock data only.
 - 拼多多 is not supported by the project and is absent from frontend demo data and platform filters.
 - `GET /api/v1/capabilities` still reports `admin_ui=false` because M1 is an independent UI demo shell, not an integrated backend capability.
 

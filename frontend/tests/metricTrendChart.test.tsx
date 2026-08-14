@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import App from '../src/App';
+import { defaultDemoUser } from '../src/auth/DemoAuthContext';
 import { MetricTrendChart, type TrendLine } from '../src/components/MetricTrendChart';
 
 const cssText = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
@@ -48,7 +49,7 @@ function childSignature(element: Element) {
 function renderAt(route: string) {
   return render(
     <MemoryRouter initialEntries={[route]}>
-      <App />
+      <App initialUser={defaultDemoUser} />
     </MemoryRouter>,
   );
 }

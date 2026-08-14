@@ -1,7 +1,11 @@
 import { Route, Routes } from 'react-router-dom';
+import { DemoAuthProvider, type DemoUser } from './auth/DemoAuthContext';
+import { RequireDemoAuth } from './auth/RequireDemoAuth';
 import { AppShell } from './layouts/AppShell';
+import { AccountPage } from './pages/AccountPage';
 import { ChangesPage } from './pages/ChangesPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { ProductDetailPage } from './pages/ProductDetailPage';
@@ -11,21 +15,38 @@ import { StoreDetailPage } from './pages/StoreDetailPage';
 import { StoresPage } from './pages/StoresPage';
 import { TasksPage } from './pages/TasksPage';
 
-export default function App() {
+type AppProps = {
+  initialUser?: DemoUser | null;
+};
+
+export default function App({ initialUser = null }: AppProps = {}) {
   return (
-    <AppShell>
+    <DemoAuthProvider initialUser={initialUser}>
       <Routes>
-        <Route path="/" element={<DashboardPage />} />
-        <Route path="/stores" element={<StoresPage />} />
-        <Route path="/stores/:storeId" element={<StoreDetailPage />} />
-        <Route path="/products" element={<ProductsPage />} />
-        <Route path="/products/:productId" element={<ProductDetailPage />} />
-        <Route path="/changes" element={<ChangesPage />} />
-        <Route path="/tasks" element={<TasksPage />} />
-        <Route path="/notifications" element={<NotificationsPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="*" element={<NotFoundPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="*"
+          element={
+            <RequireDemoAuth>
+              <AppShell>
+                <Routes>
+                  <Route path="/" element={<DashboardPage />} />
+                  <Route path="/stores" element={<StoresPage />} />
+                  <Route path="/stores/:storeId" element={<StoreDetailPage />} />
+                  <Route path="/products" element={<ProductsPage />} />
+                  <Route path="/products/:productId" element={<ProductDetailPage />} />
+                  <Route path="/changes" element={<ChangesPage />} />
+                  <Route path="/tasks" element={<TasksPage />} />
+                  <Route path="/notifications" element={<NotificationsPage />} />
+                  <Route path="/settings" element={<SettingsPage />} />
+                  <Route path="/account" element={<AccountPage />} />
+                  <Route path="*" element={<NotFoundPage />} />
+                </Routes>
+              </AppShell>
+            </RequireDemoAuth>
+          }
+        />
       </Routes>
-    </AppShell>
+    </DemoAuthProvider>
   );
 }

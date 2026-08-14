@@ -117,3 +117,10 @@ M1-UI-R2.1 删除数据总览中的全部商品混合趋势图。原因是商品
 - Status: Accepted
 
 M1-UI-R2.1 将变化中心单商品展开面板改为左侧主趋势图、右侧关键指标摘要。展开区域不重复完整商品名，单序列价格图不显示单项图例、长轴说明或整行教学提示。单商品价格图允许非零 Y 轴范围，但必须保持单位、稳定刻度、合理边距和精确 tooltip。
+
+## DEC-018 - M1-UI-R3 纯黑白交互壳仍保持 Mock-only
+
+- Date: 2026-08-14
+- Status: Accepted
+
+M1-UI-R3 将前端演示壳改为纯黑、灰、白视觉系统，并加入演示登录、演示账户、编辑式菜单、Dashboard 卡片浮层详情、共享徽章居中规范、已浏览模块导航和全站 Motion Token。演示会话只存在 React 内存中，不写 Cookie、LocalStorage 或 SessionStorage，不引入 Token/JWT/Refresh Token，不新增真实认证 API、用户表、账户表、权限表或数据库迁移。该阶段仍不接入真实插件、真实电商页面或真实后端业务 API，拼多多继续排除，`admin_ui=false` 继续保持。

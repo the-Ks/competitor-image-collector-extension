@@ -97,7 +97,7 @@ export function ProductDetailPage() {
 
   return (
     <section className="page-stack">
-      <section className="panel product-hero ecommerce-hero">
+      <section id="product-detail-overview" className="panel product-hero ecommerce-hero">
         <span className="mock-thumb hero-thumb" aria-hidden="true">{product.thumbnailLabel}</span>
         <div>
           <div className="row-actions">
@@ -116,7 +116,7 @@ export function ProductDetailPage() {
         </div>
       </section>
 
-      <section className="panel metric-analysis-panel">
+      <section id="product-detail-analysis" className="panel metric-analysis-panel">
         <div className="panel-header">
           <div>
             <h2>同一商品多指标分析</h2>
@@ -217,7 +217,7 @@ export function ProductDetailPage() {
       </section>
 
       <div className="two-column-grid">
-        <section className="panel">
+        <section id="product-detail-recent" className="panel">
           <h2>最近变化时间线</h2>
           <div className="timeline">
             {relatedChanges.map((change) => (
@@ -228,7 +228,7 @@ export function ProductDetailPage() {
             ))}
           </div>
         </section>
-        <section className="panel">
+        <section id="product-detail-tasks" className="panel">
           <h2>最近采集任务摘要</h2>
           <div className="timeline">
             {relatedTasks.map((task) => (
