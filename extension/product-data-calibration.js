@@ -3128,14 +3128,6 @@
     if (!text) {
       return null;
     }
-    if (result.clusterResolutionReason === "ORIGINAL_PRICE_LABEL_PAIRED") {
-      const expressions = priceExpressionsInText(text);
-      if (expressions.length === 1) {
-        return expressions[0];
-      }
-      const withoutLabel = stripOriginalPriceLabels(text);
-      return withoutLabel || text;
-    }
     return text;
   }
 
@@ -3150,6 +3142,180 @@
     return childItems.find((child) => parentElement && child?.elementRef && isDescendantOrSame(parentElement, child.elementRef)) || null;
   }
 
+  function inspectExportDescendant(element) {
+    if (!element) return null;
+    return {
+      ...inspectElement(element, -1, { documentRef: getElementDocument(element, root.document) }),
+      elementRef: element
+    };
+  }
+
+  function descendantExportItems(parentItem) {
+    const parentElement = parentItem?.elementRef;
+    if (!parentElement) return [];
+    const items = [];
+    const stack = Array.from(parentElement.children || []);
+    while (stack.length > 0) {
+      const node = stack.shift();
+      const inspected = inspectExportDescendant(node);
+      if (inspected) {
+        items.push(inspected);
+      }
+      stack.push(...Array.from(node.children || []));
+    }
+    return items;
+  }
+
+  function firstDescendantTextByPrefix(parentItem, prefixes, limit) {
+    const match = descendantExportItems(parentItem).find((item) =>
+      item.visibility?.cssRendered === true &&
+      hasAnyPrefixFamily(item, prefixes, { ownOnly: true })
+    );
+    return readVisibleExportTextFromItem(match, limit);
+  }
+
+  function stableUniqueExportTexts(texts, limit = 240, maximum = Infinity) {
+    const seen = new Set();
+    const result = [];
+    for (const value of texts || []) {
+      const text = contract.clampText(value, limit);
+      if (!text || seen.has(text)) {
+        continue;
+      }
+      seen.add(text);
+      result.push(text);
+      if (result.length >= maximum) {
+        break;
+      }
+    }
+    return result;
+  }
+
+  function descendantDepthWithin(ancestorElement, node) {
+    let depth = 0;
+    let current = node;
+    while (current && current !== ancestorElement) {
+      depth += 1;
+      current = current.parentElement || current.parentNode || null;
+    }
+    return current === ancestorElement ? depth : 0;
+  }
+
+  function selectReviewContentText(reviewItem, contentItems) {
+    const reviewElement = reviewItem?.elementRef;
+    const scoped = contentItems
+      .filter((item) =>
+        reviewElement &&
+        item?.elementRef &&
+        isDescendantOrSame(reviewElement, item.elementRef) &&
+        !hasReviewIdentityContext(item)
+      )
+      .map((item) => ({
+        item,
+        text: readVisibleExportTextFromItem(item, 240),
+        depth: descendantDepthWithin(reviewElement, item.elementRef)
+      }))
+      .filter((entry) => Boolean(entry.text));
+    if (scoped.length === 0) {
+      return "";
+    }
+    scoped.sort((left, right) => {
+      if (right.depth !== left.depth) return right.depth - left.depth;
+      return (Number(left.item?.originalIndex) || 0) - (Number(right.item?.originalIndex) || 0);
+    });
+    return scoped[0].text;
+  }
+
+  function productRootSelectedItem(roles) {
+    return selectedItemFromResult(roles?.productRoot) || null;
+  }
+
+  function isCurrentProductExportItem(productRoot, item) {
+    return Boolean(
+      productRoot &&
+      item &&
+      item.visibility?.cssRendered === true &&
+      item.contextType === "PAGE_CONTENT" &&
+      isWithinSelected(productRoot, item) &&
+      !hasParamsContext(item) &&
+      !hasReviewsContext(item) &&
+      !hasReviewIdentityContext(item)
+    );
+  }
+
+  function hasPromotionExportSignal(item) {
+    const text = normalizeTextForEvidence(readElementText(item?.elementRef));
+    const context = tokenContextForItem(item);
+    return Boolean(
+      item?.semanticHints?.includes("STORE_PROMOTION_MARKER") ||
+      /coupon|promotion|discount|shopPromotion|couponTag|storePromotion/i.test(context) ||
+      /\u4f18\u60e0|\u4fc3\u9500|\u6ee1\u51cf|\u8de8\u5e97|\u5238|\u6d25\u8d34|\u6298\u6263|\u7acb\u51cf|\u7ea2\u5305/.test(text)
+    );
+  }
+
+  function hasSalesExportSignal(item) {
+    const text = normalizeTextForEvidence(readElementText(item?.elementRef));
+    const context = tokenContextForItem(item);
+    return Boolean(
+      item?.semanticHints?.includes("SALES_MARKER") ||
+      /sold|sales?|soldCount|saleCount|volume/i.test(context) ||
+      /\u5df2\u552e|\u9500\u91cf|\u6708\u9500|\u4ef6\u5df2\u552e/.test(text)
+    );
+  }
+
+  function buildVisiblePromotionTexts(roles) {
+    const productRoot = productRootSelectedItem(roles);
+    if (!productRoot) {
+      return [];
+    }
+    const texts = descendantExportItems(productRoot)
+      .filter((item) =>
+        isCurrentProductExportItem(productRoot, item) &&
+        hasPromotionExportSignal(item) &&
+        !hasAnyPrefixFamily(item, CLASS_PREFIX_FAMILIES.PRODUCT_PRICE, { ownOnly: true }) &&
+        !hasAnyPrefixFamily(item, CLASS_PREFIX_FAMILIES.PRODUCT_ORIGINAL_PRICE, { ownOnly: true })
+      )
+      .map((item) => readVisibleExportTextFromItem(item, 120));
+    return stableUniqueExportTexts(texts, 120, contract.MAX_PROMOTION_TEXTS || 12);
+  }
+
+  function readVisibleSalesDisplay(roles) {
+    const selected = readSelectedVisibleText(roles.productSales, 120);
+    if (selected) {
+      return selected;
+    }
+    const productRoot = productRootSelectedItem(roles);
+    if (!productRoot) {
+      return null;
+    }
+    const item = descendantExportItems(productRoot).find((candidate) =>
+      isCurrentProductExportItem(productRoot, candidate) &&
+      hasSalesExportSignal(candidate) &&
+      !hasAnyPrefixFamily(candidate, CLASS_PREFIX_FAMILIES.PRODUCT_PRICE, { ownOnly: true }) &&
+      !hasAnyPrefixFamily(candidate, CLASS_PREFIX_FAMILIES.PRODUCT_ORIGINAL_PRICE, { ownOnly: true })
+    );
+    return readVisibleExportTextFromItem(item, 120) || null;
+  }
+
+  function readVisibleOriginalPriceDisplay(roles) {
+    const selected = readOriginalPriceDisplay(roles.productOriginalPrice);
+    if (selected) {
+      return selected;
+    }
+    const productRoot = productRootSelectedItem(roles);
+    if (!productRoot) {
+      return null;
+    }
+    const texts = descendantExportItems(productRoot)
+      .filter((item) =>
+        isCurrentProductExportItem(productRoot, item) &&
+        hasAnyPrefixFamily(item, CLASS_PREFIX_FAMILIES.PRODUCT_ORIGINAL_PRICE, { ownOnly: true })
+      )
+      .map((item) => readVisibleExportTextFromItem(item, 120));
+    const uniqueTexts = stableUniqueExportTexts(texts, 120, 2);
+    return uniqueTexts.length === 1 ? uniqueTexts[0] : null;
+  }
+
   function buildVisibleParamPairs(roles) {
     if (
       roles.paramsRoot?.status !== "SUPPORTED" ||
@@ -3159,12 +3325,14 @@
     ) {
       return [];
     }
-    const nameItems = sortedSelectedItems(roles.paramName);
-    const valueItems = sortedSelectedItems(roles.paramValue);
+    const nameItems = sortedSelectedItems(roles.paramValue);
+    const valueItems = sortedSelectedItems(roles.paramName);
     return sortedSelectedItems(roles.paramItems)
       .map((item) => {
-        const name = readVisibleExportTextFromItem(findChildSelection(item, nameItems), 120);
-        const value = readVisibleExportTextFromItem(findChildSelection(item, valueItems), 240);
+        const name = readVisibleExportTextFromItem(findChildSelection(item, nameItems), 120) ||
+          firstDescendantTextByPrefix(item, CLASS_PREFIX_FAMILIES.PARAM_VALUE, 120);
+        const value = readVisibleExportTextFromItem(findChildSelection(item, valueItems), 240) ||
+          firstDescendantTextByPrefix(item, CLASS_PREFIX_FAMILIES.PARAM_NAME, 240);
         return name && value ? { name, value } : null;
       })
       .filter(Boolean);
@@ -3175,10 +3343,17 @@
       return { state: REVIEWS_STATE.PRESENT_EMPTY, summary_display: null, visible_contents: [] };
     }
     if (reviewsState === REVIEWS_STATE.PRESENT_WITH_ITEMS && roles.reviewContent?.status === "SUPPORTED") {
-      const visibleContents = sortedSelectedItems(roles.reviewContent)
-        .map((item) => readVisibleExportTextFromItem(item, 240))
-        .filter(Boolean)
-        .slice(0, contract.MAX_VISIBLE_REVIEWS || 5);
+      const contentItems = sortedSelectedItems(roles.reviewContent);
+      const reviewItems = roles.reviewItems?.status === "SUPPORTED"
+        ? sortedSelectedItems(roles.reviewItems)
+        : [];
+      const visibleContents = stableUniqueExportTexts(
+        reviewItems.length > 0
+          ? reviewItems.map((item) => selectReviewContentText(item, contentItems))
+          : contentItems.map((item) => readVisibleExportTextFromItem(item, 240)),
+        240,
+        contract.MAX_VISIBLE_REVIEWS || 5
+      );
       return {
         state: REVIEWS_STATE.PRESENT_WITH_ITEMS,
         summary_display: readSelectedVisibleText(roles.reviewsSummary, 120) || null,
@@ -3234,9 +3409,9 @@
       product: {
         title,
         current_price_display: currentPrice,
-        original_price_display: readOriginalPriceDisplay(roles.productOriginalPrice),
-        promotion_texts: [],
-        sales_display: readSelectedVisibleText(roles.productSales, 120) || null,
+        original_price_display: readVisibleOriginalPriceDisplay(roles),
+        promotion_texts: buildVisiblePromotionTexts(roles),
+        sales_display: readVisibleSalesDisplay(roles),
         stock_display: readSelectedVisibleText(roles.productStock, 120) || null,
         store_display: readSelectedVisibleText(roles.storeField, 120) || null
       },

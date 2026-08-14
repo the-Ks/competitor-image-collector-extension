@@ -1,10 +1,23 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-b-taobao-visible-product-export-implemented"
+status: "m4-br1-visible-export-mapping-fix-implemented"
 ---
 
 # 当前事实
+
+## KNOWN: M4-BR1 visible Taobao export mapping fix (2026-08-14)
+- KNOWN: User reported that the first real local Taobao product JSON export succeeded but exposed four mapping defects: parameter name/value direction was reversed, repeated visible review body text was exported more than once, original price display lost the visible role/currency text, and visible sales/promotion text was missing.
+- KNOWN: The named real export file `taobao-product-1055488863462-20260814014159.json` was not found in the allowed non-recursive search locations (`D:\work\012\diagnostics`, `D:\work\012\.diagnostics`, `D:\work\_diagnostics\012`, and `C:\Users\25308\Downloads`). Codex did not broaden the search, copy the file into Git, or commit any real product JSON.
+- CONFIRMED_BY_CODE: M4-BR1 fixes the export mapping layer only. It does not change `taobao-selector-contract.v1`, selector freeze logic, calibration evidence export, Manifest permissions, image/JD/Tmall logic, downloads architecture, or backend/upload behavior.
+- CONFIRMED_BY_CODE: Parameter export now pairs values within each parameter item in page order and maps the page-visible parameter label/value direction correctly without crossing parameter rows or guessing from specific parameter text.
+- CONFIRMED_BY_CODE: Review export now groups visible review content by review item, prefers the most specific content node when parent/child nodes repeat the same text, keeps first-seen order, and performs stable final text de-duplication without exporting review identity, avatar, user id, or profile data.
+- CONFIRMED_BY_CODE: `current_price_display` and `original_price_display` now preserve their own visible display text independently, including visible role labels, currency symbols, and starting-price suffixes where present. Missing original price remains `null`; no numeric conversion, final-price inference, or SKU transaction-price inference was added.
+- CONFIRMED_BY_CODE: `product.sales_display` now uses the current product's visible sales node when available, and `product.promotion_texts` now exports current-product price-area/public promotion text in page order with stable de-duplication. Recommendation product sales/promotion text remains excluded.
+- CONFIRMED_BY_CODE: Export privacy validation still rejects Cookie, Token, Storage, DOM, XPath, class/className, evidence, score, fingerprint, candidate diagnostics, full HTML, page text, and script markup.
+- KNOWN: Focused M4-A.5/M4-B product-data tests are now `63/63 PASS`; full Node automation is now `250/250 PASS`; JavaScript syntax checks for all `extension/*.js` and `tests/*.js` passed. Manifest permissions remain `activeTab`, `scripting`, `downloads`, `sidePanel`; `host_permissions` remains absent; optional hosts remain the existing Taobao/Tmall/JD scopes.
+- KNOWN: `M4_BR1_PARAMETER_MAPPING = PASS`; `M4_BR1_REVIEW_DEDUPLICATION = PASS`; `M4_BR1_PRICE_DISPLAY_PRESERVATION = PASS`; `M4_BR1_SALES_EXPORT = PASS`; `M4_BR1_PROMOTION_EXPORT = PASS`; `LOCAL_PRODUCT_JSON_EXPORT = ENABLED`.
+- KNOWN: `SELECTOR_CONTRACT_CHANGED = false`; `BACKEND_UPLOAD = NOT_IMPLEMENTED`; `M4_C_BACKEND_INTEGRATION = NOT_AUTHORIZED`; `NEXT = WAITING_FOR_SAME_PRODUCT_JSON_REEXPORT`.
 
 ## KNOWN: M4-B Taobao visible product data local JSON export (2026-08-14)
 - KNOWN: User explicitly authorized `M4-B：启用淘宝页面可见商品数据的本地 JSON 导出` after the M4-A.6 Taobao selector contract freeze and the user-confirmed frozen-contract real retest.

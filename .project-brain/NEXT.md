@@ -1,10 +1,20 @@
 ---
 type: project-brain-next
 project: "012"
-status: "waiting-for-local-product-json-real-check"
+status: "waiting-for-same-product-json-reexport"
 ---
 
 # 下一步
+
+## M4-BR1 Taobao visible product export mapping fix: waiting for same-product re-export (2026-08-14)
+
+- Current status: `M4_BR1_PARAMETER_MAPPING = PASS`, `M4_BR1_REVIEW_DEDUPLICATION = PASS`, `M4_BR1_PRICE_DISPLAY_PRESERVATION = PASS`, `M4_BR1_SALES_EXPORT = PASS`, `M4_BR1_PROMOTION_EXPORT = PASS`, `LOCAL_PRODUCT_JSON_EXPORT = ENABLED`.
+- Validation status: focused M4-A.5/M4-B product-data tests `63/63 PASS`; full Node automation `250/250 PASS`; JavaScript syntax checks passed for all `extension/*.js` and `tests/*.js`; Manifest permission contract remains unchanged.
+- Export boundary: `schema_version = taobao-visible-product.v1`, `source = VISIBLE_PAGE`, local JSON download only. `SELECTOR_CONTRACT_CHANGED = false`; `BACKEND_UPLOAD = NOT_IMPLEMENTED`; `M4_C_BACKEND_INTEGRATION = NOT_AUTHORIZED`.
+- What changed: parameter direction, review body de-duplication, current/original price display preservation, current-product sales display export, and current-product promotion text export.
+- Safety boundary: no backend, no upload, no remote request, no `D:\work\012-system`, no Cookie/Token/Storage/Profile reads, no raw DOM/HTML/XPath/class/evidence/fingerprint export, and no Manifest permission expansion.
+- User next action: reload the 012 extension, refresh current product `1055488863462`, wait for automatic scan to finish, click `导出商品数据`, then provide the new `taobao-product-*.json`.
+- Do not test other products, start M4-C backend integration, change selectors, recalibrate pages, or implement uploads before the same-product JSON is reviewed.
 
 ## M4-B Taobao visible product local JSON export: waiting for first real exported JSON check (2026-08-14)
 

@@ -150,7 +150,17 @@ function makeTaobaoCandidatePlanFixture({
   depositBalancePrice = false,
   memberCouponConflict = false,
   freightPrice = false,
-  paramCount = 1
+  paramCount = 1,
+  paramPairs = null,
+  paramNameInSubtitle = false,
+  currentPriceDisplay = "",
+  originalPriceDisplay = "",
+  salesDisplay = "",
+  promotionTexts = [],
+  duplicateReviewContent = false,
+  multipleReviewContents = null,
+  includeReviewIdentityText = false,
+  recommendationProductText = ""
 } = {}) {
   const page = new FakeElement("main", { class: "tb-page" }, { width: 980, height: 1800 });
   const nav = connect(page, new FakeElement("nav", { class: "site-nav title" }, { textContent: "nav label", width: 800, height: 40 }));
@@ -242,11 +252,19 @@ function makeTaobaoCandidatePlanFixture({
     price = connect(priceOuter, new FakeElement("span", { class: "amountNode--UnknownA price" }, { textContent: "$101", width: 96, height: 26 }));
     connect(priceOuter, new FakeElement("span", { class: "amountNode--UnknownB price" }, { textContent: "$202", width: 96, height: 26 }));
   } else if (promotionalPriceStructure) {
-    const priceOuter = connect(productBody, new FakeElement("div", { class: "normalPrice--PromoGroup11 price" }, { textContent: "$123 $456 店铺优惠", width: 392, height: 44 }));
-    const priceWrap = connect(priceOuter, new FakeElement("div", { class: "priceWrap--PromoWrap22 price" }, { textContent: "$123 $456 店铺优惠", width: 253, height: 38 }));
-    price = connect(priceWrap, new FakeElement("strong", { class: "highlightPrice--Current33 price" }, { textContent: "$123", width: 158, height: 30 }));
-    connect(price, new FakeElement("span", { class: "title--PromoLabel44" }, { textContent: "店铺优惠", width: 80, height: 18 }));
-    connect(priceWrap, new FakeElement("span", { class: "originalPrice--Was55 old-price price" }, { textContent: "$456", width: 120, height: 22, style: { textDecorationLine: "line-through" } }));
+    const currentDisplay = currentPriceDisplay || "$123";
+    const originalDisplay = originalPriceDisplay || "$456";
+    const promoText = promotionTexts[0] || "店铺优惠";
+    const priceOuter = connect(productBody, new FakeElement("div", { class: "normalPrice--PromoGroup11 price" }, { textContent: currentDisplay + " " + originalDisplay + " " + promoText, width: 392, height: 44 }));
+    const priceWrap = connect(priceOuter, new FakeElement("div", { class: "priceWrap--PromoWrap22 price" }, { textContent: currentDisplay + " " + originalDisplay + " " + promoText, width: 253, height: 38 }));
+    price = connect(priceWrap, new FakeElement("strong", { class: "highlightPrice--Current33 price" }, { textContent: currentDisplay, width: 158, height: 30 }));
+    promotionTexts.forEach((text, index) => {
+      connect(priceWrap, new FakeElement("span", { class: "couponTag--Promo" + String(index + 1) + " shopPromotion--Promo" }, { textContent: text, width: 120, height: 18 }));
+    });
+    if (promotionTexts.length === 0) {
+      connect(price, new FakeElement("span", { class: "title--PromoLabel44" }, { textContent: promoText, width: 80, height: 18 }));
+    }
+    connect(priceWrap, new FakeElement("span", { class: "originalPrice--Was55 old-price price" }, { textContent: originalDisplay, width: 120, height: 22, style: { textDecorationLine: "line-through" } }));
   } else if (ambiguousCurrentPrices) {
     const priceOuter = connect(productBody, new FakeElement("div", { class: "normalPrice--AmbiguousGroup11 price" }, { textContent: "$123 $456", width: 240, height: 44 }));
     connect(priceOuter, new FakeElement("span", { class: "highlightPrice--CurrentA22 price" }, { textContent: "$123", width: 100, height: 28 }));
@@ -272,8 +290,11 @@ function makeTaobaoCandidatePlanFixture({
   if (freightPrice) {
     connect(productBody, new FakeElement("span", { class: "freightPrice--Ship11 price" }, { textContent: "运费 $10", width: 120, height: 24 }));
   }
+  if (salesDisplay) {
+    connect(productBody, new FakeElement("span", { class: "soldCount--Sales11 productSales--Sales12" }, { textContent: salesDisplay, width: 160, height: 22 }));
+  }
   const shop = connect(page, new FakeElement("div", { class: "shopHeader--Safe01 shopName--Safe02" }, { textContent: "ANON_STORE_NAME", width: 260, height: 52 }));
-  const rec = connect(page, new FakeElement("div", { class: "recommend-card title" }, { textContent: "ANON_RECOMMENDED_ITEM", width: 220, height: 120 }));
+  const rec = connect(page, new FakeElement("div", { class: "recommend-card title" }, { textContent: recommendationProductText || "ANON_RECOMMENDED_ITEM", width: 220, height: 120 }));
   if (ambiguousRoot) {
     const secondRoot = connect(page, new FakeElement("section", { class: "itemWrap--RootBb22 rightWrap--RootCc33" }, { width: 640, height: 360 }));
     connect(secondRoot, new FakeElement("h1", { class: "ItemTitle--DdEeFf44" }, { textContent: "ANON_TITLE_BETA", width: 420, height: 44 }));
@@ -286,11 +307,14 @@ function makeTaobaoCandidatePlanFixture({
       ? connect(paramsRoot, new FakeElement("div", { class: "paramsInfoArea paramsWrap--InnerParams2" }, { width: 500, height: 220 }))
       : paramsRoot;
     connect(paramsBody, new FakeElement("p", { class: "tabDetailItemTitle--ParamT" }, { textContent: "ANON_PARAMS_HEADING", width: 535, height: 28 }));
-    const safeParamCount = Math.max(1, Math.min(24, Number(paramCount) || 1));
-    for (let index = 1; index <= safeParamCount; index += 1) {
+    const pairs = Array.isArray(paramPairs) && paramPairs.length > 0
+      ? paramPairs.slice(0, 24)
+      : Array.from({ length: Math.max(1, Math.min(24, Number(paramCount) || 1)) }, () => ({ name: "ANON_PARAM_NAME", value: "ANON_PARAM_VALUE" }));
+    for (let index = 1; index <= pairs.length; index += 1) {
+      const pair = pairs[index - 1];
       const item = connect(paramsBody, new FakeElement("div", { class: "generalParamsInfoItem--Row" + String(index) }, { width: 535, height: 28 }));
-      connect(item, new FakeElement("div", { class: "generalParamsInfoItemTitle--Key" + String(index) }, { textContent: "ANON_PARAM_NAME", width: 84, height: 22 }));
-      connect(item, new FakeElement("div", { class: "generalParamsInfoItemSubTitle--Value" + String(index) }, { textContent: "ANON_PARAM_VALUE", width: 360, height: 22 }));
+      connect(item, new FakeElement("div", { class: "generalParamsInfoItemTitle--Key" + String(index) }, { textContent: paramNameInSubtitle ? pair.value : pair.name, width: 84, height: 22 }));
+      connect(item, new FakeElement("div", { class: "generalParamsInfoItemSubTitle--Value" + String(index) }, { textContent: paramNameInSubtitle ? pair.name : pair.value, width: 360, height: 22 }));
     }
   }
   let reviewsRoot = null;
@@ -302,10 +326,16 @@ function makeTaobaoCandidatePlanFixture({
       connect(empty, new FakeElement("span", { class: "emptyTip--R4" }, { textContent: "ANON_EMPTY_TIP", width: 160, height: 16 }));
     } else {
       const list = connect(reviewsRoot, new FakeElement("div", { class: "comments--R5" }, { width: 535, height: 420 }));
-      const item = connect(list, new FakeElement("article", { class: "Comment--R6 changeCommentStyle--R7" }, { width: 535, height: 180 }));
-      const contentWrapper = connect(item, new FakeElement("div", { class: "contentWrapper--R8" }, { width: 535, height: 90 }));
-      connect(contentWrapper, new FakeElement("p", { class: "content--R9" }, { textContent: "ANON_REVIEW_BODY", width: 500, height: 44 }));
-      connect(item, new FakeElement("img", { class: "comment-avatar user-profile" }, { width: 32, height: 32 }));
+      const reviewTexts = Array.isArray(multipleReviewContents) && multipleReviewContents.length > 0 ? multipleReviewContents : ["ANON_REVIEW_BODY"];
+      reviewTexts.forEach((reviewText, index) => {
+        const item = connect(list, new FakeElement("article", { class: "Comment--R6 changeCommentStyle--R7" + String(index + 1) }, { width: 535, height: 180 }));
+        const contentWrapper = connect(item, new FakeElement("div", { class: "contentWrapper--R8" + String(index + 1) }, { textContent: duplicateReviewContent ? reviewText : "", width: 535, height: 90 }));
+        connect(contentWrapper, new FakeElement("p", { class: "content--R9" + String(index + 1) }, { textContent: reviewText, width: 500, height: 44 }));
+        if (includeReviewIdentityText) {
+          connect(item, new FakeElement("span", { class: "nickname user-name" }, { textContent: "ANON_REVIEW_USER", width: 120, height: 20 }));
+        }
+        connect(item, new FakeElement("img", { class: "comment-avatar user-profile" }, { width: 32, height: 32 }));
+      });
     }
   }
   const elements = flattenElements(page);
@@ -1372,6 +1402,87 @@ test("M4-B visible Taobao product export supports empty reviews and 17 parameter
   assert.equal(report.parameters.length, 17);
   assert.equal(report.reviews.state, "PRESENT_EMPTY");
   assert.deepEqual(report.reviews.visible_contents, []);
+});
+
+test("M4-BR1 visible export maps parameter names and values by item without crossing rows", () => {
+  const fixture = makeTaobaoCandidatePlanFixture({
+    nestedRoot: true,
+    paramNameInSubtitle: true,
+    paramPairs: [
+      { name: "ANON_PARAM_NAME_ALPHA", value: "ANON_PARAM_VALUE_ALPHA" },
+      { name: "ANON_PARAM_NAME_BETA", value: "ANON_PARAM_VALUE_BETA" },
+      { name: "ANON_PARAM_NAME_GAMMA", value: "ANON_PARAM_VALUE_GAMMA" }
+    ]
+  });
+  const report = productCalibration.buildVisibleProductExportReport(
+    fixture.documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+
+  assert.deepEqual(report.parameters, [
+    { name: "ANON_PARAM_NAME_ALPHA", value: "ANON_PARAM_VALUE_ALPHA" },
+    { name: "ANON_PARAM_NAME_BETA", value: "ANON_PARAM_VALUE_BETA" },
+    { name: "ANON_PARAM_NAME_GAMMA", value: "ANON_PARAM_VALUE_GAMMA" }
+  ]);
+});
+
+test("M4-BR1 visible export deduplicates nested review body nodes and keeps review order", () => {
+  const fixture = makeTaobaoCandidatePlanFixture({
+    nestedRoot: true,
+    duplicateReviewContent: true,
+    includeReviewIdentityText: true,
+    multipleReviewContents: ["ANON_REVIEW_BODY_ALPHA", "ANON_REVIEW_BODY_BETA", "ANON_REVIEW_BODY_ALPHA"]
+  });
+  const report = productCalibration.buildVisibleProductExportReport(
+    fixture.documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+
+  assert.deepEqual(report.reviews.visible_contents, ["ANON_REVIEW_BODY_ALPHA", "ANON_REVIEW_BODY_BETA"]);
+  assert.doesNotMatch(JSON.stringify(report), /ANON_REVIEW_USER|comment-avatar|user-profile|nickname|user-name|userId/i);
+});
+
+test("M4-BR1 visible export preserves current and original price display text independently", () => {
+  const fixture = makeTaobaoCandidatePlanFixture({
+    nestedRoot: true,
+    promotionalPriceStructure: true,
+    currentPriceDisplay: "当前价 ¥88起",
+    originalPriceDisplay: "原价 ¥199",
+    promotionTexts: ["店铺优惠 满200减20"]
+  });
+  const report = productCalibration.buildVisibleProductExportReport(
+    fixture.documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+
+  assert.equal(report.product.current_price_display, "当前价 ¥88起");
+  assert.equal(report.product.original_price_display, "原价 ¥199");
+  assert.equal(report.product.current_price_display.includes("原价"), false);
+  assert.equal(report.product.original_price_display.includes("当前价"), false);
+
+  const noOriginal = productCalibration.buildVisibleProductExportReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, nestedTitleCluster: true, nestedPriceCluster: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  assert.equal(noOriginal.product.original_price_display, null);
+});
+
+test("M4-BR1 visible export includes current product sales and deduped promotions only", () => {
+  const fixture = makeTaobaoCandidatePlanFixture({
+    nestedRoot: true,
+    promotionalPriceStructure: true,
+    salesDisplay: "已售 123",
+    promotionTexts: ["店铺优惠 满200减20", "店铺优惠 满200减20", "跨店满减 可叠加"],
+    recommendationProductText: "推荐商品 已售 999 店铺优惠 推荐券"
+  });
+  const report = productCalibration.buildVisibleProductExportReport(
+    fixture.documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+
+  assert.equal(report.product.sales_display, "已售 123");
+  assert.deepEqual(report.product.promotion_texts, ["店铺优惠 满200减20", "跨店满减 可叠加"]);
+  assert.doesNotMatch(JSON.stringify(report.product), /已售 999|推荐券/);
 });
 
 test("M4-B visible Taobao product export rejects missing title, missing price, unknown platform, privacy and traversal failures", () => {
