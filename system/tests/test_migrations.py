@@ -11,7 +11,7 @@ def test_alembic_can_upgrade_empty_database_to_head(monkeypatch, tmp_path):
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{database_path}")
 
     config = Config(str(root / "alembic.ini"))
-    config.set_main_option("script_location", str(root / "migrations"))
+    config.set_main_option("script_location", str(root / "alembic"))
     command.upgrade(config, "head")
 
     assert database_path.exists()

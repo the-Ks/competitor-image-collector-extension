@@ -1,0 +1,38 @@
+---
+type: project-brain-decisions
+project: "012"
+status: "m5-unified-decisions"
+---
+
+# 统一决策
+
+## M5 仓库与第二大脑
+
+1. `D:\work\012` 是唯一 canonical repository。
+2. 插件和系统合并仓库，但模块边界继续保留。
+3. 根 `.project-brain` 是唯一活动第二大脑。
+4. 旧 `D:\work\012-system` 暂时保留为安全副本；删除或归档需要另行授权。
+5. 历史 `.project-brain/DECISIONS/` 文件已归档到 `REPORTS/extension/decisions/`，当前活动决策写入本文件。
+
+## 本机存储
+
+6. 本机数据库使用 SQLite，不在本机安装 MySQL。
+7. 本机图片保存到文件系统，不保存为 SQLite BLOB。
+8. APP 删除不应默认删除用户数据。
+9. SQLite、图片、备份、虚拟环境、依赖和缓存不提交到 Git。
+
+## 云端规划
+
+10. 云端数据库规划使用 MySQL。
+11. 云端图片使用对象存储，不存入 MySQL。
+12. 普通用户共享数据库和业务表，以 `tenant_id` / `user_id` 数据隔离。
+13. 企业客户才考虑独立数据库或独立服务器。
+14. 云同步采用增量同步加凌晨完整对账，不是只在凌晨同步一次。
+15. 任何云端同步都不能上传 Cookie、Token、浏览器 Profile、Storage、完整 DOM 或 XPath。
+
+## 桌面与平台路线
+
+16. 桌面 APP 采用 Tauri 方向。
+17. 先完成淘宝整个业务闭环，再扩天猫和京东。
+18. 当前不做云端账号系统、多租户、自动上传或 SaaS。
+19. 拼多多当前不进入网页采集范围。

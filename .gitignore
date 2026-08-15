@@ -18,3 +18,26 @@ coverage/
 .DS_Store
 Thumbs.db
 .project-brain/.obsidian/
+
+# Unified local system runtime/dependency data
+system/.env
+system/.env.*
+!system/.env.example
+system/.venv/
+system/venv/
+system/env/
+system/frontend/node_modules/
+system/frontend/dist/
+system/frontend/build/
+system/.pytest_cache/
+system/.mypy_cache/
+system/.ruff_cache/
+system/.tmp/
+system/runtime/
+system/run/
+system/tmp/
+system/cache/
+system/.cache/
+system/logs/
+system/data/
+system/backups/

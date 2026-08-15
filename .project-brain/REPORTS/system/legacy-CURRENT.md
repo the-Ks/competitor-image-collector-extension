@@ -1,0 +1,259 @@
+---
+type: project-brain-legacy-system-report
+project: "012"
+source: "012-system"
+status: "m5-migrated"
+---
+
+# CURRENT - 项目 012 后台系统
+
+## KNOWN
+
+- 项目暂定名：项目 012 后台系统 / 012-system
+- 仓库路径：`D:\work\012-system`
+- 插件端仓库路径：`D:\work\012`
+- 当前阶段：M4_C3AR_PRODUCT_LIST_INTERACTION_PALETTE_CLEANUP
+- 本仓库独立于 `D:\work\012` 插件端开发。
+- 后台与插件继续物理隔离，未来只通过版本化 API 契约连接。
+- 本轮只读核对插件仓库 `D:\work\012`，未修改、未提交、未切换、未复制真实数据。
+- M0 后端基线保留：FastAPI、SQLAlchemy 2、Alembic、SQLite 本地开发、健康检查、就绪检查和能力声明。
+- M4-C.1 已完成淘宝本机可见商品快照接收、严格合同校验、SQLite 存储、幂等快照、查询 API 和后台商品列表/详情展示基础。
+- M4-C.1R 已完成前端应用化配色与视觉舒适度收口：登录页改为居中实色卡片，删除左侧透明展示板和“电商情报看板”旧 hero，登录和系统壳统一为蓝紫应用色。
+- M4-C.1R 已将 Silk 背景降速到 login `speed=0.35`、app `speed=0.18`、`rotation=0`，reduced-motion 时暂停，登录页和应用页继续复用单一 fixed Silk 背景层。
+- M4-C.1R 已删除 Dashboard/店铺详情/商品详情生产使用的 ScrollStack，改为普通纵向 `FlowSection` 卡片，不再 sticky、层叠、缩放、吸附或遮挡。
+- M4-C.1R 已修复页面级横向溢出；真实浏览器验证 `/login` 与 `/` 在 1440、1024、390 宽度下 `documentElement.scrollWidth <= clientWidth`。
+- M4-C.1R 已验证 `/products` 与 `/products/1` 本机 API 展示回归，匿名 fixture 商品 `ANON_LOCAL_RECEIVER_SAMPLE 商品标题` 可在商品列表和数字商品详情中展示。
+- M4-C.1R 截图已保存到 `docs/previews/m4-c1r-login-centered-app-color.png`、`docs/previews/m4-c1r-dashboard-flow-cards.png`、`docs/previews/m4-c1r-product-api-ui.png`。
+- M4-C.1R live UI 结构化验证结果已保存到 `docs/previews/m4-c1r-ui-comfort-verification.json`。
+- M4-C.1R2 已完成宽屏空间利用与响应式布局收口：登录后 AppShell 使用 `var(--sidebar-width) + minmax(0, 1fr)`，主内容移除 1180px 固定限制，并新增 `--app-max-width: 1680px`。
+- M4-C.1R2 已在 Dashboard、商品列表、店铺列表、变化中心和商品详情使用宽屏 `context-layout`；1440px 以上使用主内容 + 300-360px 辅助栏，辅助栏只复用既有摘要数据。
+- M4-C.1R2 已修复左侧导航横向滚动条：移除导航 hover/active 的 `translateX(5px)`，导航内容允许收缩，滚动容器不再横向溢出。
+- M4-C.1R2 已验证 `/`、`/stores`、`/products`、`/changes`、`/products/1`、`/settings` 在指定宽度下无页面级横向滚动；最大宽屏右侧正常页面间距为 33px。
+- M4-C.1R2 截图已保存到 `docs/previews/m4-c1r2-dashboard-wide.png`、`docs/previews/m4-c1r2-dashboard-mobile.png`、`docs/previews/m4-c1r2-products-wide.png`、`docs/previews/m4-c1r2-changes-wide.png`、`docs/previews/m4-c1r2-product-detail-wide.png`、`docs/previews/m4-c1r2-settings-mobile.png`。
+- M4-C.1R2 live UI 结构化验证结果已保存到 `docs/previews/m4-c1r2-responsive-verification.json`。
+- M4_C1R2_FLUID_MAIN_WIDTH = PASS
+- M4_C1R2_WIDE_SCREEN_UTILIZATION = PASS
+- M4_C1R2_CONTEXTUAL_LAYOUT = PASS
+- M4_C1R2_SIDEBAR_OVERFLOW_REMOVED = PASS
+- M4_C1R2_PAGE_HORIZONTAL_OVERFLOW = PASS
+- M4_C1R2_RESPONSIVE_REGRESSION = PASS
+- M4_C1R2_PRODUCT_API_UI_REGRESSION = PASS
+- M4_C1R2_REAL_UI_RETEST = PASS
+- M4-C.3A 已完成本机商品图片库基础：新增 `product_images` 表、SQLAlchemy 模型和 Alembic migration `20260815_0003`。
+- M4-C.3A 图片文件保存到配置解析后的本地目录 `data/product-images/taobao/{taobao_product_id}/{sha256}.{ext}`；服务端使用实际文件 SHA-256 命名，不返回本机绝对路径。
+- M4-C.3A 新增插件后续可用的单图上传合同：`POST /api/v1/local-connector/taobao/products/{taobao_product_id}/images`，字段为 `file`、`category`、`sort_order`、可选 HTTPS-only `source_url`。
+- M4-C.3A 新增图片读取接口：`GET /api/v1/products/{product_id}/images` 和 `GET /api/v1/products/{product_id}/images/{image_id}/content`。
+- M4-C.3A 商品列表与详情 API 返回 `cover_image_url`、`image_count` 和 `image_categories`；封面优先第一张 `main`，没有 `main` 时使用第一张其他图片。
+- M4-C.3A 前端商品列表显示本机主图并保留加载失败占位；商品详情新增按 `主图 / SKU / 详情图 / 其他` 分类的商品图片库和 Esc 可关闭的本机大图预览。
+- M4-C.3A 已移除生产页面中的硬编码业务 Mock 注入；店铺、变化、任务和通知等未实现模块显示等待真实数据或空状态。
+- M4-C.3A 已新增受控维护脚本 `scripts/cleanup_demo_business_data.py --dry-run|--apply`，只清理明确 demo 标记业务数据，并在 apply 前备份 SQLite 数据库。
+- M4-C.3A 本地清理备份路径：`data/backups/demo-business-data-cleanup-20260815-122857/012-system.db`。
+- M4-C.3A 清理后真实插件导入商品 `1055488863462` 仍存在；匿名验证商品 `12345678901`、`ANON_LOCAL_RECEIVER_SAMPLE` 运行时业务记录和对应 demo 图片目录已清理。
+- M4-C.3A 证据已保存到 `docs/previews/m4-c3a-api-upload-verification.json`、`docs/previews/m4-c3a-local-image-library-verification.json`、`docs/previews/m4-c3a-products-cover.png`、`docs/previews/m4-c3a-product-gallery.png`。
+- M4_C3A_PRODUCT_IMAGE_MODEL = PASS
+- M4_C3A_LOCAL_BINARY_STORAGE = PASS
+- M4_C3A_SINGLE_IMAGE_UPLOAD_CONTRACT = PASS
+- M4_C3A_SERVER_SHA256_DEDUPLICATION = PASS
+- M4_C3A_PRODUCT_COVER = PASS
+- M4_C3A_PRODUCT_GALLERY = PASS
+- M4_C3A_DEMO_DATA_DRY_RUN = PASS
+- M4_C3A_DEMO_DATA_CLEANUP = PASS
+- M4_C3A_REAL_PRODUCT_PRESERVED = PASS
+- M4_C3A_PRODUCTION_MOCK_REMOVAL = PASS
+- M4_C3A_REAL_PLUGIN_IMAGE_UPLOAD = NOT_RUN
+- M4-C.3AR 已完成商品列表交互、主图配色与测试数据清理：商品列表从表格改为响应式商品卡片，整张卡片通过系统内部覆盖层链接进入数字商品详情页，支持鼠标、Enter 和 Space。
+- M4-C.3AR 商品列表已删除“操作”列、“查看详情”按钮、“打开商品”文字入口和完整淘宝 URL 展示，仅保留独立小链接 `淘宝原页 ↗`；外链点击不触发内部详情跳转。
+- M4-C.3AR 已基于本机已保存封面图做前端小尺寸 Canvas 主色提取，生成低饱和浅色商品主题，用于商品卡片背景/色带、封面边框、平台标签和商品详情顶部摘要；无封面、损坏图或透明图回退到蓝紫浅色 fallback。
+- M4-C.3AR 已将颜色转换拆为可测试纯函数：`createLightProductTheme`、`contrastRatio`、`productLightThemeStyle`、`extractLightThemeFromImage`；不新增依赖，不请求淘宝或其他外部图片。
+- M4-C.3AR 已扩展受控清理脚本，支持清理明确测试商品对应图片目录；清理规则收紧为固定测试 ID、`ANON_LOCAL_RECEIVER_SAMPLE`、`ANON_TITLE_ALPHA`、`demo-` 和 `fixture` 明确标记，不按普通 `ANON` 或宽泛 `mock` 删除。
+- M4-C.3AR 真实 SQLite 清理已执行：删除明确测试商品 `1000123`、2 条测试快照、0 条图片记录、0 个图片目录/文件；保留真实商品 `1055488863462`、`810424495799`、`1071228420344`、`985295301531`。
+- M4-C.3AR SQLite 备份路径：`data/backups/demo-business-data-cleanup-20260815-170655/012-system.db`。
+- M4-C.3AR 真实 UI 验证使用临时前端端口 `18014`，验证后已停止；既有 `18013` 未被结束、重启或修改。
+- M4-C.3AR 真实 UI 验证通过：`/products` 与 `/products/4` 在 1440、1024、390 宽度下无页面级横向滚动，商品卡片存在且不再渲染表格，商品详情顶部使用同一商品主题，浏览器 console errors 为 0，外部图片请求为 0。
+- M4-C.3AR 证据已保存到 `docs/previews/m4-c3ar-verification.json`、`docs/previews/m4-c3ar-products-1440.png`、`docs/previews/m4-c3ar-products-1024.png`、`docs/previews/m4-c3ar-products-390.png`、`docs/previews/m4-c3ar-product-detail-1440.png`、`docs/previews/m4-c3ar-product-detail-1024.png`、`docs/previews/m4-c3ar-product-detail-390.png`。
+- M4_C3AR_CLICKABLE_PRODUCT_CARD = PASS
+- M4_C3AR_EXTERNAL_TAOBAO_LINK = PASS
+- M4_C3AR_RESPONSIVE_PRODUCT_LIST = PASS
+- M4_C3AR_MAIN_IMAGE_LIGHT_PALETTE = PASS
+- M4_C3AR_PALETTE_FALLBACK = PASS
+- M4_C3AR_FIXTURE_DATA_CLEANUP = PASS
+- M4_C3AR_REAL_PRODUCT_PRESERVATION = PASS
+- M4_C3AR_REAL_UI_RETEST = PASS
+- TAOBAO_LOCAL_PRODUCT_IMAGE_LOOP = CLOSED
+- REPOSITORY_MERGE = NOT_STARTED
+- M4-C.1 只接受插件冻结合同：`reportType=PROJECT_012_PRODUCT_DATA_EXPORT`、`schema_version=taobao-visible-product.v1`、`platform=TAOBAO`、`source=VISIBLE_PAGE`、`selector_contract_version=taobao-selector-contract.v1`。
+- M4-C.1 本机接收服务固定使用 `127.0.0.1:18012`，路径为 `GET /api/v1/local-connector/health` 和 `POST /api/v1/local-connector/taobao/products`。
+- M4-C.1 查询 API 为 `GET /api/v1/products`、`GET /api/v1/products/{product_id}`、`GET /api/v1/products/{product_id}/snapshots`。
+- M4-C.1 数据库新增 `products` 与不可变 `product_snapshots`，迁移 revision 为 `20260814_0002`。
+- M4-C.1 幂等规则：服务端规范化 JSON 后计算 SHA-256；同一商品完全相同 canonical payload 返回既有 snapshot id 且 `created=false`，不同 payload 创建新快照。
+- M4-C.3A 前端 `/products` 与数字 `/products/:id` 读取本机系统 API；`/products/demo-*` 不再作为生产 Mock 商品详情路由。
+- M4_B_TAOBAO_PLUGIN = CLOSED
+- M4_C_TAOBAO_BACKEND_INTEGRATION = AUTHORIZED
+- M4_C1_LOOPBACK_RECEIVER = PASS
+- M4_C1_TAOBAO_SCHEMA_VALIDATION = PASS
+- M4_C1_PRODUCT_STORAGE = PASS
+- M4_C1_IMMUTABLE_SNAPSHOT_STORAGE = PASS
+- M4_C1_IDEMPOTENT_INGESTION = PASS
+- M4_C1_PRODUCT_LIST_API = PASS
+- M4_C1_PRODUCT_DETAIL_API = PASS
+- M4_C1_SNAPSHOT_HISTORY_API = PASS
+- M4_C1_FRONTEND_DISPLAY = PASS
+- M4_C1_LOOPBACK_ONLY = PASS
+- PLUGIN_MANUAL_SYNC = NOT_IMPLEMENTED
+- PLUGIN_IMAGE_UPLOAD = NOT_IMPLEMENTED
+- REAL_PLUGIN_IMAGE_UPLOAD = NOT_RUN
+- AUTO_SYNC = NOT_IMPLEMENTED
+- DESKTOP_APP = NOT_IMPLEMENTED
+- NATIVE_MESSAGING = NOT_IMPLEMENTED
+- TMALL_BACKEND_INTEGRATION = NOT_AUTHORIZED
+- JD_BACKEND_INTEGRATION = NOT_AUTHORIZED
+- NEXT = WAITING_FOR_REPOSITORY_MERGE_AUTHORIZATION
+- M1 只实现 UI 演示壳。
+- M1-UI.1 只实现店铺监控模拟 UI。
+- M1-UI.1 已使用隔离临时端口 `18014` 完成 live UI 验证；默认前端端口仍为 `18013`。
+- `18013` 上的未知 PID `6164` 未被结束、发送信号、重启或修改。
+- 临时验证端口 `18014` 已释放。
+- M1-UI.1 截图已保存到 `docs/previews/m1-ui-store-monitoring.png` 和 `docs/previews/m1-ui-store-detail.png`。
+- M1-UI-R1 已完成客户可读性、店铺对比、变化中心和趋势图重构。
+- M1-UI-R2 已完成暗色客户展示体验、页面层级去重、左侧菜单交互、上下文顶部操作、店铺汇总下钻和商品详情销量语义重构。
+- M1-UI-R2.1 已完成桌面栅格、数据总览信息架构和单商品趋势布局修复。
+- M1-UI-R2.2 已完成趋势图 tooltip 悬停稳定性修复；tooltip 改为图表内部绝对定位浮层，不进入正常文档流。
+- M1-UI-R3 已完成演示登录账户、区块浮层详情、徽章居中规范、已浏览模块导航和全站动效基线。
+- M1-UI-R3 Scroll Stack refinement 已将桌面菜单从抽屉改为常驻编辑式侧栏；当前没有“菜单”抽屉按钮、遮罩、Esc 关闭或背景滚动锁定行为。
+- M1-UI-R3.1R 已删除右侧“已浏览模块”伪 Scroll Stack 和旧 `SectionTrail`；当前由数据总览、店铺详情和商品详情的原始业务 section 自身参与 ScrollStack 层叠。
+- M1-UI-R3.1R 已集成本地 ReactBits Silk Shader 背景；背景使用低速灰白参数、DPR 上限、WebGL fallback、reduced-motion 和页面隐藏暂停，并设置 `pointer-events: none`。
+- M1-UI-R3.1R 已收口店铺每日变化趋势：零基线、多曲线图例显隐、扫描不完整日期 null 断线且不进入平均值。
+- M1-UI-R3.1R 已将变化时间线流程状态拆为已记录、系统观察中、待人工复核、已确认，不再使用笼统“待确认”或“无需处理”。
+- M1-UI-R3.2 已将 Silk 可见性参数调整为 `speed=3`、`scale=1`、`color=#CBCBC7`、`noiseIntensity=0.5`、`rotation=0.2`，并降低全局白色遮罩到轻量透明层。
+- M1-UI-R3.2 已确认 `/login` 和登录后 AppShell 共用同一个 fixed Silk 背景层；Canvas 为 `pointer-events: none`，路由切换不重新创建。
+- M1-UI-R3.2 已为带 Mock 商品主图语义的模块加入商品主色辅助识别；主色来自 `UiDemoProduct.visual.dominantColor`，只用于浅色晕染、边线、缩略图底色和 hover 轻阴影，不承载状态语义。
+- M1-UI-R3.2 已新增 `productAccent.ts`，提供主色归一化、中性 fallback `#A8A8A3`、安全 Canvas 提取和内存缓存；不访问网络、Cookie、LocalStorage 或 SessionStorage。
+- M1-UI-R3.2 已修复店铺详情 ScrollStack 起点：独立大号“演示数据”横幅删除，Mock 提示进入 `01 店铺概览`，首张卡片由 sticky topbar 底部和固定 gap 决定。
+- M1-UI-R3.2 已确认店铺详情 01-08 全部是同一 `ScrollStack` 容器下的直接同级项，06 变化时间线、07 店铺商品目录、08 需复核或观察变化不再结构异常。
+- M1-UI-R3.2 已加入透明动态 bottom runway，根据 viewport 与最后卡片尺寸计算滚动距离，保证 06-08 也能进入同一层叠结构。
+- M1-UI-R3.2 已修复 1024px `/stores` 页面横向溢出；主内容 grid 子项允许收缩，表格仍在内部 `.table-wrap` 中滚动。
+- M1-UI-R3 Scroll Stack refinement 已将全局视觉从过暗纯黑面板改为明亮、圆润、丝绸光影质感的黑白灰界面；黑色主要作为当前导航、关键按钮和状态强调色。
+- R3 演示登录和账户页只是 Mock UI，不具备真实认证能力；演示会话只存在 React 内存中，不写 Cookie、LocalStorage 或 SessionStorage。
+- R3 后台路由保护支持未登录跳转 `/login`，深层链接演示登录后返回原路径，退出演示登录后回到 `/login`。
+- R3 黑白灰设计系统覆盖应用背景、顶部栏、常驻侧栏、面板、表格、筛选器、输入框、按钮、下拉菜单、Drawer、Popover、Tooltip、徽章、趋势图和空状态。
+- R3 `CardDetailPopover` 为 Portal/fixed 覆盖层，不进入正常文档流；Dashboard KPI、店铺动态、今日重点变化、需要关注和业务异常摘要可展示具体 Mock 详情。
+- R3 `Badge` 与 `StatusBadge` 统一 inline-flex 居中规范，禁止对单个徽章使用 top、translateY、负 margin 或字符补位。
+- R3.1R ScrollStack 不再生成额外导航副本；每个 stack item 保持原始业务 DOM，标题层可点击并用 `replaceState` 更新 hash。
+- R3 全站 Motion Token 已建立，Drawer、Popover、页面内容、按钮、卡片和图表切换优先使用 transform/opacity，并支持 reduced motion。
+- R3 截图已保存到 `docs/previews/m1-ui-r3-login.png`、`docs/previews/m1-ui-r3-editorial-menu.png`、`docs/previews/m1-ui-r3-card-detail-popover.png`、`docs/previews/m1-ui-r3-section-trail.png`、`docs/previews/m1-ui-r3-account.png`。
+- R3 Scroll Stack refinement 截图已保存到 `docs/previews/m1-ui-r3-scroll-stack-refinement.png`。
+- R3.1R 截图已保存到 `docs/previews/m1-ui-r3-1r-reactbits-silk-dashboard.png`、`docs/previews/m1-ui-r3-1r-real-scroll-stack-two-layers.png`、`docs/previews/m1-ui-r3-1r-real-scroll-stack-three-layers.png`、`docs/previews/m1-ui-r3-1r-store-trend-all-series.png`、`docs/previews/m1-ui-r3-1r-store-trend-single-series.png`、`docs/previews/m1-ui-r3-1r-change-timeline-statuses.png`、`docs/previews/m1-ui-r3-1r-mobile-silk-menu.png`。
+- R3.2 截图已保存到 `docs/previews/m1-ui-r3-2-login-silk-frame-a.png`、`docs/previews/m1-ui-r3-2-login-silk-frame-b.png`、`docs/previews/m1-ui-r3-2-app-silk-surface.png`、`docs/previews/m1-ui-r3-2-product-dominant-accents.png`、`docs/previews/m1-ui-r3-2-change-product-accents.png`、`docs/previews/m1-ui-r3-2-store-stack-start.png`、`docs/previews/m1-ui-r3-2-store-stack-all-sections.png`、`docs/previews/m1-ui-r3-2-mobile.png`。
+- R3.2 live UI 验证通过：正常动画两秒帧差 ratio 0.7689979166666666，reduced-motion 帧差 ratio 0，登录卡片漂移 0px，路由切换复用同一 Silk Canvas，1440/1024/390 三个 viewport 均无页面横向溢出。
+- R3.2 live UI 验证通过：商品主色识别 5 个 Mock 商品且 5 个不同主色；状态标签和店铺行未误用商品主色。
+- R3.2 live UI 验证通过：店铺详情首张卡片位于 topbar 下方 22px，01-08 全部同级，透明 runway 无可见文字，点击 `06 变化时间线` 后 hash 为 `#store-detail-timeline`。
+- R3.2 tooltip 回归通过：变化中心价格趋势和商品详情指标趋势各连续采样 9 次，tooltip 持续显示，卡片/plot/SVG/目标节点最大漂移 0px，console errors 为空。
+- 第二大脑：已更新。原因：本轮修复 Silk 可见性、商品主色视觉识别以及店铺详情 01-08 模块的完整 Scroll Stack 几何结构。
+- M1-UI-R3.2R1 已完成 Silk 登录前后展示模式拆分：`/login` 与未登录状态使用清晰 `login` 模式，登录后后台路由使用柔化降噪 `app` 模式。
+- R3.2R1 登录模式参数为 `speed=1.5`、`scale=1.2`、`color=#C9C9C5`、`noiseIntensity=0.3`、`rotation=0.2`；后台模式参数为 `speed=0.5`、`scale=1.1`、`color=#D1D1CD`、`noiseIntensity=0.24`、`rotation=0.2`。
+- R3.2R1 模糊只应用在 `.silk-canvas-layer`：登录模式 `filter: none`，后台模式 `filter: blur(10px)` 与 `scale(1.035)`；AppShell、主内容、ScrollStack、图表和登录容器保持 `filter: none`。
+- R3.2R1 登录页品牌区和登录卡片不再使用 `backdrop-filter: blur(...)`；品牌文字对比度提高，登录表单保持清晰可读。
+- R3.2R1 `/login` 与登录后 AppShell 继续复用同一个 fixed Silk Canvas；路由切换只更新 mode、data attribute 和 shader 目标参数，不使用 route-specific key。
+- R3.2R1 `Silk` shader uniforms 使用逐帧平滑插值更新 `uSpeed`、`uScale`、`uNoiseIntensity`、`uColor` 和 `uRotation`；reduced-motion 与页面隐藏继续暂停时间推进。
+- R3.2R1 live UI 验证通过：登录和后台 Canvas 数均为 1，登录后复用同一 Canvas；`LOGIN_SILK_FILTER=none`、`APP_SILK_FILTER=blur(10px)`、`LOGIN_BRAND_BACKDROP_FILTER=none`、`APP_CONTENT_FILTER=none`。
+- R3.2R1 pixel diff 验证通过：loginMotionDiff changedRatio `0.889154`，appMotionDiff changedRatio `0.382323`，reducedMotionDiff changedRatio `0`。
+- R3.2R1 布局稳定性验证通过：登录卡片、品牌标题、AppShell、Dashboard 卡片、图表和 ScrollStack 最大漂移均为 `0px`，console errors 为空。
+- R3.2R1 1440px、1024px、390px 验证 `/login`、`/`、`/stores`、`/products`、`/changes`、`/settings`、`/account` 均无横向溢出。
+- R3.2R1 趋势回归通过：变化中心价格趋势近3天/近7天/近30天均正常，商品详情价格、平台展示销量、销量增量和库存趋势均正常。
+- R3.2R1 截图已保存到 `docs/previews/m1-ui-r3-2r1-login-crisp-silk-a.png`、`docs/previews/m1-ui-r3-2r1-login-crisp-silk-b.png`、`docs/previews/m1-ui-r3-2r1-app-soft-silk-a.png`、`docs/previews/m1-ui-r3-2r1-app-soft-silk-b.png`、`docs/previews/m1-ui-r3-2r1-login-mobile.png`、`docs/previews/m1-ui-r3-2r1-app-dashboard.png`。
+- R3.2R1 live UI 结构化验证结果已保存到 `docs/previews/m1-ui-r3-2r1-silk-route-verification.json`。
+- 第二大脑：已更新。原因：本轮建立登录页清晰 Silk 与登录后柔化减速 Silk 的双模式视觉边界，并验证同一 Canvas 复用、前景清晰和动效稳定性。
+- R2.2 tooltip 抖动原因：原 tooltip 作为普通块级内容出现/消失时改变图表卡片布局，导致数据点离开鼠标并触发循环显示/隐藏。
+- R2.2 修复方式：`MetricTrendChart` 使用稳定 `.chart-plot` 包裹 SVG 与常驻 `.chart-tooltip`，tooltip 使用 `position: absolute` 和 `pointer-events: none`；数据点增加透明 `.chart-hit-area`，并在真实浏览器中使用 `pointer-events: all` 接收 hover/focus。
+- R2.2 tooltip 边缘位置通过 `data-x-edge` 和 `data-y-edge` 自动切换，避免贴近图表边缘时被裁掉；键盘聚焦数据点同样显示稳定 tooltip。
+- R2.2 自动验证通过：`npm run lint`、`npm run test:run`、`npm run build`；前端测试由 30 项增加到 35 项。
+- R2.2 live hover 验证通过：`/changes` 价格趋势 3/7/30 天、商品详情价格 3/7/30 天、平台展示销量 3/7/30 天、销量增量 3/7/30 天、库存 3/7/30 天均连续采样 9 次，卡片、图表、SVG 和目标数据点漂移均为 0px，console errors 为空。
+- R2.2 截图已保存到 `docs/previews/m1-ui-r2-2-stable-tooltip.png`。
+- R2.2 live UI 验证期间 `18013` 被既有 PID `27088` 占用，未被结束、发送信号、重启或修改；本轮临时端口 `18014` 和 Chrome 调试端口 `9223` 已释放。
+- R2 暗色设计系统覆盖页面背景、侧边栏、普通面板、浮起面板、表格、弹窗、筛选层、抽屉、空状态和图表。
+- R2 每个路由只保留一个视觉主标题，内容区模块标题不再复述页面名称。
+- R2 顶部操作已按路由上下文收敛：店铺页添加店铺、商品页添加商品、详情页返回对应列表、设置页不展示添加按钮。
+- R2 店铺监控工具栏为搜索、筛选和状态说明同层紧凑布局；无筛选时显示 `筛选`，有筛选时显示 `筛选 N`。
+- R2 店铺今日动态卡明确统计范围、有效扫描店铺数、单位、涉及店铺数、对比口径、差值和百分比，并可下钻到涉及店铺和 Mock 商品。
+- R2.1 数据总览删除全部商品混合趋势图；趋势必须绑定具体商品或具体店铺及单一业务口径。
+- R2.1 数据总览店铺动态 KPI 在 1440px 为六列、1024px 为三列、小屏为两列、手机为单列。
+- R2.1 数据总览使用 `今日重点变化` 和 `需要关注` 替换混合趋势，业务变化和运行异常分开展示。
+- R2.1 已删除仅服务混合趋势的 `StackedEventChart`、相关 Mock 类型和相关测试入口。
+- R2.1 变化中心单商品展开改为主趋势图加关键指标摘要，删除重复商品标题、单项图例、长轴说明和整行教学提示。
+- R2.1 单商品价格图允许非零 Y 轴范围，但必须保持单位、稳定刻度和合理上下边距。
+- R2.1 sticky topbar 增加滚动偏移契约，变化记录和展开面板使用 `scroll-margin-top`。
+- R2 商品详情支持价格、平台展示销量、销量增量、库存、优惠、图片/状态切换；优惠和图片/状态使用时间线或版本对比。
+- R2 平台展示销量只代表页面展示值，不等于真实销量、真实成交量或订单量。
+- R2 销量平均对比基于相邻有效快照增量，不使用累计展示销量直接平均。
+- R2 缺失采集、口径变化、平台修正、展示销量重置或模糊值不当作 0、负销量或精确成交量。
+- R2 `prefers-reduced-motion` 下导航位移、ripple、缩放和 transition 已关闭。
+- R2 live UI 验证使用隔离临时端口 `18014`；`18013` 被 PID `616` 占用，未被结束、发送信号、重启或修改。
+- R2 临时验证端口 `18014` 已释放。
+- R2 截图已保存到 `docs/previews/m1-ui-r2-dark-dashboard.png`、`docs/previews/m1-ui-r2-dark-store-monitoring.png`、`docs/previews/m1-ui-r2-store-detail.png`、`docs/previews/m1-ui-r2-product-sales-trend.png`、`docs/previews/m1-ui-r2-navigation-interaction.png`。
+- R2.1 截图已保存到 `docs/previews/m1-ui-r2-1-dashboard-kpi-grid.png`、`docs/previews/m1-ui-r2-1-dashboard-action-summary.png`、`docs/previews/m1-ui-r2-1-change-center-product-trend.png`、`docs/previews/m1-ui-r2-1-change-center-1024.png`。
+- 店铺对比口径为较昨日、较前3日平均、较前7日平均；前3/7日平均只看 D-1 至 D-3/D-7，不完整、验证码、风控或无可靠结论日期不进入平均，数据不足时明确显示不足。
+- 店铺和商品搜索独立常驻，筛选默认折叠，已应用条件显示为可删除标签。
+- 状态说明移出店铺主展示区，具体异常在对应店铺行内说明原因和影响。
+- 变化中心只展示业务变化，不混入插件离线、验证码、风控、扫描失败、等待首次扫描或采集任务运行状态。
+- 系统判断状态和用户处理状态已分离。
+- 变化记录支持单条行内展开，趋势范围为近3天、近7天、近30天。
+- 图表必须绑定具体商品或店铺及单一核心指标，明确日期、纵轴、单位和精确数据点。
+- 拼多多正式排除在本项目采集和监控支持范围之外；前端演示数据和平台筛选仅保留淘宝、天猫和京东。
+- 所有页面使用模拟数据。
+- UI 展示类型不是正式快照契约。
+- `UiDemoStore`、`UiDemoStoreProduct`、`UiDemoStoreScan`、`UiDemoStoreEvent`、`UiDemoStoreSummary` 不是正式接口契约。
+- `UiDemoProduct` 的平台展示销量、销量增量、优惠时间线、图片版本和状态时间线仍是 Mock UI 展示字段，不是正式接口契约。
+- R3 演示登录、账户字段、黑白交互壳、卡片浮层、已浏览模块导航和 Motion Token 仍是 Mock-only 前端展示逻辑。
+- R3.1R 的常驻侧栏、明亮丝绸质感视觉、真实主内容 ScrollStack、Silk 背景和店铺趋势图仍是 Mock-only 前端展示逻辑，不代表正式后台导航、认证、权限、接口能力或正式快照契约。
+- R3.2 的 Silk 可见性参数、商品 Mock 主色、ScrollStack 动态 runway、1024px 横向溢出修复和截图验证仍是 Mock-only 前端展示逻辑，不代表正式商品图片处理、真实主色提取服务、接口契约或后台管理能力。
+- R3.2R1 的 Silk route presentation、登录清晰模式、后台柔化模式、Canvas 复用验证和截图仍是 Mock-only 前端展示逻辑，不代表正式后台导航、认证、权限、接口能力、商品图片处理服务或接口契约。
+- 前端没有调用后端业务 API。
+- 前端没有连接插件端。
+- `admin_ui=false` 继续保持。
+- 真实数据尚未获得，禁止冻结字段模型。
+- 当前不能创建真实监控任务。
+- 店铺监控功能保留在第一版 UI 方向中。
+- 真实店铺采集仍由插件端负责。
+- 店铺列表扫描与商品详情检查是两条不同能力。
+- 单次目录缺失不得确认下架，只能显示疑似下架。
+- 扫描不完整不得生成新增、上下架、缺货或补货结论。
+- 缺货和补货受地区、SKU 和账号口径影响。
+- 默认后端本地服务端口为 `18012`。
+- 默认前端本地服务端口为 `18013`。
+- SQLite 仅用于本地开发。
+- PostgreSQL 是未来部署候选，但当前不启用。
+- 第一版前端结构已经确认并落地到 `frontend/`。
+- AI、支付、套餐和复杂权限不进入第一版。
+
+## INFERRED
+
+- 下一阶段取决于插件端是否产出稳定的商品详情样本和店铺目录样本。
+- 如果仍没有真实数据，可以继续完善 UI 空状态和可用性，但不得猜测业务字段。
+
+## UNKNOWN
+
+- 真实插件结构化样本
+- 真实店铺目录样本
+- 正式店铺快照契约
+- 店铺扫描完整性判定规则
+- 插件在线状态协议
+- 正式部署环境
+- 插件端稳定真实样本
+
+## NOT_IMPLEMENTED
+
+- 商品页面采集
+- 真实店铺采集
+- 插件任务领取
+- 商品图片下载
+- 正式店铺快照契约
+- 差异算法
+- 定时任务
+- 通知发送
+- AI 分析
+- 正式后台管理能力
+- 服务器部署
+- 自动监控闭环
+- 拼多多采集或监控支持
+- 真实销量、真实成交量或订单量统计
+- 真实认证 API、用户表、账户表、权限表、Token、JWT 或 Refresh Token
