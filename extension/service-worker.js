@@ -304,6 +304,30 @@
     return containsOriginPermission(chromeApi, origin);
   }
 
+  function hasReadableTabUrl(tab) {
+    return typeof tab?.url === "string" && tab.url.trim() !== "";
+  }
+
+  function getSafeUrlType(url) {
+    if (!url || typeof url !== "string") {
+      return "URL_UNAVAILABLE";
+    }
+    if (platformApi.isSupportedAutoscanProductUrl(url)) {
+      const platform = platformApi.identifyPlatform(url);
+      return platform.platform === "TMALL" ? "TMALL_PRODUCT" : platform.platform === "JD" ? "JD_PRODUCT" : "TAOBAO_PRODUCT";
+    }
+    if (platformApi.isJdProductUrl(url)) {
+      return "JD_PRODUCT";
+    }
+    if (scanBridge.isRestrictedPage(url)) {
+      return "RESTRICTED_URL";
+    }
+    const platform = platformApi.identifyPlatform(url);
+    return platform.platform && platform.platform !== platformApi.UNKNOWN_PLATFORM
+      ? platform.platform + "_NON_PRODUCT"
+      : "UNSUPPORTED_URL";
+  }
+
   function getJdOptionalHostPermissionPattern(url) {
     return platformApi.getJdCalibrationOptionalHostPermission(url);
   }
@@ -409,6 +433,14 @@
     );
   }
 
+  function createPageUrlUnavailableError(diagnostic) {
+    return scanBridge.createScanBridgeError(
+      "PAGE_URL_UNAVAILABLE",
+      "正在连接当前页面，请稍后重试读取。",
+      diagnostic
+    );
+  }
+
   function createRestrictedUrlError(diagnostic) {
     return scanBridge.createScanBridgeError(
       "RESTRICTED_URL",
@@ -454,6 +486,9 @@
   }
 
   function assertSupportedScanPage(tab) {
+    if (!hasReadableTabUrl(tab)) {
+      throw createPageUrlUnavailableError("Active tab URL is not yet readable.");
+    }
     if (scanBridge.isRestrictedPage(tab?.url)) {
       throw createRestrictedUrlError(tab?.url);
     }
@@ -621,7 +656,7 @@
   async function scanAuthorizedTab(chromeApi, options = {}) {
     const target = await resolveAuthorizedScanTarget(chromeApi, options.now);
     try {
-      const collection = await scanBridge.scanTab(chromeApi, target.tab);
+      const collection = await scanBridge.scanTab(chromeApi, target.tab, options);
       await assertScanTargetStillCurrent(chromeApi, target);
       return {
         ...collection,
@@ -637,8 +672,18 @@
     }
   }
 
-  function getUserFacingPageStatus(tab, jdPermissionState = null) {
+  function getUserFacingPageStatus(tab, jdPermissionState = null, autoscanPermissionState = null) {
     const url = tab?.url || "";
+    if (!hasReadableTabUrl(tab)) {
+      return {
+        ok: true,
+        pageType: "PAGE_URL_UNAVAILABLE",
+        platform: platformApi.UNKNOWN_PLATFORM,
+        permissionState: "UNKNOWN",
+        calibrationState: "CONNECTING",
+        userMessage: "正在连接当前页面，请稍后重试读取。"
+      };
+    }
     if (scanBridge.isRestrictedPage(url)) {
       return {
         ok: true,
@@ -683,13 +728,17 @@
       };
     }
     if (platformApi.isSupportedAutoscanProductUrl(url)) {
+      const permissionGranted = autoscanPermissionState?.granted === true;
       return {
         ok: true,
         pageType: "AUTOSCAN_PRODUCT",
         platform: platform.platform,
         permissionGroup: platformApi.PERMISSION_GROUPS.TAOBAO_TMALL,
+        permissionState: permissionGranted ? "GRANTED" : "NONE",
         calibrationState: "NOT_APPLICABLE",
-        userMessage: "当前为淘宝/天猫商品页，可使用图片扫描。"
+        userMessage: permissionGranted
+          ? "当前为淘宝/天猫商品页，正在连接当前页面。"
+          : "当前为淘宝/天猫商品页；请点击重新扫描或授权后读取。"
       };
     }
     return {
@@ -707,11 +756,28 @@
     const jdPermissionState = platformApi.isJdProductUrl(tab.url || "")
       ? await getJdCalibrationPermissionState(chromeApi, tab.url)
       : null;
+    const autoscanPermissionState = platformApi.isSupportedAutoscanProductUrl(tab.url || "")
+      ? { granted: await containsOptionalHostPermission(chromeApi, tab.url) }
+      : null;
+    const status = getUserFacingPageStatus(tab, jdPermissionState, autoscanPermissionState);
     return {
-      ...getUserFacingPageStatus(tab, jdPermissionState),
+      ...status,
       tabId: tab.id,
+      pageUrl: hasReadableTabUrl(tab) ? tab.url : "",
       pageTitle: typeof tab.title === "string" ? tab.title : "",
       diagnostic: {
+        urlType: getSafeUrlType(tab.url || ""),
+        originPermissionState: autoscanPermissionState
+          ? (autoscanPermissionState.granted ? "GRANTED" : "NONE")
+          : jdPermissionState
+            ? (jdPermissionState.granted ? "GRANTED" : "NONE")
+            : "NOT_APPLICABLE",
+        bridgePingState: "NOT_CHECKED",
+        reinjectionAttempted: false,
+        readyState: "UNKNOWN",
+        attemptCount: 0,
+        generation: 0,
+        reasonCode: status.pageType,
         host: (() => {
           try {
             return new URL(tab.url || "").hostname.toLowerCase();
@@ -719,7 +785,7 @@
             return "";
           }
         })(),
-        code: getUserFacingPageStatus(tab, jdPermissionState).pageType
+        code: status.pageType
       }
     };
   }
@@ -751,7 +817,7 @@
     };
   }
 
-  async function calibrateCurrentProductDataTab(chromeApi) {
+  async function calibrateCurrentProductDataTab(chromeApi, options = {}) {
     const target = await resolveAuthorizedScanTarget(chromeApi);
     const tab = target.tab;
     const platform = platformApi.identifyPlatform(tab.url || "");
@@ -762,7 +828,7 @@
         platform.platform || platformApi.UNKNOWN_PLATFORM
       );
     }
-    const report = await productDataCalibration.calibrateTab(chromeApi, tab);
+    const report = await productDataCalibration.calibrateTab(chromeApi, tab, options);
     await assertScanTargetStillCurrent(chromeApi, target);
     return {
       ok: true,
@@ -790,8 +856,8 @@
     return unescape(encodeURIComponent(value)).length;
   }
 
-  async function collectCurrentVisibleProductDataTab(chromeApi) {
-    const target = await resolveAuthorizedScanTarget(chromeApi);
+  async function collectCurrentVisibleProductDataTab(chromeApi, options = {}) {
+    const target = await resolveAuthorizedScanTarget(chromeApi, options.now);
     const tab = target.tab;
     const platform = platformApi.identifyPlatform(tab.url || "");
     if (platform.platform !== "TAOBAO" || !productDataCalibration.isTaobaoSelectorContractApplicable(platform.platform, tab.url || "")) {
@@ -801,7 +867,7 @@
         platform.platform || platformApi.UNKNOWN_PLATFORM
       );
     }
-    const report = await productDataCalibration.collectVisibleProductDataTab(chromeApi, tab);
+    const report = await productDataCalibration.collectVisibleProductDataTab(chromeApi, tab, options);
     await assertScanTargetStillCurrent(chromeApi, target);
     const targetProductId = productDataContract.extractProductId("TAOBAO", tab.url || "");
     if (!targetProductId || report?.product_id !== targetProductId) {

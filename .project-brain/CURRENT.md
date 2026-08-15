@@ -1,10 +1,24 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-c3br-image-permission-message-port-fix-implemented"
+status: "m4-c3br2-taobao-page-readiness-reconnect-implemented"
 ---
 
 # 当前事实
+
+## KNOWN: M4-C.3BR2 Taobao page readiness reconnect (2026-08-15)
+- KNOWN: User reported a real Taobao item page occasionally appeared in Side Panel as platform `UNKNOWN`, mode `等待扫描`, page `尚未连接当前页面`, image count `0`, and unsupported-page copy even though the URL was a valid `item.taobao.com/item.htm` product page.
+- KNOWN: `M4_C3BR_REAL_PAGE_DETECTION = FAIL`; `ROOT_CAUSE_AREA = TAB_PERMISSION_BRIDGE_READINESS_RACE`.
+- CONFIRMED_BY_CODE: The first confirmed failure point was before selector extraction: page readiness, active tab URL readability, optional host permission state, and content-bridge availability were collapsed into the same unsupported-page path. A valid Taobao product URL could therefore be displayed as unsupported when the tab URL was temporarily unavailable or the content bridge was not ready.
+- CONFIRMED_BY_CODE: Side Panel now preserves supported Taobao/Tmall page status as soon as `getCurrentPageStatus()` identifies an `AUTOSCAN_PRODUCT` URL. Bridge unavailable, permission unavailable, and page URL temporarily unreadable states are shown as connection/retry states instead of `当前页面暂不支持扫描`.
+- CONFIRMED_BY_CODE: `scan-bridge.js` and the visible product-data bridge now ping first, inject only when needed, and retry bridge readiness with bounded delays `[0, 250, 500, 1000]`. Retry exhaustion returns stable reconnect reason codes and clears in-flight state.
+- CONFIRMED_BY_CODE: Service Worker page status now reports anonymous readiness diagnostics: URL type, origin permission state, bridge ping state, reinjection flag, readyState, attempt count, generation, and final reason code. These diagnostics are rendered only inside `技术详情`.
+- CONFIRMED_BY_CODE: Manual `重新扫描` can request only the current Taobao/Tmall page origin from the existing optional host permission set and only from the direct user gesture path. Automatic scans do not open permission prompts, and permission denial fails closed with a clear message.
+- CONFIRMED_BY_CODE: Image scan and visible product-data reads remain independent. Manual rescan creates a new generation; stale tab, URL, product, bridge, and late responses remain rejected and cannot overwrite the current page.
+- KNOWN: Validation for M4-C.3BR2: focused M4-A.5/M4-B/M4-C product-data tests `107/107 PASS`; full Node automation `300/300 PASS`; JavaScript syntax checks passed for all `extension/*.js` and `tests/*.js`; Manifest diff is empty; static boundary scan found no new broad permissions, upload target, Cookie/Token/Storage/Profile reads, or cloud/network path.
+- KNOWN: `M4_C3BR2_ROOT_CAUSE_IDENTIFIED = PASS`; `M4_C3BR2_SUPPORTED_URL_CLASSIFICATION = PASS`; `M4_C3BR2_CONTENT_BRIDGE_RECONNECT = PASS`; `M4_C3BR2_BOUNDED_RETRY = PASS`; `M4_C3BR2_SCAN_LOCK_RELEASE = PASS`; `M4_C3BR2_MANUAL_FORCE_RESCAN = PASS`; `M4_C3BR2_STALE_RESULT_ISOLATION = PASS`; `M4_C3BR2_IMAGE_PATH_REGRESSION = PASS`; `M4_C3BR2_PRODUCT_PATH_REGRESSION = PASS`; `M4_C3BR2_UPLOAD_REGRESSION = PASS`; `M4_C3BR2_REAL_CHROME_RETEST = NOT_RUN`.
+- KNOWN: This task did not modify `D:\work\012-system`, selector contracts, `taobao-visible-product.v1`, product extraction semantics, image classification rules, JSON/download shape, local receiver API contract, multipart upload fields, Manifest permissions, Tmall/JD rules, automatic sync, backend/cloud sync, or remote configuration.
+- KNOWN: `AUTO_SYNC = NOT_IMPLEMENTED`; `CLOUD_SYNC = NOT_IMPLEMENTED`; `TMALL_JD_IMAGE_UPLOAD = NOT_AUTHORIZED`; `NEXT = WAITING_FOR_THREE_ROUND_REAL_CHROME_RECONNECT_RETEST`.
 
 ## KNOWN: M4-C.3BR Taobao image permission and message port fix (2026-08-15)
 - KNOWN: User real Chrome retest for M4-C.3B failed: product save succeeded, default main image selection showed 5 images, image upload result was `0/5`, local image download still worked, no `alicdn.com` optional permission prompt appeared, and Chrome reported `Unchecked runtime.lastError: The message port closed before a response was received.`

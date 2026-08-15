@@ -339,8 +339,32 @@
     )) === true;
   }
 
-  async function getAutoscanPermissionState(chromeApi = state.chromeApi) {
-    const requestedOrigins = Array.from(AUTOSCAN_OPTIONAL_HOST_PERMISSIONS);
+  function isChromeApiLike(value) {
+    return Boolean(value && (value.runtime || value.permissions || value.tabs));
+  }
+
+  function normalizeAutoscanPermissionArgs(requestOrChromeApi, maybeChromeApi) {
+    if (isChromeApiLike(requestOrChromeApi) && !maybeChromeApi) {
+      return { request: {}, chromeApi: requestOrChromeApi };
+    }
+    return {
+      request: requestOrChromeApi && !isChromeApiLike(requestOrChromeApi) ? requestOrChromeApi : {},
+      chromeApi: maybeChromeApi || state.chromeApi
+    };
+  }
+
+  function getAutoscanPermissionOriginsForRequest(request = {}) {
+    const preciseOrigin = platformApi.getAutoscanOptionalHostPermission(
+      request.pageUrl || request.url || request.href || ""
+    );
+    if (request.reason === "manual-rescan" && preciseOrigin) {
+      return [preciseOrigin];
+    }
+    return Array.from(AUTOSCAN_OPTIONAL_HOST_PERMISSIONS);
+  }
+
+  async function getAutoscanPermissionState(chromeApi = state.chromeApi, requestedOriginsInput = AUTOSCAN_OPTIONAL_HOST_PERMISSIONS) {
+    const requestedOrigins = Array.from(requestedOriginsInput || AUTOSCAN_OPTIONAL_HOST_PERMISSIONS);
     const grantedOrigins = [];
     for (const origin of requestedOrigins) {
       if (await containsOriginPermission(chromeApi, origin)) {
@@ -357,8 +381,9 @@
     };
   }
 
-  async function requestAutoscanPermission(chromeApi = state.chromeApi) {
-    const requestedOrigins = Array.from(AUTOSCAN_OPTIONAL_HOST_PERMISSIONS);
+  async function requestAutoscanPermission(requestOrChromeApi = {}, maybeChromeApi = null) {
+    const { request, chromeApi } = normalizeAutoscanPermissionArgs(requestOrChromeApi, maybeChromeApi);
+    const requestedOrigins = getAutoscanPermissionOriginsForRequest(request);
     if (!chromeApi?.permissions || typeof chromeApi.permissions.request !== "function") {
       throw createScanRequestError("BRIDGE_UNREACHABLE", "当前扩展上下文不支持请求淘宝/天猫自动扫描权限。");
     }
@@ -376,7 +401,7 @@
         missingOrigins: requestedOrigins
       };
     }
-    return getAutoscanPermissionState(chromeApi);
+    return getAutoscanPermissionState(chromeApi, requestedOrigins);
   }
 
   async function getJdCalibrationPermissionState(chromeApi = state.chromeApi) {
@@ -508,7 +533,7 @@
     }
     state.instance = sidebar.createSidebar(documentRef, chromeApi, {
       nativeSidePanel: true,
-      autoScanPermissionProvider: () => requestAutoscanPermission(chromeApi),
+      autoScanPermissionProvider: (request) => requestAutoscanPermission(request, chromeApi),
       jdCalibrationExportProvider: (report) => exportJdCalibrationReport(report, chromeApi),
       jdCalibrationProvider: () => requestJdCalibration(chromeApi),
       jdPermissionProvider: () => requestJdCalibrationPermission(chromeApi),

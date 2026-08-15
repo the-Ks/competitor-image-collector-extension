@@ -3317,6 +3317,361 @@ test("normal HTTPS pages and browser internal pages return friendly unsupported 
   assert.equal(unsupportedResponse.message, "当前页面暂不支持扫描，请打开淘宝或天猫商品页。");
   assert.doesNotMatch(unsupportedResponse.message, /UNSUPPORTED_PAGE|google/);
 });
+
+test("valid marketplace tab with temporarily unreadable URL does not become unsupported", async () => {
+  serviceWorker.clearAuthorizedScanContext();
+  const chromeApi = {
+    runtime: { lastError: null },
+    permissions: {
+      contains() {
+        throw new Error("URL 不可读时不应检查站点权限");
+      }
+    },
+    tabs: {
+      query(_options, callback) {
+        callback([{ id: 88, windowId: 3, title: "淘宝商品页" }]);
+      },
+      sendMessage() {
+        throw new Error("URL 不可读时不应进入 content bridge");
+      }
+    },
+    scripting: {
+      executeScript() {
+        throw new Error("URL 不可读时不应注入页面脚本");
+      }
+    }
+  };
+
+  const pageStatus = await serviceWorker.getCurrentPageStatus(chromeApi);
+  assert.equal(pageStatus.ok, true);
+  assert.equal(pageStatus.pageType, "PAGE_URL_UNAVAILABLE");
+  assert.equal(pageStatus.platform, "UNKNOWN");
+  assert.match(pageStatus.userMessage, /正在连接当前页面/);
+
+  await assert.rejects(
+    () => serviceWorker.scanAuthorizedTab(chromeApi, { bridgeRetryDelaysMs: [0] }),
+    (error) => {
+      assert.equal(error.code, "PAGE_URL_UNAVAILABLE");
+      assert.doesNotMatch(error.message, /当前页面暂不支持扫描/);
+      return true;
+    }
+  );
+});
+
+test("supported Taobao page keeps page identity while content bridge reconnects", async () => {
+  serviceWorker.clearAuthorizedScanContext();
+  const calls = [];
+  let bridgeReady = false;
+  const chromeApi = {
+    runtime: { lastError: null },
+    permissions: {
+      contains(options, callback) {
+        calls.push({ contains: options });
+        callback(true);
+      }
+    },
+    tabs: {
+      query(_options, callback) {
+        callback([{ id: 89, windowId: 3, title: "淘宝商品页", url: "https://item.taobao.com/item.htm?id=1000123" }]);
+      },
+      get(tabId, callback) {
+        callback({ id: tabId, windowId: 3, title: "淘宝商品页", url: "https://item.taobao.com/item.htm?id=1000123" });
+      },
+      sendMessage(tabId, message, callback) {
+        calls.push({ tabId, type: message.type });
+        if (message.type === scanBridge.PING_MESSAGE_TYPE && !bridgeReady) {
+          chromeApi.runtime.lastError = { message: "Could not establish connection. Receiving end does not exist." };
+          callback();
+          chromeApi.runtime.lastError = null;
+          return;
+        }
+        if (message.type === scanBridge.PING_MESSAGE_TYPE) {
+          callback({ ok: true, bridge: scanBridge.BRIDGE_NAME, version: "test" });
+          return;
+        }
+        callback({
+          ok: true,
+          collection: {
+            mode: "taobao-adapter",
+            warnings: [],
+            platform: { platform: "TAOBAO", hostname: "item.taobao.com" },
+            report: {
+              pageUrl: "https://item.taobao.com/item.htm?id=1000123",
+              candidates: [candidate({ absoluteUrl: "https://img.alicdn.test/reconnected.webp" })]
+            },
+            pageTitle: "淘宝商品页",
+            pageUrl: "https://item.taobao.com/item.htm?id=1000123"
+          }
+        });
+      }
+    },
+    scripting: {
+      executeScript(options, callback) {
+        calls.push({ executeScript: options.files });
+        bridgeReady = true;
+        callback();
+      }
+    }
+  };
+
+  const collection = await serviceWorker.scanAuthorizedTab(chromeApi, { bridgeRetryDelaysMs: [0, 0] });
+  assert.equal(collection.tabId, 89);
+  assert.equal(collection.platform.platform, "TAOBAO");
+  assert.deepEqual(calls.map((call) => call.type || (call.executeScript ? "executeScript" : "contains")), [
+    "contains",
+    scanBridge.PING_MESSAGE_TYPE,
+    "executeScript",
+    scanBridge.PING_MESSAGE_TYPE,
+    scanBridge.SCAN_MESSAGE_TYPE
+  ]);
+});
+
+test("scan bridge uses bounded reconnect retries without long unconditional delay", async () => {
+  const successCalls = [];
+  let pingCount = 0;
+  const successChrome = {
+    runtime: { lastError: null },
+    tabs: {
+      sendMessage(_tabId, message, callback) {
+        successCalls.push(message.type);
+        if (message.type === scanBridge.PING_MESSAGE_TYPE) {
+          pingCount += 1;
+          if (pingCount < 3) {
+            successChrome.runtime.lastError = { message: "Could not establish connection. Receiving end does not exist." };
+            callback();
+            successChrome.runtime.lastError = null;
+            return;
+          }
+          callback({ ok: true, bridge: scanBridge.BRIDGE_NAME, version: "test" });
+        }
+      }
+    },
+    scripting: {
+      executeScript(_options, callback) {
+        successCalls.push("executeScript");
+        callback();
+      }
+    }
+  };
+  const successDelays = [];
+  await scanBridge.ensureContentBridge(91, successChrome, {
+    bridgeRetryDelaysMs: [0, 250, 500],
+    sleep: async (delay) => { successDelays.push(delay); }
+  });
+  assert.deepEqual(successCalls, [
+    scanBridge.PING_MESSAGE_TYPE,
+    "executeScript",
+    scanBridge.PING_MESSAGE_TYPE,
+    scanBridge.PING_MESSAGE_TYPE
+  ]);
+  assert.deepEqual(successDelays, [250]);
+
+  let failedPings = 0;
+  const failureChrome = {
+    runtime: { lastError: null },
+    tabs: {
+      sendMessage(_tabId, message, callback) {
+        if (message.type === scanBridge.PING_MESSAGE_TYPE) {
+          failedPings += 1;
+          failureChrome.runtime.lastError = { message: "Could not establish connection. Receiving end does not exist." };
+          callback();
+          failureChrome.runtime.lastError = null;
+        }
+      }
+    },
+    scripting: {
+      executeScript(_options, callback) {
+        callback();
+      }
+    }
+  };
+  const failureDelays = [];
+  await assert.rejects(
+    () => scanBridge.ensureContentBridge(92, failureChrome, {
+      bridgeRetryDelaysMs: [0, 250, 500],
+      sleep: async (delay) => { failureDelays.push(delay); }
+    }),
+    (error) => {
+      assert.equal(error.code, "BRIDGE_UNREACHABLE");
+      assert.match(error.message, /正在连接当前页面/);
+      return true;
+    }
+  );
+  assert.equal(failedPings, 4);
+  assert.deepEqual(failureDelays, [250, 500]);
+});
+
+test("Side Panel keeps supported Taobao status when bridge is still connecting", async () => {
+  const documentRef = new UiDocument();
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    pageStatusProvider: async () => ({
+      ok: true,
+      pageType: "AUTOSCAN_PRODUCT",
+      platform: "TAOBAO",
+      permissionGroup: "TAOBAO_TMALL",
+      permissionState: "GRANTED",
+      tabId: 90,
+      pageUrl: "https://item.taobao.com/item.htm?id=1000123",
+      pageTitle: "淘宝商品页",
+      diagnostic: {
+        host: "item.taobao.com",
+        urlType: "TAOBAO_PRODUCT",
+        originPermissionState: "GRANTED",
+        bridgePingState: "PENDING",
+        reinjectionAttempted: false,
+        readyState: "loading",
+        attemptCount: 0,
+        generation: 1,
+        reasonCode: "CONNECTING"
+      },
+      userMessage: "当前为淘宝商品页，正在连接当前页面。"
+    }),
+    scanProvider: async () => {
+      const error = new Error("正在连接当前页面，请稍后重试读取。");
+      error.code = "BRIDGE_RECONNECT_PENDING";
+      throw error;
+    },
+    productDataVisibleExportProvider: async () => null
+  });
+  instance.mount(rootElement);
+  await instance.scan();
+
+  assert.equal(instance.state.platform.platform, "TAOBAO");
+  assert.equal(instance.state.activeTabId, 90);
+  assert.doesNotMatch(instance.state.status, /当前页面暂不支持扫描/);
+  assert.match(instance.state.status, /正在连接当前页面/);
+  assert.equal(instance.state.imageScanInFlight, null);
+  assert.equal(instance.state.visibleProductInFlight, null);
+});
+
+test("manual rescan requests Taobao permission only on the direct user path", async () => {
+  const documentRef = new UiDocument();
+  const rootElement = new UiElement("side-panel-root", documentRef);
+  let permissionCalls = 0;
+  let scanCalls = 0;
+  const permissionRequests = [];
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    pageStatusProvider: async () => ({
+      ok: true,
+      pageType: "AUTOSCAN_PRODUCT",
+      platform: "TAOBAO",
+      permissionGroup: "TAOBAO_TMALL",
+      permissionState: "NONE",
+      tabId: 91,
+      pageUrl: "https://item.taobao.com/item.htm?id=1000123",
+      pageTitle: "淘宝商品页",
+      diagnostic: {
+        host: "item.taobao.com",
+        urlType: "TAOBAO_PRODUCT",
+        originPermissionState: "NONE",
+        bridgePingState: "NOT_CHECKED",
+        reasonCode: "AUTOSCAN_PRODUCT"
+      }
+    }),
+    autoScanPermissionProvider: async (request) => {
+      permissionCalls += 1;
+      permissionRequests.push(request);
+      return { status: "GRANTED", granted: true };
+    },
+    scanProvider: async () => {
+      scanCalls += 1;
+      return {
+        mode: "taobao-adapter",
+        warnings: [],
+        platform: { platform: "TAOBAO", hostname: "item.taobao.com" },
+        report: {
+          pageUrl: "https://item.taobao.com/item.htm?id=1000123",
+          candidates: [candidate({ absoluteUrl: "https://img.alicdn.test/manual-permission.webp" })]
+        },
+        tabId: 91,
+        pageTitle: "淘宝商品页",
+        pageUrl: "https://item.taobao.com/item.htm?id=1000123"
+      };
+    },
+    productDataVisibleExportProvider: async () => null
+  });
+  instance.mount(rootElement);
+
+  await instance.scan();
+  assert.equal(permissionCalls, 0);
+  assert.equal(scanCalls, 1);
+
+  await instance.scan({ force: true });
+  assert.equal(permissionCalls, 1);
+  assert.deepEqual(permissionRequests, [{
+    reason: "manual-rescan",
+    pageUrl: "https://item.taobao.com/item.htm?id=1000123",
+    platform: "TAOBAO",
+    tabId: 91
+  }]);
+  assert.equal(scanCalls, 2);
+  assert.equal(instance.state.pageReadinessDiagnostic.originPermissionState, "GRANTED");
+
+  let deniedPermissionCalls = 0;
+  let deniedScanCalls = 0;
+  const deniedDocument = new UiDocument();
+  const deniedInstance = sidebar.createSidebar(deniedDocument, {}, {
+    nativeSidePanel: true,
+    pageStatusProvider: async () => ({
+      ok: true,
+      pageType: "AUTOSCAN_PRODUCT",
+      platform: "TAOBAO",
+      permissionState: "NONE",
+      tabId: 92,
+      pageUrl: "https://item.taobao.com/item.htm?id=1000124",
+      diagnostic: { host: "item.taobao.com", originPermissionState: "NONE" }
+    }),
+    autoScanPermissionProvider: async () => {
+      deniedPermissionCalls += 1;
+      return { status: "DENIED", granted: false };
+    },
+    scanProvider: async () => {
+      deniedScanCalls += 1;
+      return { mode: "taobao-adapter", warnings: [], report: { candidates: [] } };
+    }
+  });
+  deniedInstance.mount(new UiElement("side-panel-root", deniedDocument));
+  await deniedInstance.scan({ force: true });
+  assert.equal(deniedPermissionCalls, 1);
+  assert.equal(deniedScanCalls, 0);
+  assert.match(deniedInstance.state.status, /未授予淘宝\/天猫商品页权限/);
+  assert.equal(deniedInstance.state.imageScanInFlight, null);
+  assert.equal(deniedInstance.state.visibleProductInFlight, null);
+});
+
+test("Side Panel manual rescan permission request uses the current marketplace origin only", async () => {
+  const calls = [];
+  const chromeApi = {
+    runtime: { lastError: null },
+    permissions: {
+      request(options, callback) {
+        calls.push({ request: options });
+        callback(true);
+      },
+      contains(options, callback) {
+        calls.push({ contains: options });
+        callback(options.origins[0] === "*://*.taobao.com/*");
+      }
+    }
+  };
+
+  const granted = await sidePanel.requestAutoscanPermission({
+    reason: "manual-rescan",
+    pageUrl: "https://item.taobao.com/item.htm?id=1000123"
+  }, chromeApi);
+
+  assert.equal(granted.status, "GRANTED");
+  assert.equal(granted.granted, true);
+  assert.deepEqual(granted.requestedOrigins, ["*://*.taobao.com/*"]);
+  assert.deepEqual(calls, [
+    { request: { origins: ["*://*.taobao.com/*"] } },
+    { contains: { origins: ["*://*.taobao.com/*"] } }
+  ]);
+});
+
 test("Side Panel 扫描请求经 runtime 消息进入 Service Worker，不直接 tabs.sendMessage 或 executeScript", async () => {
   const calls = [];
   const chromeApi = {
@@ -3581,7 +3936,7 @@ test("scan-bridge 错误码区分受限页、注入失败、二次握手失败�
           return undefined;
         }
       }
-    }, overrides.tab || { id: 5, title: "商品页", url: "https://item.taobao.com/item.htm?id=1" });
+    }, overrides.tab || { id: 5, title: "商品页", url: "https://item.taobao.com/item.htm?id=1" }, overrides.options || { bridgeRetryDelaysMs: [0] });
   };
 
   await assert.rejects(

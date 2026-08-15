@@ -1023,6 +1023,7 @@ void main() {
       visibleProductReportTabId: null,
       visibleProductError: "",
       visibleProductStatus: VISIBLE_PRODUCT_READ_STATUS.IDLE,
+      pageReadinessDiagnostic: null,
       localSystemSaveInFlight: false,
       localSystemSaveMessage: "",
       localSystemSaveType: "",
@@ -1556,6 +1557,61 @@ void main() {
     state.activeTabId = Number.isInteger(status.tabId) ? status.tabId : state.activeTabId;
     state.pageContext = status.pageTitle || host || state.pageContext;
     return true;
+  }
+
+  function isAutoscanProductPageStatus(status) {
+    return status?.pageType === "AUTOSCAN_PRODUCT" || status?.pageType === "TAOBAO_PRODUCT";
+  }
+
+  function rememberAutoscanProductPageStatus(state, status, scanGeneration) {
+    if (!isAutoscanProductPageStatus(status)) {
+      return false;
+    }
+    const platformId = safeProductDataText(status.platform || platformApi.UNKNOWN_PLATFORM).toUpperCase();
+    if (platformId !== "TAOBAO" && platformId !== "TMALL") {
+      return false;
+    }
+    const host = safeProductDataText(status.diagnostic?.host || "");
+    const pageUrl = safeProductDataText(status.pageUrl || "");
+    const productId = getProductIdFromPageUrl(platformId, pageUrl);
+    state.platform = { platform: platformId, hostname: host };
+    state.mode = platformId === "TMALL" ? "tmall-adapter" : "taobao-adapter";
+    state.activeTabId = Number.isInteger(status.tabId) ? status.tabId : state.activeTabId;
+    state.pageContext = status.pageTitle || host || state.pageContext || "当前商品页";
+    state.productData = createEmptyProductData({
+      platform: platformId,
+      pageUrl,
+      productId,
+      pageIdentity: pageUrl ? "CURRENT_PAGE_STATUS" : "CURRENT_PAGE_URL",
+      generation: scanGeneration,
+      statusReason: "SCAN_PENDING"
+    });
+    state.pageReadinessDiagnostic = {
+      urlType: safeProductDataText(status.diagnostic?.urlType || status.pageType || "UNKNOWN"),
+      originPermissionState: safeProductDataText(status.diagnostic?.originPermissionState || status.permissionState || "UNKNOWN"),
+      bridgePingState: safeProductDataText(status.diagnostic?.bridgePingState || "NOT_CHECKED"),
+      reinjectionAttempted: status.diagnostic?.reinjectionAttempted === true,
+      readyState: safeProductDataText(status.diagnostic?.readyState || "UNKNOWN"),
+      attemptCount: Number.isInteger(status.diagnostic?.attemptCount) ? status.diagnostic.attemptCount : 0,
+      generation: Number.isInteger(status.diagnostic?.generation) ? status.diagnostic.generation : scanGeneration,
+      reasonCode: safeProductDataText(status.diagnostic?.reasonCode || status.pageType || "UNKNOWN")
+    };
+    return true;
+  }
+
+  function rememberPageReadinessFailure(state, error, scanGeneration, fallbackReason = "SCAN_FAILED") {
+    const code = safeProductDataText(error?.code || fallbackReason || "SCAN_FAILED");
+    const current = state.pageReadinessDiagnostic || {};
+    state.pageReadinessDiagnostic = {
+      urlType: current.urlType || safeProductDataText(state.platform?.platform || platformApi.UNKNOWN_PLATFORM),
+      originPermissionState: current.originPermissionState || "UNKNOWN",
+      bridgePingState: /BRIDGE|INJECTION|PAGE_URL|ACTIVE_TAB/i.test(code) ? "FAILED" : (current.bridgePingState || "NOT_CHECKED"),
+      reinjectionAttempted: current.reinjectionAttempted === true || /INJECTION|BRIDGE/i.test(code),
+      readyState: current.readyState || "UNKNOWN",
+      attemptCount: Number.isInteger(current.attemptCount) ? current.attemptCount : 0,
+      generation: Number.isInteger(current.generation) ? current.generation : scanGeneration,
+      reasonCode: code
+    };
   }
 
   function getPageUrl() {
@@ -3866,7 +3922,7 @@ void main() {
       return parts.join(" · ");
     }
 
-    function renderProductCandidateDiagnostics(container, report, productData, busy) {
+    function renderProductCandidateDiagnostics(container, report, productData, busy, pageReadinessDiagnostic = null) {
       const resolution = report?.candidateResolution || {};
       const calibration = report?.calibration || {};
       const privacy = report?.privacy?.validation || {};
@@ -3877,7 +3933,18 @@ void main() {
         calibration.params_selector_frozen === true ||
         calibration.reviews_selector_frozen === true;
       const exportReady = isVisibleProductExportReadySummary(report);
+      const readinessRows = pageReadinessDiagnostic ? [
+        { label: "URL 类型", value: pageReadinessDiagnostic.urlType || "UNKNOWN" },
+        { label: "origin 权限", value: pageReadinessDiagnostic.originPermissionState || "UNKNOWN" },
+        { label: "bridge ping", value: pageReadinessDiagnostic.bridgePingState || "UNKNOWN" },
+        { label: "重新注入", value: pageReadinessDiagnostic.reinjectionAttempted ? "true" : "false" },
+        { label: "document.readyState", value: pageReadinessDiagnostic.readyState || "UNKNOWN" },
+        { label: "尝试次数", value: String(pageReadinessDiagnostic.attemptCount ?? 0) },
+        { label: "generation", value: String(pageReadinessDiagnostic.generation ?? 0) },
+        { label: "reason code", value: pageReadinessDiagnostic.reasonCode || "UNKNOWN" }
+      ] : [];
       const rows = report ? [
+        ...readinessRows,
         { label: "候选方案版本", value: report.candidatePlan?.version || "未知" },
         { label: "冻结合同", value: knownFrozenContract ? "淘宝 v1" : "未适用" },
         { label: "冻结状态", value: knownFrozenContract && selectorFrozen ? "已冻结" : "未冻结" },
@@ -3902,6 +3969,7 @@ void main() {
         { label: "selector_frozen", value: selectorFrozen ? "true" : "false" },
         { label: "商品数据", value: exportReady ? "可导出" : (knownFrozenContract ? "未开放" : "未校准 / 已关闭") }
       ] : [
+        ...readinessRows,
         { label: "候选方案版本", value: "未知" },
         { label: "当前商品编号", value: "未知" },
         {
@@ -3951,7 +4019,7 @@ void main() {
       ensureProductDataSections();
       const productData = state.productData || createEmptyProductData();
       renderVisibleProductReport(ui.visibleProductBody, state.visibleProductReport, state.visibleProductError);
-      renderProductCandidateDiagnostics(ui.productCandidateDiagnosticsBody, state.productDataCalibrationReport, productData, state.busy);
+      renderProductCandidateDiagnostics(ui.productCandidateDiagnosticsBody, state.productDataCalibrationReport, productData, state.busy, state.pageReadinessDiagnostic);
       const legacyExportable = hasTrustedProductData(productData);
       const visibleExportable = hasLocalVisibleProductExportReady(state) && typeof options.productDataVisibleExportProvider === "function";
       const imageUploadEnabled = typeof options.productDataLocalSystemImageSaveProvider === "function";
@@ -4467,6 +4535,7 @@ void main() {
           if (!isCurrentScan()) {
             return { ignored: true };
           }
+          rememberPageReadinessFailure(state, error, scanGeneration, "IMAGE_SCAN_FAILED");
           state.report = null;
           state.candidates = [];
           state.downloadSource = null;
@@ -4511,6 +4580,7 @@ void main() {
           return await refreshVisibleProductDataForScan(scanGeneration);
         } catch (error) {
           if (state.scanGeneration === scanGeneration) {
+            rememberPageReadinessFailure(state, error, scanGeneration, "VISIBLE_PRODUCT_READ_FAILED");
             setVisibleProductUnavailable();
           }
           return null;
@@ -4553,6 +4623,7 @@ void main() {
       state.visibleProductReportTabId = null;
       state.visibleProductError = "";
       state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.READING;
+      state.pageReadinessDiagnostic = null;
       resetLocalSystemSaveState();
       const context = {
         pageTitle: documentRef.title || "",
@@ -4582,6 +4653,34 @@ void main() {
             if (rememberJdFormalPageStatus(state, pageStatus)) {
               // Frozen JD product pages continue into formal scan; page status is retained so
               // missing permission failures can still show the JD authorization entry.
+            } else if (rememberAutoscanProductPageStatus(state, pageStatus, scanGeneration)) {
+              refreshScanInFlightIdentity(scanGeneration);
+              const permissionState = pageStatus.permissionState || pageStatus.diagnostic?.originPermissionState || "UNKNOWN";
+              if (force && permissionState !== "GRANTED" && typeof options.autoScanPermissionProvider === "function") {
+                updateStatus("正在请求淘宝/天猫商品页权限……");
+                render();
+                const permission = await options.autoScanPermissionProvider({
+                  reason: "manual-rescan",
+                  pageUrl: pageStatus.pageUrl || state.productData?.pageUrl || "",
+                  platform: pageStatus.platform || state.platform?.platform || platformApi.UNKNOWN_PLATFORM,
+                  tabId: Number.isInteger(pageStatus.tabId) ? pageStatus.tabId : state.activeTabId
+                });
+                if (!isCurrentScan()) {
+                  return { ignored: true };
+                }
+                const granted = permission?.granted === true || permission?.status === "GRANTED";
+                state.pageReadinessDiagnostic = {
+                  ...(state.pageReadinessDiagnostic || {}),
+                  originPermissionState: granted ? "GRANTED" : (permission?.status || "DENIED"),
+                  reasonCode: granted ? "PERMISSION_GRANTED" : "PERMISSION_DENIED"
+                };
+                if (!granted) {
+                  updateStatus("未授予淘宝/天猫商品页权限，无法连接当前页面。", "warning");
+                  return { ignored: false, permissionDenied: true };
+                }
+                updateStatus("已允许淘宝/天猫商品页权限，正在连接当前页面。");
+                render();
+              }
             } else if (applyJdCalibrationStatus(state, pageStatus)) {
               state.report = null;
               state.candidates = [];
@@ -4622,6 +4721,7 @@ void main() {
         if (!isCurrentScan()) {
           return { ignored: true };
         }
+        rememberPageReadinessFailure(state, error, scanGeneration, "SCAN_FAILED");
         state.report = null;
         state.candidates = [];
         state.downloadSource = null;
@@ -5164,6 +5264,7 @@ void main() {
       state.visibleProductReportTabId = null;
       state.visibleProductError = "";
       state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.IDLE;
+      state.pageReadinessDiagnostic = null;
       resetLocalSystemSaveState();
       resetJdCalibrationState(state);
       state.filters = {

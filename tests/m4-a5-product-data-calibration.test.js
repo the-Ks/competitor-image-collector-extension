@@ -379,7 +379,7 @@ function makeTaobaoCandidatePlanFixture({
   return { documentRef, page, root, title, price, shop, rec, nav, paramsRoot, reviewsRoot };
 }
 
-function createDownloadChromeForProductCalibration({ url = "https://item.taobao.com/item.htm?id=1000123", report = null, visibleReport = null, firstPingMissing = true, permissionContains = true, permissionRequest = true } = {}) {
+function createDownloadChromeForProductCalibration({ url = "https://item.taobao.com/item.htm?id=1000123", report = null, visibleReport = null, firstPingMissing = true, missingPingCount = null, permissionContains = true, permissionRequest = true } = {}) {
   const runtime = { lastError: null };
   const calls = [];
   let pingCount = 0;
@@ -416,7 +416,10 @@ function createDownloadChromeForProductCalibration({ url = "https://item.taobao.
           calls.push({ sendMessage: { tabId, type: message.type } });
           if (message.type === productCalibration.PING_MESSAGE_TYPE) {
             pingCount += 1;
-            if (firstPingMissing && pingCount === 1) {
+            const configuredMissingPingCount = Number.isInteger(missingPingCount)
+              ? missingPingCount
+              : firstPingMissing ? 1 : 0;
+            if (pingCount <= configuredMissingPingCount) {
               runtime.lastError = { message: "Could not establish connection. Receiving end does not exist." };
               callback();
               runtime.lastError = null;
@@ -2234,6 +2237,37 @@ test("M4-B service worker collects visible Taobao product data and downloads ver
   const download = calls.find((call) => call.download)?.download;
   assert.ok(download);
   assert.equal(decodeURIComponent(download.url).includes("spm=tracking"), false);
+});
+
+test("M4-C.3BR2 visible product data bridge reconnects with bounded retry", async () => {
+  const visibleReport = productCalibration.buildVisibleProductExportReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, promotionalPriceStructure: true, paramCount: 4 }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  const { chromeApi, calls } = createDownloadChromeForProductCalibration({
+    visibleReport,
+    missingPingCount: 2
+  });
+  const delays = [];
+
+  const collected = await serviceWorker.collectCurrentVisibleProductDataTab(chromeApi, {
+    bridgeRetryDelaysMs: [0, 250, 500],
+    sleep: async (delay) => { delays.push(delay); }
+  });
+
+  assert.equal(collected.ok, true);
+  assert.equal(collected.report.product_id, "1000123");
+  assert.deepEqual(delays, [250]);
+  assert.equal(calls.filter((call) => call.executeScript).length, 1);
+  assert.deepEqual(
+    calls.filter((call) => call.sendMessage).map((call) => call.sendMessage.type),
+    [
+      productCalibration.PING_MESSAGE_TYPE,
+      productCalibration.PING_MESSAGE_TYPE,
+      productCalibration.PING_MESSAGE_TYPE,
+      productCalibration.VISIBLE_PRODUCT_COLLECT_MESSAGE_TYPE
+    ]
+  );
 });
 
 test("M4-C.2 service worker saves live visible Taobao payload to fixed loopback endpoint", async () => {

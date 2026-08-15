@@ -1,10 +1,20 @@
 ---
 type: project-brain-next
 project: "012"
-status: "waiting-for-single-real-chrome-image-upload-retest"
+status: "waiting-for-three-round-real-chrome-reconnect-retest"
 ---
 
 # 下一步
+
+## M4-C.3BR2 Taobao page readiness reconnect: waiting for three-round real Chrome reconnect retest (2026-08-15)
+
+- Current real finding: `M4_C3BR_REAL_PAGE_DETECTION = FAIL`; a valid `item.taobao.com/item.htm` product page could occasionally show `UNKNOWN`, `等待扫描`, `尚未连接当前页面`, image count `0`, and unsupported-page copy before the actual selector chain was reached.
+- Root cause area: `ROOT_CAUSE_AREA = TAB_PERMISSION_BRIDGE_READINESS_RACE`. The first confirmed failure point was page-readiness classification: unreadable tab URL, missing optional permission, and content-bridge unavailable states were previously able to collapse into unsupported-page UI.
+- Fix status: `M4_C3BR2_ROOT_CAUSE_IDENTIFIED = PASS`, `M4_C3BR2_SUPPORTED_URL_CLASSIFICATION = PASS`, `M4_C3BR2_CONTENT_BRIDGE_RECONNECT = PASS`, `M4_C3BR2_BOUNDED_RETRY = PASS`, `M4_C3BR2_SCAN_LOCK_RELEASE = PASS`, `M4_C3BR2_MANUAL_FORCE_RESCAN = PASS`, `M4_C3BR2_STALE_RESULT_ISOLATION = PASS`, `M4_C3BR2_IMAGE_PATH_REGRESSION = PASS`, `M4_C3BR2_PRODUCT_PATH_REGRESSION = PASS`, `M4_C3BR2_UPLOAD_REGRESSION = PASS`, `M4_C3BR2_REAL_CHROME_RETEST = NOT_RUN`.
+- Validation status: focused M4-A.5/M4-B/M4-C product-data tests `107/107 PASS`; full Node automation `300/300 PASS`; JavaScript syntax checks passed for all `extension/*.js` and `tests/*.js`; Manifest permissions were not changed; static boundary scan found no new broad permissions, Cookie/Token/Storage/Profile reads, upload target, or cloud/network path.
+- Connection flow: supported Taobao/Tmall URLs are classified independently from bridge readiness; Side Panel shows connection/retry states while the bridge pings, reinjects if necessary, and retries with bounded delays. Final failure clears locks and remains actionable.
+- User next action: reload the extension, open the same Taobao product page, wait for automatic recognition, refresh or switch product and confirm recognition again, then click `保存商品与图片` and confirm the local system receives product and images. Repeat for 3 rounds.
+- Do not push, create PR, merge, modify remote, modify `D:\work\012-system`, change selectors/schema/classification, start auto sync/cloud sync, or claim real Chrome pass before the three-round retest is reviewed.
 
 ## M4-C.3BR image permission and message port fix: waiting for one real Chrome image upload retest (2026-08-15)
 

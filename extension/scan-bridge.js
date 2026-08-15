@@ -9,6 +9,7 @@
   const SCAN_MESSAGE_TYPE = "PROJECT_012_SCAN_PAGE";
   const PING_MESSAGE_TYPE = "PROJECT_012_CONTENT_BRIDGE_PING";
   const BRIDGE_NAME = "PROJECT_012_CONTENT_BRIDGE";
+  const DEFAULT_BRIDGE_RETRY_DELAYS_MS = Object.freeze([0, 250, 500, 1000]);
   const CONTENT_BRIDGE_FILES = Object.freeze([
     "core.js",
     "platform.js",
@@ -60,6 +61,33 @@
 
   function isNoReceivingEndError(error) {
     return /Receiving end does not exist|Could not establish connection|message port closed before a response/i.test(getErrorMessage(error));
+  }
+
+  function normalizeRetryDelays(options) {
+    const source = Array.isArray(options?.bridgeRetryDelaysMs)
+      ? options.bridgeRetryDelaysMs
+      : Array.isArray(options?.retryDelaysMs)
+        ? options.retryDelaysMs
+        : DEFAULT_BRIDGE_RETRY_DELAYS_MS;
+    const normalized = source
+      .map((value) => Number(value))
+      .filter((value) => Number.isFinite(value) && value >= 0)
+      .slice(0, 4);
+    return normalized.length > 0 ? normalized : [0];
+  }
+
+  function waitForRetryDelay(delayMs, options = {}) {
+    if (!delayMs) {
+      return Promise.resolve();
+    }
+    if (typeof options.sleep === "function") {
+      return options.sleep(delayMs);
+    }
+    const scheduler = typeof setTimeout === "function" ? setTimeout : null;
+    if (!scheduler) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => scheduler(resolve, delayMs));
   }
 
   function isActiveTabAccessError(error) {
@@ -184,7 +212,7 @@
     return validatePingResponse(response);
   }
 
-  async function ensureContentBridge(tabId, chromeApi) {
+  async function ensureContentBridge(tabId, chromeApi, options = {}) {
     try {
       return await pingContentBridge(tabId, chromeApi);
     } catch (error) {
@@ -193,24 +221,30 @@
       }
     }
     await injectContentBridge(tabId, chromeApi);
-    try {
-      return await pingContentBridge(tabId, chromeApi);
-    } catch (error) {
-      if (isNoReceivingEndError(error)) {
-        throw createScanBridgeError("BRIDGE_UNREACHABLE", "页面扫描桥注入后仍不可达。", error);
+    const delays = normalizeRetryDelays(options);
+    let lastError = null;
+    for (let attempt = 0; attempt < delays.length; attempt += 1) {
+      await waitForRetryDelay(delays[attempt], options);
+      try {
+        return await pingContentBridge(tabId, chromeApi);
+      } catch (error) {
+        lastError = error;
+        if (!isNoReceivingEndError(error)) {
+          throw error;
+        }
       }
-      throw error;
     }
+    throw createScanBridgeError("BRIDGE_UNREACHABLE", "正在连接当前页面，请稍后重试读取。", lastError || "content bridge retry exhausted");
   }
 
-  async function scanTab(chromeApi, tab) {
+  async function scanTab(chromeApi, tab, options = {}) {
     if (!tab || !Number.isInteger(tab.id)) {
       throw createScanBridgeError("TAB_NOT_FOUND", "没有可扫描的当前活动页面。");
     }
     if (isRestrictedPage(tab.url)) {
       throw createScanBridgeError("RESTRICTED_URL", "当前页面不支持扫描。", tab.url);
     }
-    await ensureContentBridge(tab.id, chromeApi);
+    await ensureContentBridge(tab.id, chromeApi, options);
     let response;
     try {
       response = await sendTabMessage(tab.id, { type: SCAN_MESSAGE_TYPE }, chromeApi);
@@ -232,6 +266,7 @@
   return {
     BRIDGE_NAME,
     CONTENT_BRIDGE_FILES,
+    DEFAULT_BRIDGE_RETRY_DELAYS_MS,
     PING_MESSAGE_TYPE,
     SCAN_MESSAGE_TYPE,
     createScanBridgeError,

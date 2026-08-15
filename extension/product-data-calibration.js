@@ -22,6 +22,7 @@
   const PING_MESSAGE_TYPE = "PROJECT_012_PRODUCT_DATA_CALIBRATION_PING";
   const COLLECT_MESSAGE_TYPE = "PROJECT_012_PRODUCT_DATA_CALIBRATION_COLLECT";
   const VISIBLE_PRODUCT_COLLECT_MESSAGE_TYPE = "PROJECT_012_TAOBAO_VISIBLE_PRODUCT_COLLECT";
+  const DEFAULT_BRIDGE_RETRY_DELAYS_MS = Object.freeze([0, 250, 500, 1000]);
   const REQUEST_MESSAGE_TYPE = "PROJECT_012_REQUEST_PRODUCT_DATA_CALIBRATION";
   const VISIBLE_PRODUCT_REQUEST_MESSAGE_TYPE = "PROJECT_012_REQUEST_TAOBAO_VISIBLE_PRODUCT_EXPORT";
   const EXPORT_MESSAGE_TYPE = "PROJECT_012_EXPORT_PRODUCT_DATA_CALIBRATION_REPORT";
@@ -3677,6 +3678,33 @@
     throw createProductDataCalibrationError("PRODUCT_DATA_BRIDGE_UNREACHABLE", "商品数据校准桥未响应。", "PING returned no valid bridge response.");
   }
 
+  function normalizeBridgeRetryDelays(options) {
+    const source = Array.isArray(options?.bridgeRetryDelaysMs)
+      ? options.bridgeRetryDelaysMs
+      : Array.isArray(options?.retryDelaysMs)
+        ? options.retryDelaysMs
+        : DEFAULT_BRIDGE_RETRY_DELAYS_MS;
+    const normalized = source
+      .map((value) => Number(value))
+      .filter((value) => Number.isFinite(value) && value >= 0)
+      .slice(0, 4);
+    return normalized.length > 0 ? normalized : [0];
+  }
+
+  function waitForBridgeRetryDelay(delayMs, options = {}) {
+    if (!delayMs) {
+      return Promise.resolve();
+    }
+    if (typeof options.sleep === "function") {
+      return options.sleep(delayMs);
+    }
+    const scheduler = typeof setTimeout === "function" ? setTimeout : null;
+    if (!scheduler) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => scheduler(resolve, delayMs));
+  }
+
   function sendTabMessage(tabId, message, chromeApi) {
     if (!chromeApi?.tabs?.sendMessage) {
       return Promise.reject(createProductDataCalibrationError("PRODUCT_DATA_BRIDGE_UNREACHABLE", "当前 Chrome 不支持页面消息通信。"));
@@ -3706,7 +3734,7 @@
     }
   }
 
-  async function ensureContentBridge(tabId, chromeApi) {
+  async function ensureContentBridge(tabId, chromeApi, options = {}) {
     try {
       return await pingContentBridge(tabId, chromeApi);
     } catch (error) {
@@ -3715,18 +3743,27 @@
       }
     }
     await injectContentBridge(tabId, chromeApi);
-    try {
-      return await pingContentBridge(tabId, chromeApi);
-    } catch (error) {
-      throw createProductDataCalibrationError("PRODUCT_DATA_BRIDGE_UNREACHABLE", "商品数据校准桥注入后仍不可达。", error);
+    const delays = normalizeBridgeRetryDelays(options);
+    let lastError = null;
+    for (let attempt = 0; attempt < delays.length; attempt += 1) {
+      await waitForBridgeRetryDelay(delays[attempt], options);
+      try {
+        return await pingContentBridge(tabId, chromeApi);
+      } catch (error) {
+        lastError = error;
+        if (!isNoReceivingEndError(error) && error?.code !== "PRODUCT_DATA_BRIDGE_OUTDATED") {
+          throw error;
+        }
+      }
     }
+    throw createProductDataCalibrationError("PRODUCT_DATA_BRIDGE_UNREACHABLE", "正在重试读取商品数据，请稍后重新扫描。", lastError || "product data bridge retry exhausted");
   }
 
-  async function calibrateTab(chromeApi, tab) {
+  async function calibrateTab(chromeApi, tab, options = {}) {
     if (!tab || !Number.isInteger(tab.id)) {
       throw createProductDataCalibrationError("TAB_NOT_FOUND", "没有可校准的当前活动页面。");
     }
-    await ensureContentBridge(tab.id, chromeApi);
+    await ensureContentBridge(tab.id, chromeApi, options);
     const response = await sendTabMessage(tab.id, { type: COLLECT_MESSAGE_TYPE }, chromeApi);
     if (response?.ok === true && response.report) {
       return response.report;
@@ -3738,11 +3775,11 @@
     );
   }
 
-  async function collectVisibleProductDataTab(chromeApi, tab) {
+  async function collectVisibleProductDataTab(chromeApi, tab, options = {}) {
     if (!tab || !Number.isInteger(tab.id)) {
       throw createProductDataCalibrationError("TAB_NOT_FOUND", "没有可导出的当前活动页面。");
     }
-    await ensureContentBridge(tab.id, chromeApi);
+    await ensureContentBridge(tab.id, chromeApi, options);
     const response = await sendTabMessage(tab.id, { type: VISIBLE_PRODUCT_COLLECT_MESSAGE_TYPE }, chromeApi);
     if (response?.ok === true && response.report) {
       return response.report;
@@ -3797,6 +3834,7 @@
     BRIDGE_VERSION,
     COLLECT_MESSAGE_TYPE,
     CONTENT_BRIDGE_FILES,
+    DEFAULT_BRIDGE_RETRY_DELAYS_MS,
     EXPORT_MESSAGE_TYPE,
     PING_MESSAGE_TYPE,
     REPORT_TYPE,
