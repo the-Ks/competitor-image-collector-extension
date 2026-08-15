@@ -15,6 +15,8 @@
   const PRODUCT_DATA_EXPORT_MESSAGE_TYPE = "PROJECT_012_EXPORT_PRODUCT_DATA_REPORT";
   const VISIBLE_PRODUCT_DATA_MESSAGE_TYPE = "PROJECT_012_REQUEST_TAOBAO_VISIBLE_PRODUCT_EXPORT";
   const LOCAL_SYSTEM_SAVE_MESSAGE_TYPE = "PROJECT_012_SAVE_TAOBAO_PRODUCT_TO_LOCAL_SYSTEM";
+  const LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE = "PROJECT_012_SAVE_TAOBAO_PRODUCT_AND_IMAGES_TO_LOCAL_SYSTEM";
+  const LOCAL_SYSTEM_IMAGE_UPLOAD_PROGRESS_MESSAGE_TYPE = "PROJECT_012_TAOBAO_PRODUCT_IMAGE_UPLOAD_PROGRESS";
   const AUTOSCAN_OPTIONAL_HOST_PERMISSIONS = platformApi.AUTOSCAN_OPTIONAL_HOST_PERMISSIONS || [];
   const JD_CALIBRATION_OPTIONAL_HOST_PERMISSIONS = platformApi.JD_CALIBRATION_OPTIONAL_HOST_PERMISSIONS || [];
   const state = {
@@ -211,6 +213,23 @@
     );
   }
 
+  async function saveTaobaoProductAndImagesToLocalSystem(request = {}, chromeApi = state.chromeApi) {
+    const response = await sendRuntimeMessage({
+      type: LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE,
+      clientRequestId: request.clientRequestId,
+      candidates: Array.isArray(request.candidates) ? request.candidates : [],
+      imageImportMode: request.imageImportMode || "MAIN_ONLY"
+    }, chromeApi);
+    if (response && response.ok === true && response.report) {
+      return response;
+    }
+    throw createScanRequestError(
+      response?.code || "LOCAL_SYSTEM_IMAGE_SAVE_FAILED",
+      response?.error || "保存商品与图片失败。",
+      response?.diagnostic || response?.violations
+    );
+  }
+
   async function containsOriginPermission(chromeApi, origin) {
     if (!origin || !chromeApi?.permissions || typeof chromeApi.permissions.contains !== "function") {
       return false;
@@ -364,6 +383,22 @@
     });
   }
 
+  function registerImageUploadProgressListener(chromeApi) {
+    if (!chromeApi?.runtime?.onMessage || typeof chromeApi.runtime.onMessage.addListener !== "function") {
+      return false;
+    }
+    chromeApi.runtime.onMessage.addListener((message) => {
+      if (!message || message.type !== LOCAL_SYSTEM_IMAGE_UPLOAD_PROGRESS_MESSAGE_TYPE) {
+        return false;
+      }
+      if (state.instance && typeof state.instance.applyProductImageUploadProgress === "function") {
+        state.instance.applyProductImageUploadProgress(message);
+      }
+      return false;
+    });
+    return true;
+  }
+
   function init(documentRef = root.document, chromeApi = state.chromeApi) {
     if (!documentRef || !sidebar || typeof sidebar.createSidebar !== "function") {
       throw new Error("Side Panel 工作台资源未能初始化。");
@@ -385,10 +420,12 @@
       productDataVisibleExportProvider: () => requestVisibleProductDataExport(chromeApi),
       productDataExportProvider: (report) => exportProductDataReport(report, chromeApi),
       productDataLocalSystemSaveProvider: () => saveTaobaoProductToLocalSystem(chromeApi),
+      productDataLocalSystemImageSaveProvider: (request) => saveTaobaoProductAndImagesToLocalSystem(request, chromeApi),
       scanProvider: () => requestAuthorizedScan(chromeApi)
     });
     state.instance.mount(rootElement);
     registerTabListeners(chromeApi);
+    registerImageUploadProgressListener(chromeApi);
     schedulePanelScan("init");
     return state.instance;
   }
@@ -402,6 +439,8 @@
     PRODUCT_DATA_CALIBRATION_MESSAGE_TYPE,
     PRODUCT_DATA_EXPORT_MESSAGE_TYPE,
     LOCAL_SYSTEM_SAVE_MESSAGE_TYPE,
+    LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE,
+    LOCAL_SYSTEM_IMAGE_UPLOAD_PROGRESS_MESSAGE_TYPE,
     VISIBLE_PRODUCT_DATA_MESSAGE_TYPE,
     clearIfActiveTabChanged,
     containsOriginPermission,
@@ -414,6 +453,7 @@
     init,
     invokeChromeMethod,
     registerTabListeners,
+    registerImageUploadProgressListener,
     requestAuthorizedScan,
     requestAutoscanPermission,
     requestJdCalibration,
@@ -424,6 +464,7 @@
     requestVisibleProductDataExport,
     exportProductDataReport,
     saveTaobaoProductToLocalSystem,
+    saveTaobaoProductAndImagesToLocalSystem,
     schedulePanelScan,
     state
   };

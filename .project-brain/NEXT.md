@@ -1,10 +1,21 @@
 ---
 type: project-brain-next
 project: "012"
-status: "waiting-for-manual-local-system-save-retest"
+status: "waiting-for-single-real-chrome-image-upload-retest"
 ---
 
 # 下一步
+
+## M4-C.3B Taobao selected image upload: waiting for one real Chrome image upload retest (2026-08-15)
+
+- Current status: `M4_C3B_DEFAULT_MAIN_SELECTION = PASS`, `M4_C3B_IMAGE_SCOPE_SELECTION = PASS`, `M4_C3B_BINARY_IMAGE_FETCH = PASS`, `M4_C3B_MULTIPART_UPLOAD = PASS`, `M4_C3B_BOUNDED_CONCURRENCY = PASS`, `M4_C3B_SERVER_DEDUP_RESPONSE = PASS`, `M4_C3B_PARTIAL_FAILURE = PASS`, `M4_C3B_FAILED_IMAGE_RETRY = PASS`, `M4_C3B_TAB_PRODUCT_ISOLATION = PASS`, `M4_C3B_IMAGE_SCAN_REGRESSION = PASS`, `M4_C3B_LOCAL_DOWNLOAD_REGRESSION = PASS`, `M4_C3B_REAL_CHROME_IMAGE_UPLOAD = NOT_RUN`.
+- Validation status: focused M4-A.5/M4-B/M4-C.2/M4-C.3B product-data tests `98/98 PASS`; full Node automation `285/285 PASS`; JavaScript syntax checks passed for all `extension/*.js` and `tests/*.js`; `git diff --check` passed before documentation closeout.
+- Local receiver contract: `D:\work\012-system` commit `774d4dd9b7c0cf4204f7e32adfc36e3f2475a251` exposes `POST /api/v1/local-connector/taobao/products/{taobao_product_id}/images` with multipart fields `file`, `category`, `sort_order`, and `source_url`; this repository was read only.
+- Permission boundary: Manifest adds only the optional image CDN permission `https://*.alicdn.com/*`; actual local receiver requests remain locked to `http://127.0.0.1:18012`.
+- Upload boundary: product save happens first, image upload runs manually after the user clicks save, image concurrency is bounded, duplicate `created=false` image responses are treated as existing, and partial image failures do not roll back saved product data.
+- Safety boundary: `AUTO_SYNC = NOT_IMPLEMENTED`; `CLOUD_SYNC = NOT_IMPLEMENTED`; `TMALL_JD_IMAGE_UPLOAD = NOT_AUTHORIZED`; no Cookie/Token/Storage/Profile reads, no DOM/HTML/XPath/class/evidence export, no cloud upload, and no automatic background sync are implemented.
+- User next action: start `012-system`, reload the 012 extension, open a Taobao product page, wait for image and product data completion, confirm default main-image selection, click `保存商品与图片`, check progress, confirm cover/gallery in the system, then save the same product again once to confirm duplicate images are not added.
+- Do not push, create PR, merge, implement automatic sync, modify `D:\work\012-system`, change selectors, alter image scanning/classification, start Tmall/JD upload, or claim real Chrome pass before this retest is reviewed.
 
 ## M4-C.2 Taobao manual local system send: waiting for one real end-to-end retest (2026-08-15)
 

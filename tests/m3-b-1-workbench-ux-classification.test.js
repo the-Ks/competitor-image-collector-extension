@@ -2966,7 +2966,7 @@ test("新适配器和工作台脚本不扩展 Manifest 权限、不加载远程�
   assert.equal(manifest.host_permissions.includes("http://0.0.0.0/*"), false);
   assert.equal(manifest.host_permissions.includes("http://*/*"), false);
   assert.equal(manifest.host_permissions.includes("https://*/*"), false);
-  assert.deepEqual(manifest.optional_host_permissions, ["*://*.taobao.com/*", "*://*.tmall.com/*", "https://item.jd.com/*"]);
+  assert.deepEqual(manifest.optional_host_permissions, ["*://*.taobao.com/*", "*://*.tmall.com/*", "https://item.jd.com/*", "https://*.alicdn.com/*"]);
   const source = [
     "extension/sidebar.js",
     "extension/side-panel.js",
@@ -3664,7 +3664,7 @@ test("Service Worker 加载 scan-bridge，Manifest 权限不变且 Side Panel �
   assert.equal(manifest.host_permissions.includes("http://0.0.0.0/*"), false);
   assert.equal(manifest.host_permissions.includes("http://*/*"), false);
   assert.equal(manifest.host_permissions.includes("https://*/*"), false);
-  assert.deepEqual(manifest.optional_host_permissions, ["*://*.taobao.com/*", "*://*.tmall.com/*", "https://item.jd.com/*"]);
+  assert.deepEqual(manifest.optional_host_permissions, ["*://*.taobao.com/*", "*://*.tmall.com/*", "https://item.jd.com/*", "https://*.alicdn.com/*"]);
   const serviceWorkerSource = fs.readFileSync(path.join(__dirname, "..", "extension", "service-worker.js"), "utf8");
   const sidePanelSource = fs.readFileSync(path.join(__dirname, "..", "extension", "side-panel.js"), "utf8");
   assert.match(serviceWorkerSource, /importScripts\("scan-bridge\.js"\)/);

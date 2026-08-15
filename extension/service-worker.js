@@ -63,9 +63,16 @@
   const PRODUCT_DATA_EXPORT_MESSAGE_TYPE = productDataContract.PRODUCT_DATA_EXPORT_MESSAGE_TYPE;
   const VISIBLE_PRODUCT_DATA_MESSAGE_TYPE = productDataCalibration.VISIBLE_PRODUCT_REQUEST_MESSAGE_TYPE;
   const LOCAL_SYSTEM_SAVE_MESSAGE_TYPE = "PROJECT_012_SAVE_TAOBAO_PRODUCT_TO_LOCAL_SYSTEM";
+  const LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE = "PROJECT_012_SAVE_TAOBAO_PRODUCT_AND_IMAGES_TO_LOCAL_SYSTEM";
+  const LOCAL_SYSTEM_IMAGE_UPLOAD_PROGRESS_MESSAGE_TYPE = "PROJECT_012_TAOBAO_PRODUCT_IMAGE_UPLOAD_PROGRESS";
   const LOCAL_SYSTEM_TAOBAO_PRODUCTS_URL = "http://127.0.0.1:18012/api/v1/local-connector/taobao/products";
   const LOCAL_SYSTEM_REQUEST_TIMEOUT_MS = 5000;
   const LOCAL_SYSTEM_MAX_PAYLOAD_BYTES = 64 * 1024;
+  const LOCAL_SYSTEM_IMAGE_UPLOAD_TIMEOUT_MS = 15000;
+  const LOCAL_SYSTEM_IMAGE_MAX_BYTES = 12 * 1024 * 1024;
+  const LOCAL_SYSTEM_IMAGE_UPLOAD_CONCURRENCY = 2;
+  const TAOBAO_IMAGE_CDN_PERMISSION = "https://*.alicdn.com/*";
+  const TAOBAO_IMAGE_UPLOAD_ALLOWED_HOST_SUFFIX = ".alicdn.com";
   const PAGE_STATUS_MESSAGE_TYPE = jdCalibration.PAGE_STATUS_MESSAGE_TYPE;
   const OPTIONAL_HOST_PERMISSIONS = platformApi.AUTOSCAN_OPTIONAL_HOST_PERMISSIONS;
   const JD_OPTIONAL_HOST_PERMISSIONS = platformApi.JD_CALIBRATION_OPTIONAL_HOST_PERMISSIONS;
@@ -965,6 +972,465 @@
     };
   }
 
+  function createImageUploadError(code, userMessage, diagnostic) {
+    return createLocalSystemSaveError(code, userMessage, diagnostic);
+  }
+
+  function isAllowedTaobaoImageUploadHost(hostname) {
+    const host = String(hostname || "").toLowerCase();
+    return host === "alicdn.com" || host.endsWith(TAOBAO_IMAGE_UPLOAD_ALLOWED_HOST_SUFFIX);
+  }
+
+  function normalizeImageUploadSourceUrl(value) {
+    const raw = String(value || "").trim();
+    if (!raw) {
+      return { ok: false, code: "IMAGE_UPLOAD_INVALID_URL", error: "图片地址为空。" };
+    }
+    let parsed;
+    try {
+      parsed = raw.startsWith("//")
+        ? new URL("https:" + raw)
+        : new URL(raw);
+    } catch (_error) {
+      return { ok: false, code: "IMAGE_UPLOAD_INVALID_URL", error: "图片地址无效。" };
+    }
+    if (parsed.protocol !== "https:") {
+      return { ok: false, code: "IMAGE_UPLOAD_NON_HTTPS_URL", error: "仅支持 HTTPS 图片地址。" };
+    }
+    if (!isAllowedTaobaoImageUploadHost(parsed.hostname)) {
+      return { ok: false, code: "IMAGE_UPLOAD_HOST_NOT_ALLOWED", error: "图片来源不在已授权的淘宝图片 CDN 范围内。" };
+    }
+    for (const key of parsed.searchParams.keys()) {
+      if (/cookie|token|auth|authorization|password|session/i.test(key)) {
+        return { ok: false, code: "IMAGE_UPLOAD_SENSITIVE_URL", error: "图片地址包含敏感查询字段，未上传。" };
+      }
+    }
+    parsed.username = "";
+    parsed.password = "";
+    parsed.hash = "";
+    return { ok: true, url: parsed.href, hostname: parsed.hostname.toLowerCase() };
+  }
+
+  function normalizeImageUploadCategory(candidate) {
+    const explicit = String(candidate?.uploadCategory || candidate?.productImageCategory || "").toLowerCase();
+    if (["main", "sku", "detail", "other"].includes(explicit)) {
+      return explicit;
+    }
+    const category = String(candidate?.category || "").toUpperCase();
+    if (category === "MAIN") return "main";
+    if (category === "SKU") return "sku";
+    if (category === "DETAIL") return "detail";
+    if (category === "OTHER") return "other";
+    return "";
+  }
+
+  function buildImageUploadFailure(candidate, code, error, index = 0) {
+    return {
+      absoluteUrl: typeof candidate?.absoluteUrl === "string" ? candidate.absoluteUrl : "",
+      source_url: typeof candidate?.source_url === "string" ? candidate.source_url : "",
+      category: typeof candidate?.category === "string" ? candidate.category : "",
+      sort_order: Number.isInteger(candidate?.sort_order) ? candidate.sort_order : index + 1,
+      status: "failed",
+      code,
+      error
+    };
+  }
+
+  function normalizeImageUploadQueue(candidates) {
+    const seen = new Set();
+    const queue = [];
+    const failures = [];
+    const list = Array.isArray(candidates) ? candidates.slice(0, 300) : [];
+    list.forEach((candidate, index) => {
+      const normalizedUrl = normalizeImageUploadSourceUrl(candidate?.source_url || candidate?.sourceUrl || candidate?.absoluteUrl);
+      if (!normalizedUrl.ok) {
+        failures.push(buildImageUploadFailure(candidate, normalizedUrl.code, normalizedUrl.error, index));
+        return;
+      }
+      if (seen.has(normalizedUrl.url)) {
+        return;
+      }
+      const category = normalizeImageUploadCategory(candidate);
+      if (!category) {
+        failures.push(buildImageUploadFailure(candidate, "IMAGE_UPLOAD_INVALID_CATEGORY", "图片分类无法映射到本机系统。", index));
+        return;
+      }
+      seen.add(normalizedUrl.url);
+      queue.push({
+        absoluteUrl: normalizedUrl.url,
+        source_url: normalizedUrl.url,
+        category,
+        sort_order: Number.isInteger(candidate?.sort_order) && candidate.sort_order > 0 ? candidate.sort_order : queue.length + 1,
+        filename: typeof candidate?.filename === "string" ? candidate.filename : ""
+      });
+    });
+    return { queue, failures };
+  }
+
+  async function ensureTaobaoImageCdnPermission(chromeApi) {
+    if (!chromeApi?.permissions || typeof chromeApi.permissions.contains !== "function") {
+      throw createImageUploadError(
+        "IMAGE_UPLOAD_PERMISSION_UNAVAILABLE",
+        "当前扩展上下文不支持请求图片 CDN 权限。",
+        "permissions_api_unavailable"
+      );
+    }
+    const contains = await containsOriginPermission(chromeApi, TAOBAO_IMAGE_CDN_PERMISSION);
+    if (contains) {
+      return true;
+    }
+    if (typeof chromeApi.permissions.request !== "function") {
+      throw createImageUploadError(
+        "IMAGE_UPLOAD_PERMISSION_UNAVAILABLE",
+        "当前扩展上下文不支持请求图片 CDN 权限。",
+        "permissions_request_unavailable"
+      );
+    }
+    const granted = await invokeChromeMethod(
+      chromeApi.permissions.request.bind(chromeApi.permissions),
+      [{ origins: [TAOBAO_IMAGE_CDN_PERMISSION] }],
+      chromeApi.runtime
+    );
+    if (granted !== true) {
+      throw createImageUploadError(
+        "IMAGE_UPLOAD_PERMISSION_DENIED",
+        "未获得淘宝图片 CDN 权限，图片未上传。",
+        TAOBAO_IMAGE_CDN_PERMISSION
+      );
+    }
+    return true;
+  }
+
+  function detectUploadImageMime(bytes, clientMime = "") {
+    const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+    let detected = "";
+    if (data.length >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) {
+      detected = "image/jpeg";
+    } else if (
+      data.length >= 8 &&
+      data[0] === 0x89 &&
+      data[1] === 0x50 &&
+      data[2] === 0x4e &&
+      data[3] === 0x47 &&
+      data[4] === 0x0d &&
+      data[5] === 0x0a &&
+      data[6] === 0x1a &&
+      data[7] === 0x0a
+    ) {
+      detected = "image/png";
+    } else if (
+      data.length >= 12 &&
+      data[0] === 0x52 &&
+      data[1] === 0x49 &&
+      data[2] === 0x46 &&
+      data[3] === 0x46 &&
+      data[8] === 0x57 &&
+      data[9] === 0x45 &&
+      data[10] === 0x42 &&
+      data[11] === 0x50
+    ) {
+      detected = "image/webp";
+    }
+    if (!detected) {
+      return { ok: false, code: "IMAGE_UPLOAD_UNSUPPORTED_SIGNATURE", error: "图片格式不支持。" };
+    }
+    const mime = String(clientMime || "").split(";")[0].trim().toLowerCase();
+    if (mime && ["image/jpeg", "image/png", "image/webp"].includes(mime) && mime !== detected) {
+      return { ok: false, code: "IMAGE_UPLOAD_MIME_MISMATCH", error: "图片 MIME 与内容签名不一致。" };
+    }
+    if (mime && !["image/jpeg", "image/png", "image/webp"].includes(mime)) {
+      return { ok: false, code: "IMAGE_UPLOAD_UNSUPPORTED_MIME", error: "图片 MIME 不支持。" };
+    }
+    return { ok: true, mime: detected };
+  }
+
+  function extensionForMime(mime) {
+    if (mime === "image/jpeg") return "jpg";
+    if (mime === "image/png") return "png";
+    if (mime === "image/webp") return "webp";
+    return "bin";
+  }
+
+  async function fetchImageBinaryForUpload(item, options = {}) {
+    const fetchFn = options.fetchFn || (typeof fetch === "function" ? fetch : null);
+    if (typeof fetchFn !== "function") {
+      throw createImageUploadError("IMAGE_FETCH_UNAVAILABLE", "当前扩展上下文不支持获取图片二进制。", "fetch_unavailable");
+    }
+    const timeoutMs = Number.isInteger(options.imageTimeoutMs) ? options.imageTimeoutMs : LOCAL_SYSTEM_IMAGE_UPLOAD_TIMEOUT_MS;
+    const AbortControllerCtor = options.AbortControllerCtor || (typeof AbortController !== "undefined" ? AbortController : null);
+    const controller = AbortControllerCtor ? new AbortControllerCtor() : null;
+    let timeoutId = null;
+    if (controller && timeoutMs > 0 && typeof setTimeout === "function") {
+      timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    }
+    let response;
+    try {
+      response = await fetchFn(item.absoluteUrl, {
+        method: "GET",
+        credentials: "omit",
+        signal: controller?.signal
+      });
+    } catch (error) {
+      const aborted = error?.name === "AbortError" || controller?.signal?.aborted === true;
+      throw createImageUploadError(
+        aborted ? "IMAGE_FETCH_TIMEOUT" : "IMAGE_FETCH_FAILED",
+        aborted ? "图片获取超时。" : "图片获取失败。",
+        error instanceof Error ? error.message : String(error || "")
+      );
+    } finally {
+      if (timeoutId !== null && typeof clearTimeout === "function") {
+        clearTimeout(timeoutId);
+      }
+    }
+    if (!response || response.ok !== true) {
+      throw createImageUploadError(
+        "IMAGE_FETCH_HTTP_ERROR",
+        "图片获取失败（HTTP " + String(response?.status || "unknown") + "）。",
+        "http_status:" + String(response?.status || "")
+      );
+    }
+    const contentLength = Number(response.headers?.get?.("content-length"));
+    const maxBytes = Number.isInteger(options.maxImageBytes) ? options.maxImageBytes : LOCAL_SYSTEM_IMAGE_MAX_BYTES;
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+      throw createImageUploadError("IMAGE_TOO_LARGE", "图片超过本机系统单张大小上限。", "content_length:" + String(contentLength));
+    }
+    let arrayBuffer;
+    if (typeof response.arrayBuffer === "function") {
+      arrayBuffer = await response.arrayBuffer();
+    } else if (typeof response.blob === "function") {
+      arrayBuffer = await (await response.blob()).arrayBuffer();
+    } else {
+      throw createImageUploadError("IMAGE_FETCH_INVALID_RESPONSE", "图片响应格式无效。", "missing_array_buffer");
+    }
+    const bytes = new Uint8Array(arrayBuffer || []);
+    if (bytes.length === 0) {
+      throw createImageUploadError("IMAGE_EMPTY", "图片内容为空。", "empty_image");
+    }
+    if (bytes.length > maxBytes) {
+      throw createImageUploadError("IMAGE_TOO_LARGE", "图片超过本机系统单张大小上限。", "bytes:" + String(bytes.length));
+    }
+    const mimeCheck = detectUploadImageMime(bytes, response.headers?.get?.("content-type") || "");
+    if (!mimeCheck.ok) {
+      throw createImageUploadError(mimeCheck.code, mimeCheck.error, item.absoluteUrl);
+    }
+    const BlobCtor = options.BlobCtor || (typeof Blob !== "undefined" ? Blob : null);
+    if (typeof BlobCtor !== "function") {
+      throw createImageUploadError("IMAGE_BLOB_UNAVAILABLE", "当前扩展上下文不支持图片 Blob 上传。", "blob_unavailable");
+    }
+    return {
+      blob: new BlobCtor([bytes], { type: mimeCheck.mime }),
+      mime: mimeCheck.mime,
+      size: bytes.length
+    };
+  }
+
+  function validateLocalSystemImageUploadResponse(payload) {
+    return Boolean(
+      payload &&
+      typeof payload === "object" &&
+      payload.status === "accepted" &&
+      payload.image &&
+      typeof payload.image === "object" &&
+      typeof payload.image.created === "boolean"
+    );
+  }
+
+  async function postTaobaoProductImageToLocalSystem(productId, item, binary, options = {}) {
+    const fetchFn = options.fetchFn || (typeof fetch === "function" ? fetch : null);
+    if (typeof fetchFn !== "function") {
+      throw createImageUploadError("LOCAL_SYSTEM_UNAVAILABLE", "本机系统未启动，请先启动 012-system", "fetch_unavailable");
+    }
+    const FormDataCtor = options.FormDataCtor || (typeof FormData !== "undefined" ? FormData : null);
+    if (typeof FormDataCtor !== "function") {
+      throw createImageUploadError("IMAGE_FORMDATA_UNAVAILABLE", "当前扩展上下文不支持 multipart 上传。", "formdata_unavailable");
+    }
+    const form = new FormDataCtor();
+    form.append("file", binary.blob, "image." + extensionForMime(binary.mime));
+    form.append("category", item.category);
+    form.append("sort_order", String(item.sort_order));
+    form.append("source_url", item.source_url);
+    const timeoutMs = Number.isInteger(options.imageTimeoutMs) ? options.imageTimeoutMs : LOCAL_SYSTEM_IMAGE_UPLOAD_TIMEOUT_MS;
+    const AbortControllerCtor = options.AbortControllerCtor || (typeof AbortController !== "undefined" ? AbortController : null);
+    const controller = AbortControllerCtor ? new AbortControllerCtor() : null;
+    let timeoutId = null;
+    if (controller && timeoutMs > 0 && typeof setTimeout === "function") {
+      timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    }
+    let response;
+    try {
+      response = await fetchFn(
+        LOCAL_SYSTEM_TAOBAO_PRODUCTS_URL + "/" + encodeURIComponent(productId) + "/images",
+        {
+          method: "POST",
+          body: form,
+          credentials: "omit",
+          signal: controller?.signal
+        }
+      );
+    } catch (error) {
+      const aborted = error?.name === "AbortError" || controller?.signal?.aborted === true;
+      throw createImageUploadError(
+        aborted ? "IMAGE_UPLOAD_TIMEOUT" : "IMAGE_UPLOAD_FAILED",
+        aborted ? "图片上传超时。" : "图片上传失败。",
+        error instanceof Error ? error.message : String(error || "")
+      );
+    } finally {
+      if (timeoutId !== null && typeof clearTimeout === "function") {
+        clearTimeout(timeoutId);
+      }
+    }
+    if (!response || response.ok !== true) {
+      throw createImageUploadError(
+        "IMAGE_UPLOAD_HTTP_ERROR",
+        "图片上传失败（HTTP " + String(response?.status || "unknown") + "）。",
+        "http_status:" + String(response?.status || "")
+      );
+    }
+    let payload;
+    try {
+      payload = await response.json();
+    } catch (error) {
+      throw createImageUploadError(
+        "IMAGE_UPLOAD_INVALID_RESPONSE",
+        "图片上传返回格式无效。",
+        error instanceof Error ? error.message : String(error || "")
+      );
+    }
+    if (!validateLocalSystemImageUploadResponse(payload)) {
+      throw createImageUploadError("IMAGE_UPLOAD_INVALID_RESPONSE", "图片上传返回格式无效。", "invalid_image_upload_response");
+    }
+    return {
+      absoluteUrl: item.absoluteUrl,
+      source_url: item.source_url,
+      category: item.category,
+      sort_order: item.sort_order,
+      status: payload.image.created ? "created" : "existing",
+      created: payload.image.created,
+      image: payload.image
+    };
+  }
+
+  function notifyImageUploadProgress(chromeApi, clientRequestId, progress) {
+    if (!clientRequestId || !chromeApi?.runtime || typeof chromeApi.runtime.sendMessage !== "function") {
+      return;
+    }
+    try {
+      chromeApi.runtime.sendMessage({
+        type: LOCAL_SYSTEM_IMAGE_UPLOAD_PROGRESS_MESSAGE_TYPE,
+        clientRequestId,
+        ...progress
+      }, () => {});
+    } catch (_error) {
+      // Progress is best-effort; final response remains authoritative.
+    }
+  }
+
+  function summarizeImageUploadResults(results) {
+    const createdCount = results.filter((item) => item.status === "created").length;
+    const existingCount = results.filter((item) => item.status === "existing").length;
+    const failedCount = results.filter((item) => item.status === "failed").length;
+    return {
+      total: results.length,
+      completedCount: createdCount + existingCount + failedCount,
+      successCount: createdCount + existingCount,
+      createdCount,
+      existingCount,
+      failedCount,
+      results,
+      failures: results.filter((item) => item.status === "failed")
+    };
+  }
+
+  async function uploadTaobaoProductImages(chromeApi, collected, candidates, options = {}, clientRequestId = "") {
+    const normalized = normalizeImageUploadQueue(candidates);
+    const results = normalized.failures.slice();
+    const queue = normalized.queue;
+    if (queue.length === 0) {
+      return summarizeImageUploadResults(results);
+    }
+    let nextIndex = 0;
+    let stopped = false;
+    const total = results.length + queue.length;
+    notifyImageUploadProgress(chromeApi, clientRequestId, { completed: results.length, total });
+    try {
+      await ensureTaobaoImageCdnPermission(chromeApi);
+    } catch (error) {
+      queue.forEach((item) => {
+        results.push(buildImageUploadFailure(
+          item,
+          error?.code || "IMAGE_UPLOAD_PERMISSION_DENIED",
+          error?.userMessage || error?.message || "未获得淘宝图片 CDN 权限，图片未上传。",
+          item.sort_order - 1
+        ));
+      });
+      notifyImageUploadProgress(chromeApi, clientRequestId, { completed: results.length, total });
+      return summarizeImageUploadResults(results);
+    }
+    const worker = async () => {
+      while (!stopped && nextIndex < queue.length) {
+        const item = queue[nextIndex];
+        nextIndex += 1;
+        try {
+          await assertVisibleProductSaveTargetStillCurrent(chromeApi, collected);
+          const binary = await fetchImageBinaryForUpload(item, options);
+          await assertVisibleProductSaveTargetStillCurrent(chromeApi, collected);
+          const uploaded = await postTaobaoProductImageToLocalSystem(collected.productId, item, binary, options);
+          results.push(uploaded);
+        } catch (error) {
+          if (error?.code === "STALE_SCAN_RESULT") {
+            stopped = true;
+          }
+          results.push(buildImageUploadFailure(
+            item,
+            error?.code || "IMAGE_UPLOAD_FAILED",
+            error?.userMessage || error?.message || "图片上传失败。",
+            item.sort_order - 1
+          ));
+        } finally {
+          notifyImageUploadProgress(chromeApi, clientRequestId, { completed: results.length, total });
+        }
+      }
+    };
+    const concurrency = Math.max(1, Math.min(
+      Number.isInteger(options.imageUploadConcurrency) ? options.imageUploadConcurrency : LOCAL_SYSTEM_IMAGE_UPLOAD_CONCURRENCY,
+      LOCAL_SYSTEM_IMAGE_UPLOAD_CONCURRENCY
+    ));
+    await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, worker));
+    if (stopped && nextIndex < queue.length) {
+      queue.slice(nextIndex).forEach((item) => {
+        results.push(buildImageUploadFailure(item, "STALE_SCAN_RESULT", "页面已经切换，请等待重新扫描。", item.sort_order - 1));
+      });
+    }
+    return summarizeImageUploadResults(results);
+  }
+
+  async function saveCurrentTaobaoProductAndImagesToLocalSystem(chromeApi, message = {}, options = {}) {
+    if (!message || message.type !== LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE || !Array.isArray(message.candidates)) {
+      throw createLocalSystemSaveError("LOCAL_SYSTEM_INVALID_REQUEST", "保存商品与图片请求格式无效。", "invalid_save_with_images_message");
+    }
+    const collected = await collectCurrentVisibleProductDataTab(chromeApi);
+    const localSystem = await postTaobaoVisibleProductToLocalSystem(collected.report, options);
+    await assertVisibleProductSaveTargetStillCurrent(chromeApi, collected);
+    const imageUpload = await uploadTaobaoProductImages(
+      chromeApi,
+      collected,
+      message.candidates,
+      options,
+      typeof message.clientRequestId === "string" ? message.clientRequestId : ""
+    );
+    await assertVisibleProductSaveTargetStillCurrent(chromeApi, collected);
+    return {
+      ...localSystem,
+      report: collected.report,
+      tabId: collected.tabId,
+      windowId: collected.windowId,
+      pageUrl: collected.pageUrl,
+      pageTitle: collected.pageTitle,
+      productId: collected.productId,
+      imageUpload
+    };
+  }
+
   function buildProductDataCalibrationReportFilename(now = new Date()) {
     return productDataCalibration.buildCalibrationReportFilename(now);
   }
@@ -1385,7 +1851,8 @@
         PRODUCT_DATA_CALIBRATION_EXPORT_MESSAGE_TYPE,
         VISIBLE_PRODUCT_DATA_MESSAGE_TYPE,
         PRODUCT_DATA_EXPORT_MESSAGE_TYPE,
-        LOCAL_SYSTEM_SAVE_MESSAGE_TYPE
+        LOCAL_SYSTEM_SAVE_MESSAGE_TYPE,
+        LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE
       ];
       if (!message || !knownMessageTypes.includes(message.type)) {
         return false;
@@ -1449,6 +1916,12 @@
           .catch((error) => sendResponse(productDataCalibration.toErrorResponse(error)));
         return true;
       }
+      if (message.type === LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE) {
+        saveCurrentTaobaoProductAndImagesToLocalSystem(chromeApi, message)
+          .then(sendResponse)
+          .catch((error) => sendResponse(productDataCalibration.toErrorResponse(error)));
+        return true;
+      }
       if (message.type === ANNOTATION_EXPORT_MESSAGE_TYPE) {
         downloadAnnotationReport(message, chromeApi)
           .then(sendResponse)
@@ -1472,9 +1945,15 @@
     PRODUCT_DATA_CALIBRATION_MESSAGE_TYPE,
     PRODUCT_DATA_EXPORT_MESSAGE_TYPE,
     LOCAL_SYSTEM_SAVE_MESSAGE_TYPE,
+    LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE,
+    LOCAL_SYSTEM_IMAGE_UPLOAD_PROGRESS_MESSAGE_TYPE,
     LOCAL_SYSTEM_TAOBAO_PRODUCTS_URL,
     LOCAL_SYSTEM_REQUEST_TIMEOUT_MS,
     LOCAL_SYSTEM_MAX_PAYLOAD_BYTES,
+    LOCAL_SYSTEM_IMAGE_UPLOAD_TIMEOUT_MS,
+    LOCAL_SYSTEM_IMAGE_MAX_BYTES,
+    LOCAL_SYSTEM_IMAGE_UPLOAD_CONCURRENCY,
+    TAOBAO_IMAGE_CDN_PERMISSION,
     VISIBLE_PRODUCT_DATA_MESSAGE_TYPE,
     SCAN_AUTHORIZED_TAB_MESSAGE_TYPE,
     buildJdCalibrationReportFilename,
@@ -1504,6 +1983,9 @@
     isValidJdCalibrationExportMessage,
     isValidProductDataCalibrationExportMessage,
     isValidProductDataExportMessage,
+    normalizeImageUploadQueue,
+    normalizeImageUploadSourceUrl,
+    postTaobaoProductImageToLocalSystem,
     postTaobaoVisibleProductToLocalSystem,
     isValidDownloadCandidate,
     normalizeDownloadSource,
@@ -1518,6 +2000,7 @@
     registerMessageListener,
     resolveAuthorizedScanTarget,
     resolveAuthorizedTab,
+    saveCurrentTaobaoProductAndImagesToLocalSystem,
     saveCurrentVisibleProductToLocalSystem,
     scanAuthorizedTab,
     validateLocalSystemSaveResponse,

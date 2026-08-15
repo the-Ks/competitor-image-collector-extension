@@ -274,7 +274,7 @@ test("JD formal download source accepts only current item.jd.com product page", 
 test("Manifest keeps permissions narrow for JD formal classification", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "extension", "manifest.json"), "utf8"));
   assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "downloads", "sidePanel"]);
-  assert.deepEqual(manifest.optional_host_permissions, ["*://*.taobao.com/*", "*://*.tmall.com/*", "https://item.jd.com/*"]);
+  assert.deepEqual(manifest.optional_host_permissions, ["*://*.taobao.com/*", "*://*.tmall.com/*", "https://item.jd.com/*", "https://*.alicdn.com/*"]);
   assert.deepEqual(manifest.host_permissions, ["http://127.0.0.1/*"]);
   assert.equal(manifest.host_permissions.includes("http://localhost/*"), false);
   assert.equal(manifest.host_permissions.includes("http://0.0.0.0/*"), false);

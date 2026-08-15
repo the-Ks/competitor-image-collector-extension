@@ -1,10 +1,25 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-c2-taobao-local-system-send-implemented"
+status: "m4-c3b-taobao-selected-image-upload-implemented"
 ---
 
 # 当前事实
+
+## KNOWN: M4-C.3B Taobao selected image upload to local image library (2026-08-15)
+- KNOWN: User authorized manual Taobao selected-image upload from the 012 extension to the local 012-system image library after the M4-C.2 product save path. Automatic sync, cloud sync, Tmall/JD image upload, and real Chrome validation remain out of scope for this implementation pass.
+- CONFIRMED_BY_CODE: The local receiver image contract was verified read-only from `D:\work\012-system` commit `774d4dd9b7c0cf4204f7e32adfc36e3f2475a251`; this task did not modify `D:\work\012-system`.
+- CONFIRMED_BY_CODE: Side Panel `商品数据` now keeps the existing product save/export flow and adds image-import scope controls for `仅主图（默认）`, `主图 + SKU 图`, `全部商品图片`, `手动选择`, and `不导入图片`.
+- CONFIRMED_BY_CODE: Default image import selects reliable `MAIN` product images only. Generic/fallback images are excluded from default automatic scopes; manual mode reuses the existing image waterfall checkbox selection without mutating local image-download selection semantics.
+- CONFIRMED_BY_CODE: The save-with-images path is Side Panel -> Service Worker -> current tab content bridge -> fresh live `taobao-visible-product.v1` product read -> local product save -> selected image binary fetch -> multipart image upload.
+- CONFIRMED_BY_CODE: Image binary fetch is limited to HTTPS `*.alicdn.com` sources, uses `credentials: "omit"`, enforces allowed JPEG/PNG/WebP signatures and a `12MB` image ceiling, and requires only the added optional host permission `https://*.alicdn.com/*`.
+- CONFIRMED_BY_CODE: Image upload posts multipart fields matching the receiver contract: `file`, `category`, `sort_order`, and `source_url`, with categories constrained to `main`, `sku`, `detail`, and `other`. The Service Worker does not manually set multipart `Content-Type`.
+- CONFIRMED_BY_CODE: Upload concurrency is bounded at `2`; per-image progress is forwarded to Side Panel; partial image failures do not roll back the saved product or successful image uploads; failed images can be retried without re-uploading the full selection.
+- CONFIRMED_BY_CODE: Duplicate images reported by the receiver with `created=false` are displayed as existing, not as failures. Stale tab, stale page identity, stale product id, permission denial, invalid image format, oversized image, fetch failure, upload failure, timeout, invalid response, and unsupported host all fail closed for image upload.
+- CONFIRMED_BY_CODE: The image upload path does not send Cookie, Token, Authorization, Password, LocalStorage, SessionStorage, browser profile, DOM/HTML, XPath, dynamic class diagnostics, selector evidence, request-header logs, browser fingerprints, or cloud/backend credentials.
+- KNOWN: Validation for M4-C.3B: focused M4-A.5/M4-B/M4-C.2/M4-C.3B product-data tests `98/98 PASS`; full Node automation `285/285 PASS`; JavaScript syntax checks passed for all `extension/*.js` and `tests/*.js`; `git diff --check` passed before documentation closeout.
+- KNOWN: `M4_C3B_DEFAULT_MAIN_SELECTION = PASS`; `M4_C3B_IMAGE_SCOPE_SELECTION = PASS`; `M4_C3B_BINARY_IMAGE_FETCH = PASS`; `M4_C3B_MULTIPART_UPLOAD = PASS`; `M4_C3B_BOUNDED_CONCURRENCY = PASS`; `M4_C3B_SERVER_DEDUP_RESPONSE = PASS`; `M4_C3B_PARTIAL_FAILURE = PASS`; `M4_C3B_FAILED_IMAGE_RETRY = PASS`; `M4_C3B_TAB_PRODUCT_ISOLATION = PASS`; `M4_C3B_IMAGE_SCAN_REGRESSION = PASS`; `M4_C3B_LOCAL_DOWNLOAD_REGRESSION = PASS`; `M4_C3B_REAL_CHROME_IMAGE_UPLOAD = NOT_RUN`.
+- KNOWN: `AUTO_SYNC = NOT_IMPLEMENTED`; `CLOUD_SYNC = NOT_IMPLEMENTED`; `TMALL_JD_IMAGE_UPLOAD = NOT_AUTHORIZED`; `NEXT = WAITING_FOR_SINGLE_REAL_CHROME_IMAGE_UPLOAD_RETEST`.
 
 ## KNOWN: M4-C.2 Taobao manual local system send (2026-08-15)
 - KNOWN: User authorized a manual-only Taobao product save path from the 012 extension to the local 012-system receiver on `127.0.0.1:18012`; automatic sync, polling, cloud upload, Native Messaging, Tauri/App integration, image upload, Tmall/JD send, and price-change calculation remain out of scope.

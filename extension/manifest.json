@@ -15,7 +15,8 @@
   "optional_host_permissions": [
     "*://*.taobao.com/*",
     "*://*.tmall.com/*",
-    "https://item.jd.com/*"
+    "https://item.jd.com/*",
+    "https://*.alicdn.com/*"
   ],
   "action": {
     "default_title": "发现网页图片",

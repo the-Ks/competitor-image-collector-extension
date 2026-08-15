@@ -218,5 +218,5 @@ test("Taobao classification and manifest permission boundaries do not regress", 
   assert.equal(manifest.host_permissions.includes("http://0.0.0.0/*"), false);
   assert.equal(manifest.host_permissions.includes("http://*/*"), false);
   assert.equal(manifest.host_permissions.includes("https://*/*"), false);
-  assert.deepEqual(manifest.optional_host_permissions, ["*://*.taobao.com/*", "*://*.tmall.com/*", "https://item.jd.com/*"]);
+  assert.deepEqual(manifest.optional_host_permissions, ["*://*.taobao.com/*", "*://*.tmall.com/*", "https://item.jd.com/*", "https://*.alicdn.com/*"]);
 });

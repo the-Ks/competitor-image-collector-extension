@@ -379,7 +379,7 @@ function makeTaobaoCandidatePlanFixture({
   return { documentRef, page, root, title, price, shop, rec, nav, paramsRoot, reviewsRoot };
 }
 
-function createDownloadChromeForProductCalibration({ url = "https://item.taobao.com/item.htm?id=1000123", report = null, visibleReport = null, firstPingMissing = true } = {}) {
+function createDownloadChromeForProductCalibration({ url = "https://item.taobao.com/item.htm?id=1000123", report = null, visibleReport = null, firstPingMissing = true, permissionContains = true, permissionRequest = true } = {}) {
   const runtime = { lastError: null };
   const calls = [];
   let pingCount = 0;
@@ -395,7 +395,12 @@ function createDownloadChromeForProductCalibration({ url = "https://item.taobao.
       permissions: {
         contains(options, callback) {
           calls.push({ contains: options });
-          callback(true);
+          const origins = Array.isArray(options?.origins) ? options.origins : [];
+          callback(origins.includes("https://*.alicdn.com/*") ? permissionContains : true);
+        },
+        request(options, callback) {
+          calls.push({ requestPermission: options });
+          callback(permissionRequest);
         }
       },
       tabs: {
@@ -1901,7 +1906,49 @@ function acceptedLocalSystemResponse(overrides = {}) {
     ...overrides
   };
 }
+class FakeFormData {
+  constructor() {
+    this.fields = [];
+  }
 
+  append(name, value, filename) {
+    this.fields.push({ name, value, filename });
+  }
+}
+
+class FakeBlob {
+  constructor(parts, options = {}) {
+    this.parts = parts;
+    this.type = options.type || "";
+    this.size = parts.reduce((sum, part) => sum + (part?.byteLength || part?.length || part?.size || 0), 0);
+  }
+}
+
+function pngImageBytes() {
+  return Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+}
+
+function unsupportedImageBytes() {
+  return Uint8Array.from([0x00, 0x11, 0x22, 0x33]);
+}
+
+function imageBinaryResponse(bytes = pngImageBytes(), headers = {}) {
+  const normalizedHeaders = new Map(Object.entries({
+    "content-type": "image/png",
+    "content-length": String(bytes.byteLength),
+    ...headers
+  }).map(([key, value]) => [key.toLowerCase(), String(value)]));
+  return {
+    ok: true,
+    status: 200,
+    headers: {
+      get(name) {
+        return normalizedHeaders.get(String(name || "").toLowerCase()) || null;
+      }
+    },
+    arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+  };
+}
 async function assertRejectsWithCode(action, code, messagePattern = null) {
   await assert.rejects(action, (error) => {
     assert.equal(error.code, code);
@@ -3379,11 +3426,302 @@ test("M4-B Side Panel exposes calibration evidence and enables local visible pro
   assert.doesNotMatch(technicalText, /ANON_TITLE_ALPHA|ANON_PARAM_VALUE|ANON_REVIEW_BODY|opaqueTextFingerprint|ItemTitle--AaBbCc12/);
 });
 
+function taobaoImageUploadCandidates() {
+  return [
+    { absoluteUrl: "https://img.alicdn.com/imgextra/i1/main-a.png", category: "MAIN", classificationSource: "adapter" },
+    { absoluteUrl: "https://img.alicdn.com/imgextra/i1/main-generic.png", category: "MAIN", classificationSource: "generic-fallback" },
+    { absoluteUrl: "https://img.alicdn.com/imgextra/i1/detail-a.png", category: "DETAIL", classificationSource: "adapter" },
+    { absoluteUrl: "https://img.alicdn.com/imgextra/i1/sku-a.png", category: "OTHER", productImageCategory: "sku", classificationSource: "adapter" },
+    { absoluteUrl: "https://img.alicdn.com/imgextra/i1/other-a.png", category: "OTHER", classificationSource: "adapter" },
+    { absoluteUrl: "https://img.alicdn.com/imgextra/i1/main-a.png", category: "MAIN", classificationSource: "adapter" }
+  ];
+}
+
+test("M4-C.3B image import queue defaults to reliable main images and keeps manual selection separate", () => {
+  const selected = new Set([
+    "https://img.alicdn.com/imgextra/i1/main-generic.png",
+    "https://img.alicdn.com/imgextra/i1/other-a.png"
+  ]);
+  const state = {
+    candidates: taobaoImageUploadCandidates(),
+    selected,
+    productImageImportMode: sidebar.PRODUCT_IMAGE_IMPORT_MODE.MAIN_ONLY
+  };
+
+  assert.deepEqual(sidebar.buildProductImageUploadQueue(state).map((item) => item.source_url), [
+    "https://img.alicdn.com/imgextra/i1/main-a.png"
+  ]);
+  assert.deepEqual(sidebar.buildProductImageUploadQueue(state, sidebar.PRODUCT_IMAGE_IMPORT_MODE.MAIN_SKU).map((item) => item.category), ["main", "sku"]);
+  assert.deepEqual(sidebar.buildProductImageUploadQueue(state, sidebar.PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT).map((item) => item.category), ["main", "detail", "sku"]);
+  assert.deepEqual(sidebar.buildProductImageUploadQueue(state, sidebar.PRODUCT_IMAGE_IMPORT_MODE.MANUAL).map((item) => item.category), ["main", "other"]);
+  assert.equal(selected.size, 2);
+  assert.deepEqual(sidebar.buildProductImageUploadQueue(state, sidebar.PRODUCT_IMAGE_IMPORT_MODE.NONE), []);
+  assert.deepEqual(sidebar.buildProductImageUploadQueue({ candidates: [state.candidates[1], state.candidates[2]], selected: new Set() }), []);
+});
+
+test("M4-C.3B Side Panel sends image save requests and forwards progress to the current sidebar instance", async () => {
+  const messages = [];
+  const listeners = [];
+  const chromeApi = {
+    runtime: {
+      lastError: null,
+      sendMessage(message, callback) {
+        messages.push(message);
+        callback({ ok: true, report: { product_id: "1000123" }, imageUpload: { total: 0, failedCount: 0 } });
+      },
+      onMessage: {
+        addListener(listener) {
+          listeners.push(listener);
+        }
+      }
+    }
+  };
+  const progressMessages = [];
+  sidePanel.state.instance = {
+    applyProductImageUploadProgress(message) {
+      progressMessages.push(message);
+      return true;
+    }
+  };
+
+  const response = await sidePanel.saveTaobaoProductAndImagesToLocalSystem({
+    clientRequestId: "req-1",
+    imageImportMode: sidebar.PRODUCT_IMAGE_IMPORT_MODE.MANUAL,
+    candidates: [{ source_url: "https://img.alicdn.com/imgextra/i1/main-a.png", category: "main", sort_order: 1 }]
+  }, chromeApi);
+  sidePanel.registerImageUploadProgressListener(chromeApi);
+  listeners[0]({ type: sidePanel.LOCAL_SYSTEM_IMAGE_UPLOAD_PROGRESS_MESSAGE_TYPE, clientRequestId: "req-1", completed: 1, total: 2 });
+
+  assert.equal(response.ok, true);
+  assert.deepEqual(messages, [{
+    type: sidePanel.LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE,
+    clientRequestId: "req-1",
+    candidates: [{ source_url: "https://img.alicdn.com/imgextra/i1/main-a.png", category: "main", sort_order: 1 }],
+    imageImportMode: sidebar.PRODUCT_IMAGE_IMPORT_MODE.MANUAL
+  }]);
+  assert.equal(progressMessages.length, 1);
+  assert.equal(progressMessages[0].completed, 1);
+});
+
+test("M4-C.3B product-data UI shows selected image counts, upload progress and failed-image retry", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const { calibrationReport, visibleReport } = createTaobaoProductCalibrationAndVisibleReports({ title: "图片上传商品" });
+  const collection = imageScanCollection("https://item.taobao.com/item.htm?id=1000123");
+  collection.report.candidates = taobaoImageUploadCandidates().slice(0, 3);
+  const providerRequests = [];
+  const firstSave = deferred();
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => collection,
+    productDataCalibrationProvider: async () => ({ ok: true, report: calibrationReport, tabId: 15 }),
+    productDataVisibleExportProvider: async () => ({ ok: true, report: visibleReport, tabId: 15 }),
+    productDataLocalSystemImageSaveProvider: async (request) => {
+      providerRequests.push(request);
+      if (providerRequests.length === 1) {
+        return firstSave.promise;
+      }
+      return {
+        ok: true,
+        report: visibleReport,
+        tabId: 15,
+        productId: "1000123",
+        created: true,
+        imageUpload: { total: 1, successCount: 1, createdCount: 1, existingCount: 0, failedCount: 0, failures: [] }
+      };
+    }
+  });
+  instance.mount(rootElement);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  instance.state.assistant.routeBusy = false;
+  instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+
+  await instance.scan();
+  assert.match(safeRenderedText(rootElement), /保存商品与图片（已选 1 张）/);
+  const savePromise = instance.saveProductDataToLocalSystem();
+  await flushAsyncTurns();
+  assert.equal(providerRequests.length, 1);
+  assert.equal(providerRequests[0].candidates.length, 1);
+  assert.equal(providerRequests[0].candidates[0].category, "main");
+  assert.equal(instance.applyProductImageUploadProgress({ clientRequestId: providerRequests[0].clientRequestId, completed: 1, total: 1 }), true);
+  assert.match(safeRenderedText(rootElement), /正在上传图片 1\/1/);
+  firstSave.resolve({
+    ok: true,
+    report: visibleReport,
+    tabId: 15,
+    productId: "1000123",
+    created: true,
+    imageUpload: {
+      total: 1,
+      successCount: 0,
+      createdCount: 0,
+      existingCount: 0,
+      failedCount: 1,
+      failures: [{ absoluteUrl: "https://img.alicdn.com/imgextra/i1/main-a.png", source_url: "https://img.alicdn.com/imgextra/i1/main-a.png", category: "main", sort_order: 1, status: "failed", code: "IMAGE_FETCH_FAILED", error: "图片获取失败。" }]
+    }
+  });
+  await savePromise;
+  assert.match(safeRenderedText(rootElement), /失败 1 张/);
+  assert.match(safeRenderedText(rootElement), /重试失败图片/);
+
+  const retried = await instance.saveProductDataToLocalSystem(true);
+  assert.equal(retried.ok, true);
+  assert.equal(providerRequests.length, 2);
+  assert.deepEqual(providerRequests[1].candidates.map((item) => item.source_url), ["https://img.alicdn.com/imgextra/i1/main-a.png"]);
+});
+
+test("M4-C.3B service worker saves product before multipart image uploads with exact local contract", async () => {
+  const visibleReport = productCalibration.buildVisibleProductExportReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, promotionalPriceStructure: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  visibleReport.product_id = "1000123";
+  visibleReport.product_url = "https://item.taobao.com/item.htm?id=1000123";
+  const { chromeApi, calls } = createDownloadChromeForProductCalibration({
+    url: "https://item.taobao.com/item.htm?id=1000123",
+    visibleReport,
+    firstPingMissing: false,
+    permissionContains: false,
+    permissionRequest: true
+  });
+  const events = [];
+  const uploads = [];
+  let uploadIndex = 0;
+  const saved = await serviceWorker.saveCurrentTaobaoProductAndImagesToLocalSystem(chromeApi, {
+    type: serviceWorker.LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE,
+    clientRequestId: "req-sw-1",
+    candidates: [
+      { absoluteUrl: "//img.alicdn.com/imgextra/i1/main-a.png", category: "MAIN", sort_order: 1 },
+      { absoluteUrl: "https://img.alicdn.com/imgextra/i1/sku-a.png", productImageCategory: "sku", sort_order: 2 },
+      { absoluteUrl: "https://img.alicdn.com/imgextra/i1/main-a.png", category: "MAIN", sort_order: 3 }
+    ]
+  }, {
+    timeoutMs: 0,
+    imageTimeoutMs: 0,
+    imageUploadConcurrency: 1,
+    BlobCtor: FakeBlob,
+    FormDataCtor: FakeFormData,
+    fetchFn: async (url, request = {}) => {
+      if (url.endsWith("/images")) {
+        events.push("image-upload");
+        uploads.push({ url, request });
+        uploadIndex += 1;
+        return { ok: true, status: 200, json: async () => ({ status: "accepted", image: { id: uploadIndex, created: uploadIndex === 1 } }) };
+      }
+      if (url === serviceWorker.LOCAL_SYSTEM_TAOBAO_PRODUCTS_URL) {
+        events.push("product-save");
+        return { ok: true, status: 200, json: async () => acceptedLocalSystemResponse({ created: true }) };
+      }
+      events.push("image-fetch");
+      assert.equal(request.credentials, "omit");
+      return imageBinaryResponse();
+    }
+  });
+
+  assert.equal(saved.ok, true);
+  assert.deepEqual(events, ["product-save", "image-fetch", "image-upload", "image-fetch", "image-upload"]);
+  assert.equal(saved.imageUpload.total, 2);
+  assert.equal(saved.imageUpload.createdCount, 1);
+  assert.equal(saved.imageUpload.existingCount, 1);
+  assert.equal(saved.imageUpload.failedCount, 0);
+  assert.equal(calls.some((call) => call.requestPermission?.origins?.includes(serviceWorker.TAOBAO_IMAGE_CDN_PERMISSION)), true);
+  assert.equal(uploads[0].url, serviceWorker.LOCAL_SYSTEM_TAOBAO_PRODUCTS_URL + "/1000123/images");
+  assert.equal(uploads[0].request.method, "POST");
+  assert.equal(uploads[0].request.credentials, "omit");
+  assert.equal(Object.prototype.hasOwnProperty.call(uploads[0].request, "headers"), false);
+  assert.deepEqual(uploads[0].request.body.fields.map((field) => field.name), ["file", "category", "sort_order", "source_url"]);
+  assert.equal(uploads[0].request.body.fields.find((field) => field.name === "category").value, "main");
+  assert.equal(uploads[0].request.body.fields.find((field) => field.name === "sort_order").value, "1");
+  assert.equal(uploads[0].request.body.fields.find((field) => field.name === "source_url").value, "https://img.alicdn.com/imgextra/i1/main-a.png");
+  assert.equal(uploads[0].request.body.fields.find((field) => field.name === "file").value.type, "image/png");
+});
+
+test("M4-C.3B service worker records image failures without rolling back the saved product", async () => {
+  const visibleReport = productCalibration.buildVisibleProductExportReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, promotionalPriceStructure: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  visibleReport.product_id = "1000123";
+  const { chromeApi } = createDownloadChromeForProductCalibration({ visibleReport, firstPingMissing: false });
+  const saved = await serviceWorker.saveCurrentTaobaoProductAndImagesToLocalSystem(chromeApi, {
+    type: serviceWorker.LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE,
+    clientRequestId: "req-sw-fail",
+    candidates: [
+      { absoluteUrl: "https://img.alicdn.com/imgextra/i1/too-large.png", category: "MAIN", sort_order: 1 },
+      { absoluteUrl: "https://img.alicdn.com/imgextra/i1/bad-signature.png", category: "DETAIL", sort_order: 2 },
+      { absoluteUrl: "https://img.alicdn.com/imgextra/i1/upload-fails.png", category: "DETAIL", sort_order: 3 }
+    ]
+  }, {
+    timeoutMs: 0,
+    imageTimeoutMs: 0,
+    imageUploadConcurrency: 1,
+    BlobCtor: FakeBlob,
+    FormDataCtor: FakeFormData,
+    fetchFn: async (url) => {
+      if (url === serviceWorker.LOCAL_SYSTEM_TAOBAO_PRODUCTS_URL) {
+        return { ok: true, status: 200, json: async () => acceptedLocalSystemResponse({ created: false }) };
+      }
+      if (url.endsWith("/images")) {
+        return { ok: false, status: 409, json: async () => ({}) };
+      }
+      if (url.includes("too-large")) {
+        return imageBinaryResponse(pngImageBytes(), { "content-length": String(serviceWorker.LOCAL_SYSTEM_IMAGE_MAX_BYTES + 1) });
+      }
+      if (url.includes("bad-signature")) {
+        return imageBinaryResponse(unsupportedImageBytes(), { "content-length": "4", "content-type": "image/png" });
+      }
+      return imageBinaryResponse();
+    }
+  });
+
+  assert.equal(saved.ok, true);
+  assert.equal(saved.created, false);
+  assert.equal(saved.imageUpload.total, 3);
+  assert.equal(saved.imageUpload.failedCount, 3);
+  assert.deepEqual(saved.imageUpload.failures.map((item) => item.code), ["IMAGE_TOO_LARGE", "IMAGE_UPLOAD_UNSUPPORTED_SIGNATURE", "IMAGE_UPLOAD_HTTP_ERROR"]);
+});
+
+test("M4-C.3B image CDN permission denial fails images closed after product save", async () => {
+  const visibleReport = productCalibration.buildVisibleProductExportReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, promotionalPriceStructure: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  visibleReport.product_id = "1000123";
+  const { chromeApi, calls } = createDownloadChromeForProductCalibration({
+    visibleReport,
+    firstPingMissing: false,
+    permissionContains: false,
+    permissionRequest: false
+  });
+  let productSaveCalls = 0;
+  let imageFetchCalls = 0;
+  const saved = await serviceWorker.saveCurrentTaobaoProductAndImagesToLocalSystem(chromeApi, {
+    type: serviceWorker.LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE,
+    candidates: [{ absoluteUrl: "https://img.alicdn.com/imgextra/i1/main-a.png", category: "MAIN", sort_order: 1 }]
+  }, {
+    timeoutMs: 0,
+    fetchFn: async (url) => {
+      if (url === serviceWorker.LOCAL_SYSTEM_TAOBAO_PRODUCTS_URL) {
+        productSaveCalls += 1;
+        return { ok: true, status: 200, json: async () => acceptedLocalSystemResponse() };
+      }
+      imageFetchCalls += 1;
+      return imageBinaryResponse();
+    }
+  });
+
+  assert.equal(productSaveCalls, 1);
+  assert.equal(imageFetchCalls, 0);
+  assert.equal(saved.imageUpload.total, 1);
+  assert.equal(saved.imageUpload.failedCount, 1);
+  assert.equal(saved.imageUpload.failures[0].code, "IMAGE_UPLOAD_PERMISSION_DENIED");
+  assert.equal(calls.some((call) => call.requestPermission?.origins?.includes(serviceWorker.TAOBAO_IMAGE_CDN_PERMISSION)), true);
+});
 test("M4-C.2 Manifest adds only the loopback permission needed for local save", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "extension", "manifest.json"), "utf8"));
   assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "downloads", "sidePanel"]);
   assert.deepEqual(manifest.host_permissions, ["http://127.0.0.1/*"]);
-  assert.deepEqual(manifest.optional_host_permissions, ["*://*.taobao.com/*", "*://*.tmall.com/*", "https://item.jd.com/*"]);
+  assert.deepEqual(manifest.optional_host_permissions, ["*://*.taobao.com/*", "*://*.tmall.com/*", "https://item.jd.com/*", "https://*.alicdn.com/*"]);
   assert.equal(JSON.stringify(manifest).includes("http://localhost/"), false);
   assert.equal(JSON.stringify(manifest).includes("http://0.0.0.0/"), false);
   assert.equal(JSON.stringify(manifest).includes("http://*/"), false);

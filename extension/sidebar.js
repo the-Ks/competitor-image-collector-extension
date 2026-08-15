@@ -32,6 +32,20 @@
     [CATEGORY.OTHER]: "其他 / 未分类"
   });
   const CATEGORY_ORDER = [CATEGORY.MAIN, CATEGORY.DETAIL, CATEGORY.OTHER];
+  const PRODUCT_IMAGE_IMPORT_MODE = Object.freeze({
+    MAIN_ONLY: "MAIN_ONLY",
+    MAIN_SKU: "MAIN_SKU",
+    ALL_PRODUCT: "ALL_PRODUCT",
+    MANUAL: "MANUAL",
+    NONE: "NONE"
+  });
+  const PRODUCT_IMAGE_IMPORT_MODE_LABELS = Object.freeze({
+    [PRODUCT_IMAGE_IMPORT_MODE.MAIN_ONLY]: "仅主图（默认）",
+    [PRODUCT_IMAGE_IMPORT_MODE.MAIN_SKU]: "主图 + SKU 图",
+    [PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT]: "全部商品图片",
+    [PRODUCT_IMAGE_IMPORT_MODE.MANUAL]: "手动选择",
+    [PRODUCT_IMAGE_IMPORT_MODE.NONE]: "不导入图片"
+  });
   const MANUAL_LABEL = Object.freeze({
     MAIN: "MAIN",
     DETAIL: "DETAIL",
@@ -1012,6 +1026,11 @@ void main() {
       localSystemSaveInFlight: false,
       localSystemSaveMessage: "",
       localSystemSaveType: "",
+      localSystemSaveRequestId: "",
+      localSystemImageProgress: null,
+      localSystemImageUploadFailures: [],
+      localSystemImageUploadSummary: null,
+      productImageImportMode: PRODUCT_IMAGE_IMPORT_MODE.MAIN_ONLY,
       annotationMode: false,
       jdCalibration: {
         pageStatus: null,
@@ -1144,6 +1163,83 @@ void main() {
     } else {
       state.selected.delete(absoluteUrl);
     }
+  }
+
+  function normalizeProductImageImportMode(value) {
+    return Object.values(PRODUCT_IMAGE_IMPORT_MODE).includes(value)
+      ? value
+      : PRODUCT_IMAGE_IMPORT_MODE.MAIN_ONLY;
+  }
+
+  function isReliableProductImageCandidate(candidate) {
+    if (!candidate || candidate.suspicious === true || !candidate.absoluteUrl) {
+      return false;
+    }
+    const source = String(candidate.classificationSource || "");
+    return source !== "generic-fallback" && source !== "generic-discovery";
+  }
+
+  function isSkuImageCandidate(candidate) {
+    return String(candidate?.productImageCategory || candidate?.uploadCategory || candidate?.category || "").toLowerCase() === "sku";
+  }
+
+  function getProductImageUploadCategory(candidate, allowOther = false) {
+    if (isSkuImageCandidate(candidate)) {
+      return "sku";
+    }
+    const category = candidate?.category || CATEGORY.OTHER;
+    if (category === CATEGORY.MAIN) return "main";
+    if (category === CATEGORY.DETAIL) return "detail";
+    if (category === CATEGORY.OTHER && allowOther) return "other";
+    return "";
+  }
+
+  function dedupeProductImageUploadCandidates(candidates) {
+    const seen = new Set();
+    return candidates.filter((candidate) => {
+      const key = String(candidate?.absoluteUrl || "").trim();
+      if (!key || seen.has(key)) {
+        return false;
+      }
+      seen.add(key);
+      return true;
+    });
+  }
+
+  function buildProductImageUploadQueue(state, modeValue = state?.productImageImportMode, retryFailures = null) {
+    if (Array.isArray(retryFailures)) {
+      return retryFailures.map((item, index) => ({
+        absoluteUrl: item.absoluteUrl || item.source_url || "",
+        source_url: item.source_url || item.absoluteUrl || "",
+        category: item.category || "other",
+        sort_order: Number.isInteger(item.sort_order) && item.sort_order > 0 ? item.sort_order : index + 1
+      })).filter((item) => item.absoluteUrl && item.source_url && item.category);
+    }
+    const mode = normalizeProductImageImportMode(modeValue);
+    if (mode === PRODUCT_IMAGE_IMPORT_MODE.NONE) {
+      return [];
+    }
+    const candidates = Array.isArray(state?.candidates) ? state.candidates : [];
+    const reliable = candidates.filter(isReliableProductImageCandidate);
+    let selected = [];
+    if (mode === PRODUCT_IMAGE_IMPORT_MODE.MAIN_ONLY) {
+      selected = reliable.filter((candidate) => (candidate.category || CATEGORY.OTHER) === CATEGORY.MAIN);
+    } else if (mode === PRODUCT_IMAGE_IMPORT_MODE.MAIN_SKU) {
+      selected = reliable.filter((candidate) => (candidate.category || CATEGORY.OTHER) === CATEGORY.MAIN || isSkuImageCandidate(candidate));
+    } else if (mode === PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT) {
+      selected = reliable.filter((candidate) => {
+        const category = candidate.category || CATEGORY.OTHER;
+        return category === CATEGORY.MAIN || category === CATEGORY.DETAIL || isSkuImageCandidate(candidate);
+      });
+    } else if (mode === PRODUCT_IMAGE_IMPORT_MODE.MANUAL) {
+      selected = candidates.filter((candidate) => state?.selected?.has(candidate.absoluteUrl));
+    }
+    return dedupeProductImageUploadCandidates(selected).map((candidate, index) => ({
+      absoluteUrl: candidate.absoluteUrl,
+      source_url: candidate.absoluteUrl,
+      category: getProductImageUploadCategory(candidate, mode === PRODUCT_IMAGE_IMPORT_MODE.MANUAL),
+      sort_order: index + 1
+    })).filter((item) => item.absoluteUrl && item.category);
   }
 
   function normalizeManualLabel(label) {
@@ -1790,6 +1886,9 @@ void main() {
       .visible-product-param-name { color: var(--studio-muted); }
       .visible-product-param-value { color: var(--studio-ink); font-weight: 750; }
       .product-data-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .product-image-import-field { display: grid; flex: 1 1 180px; min-width: 180px; gap: 4px; color: var(--studio-muted); font-size: 11px; font-weight: 800; }
+      .product-image-import-field select { width: 100%; min-height: 34px; padding: 0 8px; border: 1px solid var(--studio-border); border-radius: 9px; color: var(--studio-ink); background: var(--studio-surface); }
+      .product-data-retry-images[hidden] { display: none; }
       .product-data-export-note { margin: 0; color: var(--studio-muted); font-size: 11px; }
       .product-data-local-system-note { flex-basis: 100%; }
       .product-data-local-system-note.is-success { color: var(--studio-success); }
@@ -2160,6 +2259,21 @@ void main() {
     ui.saveProductToLocalSystem.type = "button";
     ui.saveProductToLocalSystem.className = "product-data-export product-data-local-save";
     ui.saveProductToLocalSystem.setAttribute("aria-label", "保存当前淘宝商品数据到本机系统");
+    ui.productImageImportModeLabel = element("label");
+    ui.productImageImportModeLabel.className = "product-image-import-field";
+    ui.productImageImportModeText = element("span", "图片导入范围");
+    ui.productImageImportMode = element("select");
+    ui.productImageImportMode.setAttribute("aria-label", "图片导入范围");
+    Object.entries(PRODUCT_IMAGE_IMPORT_MODE_LABELS).forEach(([value, label]) => {
+      const item = element("option", label);
+      item.value = value;
+      ui.productImageImportMode.appendChild(item);
+    });
+    ui.productImageImportMode.value = PRODUCT_IMAGE_IMPORT_MODE.MAIN_ONLY;
+    ui.productImageImportModeLabel.append(ui.productImageImportModeText, ui.productImageImportMode);
+    ui.retryFailedProductImages = element("button", "重试失败图片");
+    ui.retryFailedProductImages.type = "button";
+    ui.retryFailedProductImages.className = "product-data-export product-data-retry-images";
     ui.exportProductCalibration = element("button", "导出校准证据");
     ui.exportProductCalibration.type = "button";
     ui.exportProductCalibration.className = "product-data-export product-data-calibration-export";
@@ -3443,22 +3557,72 @@ void main() {
       state.localSystemSaveInFlight = false;
       state.localSystemSaveMessage = "";
       state.localSystemSaveType = "";
+      state.localSystemSaveRequestId = "";
+      state.localSystemImageProgress = null;
+      state.localSystemImageUploadFailures = [];
+      state.localSystemImageUploadSummary = null;
     }
 
     function getLocalSystemSaveNote(visibleReportReady) {
       if (state.localSystemSaveInFlight) {
-        return "正在保存";
+        if (state.localSystemImageProgress?.total > 0) {
+          return "正在上传图片 " + String(state.localSystemImageProgress.completed || 0) + "/" + String(state.localSystemImageProgress.total) + "…";
+        }
+        return "正在保存商品…";
       }
       if (state.localSystemSaveMessage) {
         return state.localSystemSaveMessage;
       }
       if (visibleReportReady) {
-        return "可将当前页面可见商品数据保存到本机系统";
+        const selectedCount = buildProductImageUploadQueue(state).length;
+        if (selectedCount === 0 && normalizeProductImageImportMode(state.productImageImportMode) === PRODUCT_IMAGE_IMPORT_MODE.MAIN_ONLY) {
+          return "未找到可靠主图时只保存商品数据；可切换为手动选择。";
+        }
+        return selectedCount > 0
+          ? "将先保存商品数据，再上传已选图片。"
+          : "可将当前页面可见商品数据保存到本机系统";
       }
       if (state.visibleProductStatus === VISIBLE_PRODUCT_READ_STATUS.READING) {
         return "商品数据读取完成后可保存到本机系统";
       }
       return "仅支持已读取的淘宝商品页";
+    }
+
+    function getLocalSystemSaveButtonText(selectedImageCount, imageUploadEnabled) {
+      if (state.localSystemSaveInFlight) {
+        if (state.localSystemImageProgress?.total > 0) {
+          return "正在上传图片 " + String(state.localSystemImageProgress.completed || 0) + "/" + String(state.localSystemImageProgress.total) + "…";
+        }
+        return "正在保存商品…";
+      }
+      if (!imageUploadEnabled) {
+        return "保存到本机系统";
+      }
+      if (selectedImageCount <= 0) {
+        return "保存商品数据";
+      }
+      return "保存商品与图片（已选 " + String(selectedImageCount) + " 张）";
+    }
+
+    function formatLocalSystemImageUploadSummary(response, requestedCount) {
+      const upload = response?.imageUpload;
+      if (!upload || requestedCount <= 0) {
+        return response?.created === false
+          ? "数据没有变化，本机系统中已存在"
+          : "已保存到本机系统";
+      }
+      const total = Number.isInteger(upload.total) ? upload.total : requestedCount;
+      const created = Number.isInteger(upload.createdCount) ? upload.createdCount : 0;
+      const existing = Number.isInteger(upload.existingCount) ? upload.existingCount : 0;
+      const failed = Number.isInteger(upload.failedCount) ? upload.failedCount : 0;
+      const success = Number.isInteger(upload.successCount) ? upload.successCount : Math.max(0, total - failed);
+      if (failed > 0) {
+        return "商品已保存，图片 " + String(success) + "/" + String(total) + "，失败 " + String(failed) + " 张";
+      }
+      if (existing > 0) {
+        return "商品已保存，新增图片 " + String(created) + " 张，已有图片 " + String(existing) + " 张";
+      }
+      return "商品已保存，图片 " + String(success) + "/" + String(total);
     }
 
     function renderProductSummary() {
@@ -3779,7 +3943,7 @@ void main() {
       const actions = element("div");
       actions.className = "product-data-actions";
       ui.advancedActionsBody.appendChild(ui.exportProductCalibration);
-      actions.append(ui.exportProductData, ui.saveProductToLocalSystem, ui.productDataExportNote, ui.productDataLocalSystemNote);
+      actions.append(ui.productImageImportModeLabel, ui.exportProductData, ui.saveProductToLocalSystem, ui.retryFailedProductImages, ui.productDataExportNote, ui.productDataLocalSystemNote);
       ui.productDataPanel.appendChild(actions);
     }
 
@@ -3790,11 +3954,18 @@ void main() {
       renderProductCandidateDiagnostics(ui.productCandidateDiagnosticsBody, state.productDataCalibrationReport, productData, state.busy);
       const legacyExportable = hasTrustedProductData(productData);
       const visibleExportable = hasLocalVisibleProductExportReady(state) && typeof options.productDataVisibleExportProvider === "function";
-      const localSaveReady = hasCurrentVisibleProductReport(state) && typeof options.productDataLocalSystemSaveProvider === "function";
+      const imageUploadEnabled = typeof options.productDataLocalSystemImageSaveProvider === "function";
+      const localSaveReady = hasCurrentVisibleProductReport(state) && (typeof options.productDataLocalSystemSaveProvider === "function" || imageUploadEnabled);
+      const selectedImageCount = imageUploadEnabled ? buildProductImageUploadQueue(state).length : 0;
       const exportable = legacyExportable || visibleExportable;
+      ui.productImageImportMode.value = normalizeProductImageImportMode(state.productImageImportMode);
+      ui.productImageImportMode.disabled = state.localSystemSaveInFlight || !imageUploadEnabled;
+      ui.productImageImportModeLabel.hidden = !imageUploadEnabled;
       ui.exportProductData.disabled = state.busy || !exportable;
       ui.saveProductToLocalSystem.disabled = state.localSystemSaveInFlight || !localSaveReady;
-      ui.saveProductToLocalSystem.textContent = state.localSystemSaveInFlight ? "正在保存" : "保存到本机系统";
+      ui.saveProductToLocalSystem.textContent = getLocalSystemSaveButtonText(selectedImageCount, imageUploadEnabled);
+      ui.retryFailedProductImages.hidden = !imageUploadEnabled || state.localSystemImageUploadFailures.length === 0;
+      ui.retryFailedProductImages.disabled = state.localSystemSaveInFlight || !localSaveReady || state.localSystemImageUploadFailures.length === 0;
       ui.exportProductCalibration.disabled = state.busy || !options.productDataCalibrationProvider || !options.productDataCalibrationExportProvider;
       ui.productDataExportNote.textContent = visibleExportable
         ? "页面可见商品数据已可本地导出"
@@ -4783,12 +4954,16 @@ void main() {
       }
     }
 
-    async function saveProductDataToLocalSystem() {
+    async function saveProductDataToLocalSystem(retryFailedImages = false) {
       stopNoticeTimer();
       if (state.localSystemSaveInFlight) {
         return { ok: false, code: "LOCAL_SYSTEM_SAVE_IN_FLIGHT" };
       }
-      if (typeof options.productDataLocalSystemSaveProvider !== "function") {
+      const imageUploadEnabled = typeof options.productDataLocalSystemImageSaveProvider === "function";
+      const saveProvider = imageUploadEnabled
+        ? options.productDataLocalSystemImageSaveProvider
+        : options.productDataLocalSystemSaveProvider;
+      if (typeof saveProvider !== "function") {
         state.localSystemSaveMessage = "当前扩展上下文不支持保存到本机系统";
         state.localSystemSaveType = "error";
         updateStatus(state.localSystemSaveMessage, "error");
@@ -4803,18 +4978,31 @@ void main() {
         return null;
       }
       const saveGeneration = state.scanGeneration;
+      const retryQueue = retryFailedImages ? state.localSystemImageUploadFailures.slice() : null;
+      const imageQueue = imageUploadEnabled
+        ? buildProductImageUploadQueue(state, state.productImageImportMode, retryQueue)
+        : [];
+      const requestId = "local-image-save-" + String(saveGeneration) + "-" + String(Date.now());
       const request = {
         tabId: state.activeTabId,
         productId: state.productData?.productId || state.visibleProductReport?.product_id || "",
-        generation: saveGeneration
+        generation: saveGeneration,
+        source: state.downloadSource ? { ...state.downloadSource } : null,
+        imageImportMode: normalizeProductImageImportMode(state.productImageImportMode),
+        clientRequestId: requestId,
+        candidates: imageQueue
       };
       state.localSystemSaveInFlight = true;
-      state.localSystemSaveMessage = "正在保存";
+      state.localSystemSaveRequestId = requestId;
+      state.localSystemImageProgress = imageQueue.length > 0 ? { completed: 0, total: imageQueue.length } : null;
+      state.localSystemImageUploadSummary = null;
+      state.localSystemImageUploadFailures = retryFailedImages ? state.localSystemImageUploadFailures : [];
+      state.localSystemSaveMessage = imageQueue.length > 0 ? "正在上传图片 0/" + String(imageQueue.length) + "…" : "正在保存商品…";
       state.localSystemSaveType = "";
-      updateStatus("正在保存到本机系统……");
+      updateStatus(imageQueue.length > 0 ? "正在保存商品并准备上传图片……" : "正在保存商品到本机系统……");
       render();
       try {
-        const response = await options.productDataLocalSystemSaveProvider(request);
+        const response = await saveProvider(request);
         const report = response?.report;
         if (!visibleProductReportMatchesCurrentScan(report, response, saveGeneration)) {
           if (state.scanGeneration !== saveGeneration) {
@@ -4836,12 +5024,16 @@ void main() {
           availability: PRODUCT_DATA_STATUS.READY,
           statusReason: LOCAL_VISIBLE_PRODUCT_EXPORT_READY_REASON
         });
-        const message = response?.created === false
-          ? "数据没有变化，本机系统中已存在"
-          : "已保存到本机系统";
+        state.localSystemImageUploadSummary = response?.imageUpload || null;
+        state.localSystemImageUploadFailures = Array.isArray(response?.imageUpload?.failures)
+          ? response.imageUpload.failures
+          : [];
+        const message = imageUploadEnabled
+          ? formatLocalSystemImageUploadSummary(response, imageQueue.length)
+          : (response?.created === false ? "数据没有变化，本机系统中已存在" : "已保存到本机系统");
         state.localSystemSaveMessage = message;
-        state.localSystemSaveType = "success";
-        updateStatus(message, "success");
+        state.localSystemSaveType = response?.imageUpload?.failedCount > 0 ? "error" : "success";
+        updateStatus(message, state.localSystemSaveType);
         return { ok: true, report, response };
       } catch (error) {
         const message = error instanceof Error ? error.message : "保存到本机系统失败。";
@@ -4852,11 +5044,26 @@ void main() {
       } finally {
         if (state.scanGeneration === saveGeneration) {
           state.localSystemSaveInFlight = false;
+          state.localSystemSaveRequestId = "";
+          state.localSystemImageProgress = null;
           render();
         }
       }
     }
-
+    function applyProductImageUploadProgress(progress) {
+      if (!progress || progress.clientRequestId !== state.localSystemSaveRequestId || !state.localSystemSaveInFlight) {
+        return false;
+      }
+      const total = Math.max(0, Number(progress.total) || 0);
+      const completed = Math.max(0, Math.min(total, Number(progress.completed) || 0));
+      state.localSystemImageProgress = total > 0 ? { completed, total } : null;
+      if (total > 0) {
+        state.localSystemSaveMessage = "正在上传图片 " + String(completed) + "/" + String(total) + "…";
+        updateStatus(state.localSystemSaveMessage);
+      }
+      render();
+      return true;
+    }
     async function exportProductDataCalibrationEvidence() {
       stopNoticeTimer();
       if (typeof options.productDataCalibrationProvider !== "function" ||
@@ -4983,7 +5190,16 @@ void main() {
     ui.exportAnnotations.addEventListener("click", () => { playButtonPop(ui.exportAnnotations); exportAnnotationReport(); });
     ui.exportProductCalibration.addEventListener("click", () => { playButtonPop(ui.exportProductCalibration); exportProductDataCalibrationEvidence(); });
     ui.exportProductData.addEventListener("click", () => { playButtonPop(ui.exportProductData); exportProductData(); });
+    ui.productImageImportMode.addEventListener("change", () => {
+      state.productImageImportMode = normalizeProductImageImportMode(ui.productImageImportMode.value);
+      state.localSystemImageUploadSummary = null;
+      state.localSystemImageUploadFailures = [];
+      state.localSystemSaveMessage = "";
+      state.localSystemSaveType = "";
+      render();
+    });
     ui.saveProductToLocalSystem.addEventListener("click", () => { playButtonPop(ui.saveProductToLocalSystem); saveProductDataToLocalSystem(); });
+    ui.retryFailedProductImages.addEventListener("click", () => { playButtonPop(ui.retryFailedProductImages); saveProductDataToLocalSystem(true); });
     ui.filterToggle.addEventListener("click", () => {
       playButtonPop(ui.filterToggle);
       const nextOpen = !state.filterDrawerOpen;
@@ -5026,6 +5242,7 @@ void main() {
       exportJdCalibrationReport,
       exportProductData,
       saveProductDataToLocalSystem,
+      applyProductImageUploadProgress,
       getSilkMetrics: () => ui.silkController?.getMetrics?.() || null,
       requestAutoscanPermission,
       requestJdCalibrationPermission,
@@ -5056,6 +5273,8 @@ void main() {
     PRODUCT_DATA_STATUS,
     PRODUCT_REVIEW_LIMIT,
     PRODUCT_WORKBENCH_TAB,
+    PRODUCT_IMAGE_IMPORT_MODE,
+    PRODUCT_IMAGE_IMPORT_MODE_LABELS,
     TOP_LEVEL_MODULES,
     createDownloadSource,
     createAssistantSilkController,
@@ -5067,6 +5286,7 @@ void main() {
     buildAnnotationReportFilename,
     buildDomEvidence,
     buildProductDataExport,
+    buildProductImageUploadQueue,
     clampWorkbenchWidth,
     createEmptyProductData,
     DRAG_MOVE_THRESHOLD,
