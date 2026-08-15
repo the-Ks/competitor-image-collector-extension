@@ -17,7 +17,7 @@ export function AccountPage() {
   };
 
   return (
-    <section className="page-stack">
+    <section className="page-stack account-page">
       <section className="panel account-hero">
         <div className="account-avatar" aria-hidden="true">{(user?.name ?? '演').slice(0, 1)}</div>
         <div>

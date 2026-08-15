@@ -27,7 +27,7 @@ const settingSections = [
 
 export function SettingsPage() {
   return (
-    <section className="page-stack">
+    <section className="page-stack settings-page">
       <section className="panel warning-panel">
         <strong>当前为界面预览，设置不会保存。</strong>
         <span>本页不接入真实配置保存，也不展示敏感账号材料输入框。</span>

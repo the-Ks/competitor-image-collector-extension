@@ -183,134 +183,140 @@ export function DashboardPage() {
   const unreadImportantChanges = demoChanges.filter((change) => change.severity === '高' && change.userStatus === '未读').length;
 
   return (
-    <div className="page-stack flow-sections" data-testid="content-flow-sections">
-      <FlowSection id="dashboard-overview" title="概览" summary="核心指标与今日状态" index={0} contentClassName="kpi-grid">
-        {kpis.map((item) => (
-          <CardDetailPopover key={item.label} detail={kpiDetails[item.label]}>
-            <KpiCard label={item.label} value={item.value} delta={item.delta} tone={item.tone} />
-          </CardDetailPopover>
-        ))}
-      </FlowSection>
-      <FlowSection id="dashboard-store-dynamic" title="店铺动态" summary="店铺监控今日口径" index={1}>
-        <div className="panel-header">
-          <div>
-            <strong className="panel-title">店铺监控今日口径</strong>
-            <p>店铺监控使用独立模拟数据；扫描不完整时不生成上下架或库存结论。</p>
-          </div>
-          <Link className="secondary-button" to="/stores">
-            查看店铺监控
-          </Link>
-        </div>
-        <div className="store-dashboard-grid">
-          {storeDynamicCards.map((item) => (
-            <CardDetailPopover key={item.label} detail={storeDynamicDetail(item.label)}>
-              <KpiCard label={item.label} value={item.value} delta={item.delta} tone={item.tone} />
-            </CardDetailPopover>
-          ))}
-        </div>
-      </FlowSection>
-      <FlowSection id="dashboard-priority" title="今日重点变化" summary="高优先级业务变化" index={2} className="priority-change-panel">
-          <div className="panel-header">
-            <div>
-              <strong className="panel-title">高优先级业务变化</strong>
-              <p>只展示可定位到具体商品、店铺和变化结论的 Mock 业务变化。</p>
-            </div>
-          </div>
-          <div className="priority-change-list">
-            {priorityChanges.map((change) => (
-              <CardDetailPopover key={change.id} detail={changeDetail(change)}>
-                <article
-                  className="priority-change-item product-accent-surface"
-                  style={productAccentStyle(productVisual(change.productId))}
-                  data-product-accent-id={change.productId ?? undefined}
-                >
-                  <span className="mock-thumb small-thumb" aria-hidden="true">
-                    {change.thumbnailLabel ?? change.objectType}
-                  </span>
-                  <div>
-                    <strong>{change.productName}</strong>
-                    <span>{change.storeName}｜{change.platform}</span>
-                    <em>{change.conclusion}｜{change.foundAt}</em>
-                  </div>
-                  <div className="priority-change-actions">
-                    <StatusBadge tone={change.severityTone}>{`重要程度：${change.severity}`}</StatusBadge>
-                    <Link className="secondary-button small-button" to="/changes">
-                      进入变化详情
-                    </Link>
-                  </div>
-                </article>
+    <div className="page-stack flow-sections dashboard-layout" data-testid="content-flow-sections">
+      <div className="context-layout dashboard-context-layout">
+        <div className="context-layout-main">
+          <FlowSection id="dashboard-overview" title="概览" summary="核心指标与今日状态" index={0} contentClassName="kpi-grid">
+            {kpis.map((item) => (
+              <CardDetailPopover key={item.label} detail={kpiDetails[item.label]}>
+                <KpiCard label={item.label} value={item.value} delta={item.delta} tone={item.tone} />
               </CardDetailPopover>
             ))}
-          </div>
-      </FlowSection>
-      <FlowSection id="dashboard-attention" title="需要关注" summary="业务变化与运行状态" index={3} className="attention-panel">
-          <div className="panel-header">
-            <div>
-              <strong className="panel-title">业务变化与运行状态</strong>
-              <p>业务变化和运行状态分开展示，扫描异常不伪装成商品变化。</p>
+          </FlowSection>
+          <FlowSection id="dashboard-store-dynamic" title="店铺动态" summary="店铺监控今日口径" index={1}>
+            <div className="panel-header">
+              <div>
+                <strong className="panel-title">店铺监控今日口径</strong>
+                <p>店铺监控使用独立模拟数据；扫描不完整时不生成上下架或库存结论。</p>
+              </div>
+              <Link className="secondary-button" to="/stores">
+                查看店铺监控
+              </Link>
             </div>
-          </div>
-          <div className="attention-group-grid">
-            <CardDetailPopover
-              detail={{
-                title: '复核与观察业务变化',
-                items: [
-                  { label: '疑似下架数量', value: `${demoStoreSummary.suspectedRemoved} 件` },
-                  { label: '缺货数量', value: `${demoStoreSummary.outOfStock} 件` },
-                  { label: '证据不足示例', value: '无线静音蓝牙键盘' },
-                  { label: '库存口径不确定', value: 'SKU/地区/账号差异需复核' },
-                ],
-                conclusion: '复核与观察事项需要查看证据，不自动写入正式结论。',
-                to: '/changes',
-              }}
-            >
-              <div className="attention-group business-attention">
-                <strong>业务变化</strong>
-                <span>疑似下架商品：{demoStoreSummary.suspectedRemoved} 件</span>
-                <span>缺货商品：{demoStoreSummary.outOfStock} 件</span>
-                <span>尚未查看的重要变化：{unreadImportantChanges} 条</span>
-              </div>
-            </CardDetailPopover>
-            <CardDetailPopover
-              detail={{
-                title: '运行状态',
-                items: [
-                  { label: '扫描异常店铺', value: '晨光家电专营店' },
-                  { label: '异常原因', value: '分页未完成 / 风控提示' },
-                  { label: '发生时间', value: '10:40' },
-                  { label: '对应入口', value: '采集任务页' },
-                ],
-                conclusion: '运行异常与商品变化分离展示。',
-                to: '/tasks',
-              }}
-            >
-              <div className="attention-group runtime-attention">
-                <strong>运行状态</strong>
-                <span>扫描异常店铺：{demoStoreSummary.abnormalScans} 家</span>
-                <span>异常只进入采集任务和状态说明</span>
-              </div>
-            </CardDetailPopover>
-          </div>
-      </FlowSection>
-      <FlowSection id="dashboard-collectors" title="采集端状态" summary="模拟插件在线情况" index={4} className="compact-status-panel">
-        <div className="panel-header">
-          <div>
-            <strong className="panel-title">模拟插件在线情况</strong>
-            <p>紧凑展示在线情况；插件离线不进入变化中心。</p>
-          </div>
+            <div className="store-dashboard-grid">
+              {storeDynamicCards.map((item) => (
+                <CardDetailPopover key={item.label} detail={storeDynamicDetail(item.label)}>
+                  <KpiCard label={item.label} value={item.value} delta={item.delta} tone={item.tone} />
+                </CardDetailPopover>
+              ))}
+            </div>
+          </FlowSection>
         </div>
-        <div className="collector-list compact-collector-list">
-            {demoCollectors.map((collector) => (
-              <article key={collector.id} className="collector-card">
+        <aside className="context-layout-aside" aria-label="数据总览辅助信息">
+          <FlowSection id="dashboard-priority" title="今日重点变化" summary="高优先级业务变化" index={2} className="priority-change-panel">
+            <div className="panel-header">
+              <div>
+                <strong className="panel-title">高优先级业务变化</strong>
+                <p>只展示可定位到具体商品、店铺和变化结论的 Mock 业务变化。</p>
+              </div>
+            </div>
+            <div className="priority-change-list">
+              {priorityChanges.map((change) => (
+                <CardDetailPopover key={change.id} detail={changeDetail(change)}>
+                  <article
+                    className="priority-change-item product-accent-surface"
+                    style={productAccentStyle(productVisual(change.productId))}
+                    data-product-accent-id={change.productId ?? undefined}
+                  >
+                    <span className="mock-thumb small-thumb" aria-hidden="true">
+                      {change.thumbnailLabel ?? change.objectType}
+                    </span>
+                    <div>
+                      <strong>{change.productName}</strong>
+                      <span>{change.storeName}｜{change.platform}</span>
+                      <em>{change.conclusion}｜{change.foundAt}</em>
+                    </div>
+                    <div className="priority-change-actions">
+                      <StatusBadge tone={change.severityTone}>{`重要程度：${change.severity}`}</StatusBadge>
+                      <Link className="secondary-button small-button" to="/changes">
+                        进入变化详情
+                      </Link>
+                    </div>
+                  </article>
+                </CardDetailPopover>
+              ))}
+            </div>
+          </FlowSection>
+          <FlowSection id="dashboard-attention" title="需要关注" summary="业务变化与运行状态" index={3} className="attention-panel">
+              <div className="panel-header">
                 <div>
-                  <strong>{collector.name}</strong>
-                  <span>最近模拟同步：{collector.lastSync}</span>
+                  <strong className="panel-title">业务变化与运行状态</strong>
+                  <p>业务变化和运行状态分开展示，扫描异常不伪装成商品变化。</p>
                 </div>
-                <StatusBadge tone={collector.statusTone}>{collector.status}</StatusBadge>
-              </article>
-            ))}
-        </div>
-      </FlowSection>
+              </div>
+              <div className="attention-group-grid">
+                <CardDetailPopover
+                  detail={{
+                    title: '复核与观察业务变化',
+                    items: [
+                      { label: '疑似下架数量', value: `${demoStoreSummary.suspectedRemoved} 件` },
+                      { label: '缺货数量', value: `${demoStoreSummary.outOfStock} 件` },
+                      { label: '证据不足示例', value: '无线静音蓝牙键盘' },
+                      { label: '库存口径不确定', value: 'SKU/地区/账号差异需复核' },
+                    ],
+                    conclusion: '复核与观察事项需要查看证据，不自动写入正式结论。',
+                    to: '/changes',
+                  }}
+                >
+                  <div className="attention-group business-attention">
+                    <strong>业务变化</strong>
+                    <span>疑似下架商品：{demoStoreSummary.suspectedRemoved} 件</span>
+                    <span>缺货商品：{demoStoreSummary.outOfStock} 件</span>
+                    <span>尚未查看的重要变化：{unreadImportantChanges} 条</span>
+                  </div>
+                </CardDetailPopover>
+                <CardDetailPopover
+                  detail={{
+                    title: '运行状态',
+                    items: [
+                      { label: '扫描异常店铺', value: '晨光家电专营店' },
+                      { label: '异常原因', value: '分页未完成 / 风控提示' },
+                      { label: '发生时间', value: '10:40' },
+                      { label: '对应入口', value: '采集任务页' },
+                    ],
+                    conclusion: '运行异常与商品变化分离展示。',
+                    to: '/tasks',
+                  }}
+                >
+                  <div className="attention-group runtime-attention">
+                    <strong>运行状态</strong>
+                    <span>扫描异常店铺：{demoStoreSummary.abnormalScans} 家</span>
+                    <span>异常只进入采集任务和状态说明</span>
+                  </div>
+                </CardDetailPopover>
+              </div>
+          </FlowSection>
+          <FlowSection id="dashboard-collectors" title="采集端状态" summary="模拟插件在线情况" index={4} className="compact-status-panel">
+            <div className="panel-header">
+              <div>
+                <strong className="panel-title">模拟插件在线情况</strong>
+                <p>紧凑展示在线情况；插件离线不进入变化中心。</p>
+              </div>
+            </div>
+            <div className="collector-list compact-collector-list">
+                {demoCollectors.map((collector) => (
+                  <article key={collector.id} className="collector-card">
+                    <div>
+                      <strong>{collector.name}</strong>
+                      <span>最近模拟同步：{collector.lastSync}</span>
+                    </div>
+                    <StatusBadge tone={collector.statusTone}>{collector.status}</StatusBadge>
+                  </article>
+                ))}
+            </div>
+          </FlowSection>
+        </aside>
+      </div>
       <FlowSection id="dashboard-latest" title="最新变化" summary="商品级变化列表" index={5}>
         <div className="panel-header">
           <div>

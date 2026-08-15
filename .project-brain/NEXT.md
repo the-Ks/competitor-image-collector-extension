@@ -2,9 +2,9 @@
 
 ## Next Recommended Step
 
-`NEXT = WAITING_FOR_USER_NEXT_STAGE_DECISION`
+`NEXT = M4-C.2_TAOBAO_PLUGIN_LOCAL_SEND`
 
-下一步等待用户明确决定。M4-C.1R 本轮只完成后台前端视觉舒适度收口，没有实现插件发送链路，也没有进入 M4-C.2。
+下一步保持为 `M4-C.2_TAOBAO_PLUGIN_LOCAL_SEND`。M4-C.1R2 本轮只完成后台前端宽屏空间利用与响应式布局收口，没有实现插件发送链路，也没有进入 M4-C.2。
 
 ## Allowed Next Check
 

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { MemoryRouter } from 'react-router-dom';
@@ -102,7 +102,7 @@ describe('local backend product display', () => {
     expect(screen.getByText('ANON 示例店铺')).toBeInTheDocument();
     expect(screen.getByText('¥99.00')).toBeInTheDocument();
     expect(screen.getByText('¥129.00')).toBeInTheDocument();
-    expect(screen.getByText('1')).toBeInTheDocument();
+    expect(within(screen.getByRole('table')).getByText('1')).toBeInTheDocument();
   });
 
   it('renders local product detail fields, history, and safe long text without HTML injection', async () => {

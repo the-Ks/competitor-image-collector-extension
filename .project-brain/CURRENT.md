@@ -18,6 +18,20 @@
 - M4-C.1R 已验证 `/products` 与 `/products/1` 本机 API 展示回归，匿名 fixture 商品 `ANON_LOCAL_RECEIVER_SAMPLE 商品标题` 可在商品列表和数字商品详情中展示。
 - M4-C.1R 截图已保存到 `docs/previews/m4-c1r-login-centered-app-color.png`、`docs/previews/m4-c1r-dashboard-flow-cards.png`、`docs/previews/m4-c1r-product-api-ui.png`。
 - M4-C.1R live UI 结构化验证结果已保存到 `docs/previews/m4-c1r-ui-comfort-verification.json`。
+- M4-C.1R2 已完成宽屏空间利用与响应式布局收口：登录后 AppShell 使用 `var(--sidebar-width) + minmax(0, 1fr)`，主内容移除 1180px 固定限制，并新增 `--app-max-width: 1680px`。
+- M4-C.1R2 已在 Dashboard、商品列表、店铺列表、变化中心和商品详情使用宽屏 `context-layout`；1440px 以上使用主内容 + 300-360px 辅助栏，辅助栏只复用既有摘要数据。
+- M4-C.1R2 已修复左侧导航横向滚动条：移除导航 hover/active 的 `translateX(5px)`，导航内容允许收缩，滚动容器不再横向溢出。
+- M4-C.1R2 已验证 `/`、`/stores`、`/products`、`/changes`、`/products/1`、`/settings` 在指定宽度下无页面级横向滚动；最大宽屏右侧正常页面间距为 33px。
+- M4-C.1R2 截图已保存到 `docs/previews/m4-c1r2-dashboard-wide.png`、`docs/previews/m4-c1r2-dashboard-mobile.png`、`docs/previews/m4-c1r2-products-wide.png`、`docs/previews/m4-c1r2-changes-wide.png`、`docs/previews/m4-c1r2-product-detail-wide.png`、`docs/previews/m4-c1r2-settings-mobile.png`。
+- M4-C.1R2 live UI 结构化验证结果已保存到 `docs/previews/m4-c1r2-responsive-verification.json`。
+- M4_C1R2_FLUID_MAIN_WIDTH = PASS
+- M4_C1R2_WIDE_SCREEN_UTILIZATION = PASS
+- M4_C1R2_CONTEXTUAL_LAYOUT = PASS
+- M4_C1R2_SIDEBAR_OVERFLOW_REMOVED = PASS
+- M4_C1R2_PAGE_HORIZONTAL_OVERFLOW = PASS
+- M4_C1R2_RESPONSIVE_REGRESSION = PASS
+- M4_C1R2_PRODUCT_API_UI_REGRESSION = PASS
+- M4_C1R2_REAL_UI_RETEST = PASS
 - M4-C.1 只接受插件冻结合同：`reportType=PROJECT_012_PRODUCT_DATA_EXPORT`、`schema_version=taobao-visible-product.v1`、`platform=TAOBAO`、`source=VISIBLE_PAGE`、`selector_contract_version=taobao-selector-contract.v1`。
 - M4-C.1 本机接收服务固定使用 `127.0.0.1:18012`，路径为 `GET /api/v1/local-connector/health` 和 `POST /api/v1/local-connector/taobao/products`。
 - M4-C.1 查询 API 为 `GET /api/v1/products`、`GET /api/v1/products/{product_id}`、`GET /api/v1/products/{product_id}/snapshots`。
@@ -43,7 +57,7 @@
 - NATIVE_MESSAGING = NOT_IMPLEMENTED
 - TMALL_BACKEND_INTEGRATION = NOT_AUTHORIZED
 - JD_BACKEND_INTEGRATION = NOT_AUTHORIZED
-- NEXT = WAITING_FOR_USER_NEXT_STAGE_DECISION
+- NEXT = M4-C.2_TAOBAO_PLUGIN_LOCAL_SEND
 - M1 只实现 UI 演示壳。
 - M1-UI.1 只实现店铺监控模拟 UI。
 - M1-UI.1 已使用隔离临时端口 `18014` 完成 live UI 验证；默认前端端口仍为 `18013`。

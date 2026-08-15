@@ -15,3 +15,4 @@
 - `M1_UI_R3_2R1_SILK_ROUTE_PRESENTATION.md` - R3.2R1 crisp login Silk, subdued app Silk, single Canvas reuse, foreground clarity and validation.
 - `2026-08-14-m4-c1-taobao-local-receiver-storage.md` - M4-C.1 Taobao local receiver, immutable snapshot storage, query APIs and frontend display.
 - `2026-08-15-m4-c1r-application-ui-comfort-cleanup.md` - M4-C.1R centered login, app color system, slowed Silk, overflow cleanup, ScrollStack removal and live UI validation.
+- `2026-08-15-m4-c1r2-wide-screen-responsive-layout.md` - M4-C.1R2 wide-screen workspace use, contextual layouts, sidebar overflow removal and responsive live validation.

@@ -113,6 +113,8 @@ function BackendProductDetailPage({ productId }: { productId: number }) {
 
   return (
     <div className="page-stack flow-sections" data-testid="content-flow-sections">
+      <div className="context-layout product-detail-context-layout">
+        <div className="context-layout-main">
       <FlowSection id="product-detail-overview" title="商品概览" summary={latest.store ?? '淘宝商品'} index={0} contentClassName="product-hero ecommerce-hero">
         <span className="mock-thumb hero-thumb" aria-hidden="true">淘宝</span>
         <div>
@@ -176,6 +178,8 @@ function BackendProductDetailPage({ productId }: { productId: number }) {
         )}
       </FlowSection>
 
+        </div>
+        <aside className="context-layout-aside" aria-label="商品详情辅助信息">
       <FlowSection id="product-detail-reviews" title="评价" summary={latest.reviews.state} index={3}>
         <div className="panel-header">
           <div>
@@ -210,6 +214,8 @@ function BackendProductDetailPage({ productId }: { productId: number }) {
           ))}
         </div>
       </FlowSection>
+        </aside>
+      </div>
     </div>
   );
 }
@@ -266,6 +272,8 @@ function DemoProductDetailPage({ productId }: { productId: string }) {
 
   return (
     <div className="page-stack flow-sections" data-testid="content-flow-sections">
+      <div className="context-layout product-detail-context-layout">
+        <div className="context-layout-main">
       <FlowSection
         id="product-detail-overview"
         title="商品概览"
@@ -393,6 +401,8 @@ function DemoProductDetailPage({ productId }: { productId: string }) {
         ) : null}
       </FlowSection>
 
+        </div>
+        <aside className="context-layout-aside" aria-label="模拟商品详情辅助信息">
       <FlowSection id="product-detail-recent" title="最近变化" summary="商品变化时间线" index={2}>
         <h2>最近变化时间线</h2>
         <div className="timeline">
@@ -418,6 +428,8 @@ function DemoProductDetailPage({ productId }: { productId: string }) {
           查看全部任务
         </Link>
       </FlowSection>
+        </aside>
+      </div>
     </div>
   );
 }

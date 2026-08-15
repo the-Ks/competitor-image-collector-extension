@@ -281,176 +281,212 @@ export function ChangesPage() {
   const toggleExpanded = (id: string) => {
     setExpandedId((current) => (current === id ? null : id));
   };
+  const highSeverityCount = filtered.filter((change) => change.severity === '高').length;
+  const reviewCount = filtered.filter((change) => change.systemJudgement === '待人工复核').length;
+  const objectSummary = [
+    { label: '商品变化', value: filtered.filter((change) => change.objectType === '商品').length },
+    { label: '店铺变化', value: filtered.filter((change) => change.objectType === '店铺').length },
+    { label: '高优先级', value: highSeverityCount },
+    { label: '待人工复核', value: reviewCount },
+  ];
+  const typeSummary = changeTypes
+    .map((type) => ({ type, count: filtered.filter((change) => change.changeType === type).length }))
+    .filter((item) => item.count > 0);
 
   return (
     <section className="page-stack">
-      <section id="changes-overview" className="module-intro">
-        <h2>今日变化概览</h2>
-        <p>只展示可靠记录、系统观察中或待人工复核的业务变化；采集失败、验证码、插件离线留在采集任务页。</p>
-      </section>
-      <section className="summary-action-grid" aria-label="今日变化汇总">
-        {summaryItems(demoChanges).map((item) => (
-          <button
-            key={item.label}
-            type="button"
-            className="summary-action-card"
-            onClick={() => {
-              const next = { ...defaultFilters, changeType: item.filter };
-              setFilters(next);
-              setDraftFilters(next);
-            }}
-          >
-            <span>{item.label}</span>
-            <strong>{item.value}</strong>
-            <small>点击作为本地快捷筛选</small>
-          </button>
-        ))}
-      </section>
-      <section id="changes-filter" className="panel">
-        <div className="toolbar-row change-toolbar">
-          <FilterPopover label="筛选" count={appliedCount(filters)} open={filterOpen} onToggle={() => setFilterOpen((value) => !value)} onClose={() => setFilterOpen(false)}>
-            <div className="filter-grid">
-              <label>
-                平台
-                <select value={draftFilters.platform} onChange={(event) => setDraftFilters((current) => ({ ...current, platform: event.target.value as ChangeFilters['platform'] }))}>
-                  <option>全部</option>
-                  {platforms.map((item) => (
-                    <option key={item}>{item}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                对象类型
-                <select value={draftFilters.objectType} onChange={(event) => setDraftFilters((current) => ({ ...current, objectType: event.target.value as ChangeFilters['objectType'] }))}>
-                  <option>全部</option>
-                  <option>商品</option>
-                  <option>店铺</option>
-                </select>
-              </label>
-              <label>
-                变化类型
-                <select value={draftFilters.changeType} onChange={(event) => setDraftFilters((current) => ({ ...current, changeType: event.target.value as ChangeFilters['changeType'] }))}>
-                  <option>全部</option>
-                  {changeTypes.map((item) => (
-                    <option key={item}>{item}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                重要程度
-                <select value={draftFilters.severity} onChange={(event) => setDraftFilters((current) => ({ ...current, severity: event.target.value as ChangeFilters['severity'] }))}>
-                  <option>全部</option>
-                  {severities.map((item) => (
-                    <option key={item}>{item}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                系统判断状态
-                <select value={draftFilters.systemJudgement} onChange={(event) => setDraftFilters((current) => ({ ...current, systemJudgement: event.target.value as ChangeFilters['systemJudgement'] }))}>
-                  <option>全部</option>
-                  {systemJudgements.map((item) => (
-                    <option key={item}>{item}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                用户处理状态
-                <select value={draftFilters.userStatus} onChange={(event) => setDraftFilters((current) => ({ ...current, userStatus: event.target.value as ChangeFilters['userStatus'] }))}>
-                  <option>全部</option>
-                  {userChangeStatuses.map((item) => (
-                    <option key={item}>{item}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <div className="dialog-actions">
+      <div className="context-layout changes-context-layout">
+        <div className="context-layout-main">
+          <section id="changes-overview" className="module-intro">
+            <h2>今日变化概览</h2>
+            <p>只展示可靠记录、系统观察中或待人工复核的业务变化；采集失败、验证码、插件离线留在采集任务页。</p>
+          </section>
+          <section className="summary-action-grid" aria-label="今日变化汇总">
+            {summaryItems(demoChanges).map((item) => (
               <button
+                key={item.label}
                 type="button"
-                className="ghost-button"
+                className="summary-action-card"
                 onClick={() => {
-                  setDraftFilters(defaultFilters);
-                  setFilters(defaultFilters);
+                  const next = { ...defaultFilters, changeType: item.filter };
+                  setFilters(next);
+                  setDraftFilters(next);
                 }}
               >
-                重置
-              </button>
-              <button
-                type="button"
-                className="primary-button"
-                onClick={() => {
-                  setFilters(draftFilters);
-                  setFilterOpen(false);
-                }}
-              >
-                应用筛选
-              </button>
-            </div>
-          </FilterPopover>
-          <label className="inline-search">
-            <span>搜索变化、商品或店铺</span>
-            <input value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="搜索变化、商品或店铺" />
-          </label>
-          <label className="compact-select">
-            <span className="sr-only">变化时间范围</span>
-            <select value={range} onChange={(event) => setRange(event.target.value)}>
-              <option>今天</option>
-              <option>近 7 天</option>
-              <option>近 30 天</option>
-            </select>
-          </label>
-        </div>
-        {activeFilterTags.length > 0 ? (
-          <div className="filter-tags" aria-label="已应用变化筛选">
-            {activeFilterTags.map((tag) => (
-              <button key={tag.key} type="button" onClick={() => removeTag(tag.key)}>
-                {tag.label} ×
+                <span>{item.label}</span>
+                <strong>{item.value}</strong>
+                <small>点击作为本地快捷筛选</small>
               </button>
             ))}
-          </div>
-        ) : null}
-      </section>
-      <section id="changes-list" className="change-list" aria-label={`变化中心列表 ${range}`}>
-        {filtered.map((change) => (
-          <article
-            key={change.id}
-            className={`change-card${change.productId ? ' product-accent-surface' : ''}`}
-            style={productAccentStyle(productVisual(change.productId))}
-            data-product-accent-id={change.productId ?? undefined}
-          >
-            <button
-              type="button"
-              className="change-card-main"
-              aria-expanded={expandedId === change.id}
-              onClick={() => toggleExpanded(change.id)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  toggleExpanded(change.id);
-                }
-              }}
-            >
-              <span className="mock-thumb" aria-hidden="true">
-                {change.thumbnailLabel ?? change.objectType}
-              </span>
-              <span className="change-main-copy">
-                <strong>{change.productName}</strong>
-                <span>{change.storeName}｜{change.platform}｜{change.objectType}｜{change.foundAt}</span>
-                <em>{change.conclusion}</em>
-                <small>
-                  {change.before} → {change.after}；变化幅度：{change.magnitude}
-                </small>
-              </span>
-              <span className="change-status-stack">
-                <StatusBadge tone={change.severityTone}>{`重要程度：${change.severity}`}</StatusBadge>
-                <StatusBadge tone={change.systemTone}>{`系统：${change.systemJudgement}`}</StatusBadge>
-                <StatusBadge tone={change.userTone}>{`用户：${change.userStatus}`}</StatusBadge>
-              </span>
-            </button>
-            {expandedId === change.id ? <TrendPanel change={change} range={trendRange} onRangeChange={setTrendRange} /> : null}
-          </article>
-        ))}
-      </section>
+          </section>
+          <section id="changes-filter" className="panel">
+            <div className="toolbar-row change-toolbar">
+              <FilterPopover label="筛选" count={appliedCount(filters)} open={filterOpen} onToggle={() => setFilterOpen((value) => !value)} onClose={() => setFilterOpen(false)}>
+                <div className="filter-grid">
+                  <label>
+                    平台
+                    <select value={draftFilters.platform} onChange={(event) => setDraftFilters((current) => ({ ...current, platform: event.target.value as ChangeFilters['platform'] }))}>
+                      <option>全部</option>
+                      {platforms.map((item) => (
+                        <option key={item}>{item}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    对象类型
+                    <select value={draftFilters.objectType} onChange={(event) => setDraftFilters((current) => ({ ...current, objectType: event.target.value as ChangeFilters['objectType'] }))}>
+                      <option>全部</option>
+                      <option>商品</option>
+                      <option>店铺</option>
+                    </select>
+                  </label>
+                  <label>
+                    变化类型
+                    <select value={draftFilters.changeType} onChange={(event) => setDraftFilters((current) => ({ ...current, changeType: event.target.value as ChangeFilters['changeType'] }))}>
+                      <option>全部</option>
+                      {changeTypes.map((item) => (
+                        <option key={item}>{item}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    重要程度
+                    <select value={draftFilters.severity} onChange={(event) => setDraftFilters((current) => ({ ...current, severity: event.target.value as ChangeFilters['severity'] }))}>
+                      <option>全部</option>
+                      {severities.map((item) => (
+                        <option key={item}>{item}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    系统判断状态
+                    <select value={draftFilters.systemJudgement} onChange={(event) => setDraftFilters((current) => ({ ...current, systemJudgement: event.target.value as ChangeFilters['systemJudgement'] }))}>
+                      <option>全部</option>
+                      {systemJudgements.map((item) => (
+                        <option key={item}>{item}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    用户处理状态
+                    <select value={draftFilters.userStatus} onChange={(event) => setDraftFilters((current) => ({ ...current, userStatus: event.target.value as ChangeFilters['userStatus'] }))}>
+                      <option>全部</option>
+                      {userChangeStatuses.map((item) => (
+                        <option key={item}>{item}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <div className="dialog-actions">
+                  <button
+                    type="button"
+                    className="ghost-button"
+                    onClick={() => {
+                      setDraftFilters(defaultFilters);
+                      setFilters(defaultFilters);
+                    }}
+                  >
+                    重置
+                  </button>
+                  <button
+                    type="button"
+                    className="primary-button"
+                    onClick={() => {
+                      setFilters(draftFilters);
+                      setFilterOpen(false);
+                    }}
+                  >
+                    应用筛选
+                  </button>
+                </div>
+              </FilterPopover>
+              <label className="inline-search">
+                <span>搜索变化、商品或店铺</span>
+                <input value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="搜索变化、商品或店铺" />
+              </label>
+              <label className="compact-select">
+                <span className="sr-only">变化时间范围</span>
+                <select value={range} onChange={(event) => setRange(event.target.value)}>
+                  <option>今天</option>
+                  <option>近 7 天</option>
+                  <option>近 30 天</option>
+                </select>
+              </label>
+            </div>
+            {activeFilterTags.length > 0 ? (
+              <div className="filter-tags" aria-label="已应用变化筛选">
+                {activeFilterTags.map((tag) => (
+                  <button key={tag.key} type="button" onClick={() => removeTag(tag.key)}>
+                    {tag.label} ×
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </section>
+          <section id="changes-list" className="change-list" aria-label={`变化中心列表 ${range}`}>
+            {filtered.map((change) => (
+              <article
+                key={change.id}
+                className={`change-card${change.productId ? ' product-accent-surface' : ''}`}
+                style={productAccentStyle(productVisual(change.productId))}
+                data-product-accent-id={change.productId ?? undefined}
+              >
+                <button
+                  type="button"
+                  className="change-card-main"
+                  aria-expanded={expandedId === change.id}
+                  onClick={() => toggleExpanded(change.id)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      toggleExpanded(change.id);
+                    }
+                  }}
+                >
+                  <span className="mock-thumb" aria-hidden="true">
+                    {change.thumbnailLabel ?? change.objectType}
+                  </span>
+                  <span className="change-main-copy">
+                    <strong>{change.productName}</strong>
+                    <span>{change.storeName}｜{change.platform}｜{change.objectType}｜{change.foundAt}</span>
+                    <em>{change.conclusion}</em>
+                    <small>
+                      {change.before} → {change.after}；变化幅度：{change.magnitude}
+                    </small>
+                  </span>
+                  <span className="change-status-stack">
+                    <StatusBadge tone={change.severityTone}>{`重要程度：${change.severity}`}</StatusBadge>
+                    <StatusBadge tone={change.systemTone}>{`系统：${change.systemJudgement}`}</StatusBadge>
+                    <StatusBadge tone={change.userTone}>{`用户：${change.userStatus}`}</StatusBadge>
+                  </span>
+                </button>
+                {expandedId === change.id ? <TrendPanel change={change} range={trendRange} onRangeChange={setTrendRange} /> : null}
+              </article>
+            ))}
+          </section>
+        </div>
+        <aside className="context-layout-aside" aria-label="变化中心辅助信息">
+          <section className="panel context-panel">
+            <h2>当前结果摘要</h2>
+            <div className="context-stat-list">
+              {objectSummary.map((item) => (
+                <article key={item.label}>
+                  <span>{item.label}</span>
+                  <strong>{item.value}</strong>
+                </article>
+              ))}
+            </div>
+          </section>
+          <section className="panel context-panel">
+            <h2>变化类型</h2>
+            <div className="context-list">
+              {typeSummary.map((item) => (
+                <span key={item.type}>{item.type}：{item.count} 条</span>
+              ))}
+            </div>
+          </section>
+        </aside>
+      </div>
     </section>
   );
 }

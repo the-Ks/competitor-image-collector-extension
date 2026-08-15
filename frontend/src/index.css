@@ -35,6 +35,9 @@
   --topbar-height: 88px;
   --topbar-sticky-top: 18px;
   --sidebar-width: 292px;
+  --app-shell-padding: 18px;
+  --app-shell-gap: 18px;
+  --app-max-width: 1680px;
   --sticky-scroll-offset: calc(var(--topbar-sticky-top) + var(--topbar-height) + 18px);
   --motion-fast: 160ms;
   --motion-normal: 220ms;
@@ -250,10 +253,14 @@ a {
   font-weight: 900;
 }
 .app-shell {
-  display: flex;
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  align-items: start;
   min-height: 100vh;
-  gap: 18px;
-  padding: 18px;
+  width: 100%;
+  gap: var(--app-shell-gap);
+  padding: var(--app-shell-padding);
+  overflow-x: clip;
 }
 
 .editorial-sidebar {
@@ -262,8 +269,9 @@ a {
   z-index: 19;
   display: grid;
   grid-template-rows: auto 1fr auto;
-  flex: 0 0 var(--sidebar-width);
-  width: var(--sidebar-width);
+  width: 100%;
+  max-width: var(--sidebar-width);
+  min-width: 0;
   height: calc(100vh - 36px);
   padding: 18px;
   overflow: hidden;
@@ -291,6 +299,11 @@ a {
   align-items: center;
   gap: 12px;
   padding: 8px 8px 18px;
+  min-width: 0;
+}
+
+.sidebar-brand-block > div {
+  min-width: 0;
 }
 
 .sidebar-brand-code {
@@ -309,6 +322,7 @@ a {
   display: grid;
   grid-template-rows: 1fr auto;
   min-height: 0;
+  min-width: 0;
   padding: 10px 0;
 }
 
@@ -350,8 +364,10 @@ a {
   align-content: start;
   gap: 8px;
   min-height: 0;
+  min-width: 0;
   overflow-y: auto;
-  padding: 8px 3px;
+  overflow-x: clip;
+  padding: 8px 0;
   scrollbar-width: thin;
 }
 
@@ -362,6 +378,7 @@ a {
   justify-content: space-between;
   gap: 12px;
   width: 100%;
+  min-width: 0;
   min-height: 56px;
   padding: 0 14px;
   border-radius: 18px;
@@ -372,15 +389,22 @@ a {
 
 .nav-item-main {
   display: inline-flex;
+  flex: 1 1 auto;
   align-items: center;
   gap: 10px;
   min-width: 0;
+  overflow: hidden;
   font-size: 15px;
   font-weight: 850;
 }
 
+.nav-item-main svg {
+  flex: 0 0 auto;
+}
+
 .editorial-nav-item small,
 .editorial-account-link small {
+  flex: 0 0 auto;
   color: var(--muted);
   font-size: 12px;
   font-weight: 850;
@@ -392,7 +416,7 @@ a {
 .editorial-account-link.active {
   color: var(--paper);
   background: linear-gradient(135deg, var(--primary), var(--secondary));
-  transform: translateX(5px);
+  transform: none;
   box-shadow: 0 18px 34px rgba(79, 107, 237, 0.22);
 }
 
@@ -438,10 +462,12 @@ a {
 .app-main {
   position: relative;
   z-index: 1;
-  flex: 1 1 0;
-  width: 100%;
-  max-width: 1180px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(100%, var(--app-max-width));
+  max-width: var(--app-max-width);
   min-width: 0;
+  margin-inline: auto;
 }
 
 .topbar {
@@ -452,6 +478,8 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 20px;
+  width: 100%;
+  min-width: 0;
   min-height: var(--topbar-height);
   padding: 16px 28px;
   border: 1px solid var(--line);
@@ -459,6 +487,11 @@ a {
   background: var(--paper);
   box-shadow: var(--shadow-soft);
   backdrop-filter: none;
+}
+
+.topbar-heading,
+.topbar-tools {
+  min-width: 0;
 }
 
 .topbar-heading {
@@ -589,21 +622,22 @@ a {
 
 .content-area {
   width: 100%;
-  max-width: 1180px;
+  max-width: none;
   min-width: 0;
-  margin: 0 auto;
+  margin: 0;
   padding: 22px 0 52px;
 }
 
 .app-workbench {
   display: block;
   width: 100%;
-  max-width: 1180px;
+  max-width: none;
   min-width: 0;
-  margin: 0 auto;
+  margin: 0;
 }
 
 .route-transition {
+  min-width: 0;
   animation: route-in var(--motion-page) var(--motion-easing);
 }
 
@@ -729,6 +763,60 @@ a {
   display: grid;
   gap: 22px;
   min-width: 0;
+  width: 100%;
+}
+
+.context-layout {
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+  width: 100%;
+}
+
+.context-layout-main,
+.context-layout-aside {
+  display: grid;
+  align-content: start;
+  gap: 22px;
+  min-width: 0;
+}
+
+.context-layout-aside {
+  gap: 18px;
+}
+
+.context-panel {
+  padding: 18px;
+}
+
+.context-panel h2 {
+  margin: 0 0 10px;
+}
+
+.context-list,
+.context-stat-list {
+  display: grid;
+  gap: 10px;
+}
+
+.context-list span,
+.context-stat-list span {
+  color: var(--muted-strong);
+}
+
+.context-stat-list article {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.66);
+}
+
+.context-stat-list strong {
+  color: var(--ink);
+  font-size: 22px;
+  line-height: 1;
 }
 
 .page-stack > *,
@@ -835,13 +923,13 @@ a {
 
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 16px;
 }
 
 .store-dashboard-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 14px;
 }
 
@@ -1329,12 +1417,12 @@ input::placeholder {
 .comparison-grid,
 .summary-action-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 14px;
 }
 
 .summary-action-grid {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 }
 
 .comparison-card,
@@ -2345,6 +2433,32 @@ fieldset {
   margin: 16px 0;
 }
 
+.account-page,
+.settings-page {
+  width: min(100%, 1120px);
+  margin-inline: auto;
+}
+
+@media (min-width: 1440px) {
+  .context-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+    align-items: start;
+  }
+
+  .dashboard-context-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 360px);
+  }
+
+  .context-layout-main .data-table {
+    min-width: 980px;
+  }
+
+  .settings-page,
+  .account-page {
+    justify-self: center;
+  }
+}
+
 @media (max-width: 1180px) {
   :root {
     --sticky-scroll-offset: 160px;
@@ -2394,6 +2508,7 @@ fieldset {
 @media (max-width: 760px) {
   .app-shell {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
     padding: 12px;
   }
@@ -2418,6 +2533,9 @@ fieldset {
 
   .content-area,
   .page-stack,
+  .context-layout,
+  .context-layout-main,
+  .context-layout-aside,
   .flow-section,
   .panel,
   .kpi-grid,

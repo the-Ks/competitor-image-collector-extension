@@ -4,7 +4,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { DataTable, type DataColumn } from '../components/DataTable';
 import { FilterPopover } from '../components/FilterPopover';
 import { StatusBadge } from '../components/StatusBadge';
-import { demoStores, platforms, storeScanResults, storeStatuses } from '../mocks/demoData';
+import { demoStoreSummary, demoStores, platforms, storeScanResults, storeStatuses } from '../mocks/demoData';
 import type { DemoPlatform, DemoStoreScanResult, DemoStoreStatus, StoreComparisonMetric, StoreComparisonMode, Tone, UiDemoStore, UiDemoStoreProduct } from '../types/ui';
 import { aggregateStoreScans, calculateComparison, comparisonOptions, formatBaseline } from '../utils/comparison';
 
@@ -247,185 +247,211 @@ export function StoresPage() {
   const activeMetricMeta = summaryMetrics.find((item) => item.key === activeMetric);
   const involvedStores = (metric: StoreComparisonMetric) => demoStores.filter((store) => (store[metric] ?? 0) > 0).length;
   const drilldownStores = activeMetric ? demoStores.filter((store) => (store[activeMetric] ?? 0) > 0) : [];
+  const abnormalStores = demoStores.filter((store) => store.scanResult === '不完整' || store.status === '扫描异常');
+  const pendingStores = demoStores.filter((store) => store.hasPendingChanges);
+  const activeProductTotal = demoStores.reduce((sum, store) => sum + store.activeProducts, 0);
 
   return (
     <section className="page-stack">
-      <section className="insight-strip" aria-label="店铺今日数据对比">
-        <div className="comparison-toolbar">
-          <div>
-            <h2>全部监控店铺 · 今日动态</h2>
-            <p>统计范围：4家监控店铺｜今日完成有效扫描3家｜截至11:36；不完整扫描只记录原因，不进入可靠结论。</p>
-          </div>
-          <div className="segmented-control" aria-label="店铺对比口径">
-            {comparisonOptions.map((option) => (
-              <button key={option.id} type="button" className={mode === option.id ? 'active' : ''} onClick={() => updateParams({ compare: option.id })}>
-                {option.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="comparison-grid">
-          {summaryMetrics.map((item) => (
-            <StoreSummaryCard
-              key={item.key}
-              metric={item.key}
-              mode={mode}
-              scans={aggregateScans}
-              tone={item.tone}
-              label={item.label}
-              involvedStores={involvedStores(item.key)}
-              active={activeMetric === item.key}
-              onClick={() => updateParams({ dynamic: activeMetric === item.key ? null : item.key })}
-            />
-          ))}
-        </div>
-        {activeMetric && activeMetricMeta ? (
-          <section className="drilldown-panel" aria-label={`${activeMetricMeta.label}明细`}>
-            <div className="panel-header">
+      <div className="context-layout stores-context-layout">
+        <div className="context-layout-main">
+          <section className="insight-strip" aria-label="店铺今日数据对比">
+            <div className="comparison-toolbar">
               <div>
-                <h2>今日{activeMetricMeta.label}明细</h2>
-                <p>点击汇总卡再次取消快捷筛选；以下只展示本地 Mock 商品。</p>
+                <h2>全部监控店铺 · 今日动态</h2>
+                <p>统计范围：4家监控店铺｜今日完成有效扫描3家｜截至11:36；不完整扫描只记录原因，不进入可靠结论。</p>
               </div>
-              <button type="button" className="ghost-button small-button" onClick={() => updateParams({ dynamic: null })}>
-                取消下钻
-              </button>
+              <div className="segmented-control" aria-label="店铺对比口径">
+                {comparisonOptions.map((option) => (
+                  <button key={option.id} type="button" className={mode === option.id ? 'active' : ''} onClick={() => updateParams({ compare: option.id })}>
+                    {option.label}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="drilldown-grid">
-              {drilldownStores.map((store) => (
-                <article key={store.id} className="drilldown-store-card">
-                  <div>
-                    <strong>{store.name}</strong>
-                    <span>{store[activeMetric]}件 · {store.platform}</span>
-                  </div>
-                  <div className="drilldown-product-list">
-                    {metricProducts(store, activeMetric).map((product) => (
-                      <div key={product.id} className="drilldown-product-row">
-                        <span>{product.name}</span>
-                        <small>{metricSummary(activeMetric, product)}</small>
-                        {product.productId ? (
-                          <Link className="secondary-button small-button" to={`/products/${product.productId}`}>
-                            查看商品
-                          </Link>
-                        ) : null}
-                      </div>
-                    ))}
-                  </div>
-                </article>
+            <div className="comparison-grid">
+              {summaryMetrics.map((item) => (
+                <StoreSummaryCard
+                  key={item.key}
+                  metric={item.key}
+                  mode={mode}
+                  scans={aggregateScans}
+                  tone={item.tone}
+                  label={item.label}
+                  involvedStores={involvedStores(item.key)}
+                  active={activeMetric === item.key}
+                  onClick={() => updateParams({ dynamic: activeMetric === item.key ? null : item.key })}
+                />
               ))}
             </div>
+            {activeMetric && activeMetricMeta ? (
+              <section className="drilldown-panel" aria-label={`${activeMetricMeta.label}明细`}>
+                <div className="panel-header">
+                  <div>
+                    <h2>今日{activeMetricMeta.label}明细</h2>
+                    <p>点击汇总卡再次取消快捷筛选；以下只展示本地 Mock 商品。</p>
+                  </div>
+                  <button type="button" className="ghost-button small-button" onClick={() => updateParams({ dynamic: null })}>
+                    取消下钻
+                  </button>
+                </div>
+                <div className="drilldown-grid">
+                  {drilldownStores.map((store) => (
+                    <article key={store.id} className="drilldown-store-card">
+                      <div>
+                        <strong>{store.name}</strong>
+                        <span>{store[activeMetric]}件 · {store.platform}</span>
+                      </div>
+                      <div className="drilldown-product-list">
+                        {metricProducts(store, activeMetric).map((product) => (
+                          <div key={product.id} className="drilldown-product-row">
+                            <span>{product.name}</span>
+                            <small>{metricSummary(activeMetric, product)}</small>
+                            {product.productId ? (
+                              <Link className="secondary-button small-button" to={`/products/${product.productId}`}>
+                                查看商品
+                              </Link>
+                            ) : null}
+                          </div>
+                        ))}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            ) : null}
           </section>
-        ) : null}
-      </section>
 
-      <section className="panel compact-toolbar-panel">
-        <div className="toolbar-row compact-toolbar">
-          <label className="inline-search icon-search">
-            <Search size={16} aria-hidden="true" />
-            <span className="sr-only">搜索店铺名称或链接</span>
-            <input value={keyword} onChange={(event) => updateParams({ q: event.target.value })} placeholder="搜索店铺名称或链接" />
-          </label>
-          <FilterPopover
-            label="筛选"
-            count={appliedCount(filters)}
-            open={filterOpen}
-            onToggle={() => {
-              if (!filterOpen) setDraftFilters(filters);
-              setFilterOpen((value) => !value);
-            }}
-            onClose={() => setFilterOpen(false)}
-          >
-            <div className="filter-grid">
-              <label>
-                平台
-                <select value={draftFilters.platform} onChange={(event) => setDraftFilters((current) => ({ ...current, platform: event.target.value as StoreFilters['platform'] }))}>
-                  <option>全部</option>
-                  {platforms.map((item) => (
-                    <option key={item}>{item}</option>
-                  ))}
-                </select>
+          <section className="panel compact-toolbar-panel">
+            <div className="toolbar-row compact-toolbar">
+              <label className="inline-search icon-search">
+                <Search size={16} aria-hidden="true" />
+                <span className="sr-only">搜索店铺名称或链接</span>
+                <input value={keyword} onChange={(event) => updateParams({ q: event.target.value })} placeholder="搜索店铺名称或链接" />
               </label>
-              <label>
-                监控状态
-                <select value={draftFilters.status} onChange={(event) => setDraftFilters((current) => ({ ...current, status: event.target.value as StoreFilters['status'] }))}>
-                  <option>全部</option>
-                  {storeStatuses.map((item) => (
-                    <option key={item}>{item}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                扫描结果
-                <select value={draftFilters.scanResult} onChange={(event) => setDraftFilters((current) => ({ ...current, scanResult: event.target.value as StoreFilters['scanResult'] }))}>
-                  <option>全部</option>
-                  {storeScanResults.map((item) => (
-                    <option key={item}>{item}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                是否有复核或观察事项
-                <select value={draftFilters.pendingOnly} onChange={(event) => setDraftFilters((current) => ({ ...current, pendingOnly: event.target.value as StoreFilters['pendingOnly'] }))}>
-                  <option>全部</option>
-                  <option>存在复核或观察变化</option>
-                  <option>无复核或观察变化</option>
-                </select>
-              </label>
-            </div>
-            <div className="dialog-actions">
-              <button
-                type="button"
-                className="ghost-button"
-                onClick={() => {
-                  setDraftFilters(defaultFilters);
-                  updateParams({ platform: null, status: null, scan: null, pending: null });
+              <FilterPopover
+                label="筛选"
+                count={appliedCount(filters)}
+                open={filterOpen}
+                onToggle={() => {
+                  if (!filterOpen) setDraftFilters(filters);
+                  setFilterOpen((value) => !value);
                 }}
+                onClose={() => setFilterOpen(false)}
               >
-                重置
-              </button>
-              <button
-                type="button"
-                className="primary-button"
-                onClick={() => {
-                  updateParams({
-                    platform: draftFilters.platform,
-                    status: draftFilters.status,
-                    scan: draftFilters.scanResult,
-                    pending: draftFilters.pendingOnly,
-                  });
-                  setFilterOpen(false);
-                }}
-              >
-                应用筛选
+                <div className="filter-grid">
+                  <label>
+                    平台
+                    <select value={draftFilters.platform} onChange={(event) => setDraftFilters((current) => ({ ...current, platform: event.target.value as StoreFilters['platform'] }))}>
+                      <option>全部</option>
+                      {platforms.map((item) => (
+                        <option key={item}>{item}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    监控状态
+                    <select value={draftFilters.status} onChange={(event) => setDraftFilters((current) => ({ ...current, status: event.target.value as StoreFilters['status'] }))}>
+                      <option>全部</option>
+                      {storeStatuses.map((item) => (
+                        <option key={item}>{item}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    扫描结果
+                    <select value={draftFilters.scanResult} onChange={(event) => setDraftFilters((current) => ({ ...current, scanResult: event.target.value as StoreFilters['scanResult'] }))}>
+                      <option>全部</option>
+                      {storeScanResults.map((item) => (
+                        <option key={item}>{item}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    是否有复核或观察事项
+                    <select value={draftFilters.pendingOnly} onChange={(event) => setDraftFilters((current) => ({ ...current, pendingOnly: event.target.value as StoreFilters['pendingOnly'] }))}>
+                      <option>全部</option>
+                      <option>存在复核或观察变化</option>
+                      <option>无复核或观察变化</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="dialog-actions">
+                  <button
+                    type="button"
+                    className="ghost-button"
+                    onClick={() => {
+                      setDraftFilters(defaultFilters);
+                      updateParams({ platform: null, status: null, scan: null, pending: null });
+                    }}
+                  >
+                    重置
+                  </button>
+                  <button
+                    type="button"
+                    className="primary-button"
+                    onClick={() => {
+                      updateParams({
+                        platform: draftFilters.platform,
+                        status: draftFilters.status,
+                        scan: draftFilters.scanResult,
+                        pending: draftFilters.pendingOnly,
+                      });
+                      setFilterOpen(false);
+                    }}
+                  >
+                    应用筛选
+                  </button>
+                </div>
+              </FilterPopover>
+              <button type="button" className="ghost-button status-help-button" onClick={() => setStatusHelpOpen(true)}>
+                <Info size={16} aria-hidden="true" />
+                状态说明
               </button>
             </div>
-          </FilterPopover>
-          <button type="button" className="ghost-button status-help-button" onClick={() => setStatusHelpOpen(true)}>
-            <Info size={16} aria-hidden="true" />
-            状态说明
-          </button>
-        </div>
-        {activeFilterTags.length > 0 ? (
-          <div className="filter-tags" aria-label="已应用店铺筛选">
-            {activeFilterTags.map((tag) => (
-              <button key={tag.key} type="button" onClick={() => removeTag(tag.key)}>
-                {tag.label} ×
-              </button>
-            ))}
-          </div>
-        ) : null}
-      </section>
+            {activeFilterTags.length > 0 ? (
+              <div className="filter-tags" aria-label="已应用店铺筛选">
+                {activeFilterTags.map((tag) => (
+                  <button key={tag.key} type="button" onClick={() => removeTag(tag.key)}>
+                    {tag.label} ×
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </section>
 
-      <section className="panel">
-        <div className="panel-header">
-          <div>
-            <h2>店铺列表</h2>
-            <p>
-              共 {filtered.length} 条演示店铺；{activeMetricMeta ? `当前只看${activeMetricMeta.label}相关店铺。` : '新发现不等于平台真实首次上架。'}
-            </p>
-          </div>
+          <section className="panel">
+            <div className="panel-header">
+              <div>
+                <h2>店铺列表</h2>
+                <p>
+                  共 {filtered.length} 条演示店铺；{activeMetricMeta ? `当前只看${activeMetricMeta.label}相关店铺。` : '新发现不等于平台真实首次上架。'}
+                </p>
+              </div>
+            </div>
+            <DataTable columns={columns} rows={filtered} rowKey={(row) => row.id} />
+          </section>
         </div>
-        <DataTable columns={columns} rows={filtered} rowKey={(row) => row.id} />
-      </section>
+        <aside className="context-layout-aside" aria-label="店铺监控辅助信息">
+          <section className="panel context-panel">
+            <h2>扫描状态摘要</h2>
+            <div className="context-stat-list">
+              <article><span>监控店铺</span><strong>{demoStoreSummary.monitoredStores}</strong></article>
+              <article><span>有效扫描</span><strong>{demoStoreSummary.completedScansToday}</strong></article>
+              <article><span>异常扫描</span><strong>{abnormalStores.length}</strong></article>
+              <article><span>当前商品记录</span><strong>{activeProductTotal}</strong></article>
+            </div>
+          </section>
+          <section className="panel context-panel">
+            <h2>需要查看</h2>
+            <div className="context-list">
+              <span>复核或观察店铺：{pendingStores.length} 家</span>
+              <span>扫描异常店铺：{abnormalStores.map((store) => store.name).join('、') || '暂无'}</span>
+              <span>不完整扫描不会生成上下架或库存结论。</span>
+            </div>
+          </section>
+        </aside>
+      </div>
 
       {statusHelpOpen ? (
         <div className="drawer-backdrop" role="presentation" onClick={() => setStatusHelpOpen(false)}>

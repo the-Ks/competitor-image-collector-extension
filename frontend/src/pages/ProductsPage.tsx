@@ -129,39 +129,76 @@ export function ProductsPage() {
   const emptyDescription = products.length === 0
     ? '本页只展示本机接收 API 已保存的匿名或真实可见商品快照；当前数据库为空。'
     : '请调整搜索关键词，或等待新的本机快照接收。';
+  const totalSnapshots = products.reduce((sum, product) => sum + product.snapshot_count, 0);
+  const uniqueStores = new Set(products.map((product) => product.latest_snapshot?.store).filter(Boolean)).size;
+  const latestReceived = products[0]?.last_seen_at;
 
   return (
     <section className="page-stack">
-      <section className="panel compact-toolbar-panel">
-        <div className="toolbar-row compact-toolbar product-toolbar">
-          <label className="inline-search icon-search">
-            <Search size={16} aria-hidden="true" />
-            <span className="sr-only">搜索商品名称、店铺或商品 ID</span>
-            <input value={keyword} onChange={(event) => updateParams({ q: event.target.value })} placeholder="搜索商品名称、店铺或商品 ID" />
-          </label>
-          <label className="compact-select sort-select">
-            <span>排序：</span>
-            <select value={sort} onChange={(event) => updateParams({ sort: event.target.value })} aria-label="本机商品排序">
-              <option>最后接收</option>
-              <option>商品标题</option>
-              <option>快照数量</option>
-            </select>
-          </label>
+      <div className="context-layout products-context-layout">
+        <div className="context-layout-main">
+          <section className="panel compact-toolbar-panel">
+            <div className="toolbar-row compact-toolbar product-toolbar">
+              <label className="inline-search icon-search">
+                <Search size={16} aria-hidden="true" />
+                <span className="sr-only">搜索商品名称、店铺或商品 ID</span>
+                <input value={keyword} onChange={(event) => updateParams({ q: event.target.value })} placeholder="搜索商品名称、店铺或商品 ID" />
+              </label>
+              <label className="compact-select sort-select">
+                <span>排序：</span>
+                <select value={sort} onChange={(event) => updateParams({ sort: event.target.value })} aria-label="本机商品排序">
+                  <option>最后接收</option>
+                  <option>商品标题</option>
+                  <option>快照数量</option>
+                </select>
+              </label>
+            </div>
+          </section>
+          <section className="panel">
+            <div className="panel-header">
+              <div>
+                <h2>本机接收商品</h2>
+                <p>仅展示 `/api/v1/local-connector/taobao/products` 已接收并保存的淘宝可见商品快照。</p>
+              </div>
+              <span className="pagination-look">第 1 页 / 共 1 页</span>
+            </div>
+            {loadState === 'loading' ? <EmptyState title="正在读取本机接收数据" description="正在请求当前系统 API，不连接淘宝或外部网络。" /> : null}
+            {loadState === 'error' ? <EmptyState title="本机商品读取失败" description={error ?? '请确认后端本机服务正在 127.0.0.1:18012 运行。'} /> : null}
+            {loadState === 'success' && filtered.length === 0 ? <EmptyState title={emptyTitle} description={emptyDescription} /> : null}
+            {loadState === 'success' && filtered.length > 0 ? <DataTable columns={columns} rows={filtered} rowKey={(row) => String(row.id)} /> : null}
+          </section>
         </div>
-      </section>
-      <section className="panel">
-        <div className="panel-header">
-          <div>
-            <h2>本机接收商品</h2>
-            <p>仅展示 `/api/v1/local-connector/taobao/products` 已接收并保存的淘宝可见商品快照。</p>
-          </div>
-          <span className="pagination-look">第 1 页 / 共 1 页</span>
-        </div>
-        {loadState === 'loading' ? <EmptyState title="正在读取本机接收数据" description="正在请求当前系统 API，不连接淘宝或外部网络。" /> : null}
-        {loadState === 'error' ? <EmptyState title="本机商品读取失败" description={error ?? '请确认后端本机服务正在 127.0.0.1:18012 运行。'} /> : null}
-        {loadState === 'success' && filtered.length === 0 ? <EmptyState title={emptyTitle} description={emptyDescription} /> : null}
-        {loadState === 'success' && filtered.length > 0 ? <DataTable columns={columns} rows={filtered} rowKey={(row) => String(row.id)} /> : null}
-      </section>
+        <aside className="context-layout-aside" aria-label="监控商品辅助信息">
+          <section className="panel context-panel">
+            <h2>本机接收摘要</h2>
+            <div className="context-stat-list">
+              <article>
+                <span>已保存商品</span>
+                <strong>{products.length}</strong>
+              </article>
+              <article>
+                <span>当前筛选结果</span>
+                <strong>{filtered.length}</strong>
+              </article>
+              <article>
+                <span>快照总数</span>
+                <strong>{totalSnapshots}</strong>
+              </article>
+              <article>
+                <span>涉及店铺</span>
+                <strong>{uniqueStores}</strong>
+              </article>
+            </div>
+          </section>
+          <section className="panel context-panel">
+            <h2>最近接收</h2>
+            <div className="context-list">
+              <span>{latestReceived ? formatDateTime(latestReceived) : '暂无本机快照'}</span>
+              <span>只读取当前系统 API，不连接淘宝或外部网络。</span>
+            </div>
+          </section>
+        </aside>
+      </div>
     </section>
   );
 }

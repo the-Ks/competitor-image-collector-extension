@@ -177,7 +177,7 @@ describe('M4 C1R application color client shell', () => {
     expect(cssRule('.silk-background')).toContain('pointer-events: none');
     const flow = screen.getByTestId('content-flow-sections');
     expect(flow).toBeInTheDocument();
-    const sections = Array.from(flow.querySelectorAll(':scope > .flow-section')) as HTMLElement[];
+    const sections = Array.from(flow.querySelectorAll('.flow-section')) as HTMLElement[];
     expect(sections.map((item) => item.id)).toEqual([
       'dashboard-overview',
       'dashboard-store-dynamic',
@@ -234,7 +234,7 @@ describe('M4 C1R application color client shell', () => {
 
   it('defines dashboard KPI grid contracts for desktop, tablet, small screen, and phone', () => {
     expect(cssText).toContain('.store-dashboard-grid');
-    expect(cssText).toContain('grid-template-columns: repeat(6, minmax(0, 1fr));');
+    expect(cssRule('.store-dashboard-grid')).toContain('grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));');
     expect(cssText).toMatch(/@media \(max-width: 1180px\)[\s\S]*\.store-dashboard-grid[\s\S]*repeat\(3, minmax\(0, 1fr\)\)/);
     expect(cssText).toMatch(/@media \(max-width: 760px\)[\s\S]*\.store-dashboard-grid[\s\S]*repeat\(2, minmax\(0, 1fr\)\)/);
     expect(cssText).toMatch(/@media \(max-width: 520px\)[\s\S]*\.store-dashboard-grid[\s\S]*grid-template-columns: 1fr/);
@@ -259,7 +259,8 @@ describe('M4 C1R application color client shell', () => {
     expect(cssText).toContain('prefers-reduced-motion: reduce');
     expect(cssText).toContain('transition: none !important');
     expect(cssText).toContain('transition-duration: 0s !important');
-    expect(cssText).toContain('transform: translateX(5px)');
+    expect(cssText).not.toContain('transform: translateX(5px)');
+    expect(cssRule('.editorial-nav-list')).toContain('overflow-x: clip');
     expect(cssRule('.flow-section')).not.toContain('position: sticky');
     expect(cssRule('.flow-section')).not.toContain('transform-origin');
     expect(cssRule('.flow-section')).toContain('scroll-margin-top: var(--sticky-scroll-offset)');
@@ -277,11 +278,15 @@ describe('M4 C1R application color client shell', () => {
     expect(cssText).not.toContain('#000000');
     expect(cssText).not.toContain('100vw');
     expect(cssRule('body')).toContain('overflow-x: clip');
-    expect(cssRule('.app-main')).toContain('width: 100%');
-    expect(cssRule('.app-main')).toContain('max-width: 1180px');
+    expect(cssRule('.app-shell')).toContain('grid-template-columns: var(--sidebar-width) minmax(0, 1fr)');
+    expect(cssRule('.app-main')).toContain('width: min(100%, var(--app-max-width))');
+    expect(cssRule('.app-main')).toContain('max-width: var(--app-max-width)');
+    expect(cssRule('.content-area')).toContain('max-width: none');
     expect(cssRule('.primary-button')).toContain('linear-gradient(135deg, var(--primary), var(--secondary))');
     expect(cssRule('.primary-button')).not.toContain('#000000');
     expect(cssRule('.table-wrap')).toContain('overflow-x: auto');
+    expect(cssText).toContain('--app-max-width: 1680px');
+    expect(cssText).toMatch(/@media \(min-width: 1440px\)[\s\S]*\.context-layout[\s\S]*minmax\(0, 1fr\) minmax\(300px, 360px\)/);
   });
 
   it('keeps the ReactBits Silk shader local, route-configured, inaccessible, and fallback-safe', () => {
@@ -420,7 +425,7 @@ describe('M4 C1R application color client shell', () => {
     renderAt('/stores/demo-store-001');
 
     const flow = screen.getByTestId('content-flow-sections');
-    const sections = Array.from(flow.querySelectorAll(':scope > .flow-section')) as HTMLElement[];
+    const sections = Array.from(flow.querySelectorAll('.flow-section')) as HTMLElement[];
     expect(sections.map((item) => item.id)).toEqual([
       'store-detail-overview',
       'store-detail-scan',
