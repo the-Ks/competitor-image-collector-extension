@@ -8,6 +8,7 @@ const test = require("node:test");
 const productContract = require("../extension/product-data-contract.js");
 const productCalibration = require("../extension/product-data-calibration.js");
 const serviceWorker = require("../extension/service-worker.js");
+const sidePanel = require("../extension/side-panel.js");
 const sidebar = require("../extension/sidebar.js");
 
 class FakeElement {
@@ -383,9 +384,12 @@ function createDownloadChromeForProductCalibration({ url = "https://item.taobao.
   const calls = [];
   let pingCount = 0;
   let downloadId = 0;
-  const tab = { id: 15, windowId: 2, title: "匿名商品", url };
+  let tab = { id: 15, windowId: 2, title: "匿名商品", url };
   return {
     calls,
+    setTabUrl(nextUrl) {
+      tab = { ...tab, url: nextUrl };
+    },
     chromeApi: {
       runtime,
       permissions: {
@@ -1841,6 +1845,10 @@ function findAllByTag(node, tagName, result = []) {
   return result;
 }
 
+function findButtonByText(node, text) {
+  return findAllByTag(node, "button").find((button) => renderedNodeText(button) === text || button.textContent === text) || null;
+}
+
 function deferred() {
   let resolve;
   let reject;
@@ -1880,6 +1888,28 @@ function imageScanCollection(url = "https://item.taobao.com/item.htm?id=1000123"
       }]
     }
   };
+}
+
+function acceptedLocalSystemResponse(overrides = {}) {
+  return {
+    status: "accepted",
+    product_id: 701,
+    snapshot_id: 901,
+    created: true,
+    received_at: "2026-08-15T00:00:00+00:00",
+    schema_version: productContract.TAOBAO_VISIBLE_PRODUCT_SCHEMA_VERSION,
+    ...overrides
+  };
+}
+
+async function assertRejectsWithCode(action, code, messagePattern = null) {
+  await assert.rejects(action, (error) => {
+    assert.equal(error.code, code);
+    if (messagePattern) {
+      assert.match(error.message, messagePattern);
+    }
+    return true;
+  });
 }
 
 function createTaobaoProductCalibrationAndVisibleReports({
@@ -2159,6 +2189,165 @@ test("M4-B service worker collects visible Taobao product data and downloads ver
   assert.equal(decodeURIComponent(download.url).includes("spm=tracking"), false);
 });
 
+test("M4-C.2 service worker saves live visible Taobao payload to fixed loopback endpoint", async () => {
+  const visibleReport = productCalibration.buildVisibleProductExportReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, promotionalPriceStructure: true, paramCount: 5 }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123&spm=tracking#frag" }
+  );
+  const { chromeApi, calls } = createDownloadChromeForProductCalibration({
+    url: "https://item.taobao.com/item.htm?id=1000123&spm=tracking#frag",
+    visibleReport,
+    firstPingMissing: false
+  });
+  const fetchCalls = [];
+  const saved = await serviceWorker.saveCurrentVisibleProductToLocalSystem(chromeApi, {
+    timeoutMs: 0,
+    fetchFn: async (url, request) => {
+      fetchCalls.push({ url, request });
+      return {
+        ok: true,
+        status: 200,
+        json: async () => acceptedLocalSystemResponse({ created: true })
+      };
+    }
+  });
+
+  assert.equal(saved.ok, true);
+  assert.equal(saved.created, true);
+  assert.equal(saved.message, "已保存到本机系统");
+  assert.equal(fetchCalls.length, 1);
+  assert.equal(fetchCalls[0].url, serviceWorker.LOCAL_SYSTEM_TAOBAO_PRODUCTS_URL);
+  assert.equal(fetchCalls[0].request.method, "POST");
+  assert.equal(fetchCalls[0].request.credentials, "omit");
+  assert.equal(fetchCalls[0].request.headers["Content-Type"], "application/json");
+  assert.equal(Object.prototype.hasOwnProperty.call(fetchCalls[0].request.headers, "Authorization"), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(fetchCalls[0].request.headers, "Cookie"), false);
+  assert.deepEqual(JSON.parse(fetchCalls[0].request.body), visibleReport);
+  assert.equal(calls.some((call) => call.sendMessage?.type === productCalibration.VISIBLE_PRODUCT_COLLECT_MESSAGE_TYPE), true);
+  assert.equal(calls.some((call) => call.download), false);
+});
+
+test("M4-C.2 service worker handles idempotent, failed and stale local-system saves fail-closed", async () => {
+  const visibleReport = productCalibration.buildVisibleProductExportReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, promotionalPriceStructure: true, paramCount: 5 }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  const noChange = await serviceWorker.postTaobaoVisibleProductToLocalSystem(visibleReport, {
+    timeoutMs: 0,
+    fetchFn: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => acceptedLocalSystemResponse({ created: false })
+    })
+  });
+  assert.equal(noChange.created, false);
+  assert.equal(noChange.message, "数据没有变化，本机系统中已存在");
+
+  await assertRejectsWithCode(
+    () => serviceWorker.postTaobaoVisibleProductToLocalSystem(visibleReport, {
+      timeoutMs: 0,
+      fetchFn: async () => { throw new TypeError("connect ECONNREFUSED"); }
+    }),
+    "LOCAL_SYSTEM_UNAVAILABLE",
+    /本机系统未启动/
+  );
+  await assertRejectsWithCode(
+    () => serviceWorker.postTaobaoVisibleProductToLocalSystem(visibleReport, {
+      timeoutMs: 0,
+      fetchFn: async () => {
+        const error = new Error("aborted");
+        error.name = "AbortError";
+        throw error;
+      }
+    }),
+    "LOCAL_SYSTEM_TIMEOUT",
+    /响应超时/
+  );
+  await assertRejectsWithCode(
+    () => serviceWorker.postTaobaoVisibleProductToLocalSystem(visibleReport, {
+      timeoutMs: 0,
+      fetchFn: async () => ({ ok: false, status: 500, json: async () => ({}) })
+    }),
+    "LOCAL_SYSTEM_HTTP_ERROR",
+    /HTTP 500/
+  );
+  await assertRejectsWithCode(
+    () => serviceWorker.postTaobaoVisibleProductToLocalSystem(visibleReport, {
+      timeoutMs: 0,
+      fetchFn: async () => ({ ok: true, status: 200, json: async () => ({ status: "accepted", created: true }) })
+    }),
+    "LOCAL_SYSTEM_INVALID_RESPONSE",
+    /返回格式无效/
+  );
+
+  let oversizedFetchCalls = 0;
+  const oversized = JSON.parse(JSON.stringify(visibleReport));
+  oversized.product.title = "ANON_OVERSIZED_".repeat(6000);
+  await assertRejectsWithCode(
+    () => serviceWorker.postTaobaoVisibleProductToLocalSystem(oversized, {
+      timeoutMs: 0,
+      fetchFn: async () => {
+        oversizedFetchCalls += 1;
+        return { ok: true, status: 200, json: async () => acceptedLocalSystemResponse() };
+      }
+    }),
+    "LOCAL_SYSTEM_PAYLOAD_TOO_LARGE"
+  );
+  assert.equal(oversizedFetchCalls, 0);
+
+  let sensitiveFetchCalls = 0;
+  const sensitive = { ...visibleReport, Cookie: "SHOULD_NOT_SEND" };
+  await assertRejectsWithCode(
+    () => serviceWorker.postTaobaoVisibleProductToLocalSystem(sensitive, {
+      timeoutMs: 0,
+      fetchFn: async () => {
+        sensitiveFetchCalls += 1;
+        return { ok: true, status: 200, json: async () => acceptedLocalSystemResponse() };
+      }
+    }),
+    "LOCAL_SYSTEM_INVALID_PAYLOAD"
+  );
+  assert.equal(sensitiveFetchCalls, 0);
+
+  const staleChrome = createDownloadChromeForProductCalibration({
+    url: "https://item.taobao.com/item.htm?id=1000123",
+    visibleReport,
+    firstPingMissing: false
+  });
+  await assertRejectsWithCode(
+    () => serviceWorker.saveCurrentVisibleProductToLocalSystem(staleChrome.chromeApi, {
+      timeoutMs: 0,
+      fetchFn: async () => {
+        staleChrome.setTabUrl("https://item.taobao.com/item.htm?id=2000456");
+        return { ok: true, status: 200, json: async () => acceptedLocalSystemResponse() };
+      }
+    }),
+    "STALE_SCAN_RESULT"
+  );
+});
+
+test("M4-C.2 Side Panel sends only the local-system save message to the service worker", async () => {
+  const visibleReport = productCalibration.buildVisibleProductExportReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, promotionalPriceStructure: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  const messages = [];
+  const chromeApi = {
+    runtime: {
+      lastError: null,
+      sendMessage(message, callback) {
+        messages.push(message);
+        callback({ ok: true, report: visibleReport, created: true });
+      }
+    }
+  };
+
+  const response = await sidePanel.saveTaobaoProductToLocalSystem(chromeApi);
+
+  assert.equal(response.ok, true);
+  assert.deepEqual(messages, [{ type: sidePanel.LOCAL_SYSTEM_SAVE_MESSAGE_TYPE }]);
+});
+
 test("M4-B Side Panel export requests fresh visible product data and rejects stale results", async () => {
   const { documentRef, rootElement } = createSidebarFixtureDocument();
   const calibrationReport = productCalibration.buildCalibrationReport(
@@ -2426,6 +2615,188 @@ test("M4-B.1 Side Panel display and export use the same live visible product pay
   assert.deepEqual(visibleCalls, ["visible", "visible"]);
   assert.equal(instance.state.visibleProductReport, secondReport);
   assert.match(safeRenderedText(rootElement), /导出实时标题/);
+});
+
+test("M4-C.2 Side Panel enables manual local save only after visible product data is ready", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const { calibrationReport, visibleReport } = createTaobaoProductCalibrationAndVisibleReports({
+    title: "本机保存商品"
+  });
+  let localSaveCalls = 0;
+  const localSaveRequests = [];
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => imageScanCollection("https://item.taobao.com/item.htm?id=1000123"),
+    productDataCalibrationProvider: async () => ({ ok: true, report: calibrationReport, tabId: 15 }),
+    productDataVisibleExportProvider: async () => ({ ok: true, report: visibleReport, tabId: 15 }),
+    productDataLocalSystemSaveProvider: async (request) => {
+      localSaveCalls += 1;
+      localSaveRequests.push(request);
+      return { ok: true, report: visibleReport, tabId: 15, productId: "1000123", created: true };
+    }
+  });
+  instance.mount(rootElement);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  instance.state.assistant.routeBusy = false;
+  instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+  instance.render();
+
+  let saveButton = findButtonByText(rootElement, "保存到本机系统");
+  assert.ok(saveButton);
+  assert.equal(saveButton.disabled, true);
+  assert.equal(localSaveCalls, 0);
+
+  await instance.scan();
+  saveButton = findButtonByText(rootElement, "保存到本机系统");
+  assert.equal(saveButton.disabled, false);
+  assert.equal(localSaveCalls, 0);
+
+  const saved = await instance.saveProductDataToLocalSystem();
+
+  assert.equal(saved.ok, true);
+  assert.equal(localSaveCalls, 1);
+  assert.equal(localSaveRequests[0].productId, "1000123");
+  assert.match(safeRenderedText(rootElement), /已保存到本机系统/);
+  assert.match(safeRenderedText(rootElement), /本机保存商品/);
+});
+
+test("M4-C.2 Side Panel keeps local save disabled on unsupported pages", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument("https://example.com/plain-page");
+  let localSaveCalls = 0;
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => ({
+      ...imageScanCollection("https://example.com/plain-page"),
+      platform: { platform: "GENERIC", hostname: "example.com" },
+      mode: "通用页面扫描"
+    }),
+    productDataLocalSystemSaveProvider: async () => {
+      localSaveCalls += 1;
+      return { ok: true };
+    }
+  });
+  instance.mount(rootElement);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  instance.state.assistant.routeBusy = false;
+  instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+
+  await instance.scan();
+  const saveButton = findButtonByText(rootElement, "保存到本机系统");
+
+  assert.ok(saveButton);
+  assert.equal(saveButton.disabled, true);
+  assert.equal(localSaveCalls, 0);
+  assert.match(safeRenderedText(rootElement), /仅支持已读取的淘宝商品页|商品数据读取完成后可保存到本机系统/);
+});
+
+test("M4-C.2 Side Panel prevents double-click saves and rejects stale local save responses", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const { calibrationReport, visibleReport } = createTaobaoProductCalibrationAndVisibleReports({
+    title: "双击保存商品"
+  });
+  const saveResponse = deferred();
+  let localSaveCalls = 0;
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => imageScanCollection("https://item.taobao.com/item.htm?id=1000123"),
+    productDataCalibrationProvider: async () => ({ ok: true, report: calibrationReport, tabId: 15 }),
+    productDataVisibleExportProvider: async () => ({ ok: true, report: visibleReport, tabId: 15 }),
+    productDataLocalSystemSaveProvider: async () => {
+      localSaveCalls += 1;
+      return saveResponse.promise;
+    }
+  });
+  instance.mount(rootElement);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  instance.state.assistant.routeBusy = false;
+  instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+
+  await instance.scan();
+  const firstSave = instance.saveProductDataToLocalSystem();
+  const secondSave = await instance.saveProductDataToLocalSystem();
+  await flushAsyncTurns();
+  assert.equal(localSaveCalls, 1);
+  assert.deepEqual(secondSave, { ok: false, code: "LOCAL_SYSTEM_SAVE_IN_FLIGHT" });
+  assert.match(safeRenderedText(rootElement), /正在保存/);
+  saveResponse.resolve({ ok: true, report: visibleReport, tabId: 15, productId: "1000123", created: false });
+  const saved = await firstSave;
+  assert.equal(saved.ok, true);
+  assert.match(safeRenderedText(rootElement), /数据没有变化，本机系统中已存在/);
+
+  const staleResponse = deferred();
+  const stale = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => imageScanCollection("https://item.taobao.com/item.htm?id=1000123"),
+    productDataCalibrationProvider: async () => ({ ok: true, report: calibrationReport, tabId: 15 }),
+    productDataVisibleExportProvider: async () => ({ ok: true, report: visibleReport, tabId: 15 }),
+    productDataLocalSystemSaveProvider: async () => staleResponse.promise
+  });
+  stale.mount(rootElement);
+  stale.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  stale.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  stale.state.assistant.routeBusy = false;
+  stale.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+  await stale.scan();
+  const staleSave = stale.saveProductDataToLocalSystem();
+  await flushAsyncTurns();
+  stale.clearResults();
+  staleResponse.resolve({ ok: true, report: visibleReport, tabId: 15, productId: "1000123", created: true });
+  assert.equal(await staleSave, null);
+  assert.doesNotMatch(safeRenderedText(rootElement), /已保存到本机系统/);
+});
+
+test("M4-C.2 local save failure preserves display and export, then allows manual retry", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const { calibrationReport, visibleReport } = createTaobaoProductCalibrationAndVisibleReports({
+    title: "失败后仍可展示商品"
+  });
+  let localSaveCalls = 0;
+  let exportCalls = 0;
+  let downloadedReport = null;
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => imageScanCollection("https://item.taobao.com/item.htm?id=1000123"),
+    productDataCalibrationProvider: async () => ({ ok: true, report: calibrationReport, tabId: 15 }),
+    productDataVisibleExportProvider: async () => ({ ok: true, report: visibleReport, tabId: 15 }),
+    productDataExportProvider: async (report) => {
+      exportCalls += 1;
+      downloadedReport = report;
+      return { ok: true, filename: "competitor-images/2026-08-15/taobao-product-1000123-20260815000000.json" };
+    },
+    productDataLocalSystemSaveProvider: async () => {
+      localSaveCalls += 1;
+      if (localSaveCalls === 1) {
+        throw new Error("本机系统未启动，请先启动 012-system");
+      }
+      return { ok: true, report: visibleReport, tabId: 15, productId: "1000123", created: true };
+    }
+  });
+  instance.mount(rootElement);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  instance.state.assistant.routeBusy = false;
+  instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+
+  await instance.scan();
+  assert.match(safeRenderedText(rootElement), /失败后仍可展示商品/);
+
+  assert.equal(await instance.saveProductDataToLocalSystem(), null);
+  assert.equal(localSaveCalls, 1);
+  assert.match(safeRenderedText(rootElement), /本机系统未启动，请先启动 012-system/);
+  assert.match(safeRenderedText(rootElement), /失败后仍可展示商品/);
+
+  const exported = await instance.exportProductData();
+  assert.equal(exported.ok, true);
+  assert.equal(exportCalls, 1);
+  assert.equal(downloadedReport, visibleReport);
+
+  const saved = await instance.saveProductDataToLocalSystem();
+  assert.equal(saved.ok, true);
+  assert.equal(localSaveCalls, 2);
+  assert.match(safeRenderedText(rootElement), /已保存到本机系统/);
 });
 
 test("M4-B.1 Side Panel clears and rejects stale visible product reports across product changes", async () => {
@@ -3008,11 +3379,15 @@ test("M4-B Side Panel exposes calibration evidence and enables local visible pro
   assert.doesNotMatch(technicalText, /ANON_TITLE_ALPHA|ANON_PARAM_VALUE|ANON_REVIEW_BODY|opaqueTextFingerprint|ItemTitle--AaBbCc12/);
 });
 
-test("M4-A.5 Manifest permissions remain unchanged for product data calibration", () => {
+test("M4-C.2 Manifest adds only the loopback permission needed for local save", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "extension", "manifest.json"), "utf8"));
   assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "downloads", "sidePanel"]);
-  assert.equal(Object.prototype.hasOwnProperty.call(manifest, "host_permissions"), false);
+  assert.deepEqual(manifest.host_permissions, ["http://127.0.0.1/*"]);
   assert.deepEqual(manifest.optional_host_permissions, ["*://*.taobao.com/*", "*://*.tmall.com/*", "https://item.jd.com/*"]);
+  assert.equal(JSON.stringify(manifest).includes("http://localhost/"), false);
+  assert.equal(JSON.stringify(manifest).includes("http://0.0.0.0/"), false);
+  assert.equal(JSON.stringify(manifest).includes("http://*/"), false);
+  assert.equal(JSON.stringify(manifest).includes("https://*/"), false);
   assert.equal(Object.prototype.hasOwnProperty.call(manifest, "cookies"), false);
   assert.equal(Object.prototype.hasOwnProperty.call(manifest, "storage"), false);
 });

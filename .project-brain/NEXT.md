@@ -1,10 +1,20 @@
 ---
 type: project-brain-next
 project: "012"
-status: "waiting-for-single-product-latency-retest"
+status: "waiting-for-manual-local-system-save-retest"
 ---
 
 # 下一步
+
+## M4-C.2 Taobao manual local system send: waiting for one real end-to-end retest (2026-08-15)
+
+- Current status: `M4_C2_MANUAL_LOCAL_SEND = PASS`, `M4_C2_LIVE_PAYLOAD_REUSE = PASS`, `M4_C2_LOOPBACK_PERMISSION = PASS`, `M4_C2_IDEMPOTENT_RESPONSE = PASS`, `M4_C2_FAILURE_CLOSED = PASS`, `M4_C2_TAB_PRODUCT_ISOLATION = PASS`, `M4_C2_EXPORT_REGRESSION = PASS`, `M4_C2_IMAGE_SCAN_REGRESSION = PASS`, `M4_C2_REAL_CHROME_END_TO_END = NOT_RUN`.
+- Validation status: focused M4-A.5/M4-B/M4-C.2 product-data tests `92/92 PASS`; Manifest/image/JD/Tmall regression focus `115/115 PASS`; full Node automation `279/279 PASS`; JavaScript syntax checks passed for all `extension/*.js` and `tests/*.js`; Manifest and static boundary checks passed.
+- Local receiver contract: `D:\work\012-system` commit `c926ab74c1dfcae1aa65b38bc8de2cad53aff3be` exposes `GET /api/v1/local-connector/health` and `POST /api/v1/local-connector/taobao/products`; the extension sends the bare `taobao-visible-product.v1` JSON body and interprets `created` as accepted vs unchanged.
+- Manual-only boundary: `AUTO_SYNC = NOT_IMPLEMENTED`; `BACKGROUND_POLLING = NOT_IMPLEMENTED`; `TAURI_APP = NOT_IMPLEMENTED`; `TMALL_JD_SEND = NOT_AUTHORIZED`; no backend/cloud upload, login/auth, image upload, price-change calculation, polling, or automatic page-change send is implemented.
+- Permission boundary: Manifest adds only `http://127.0.0.1/*`; actual Service Worker request remains locked to `http://127.0.0.1:18012/api/v1/local-connector/taobao/products`.
+- User next action: start `012-system`, reload the 012 extension, open a Taobao product page, wait for product data to appear, click `保存到本机系统`, then open the system product list/detail to confirm the product and snapshot exist.
+- Do not push, create PR, merge, implement automatic sync, modify `D:\work\012-system`, change selectors, modify JSON schema, alter image scanning, or start Tmall/JD/system follow-up work before this manual local-system save retest is reviewed.
 
 ## M4-B.1R3 product read latency fix: waiting for one product latency retest (2026-08-14)
 

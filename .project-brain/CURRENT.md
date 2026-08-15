@@ -1,10 +1,23 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-b1r3-product-read-latency-fix-implemented"
+status: "m4-c2-taobao-local-system-send-implemented"
 ---
 
 # 当前事实
+
+## KNOWN: M4-C.2 Taobao manual local system send (2026-08-15)
+- KNOWN: User authorized a manual-only Taobao product save path from the 012 extension to the local 012-system receiver on `127.0.0.1:18012`; automatic sync, polling, cloud upload, Native Messaging, Tauri/App integration, image upload, Tmall/JD send, and price-change calculation remain out of scope.
+- CONFIRMED_BY_CODE: Side Panel `商品数据` now adds `保存到本机系统` near the existing local JSON export action. The button remains disabled until a current Taobao `taobao-visible-product.v1` visible product report is ready, shows `正在保存` while a request is in flight, blocks double-click duplicates, and reports accepted vs unchanged responses separately.
+- CONFIRMED_BY_CODE: The save path is Side Panel -> Service Worker -> current tab content bridge -> fresh live `taobao-visible-product.v1` read -> Service Worker POST. It does not send cached `state.productData`, does not change product fields, and keeps display/export/live-save payload semantics shared.
+- CONFIRMED_BY_CODE: The Service Worker POST target is fixed to `http://127.0.0.1:18012/api/v1/local-connector/taobao/products`, uses `Content-Type: application/json`, `credentials: "omit"`, a bounded timeout, no `no-cors`, no health polling, no retry, a `65536` byte payload ceiling, and fail-closed handling for HTTP, timeout, connection, stale tab/product/page, oversized body, invalid payload, and invalid response cases.
+- CONFIRMED_BY_CODE: Manifest host permissions add only `http://127.0.0.1/*`; code still locks the actual request to port `18012`. `http://localhost/*`, `http://0.0.0.0/*`, `http://*/*`, `https://*/*`, LAN IPs, public hosts, and `<all_urls>` were not added.
+- CONFIRMED_BY_CODE: The local send path does not send Cookie, Token, Authorization, Password, LocalStorage, SessionStorage, browser profile, DOM/HTML, XPath, dynamic class diagnostics, selector evidence, images, image binary, request-header logs, or browser fingerprints.
+- CONFIRMED_BY_CODE: Failure to save does not block image scanning, visible product display, local JSON export, or manual rescan. Tab switch, page refresh, product switch, stale responses, duplicate clicks, retry after failure, idempotent responses, and non-Taobao pages are covered by tests.
+- CONFIRMED_BY_CODE: `D:\work\012-system` was used only as read-only contract evidence from commit `c926ab74c1dfcae1aa65b38bc8de2cad53aff3be`; this task did not modify that repository.
+- KNOWN: Validation for M4-C.2: focused M4-A.5/M4-B/M4-C.2 product-data tests `92/92 PASS`; Manifest/image/JD/Tmall regression focus `115/115 PASS`; full Node automation `279/279 PASS`; JavaScript syntax checks passed for all `extension/*.js` and `tests/*.js`; Manifest permission check passed; production network scan found only the local-system fetch path; sensitive read scan found no Cookie/Storage/API reads.
+- KNOWN: `M4_C2_MANUAL_LOCAL_SEND = PASS`; `M4_C2_LIVE_PAYLOAD_REUSE = PASS`; `M4_C2_LOOPBACK_PERMISSION = PASS`; `M4_C2_IDEMPOTENT_RESPONSE = PASS`; `M4_C2_FAILURE_CLOSED = PASS`; `M4_C2_TAB_PRODUCT_ISOLATION = PASS`; `M4_C2_EXPORT_REGRESSION = PASS`; `M4_C2_IMAGE_SCAN_REGRESSION = PASS`; `M4_C2_REAL_CHROME_END_TO_END = NOT_RUN`.
+- KNOWN: `AUTO_SYNC = NOT_IMPLEMENTED`; `BACKGROUND_POLLING = NOT_IMPLEMENTED`; `TAURI_APP = NOT_IMPLEMENTED`; `TMALL_JD_SEND = NOT_AUTHORIZED`; `NEXT = WAITING_FOR_MANUAL_LOCAL_SYSTEM_SAVE_RETEST`.
 
 ## KNOWN: M4-B.1R3 product read latency fix (2026-08-14)
 - KNOWN: User real latency retest for M4-B.1R2 was a partial pass. The read-only video evidence was `7b8cf3e3-8c9a-413c-8aaf-458ce5022d0e.mp4`, size `14994946`, SHA-256 `00E734D6C572A102E8B81388F76894BC30716DF90F70A19460375B3FBD878FAF`, duration approximately `20.39s`. User clicked `重新扫描` around second `1.5`; image results appeared around second `3.5` and the image fast path passed; visible product data appeared around second `16.5`, so product-data latency still failed. The video was used only as read-only evidence and was not copied into Git.

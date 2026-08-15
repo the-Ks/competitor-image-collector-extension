@@ -1009,6 +1009,9 @@ void main() {
       visibleProductReportTabId: null,
       visibleProductError: "",
       visibleProductStatus: VISIBLE_PRODUCT_READ_STATUS.IDLE,
+      localSystemSaveInFlight: false,
+      localSystemSaveMessage: "",
+      localSystemSaveType: "",
       annotationMode: false,
       jdCalibration: {
         pageStatus: null,
@@ -1788,6 +1791,10 @@ void main() {
       .visible-product-param-value { color: var(--studio-ink); font-weight: 750; }
       .product-data-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
       .product-data-export-note { margin: 0; color: var(--studio-muted); font-size: 11px; }
+      .product-data-local-system-note { flex-basis: 100%; }
+      .product-data-local-system-note.is-success { color: var(--studio-success); }
+      .product-data-local-system-note.is-error { color: var(--studio-error); }
+      .product-data-local-save:not(:disabled) { border-color: rgba(84, 209, 139, .38); }
       .check-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin: 14px 0; padding: 9px 10px; border: 1px solid var(--studio-border); border-radius: 10px; color: var(--studio-muted); background: var(--studio-surface); font-size: 11px; font-weight: 700; cursor: pointer; }
       .check-field:hover, .check-field:focus-within { border-color: var(--studio-accent); color: var(--studio-ink); }
       .check-field span { min-width: 0; flex: 1; overflow: visible; white-space: normal; }
@@ -2149,12 +2156,18 @@ void main() {
     ui.exportProductData.type = "button";
     ui.exportProductData.className = "product-data-export";
     ui.exportProductData.setAttribute("aria-label", "导出当前可信商品数据");
+    ui.saveProductToLocalSystem = element("button", "保存到本机系统");
+    ui.saveProductToLocalSystem.type = "button";
+    ui.saveProductToLocalSystem.className = "product-data-export product-data-local-save";
+    ui.saveProductToLocalSystem.setAttribute("aria-label", "保存当前淘宝商品数据到本机系统");
     ui.exportProductCalibration = element("button", "导出校准证据");
     ui.exportProductCalibration.type = "button";
     ui.exportProductCalibration.className = "product-data-export product-data-calibration-export";
     ui.exportProductCalibration.setAttribute("aria-label", "导出当前页面的匿名商品数据校准证据");
     ui.productDataExportNote = element("p", "暂无可导出的商品数据");
     ui.productDataExportNote.className = "product-data-export-note";
+    ui.productDataLocalSystemNote = element("p", "商品数据读取完成后可保存到本机系统");
+    ui.productDataLocalSystemNote.className = "product-data-export-note product-data-local-system-note";
 
     ui.save = element("button", "保存选中图片（0）");
     ui.save.className = "accent";
@@ -3415,6 +3428,7 @@ void main() {
       state.visibleProductReportTabId = null;
       state.visibleProductError = "正在读取商品数据…";
       state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.READING;
+      resetLocalSystemSaveState();
     }
 
     function setVisibleProductUnavailable() {
@@ -3422,6 +3436,29 @@ void main() {
       state.visibleProductReportTabId = null;
       state.visibleProductError = "当前页面未读取到商品数据";
       state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.UNAVAILABLE;
+      resetLocalSystemSaveState();
+    }
+
+    function resetLocalSystemSaveState() {
+      state.localSystemSaveInFlight = false;
+      state.localSystemSaveMessage = "";
+      state.localSystemSaveType = "";
+    }
+
+    function getLocalSystemSaveNote(visibleReportReady) {
+      if (state.localSystemSaveInFlight) {
+        return "正在保存";
+      }
+      if (state.localSystemSaveMessage) {
+        return state.localSystemSaveMessage;
+      }
+      if (visibleReportReady) {
+        return "可将当前页面可见商品数据保存到本机系统";
+      }
+      if (state.visibleProductStatus === VISIBLE_PRODUCT_READ_STATUS.READING) {
+        return "商品数据读取完成后可保存到本机系统";
+      }
+      return "仅支持已读取的淘宝商品页";
     }
 
     function renderProductSummary() {
@@ -3742,7 +3779,7 @@ void main() {
       const actions = element("div");
       actions.className = "product-data-actions";
       ui.advancedActionsBody.appendChild(ui.exportProductCalibration);
-      actions.append(ui.exportProductData, ui.productDataExportNote);
+      actions.append(ui.exportProductData, ui.saveProductToLocalSystem, ui.productDataExportNote, ui.productDataLocalSystemNote);
       ui.productDataPanel.appendChild(actions);
     }
 
@@ -3753,8 +3790,11 @@ void main() {
       renderProductCandidateDiagnostics(ui.productCandidateDiagnosticsBody, state.productDataCalibrationReport, productData, state.busy);
       const legacyExportable = hasTrustedProductData(productData);
       const visibleExportable = hasLocalVisibleProductExportReady(state) && typeof options.productDataVisibleExportProvider === "function";
+      const localSaveReady = hasCurrentVisibleProductReport(state) && typeof options.productDataLocalSystemSaveProvider === "function";
       const exportable = legacyExportable || visibleExportable;
       ui.exportProductData.disabled = state.busy || !exportable;
+      ui.saveProductToLocalSystem.disabled = state.localSystemSaveInFlight || !localSaveReady;
+      ui.saveProductToLocalSystem.textContent = state.localSystemSaveInFlight ? "正在保存" : "保存到本机系统";
       ui.exportProductCalibration.disabled = state.busy || !options.productDataCalibrationProvider || !options.productDataCalibrationExportProvider;
       ui.productDataExportNote.textContent = visibleExportable
         ? "页面可见商品数据已可本地导出"
@@ -3763,6 +3803,13 @@ void main() {
           : productData.statusReason === FROZEN_SELECTOR_REAL_RETEST_PENDING_REASON
             ? "冻结合同已实施；商品数据 JSON 需等待冻结后真实复验，当前仅开放匿名校准证据"
             : "商品数据 JSON 需等待真实 selector 冻结；当前可先导出匿名校准证据";
+      ui.productDataLocalSystemNote.textContent = getLocalSystemSaveNote(localSaveReady);
+      ui.productDataLocalSystemNote.className = [
+        "product-data-export-note",
+        "product-data-local-system-note",
+        state.localSystemSaveType === "success" && "is-success",
+        state.localSystemSaveType === "error" && "is-error"
+      ].filter(Boolean).join(" ");
     }
 
     function setWorkbenchTab(tab) {
@@ -4335,6 +4382,7 @@ void main() {
       state.visibleProductReportTabId = null;
       state.visibleProductError = "";
       state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.READING;
+      resetLocalSystemSaveState();
       const context = {
         pageTitle: documentRef.title || "",
         pageUrl: getPageUrl(),
@@ -4735,6 +4783,80 @@ void main() {
       }
     }
 
+    async function saveProductDataToLocalSystem() {
+      stopNoticeTimer();
+      if (state.localSystemSaveInFlight) {
+        return { ok: false, code: "LOCAL_SYSTEM_SAVE_IN_FLIGHT" };
+      }
+      if (typeof options.productDataLocalSystemSaveProvider !== "function") {
+        state.localSystemSaveMessage = "当前扩展上下文不支持保存到本机系统";
+        state.localSystemSaveType = "error";
+        updateStatus(state.localSystemSaveMessage, "error");
+        render();
+        return null;
+      }
+      if (!hasCurrentVisibleProductReport(state)) {
+        state.localSystemSaveMessage = "请先等待商品数据读取完成。";
+        state.localSystemSaveType = "error";
+        updateStatus(state.localSystemSaveMessage, "warning");
+        render();
+        return null;
+      }
+      const saveGeneration = state.scanGeneration;
+      const request = {
+        tabId: state.activeTabId,
+        productId: state.productData?.productId || state.visibleProductReport?.product_id || "",
+        generation: saveGeneration
+      };
+      state.localSystemSaveInFlight = true;
+      state.localSystemSaveMessage = "正在保存";
+      state.localSystemSaveType = "";
+      updateStatus("正在保存到本机系统……");
+      render();
+      try {
+        const response = await options.productDataLocalSystemSaveProvider(request);
+        const report = response?.report;
+        if (!visibleProductReportMatchesCurrentScan(report, response, saveGeneration)) {
+          if (state.scanGeneration !== saveGeneration) {
+            return null;
+          }
+          throw new Error("页面已经切换，请等待重新扫描。");
+        }
+        state.visibleProductReport = report;
+        state.visibleProductReportTabId = Number.isInteger(response?.tabId) ? response.tabId : null;
+        state.visibleProductError = "";
+        state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.READY;
+        state.productData = createEmptyProductData({
+          platform: "TAOBAO",
+          pageUrl: safeProductDataText(report.product_url || state.productData?.pageUrl),
+          canonicalUrl: safeProductDataText(report.product_url || state.productData?.canonicalUrl || state.productData?.pageUrl),
+          productId: safeProductDataText(report.product_id || state.productData?.productId),
+          pageIdentity: state.productData?.pageIdentity || "VISIBLE_PRODUCT_REPORT",
+          generation: saveGeneration,
+          availability: PRODUCT_DATA_STATUS.READY,
+          statusReason: LOCAL_VISIBLE_PRODUCT_EXPORT_READY_REASON
+        });
+        const message = response?.created === false
+          ? "数据没有变化，本机系统中已存在"
+          : "已保存到本机系统";
+        state.localSystemSaveMessage = message;
+        state.localSystemSaveType = "success";
+        updateStatus(message, "success");
+        return { ok: true, report, response };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "保存到本机系统失败。";
+        state.localSystemSaveMessage = message;
+        state.localSystemSaveType = "error";
+        updateStatus(message, "error");
+        return null;
+      } finally {
+        if (state.scanGeneration === saveGeneration) {
+          state.localSystemSaveInFlight = false;
+          render();
+        }
+      }
+    }
+
     async function exportProductDataCalibrationEvidence() {
       stopNoticeTimer();
       if (typeof options.productDataCalibrationProvider !== "function" ||
@@ -4802,6 +4924,7 @@ void main() {
       state.visibleProductReportTabId = null;
       state.visibleProductError = "";
       state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.IDLE;
+      resetLocalSystemSaveState();
       resetJdCalibrationState(state);
       state.filters = {
         category: "ALL",
@@ -4860,6 +4983,7 @@ void main() {
     ui.exportAnnotations.addEventListener("click", () => { playButtonPop(ui.exportAnnotations); exportAnnotationReport(); });
     ui.exportProductCalibration.addEventListener("click", () => { playButtonPop(ui.exportProductCalibration); exportProductDataCalibrationEvidence(); });
     ui.exportProductData.addEventListener("click", () => { playButtonPop(ui.exportProductData); exportProductData(); });
+    ui.saveProductToLocalSystem.addEventListener("click", () => { playButtonPop(ui.saveProductToLocalSystem); saveProductDataToLocalSystem(); });
     ui.filterToggle.addEventListener("click", () => {
       playButtonPop(ui.filterToggle);
       const nextOpen = !state.filterDrawerOpen;
@@ -4901,6 +5025,7 @@ void main() {
       exportProductDataCalibrationEvidence,
       exportJdCalibrationReport,
       exportProductData,
+      saveProductDataToLocalSystem,
       getSilkMetrics: () => ui.silkController?.getMetrics?.() || null,
       requestAutoscanPermission,
       requestJdCalibrationPermission,

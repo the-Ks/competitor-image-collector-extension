@@ -62,6 +62,10 @@
   const PRODUCT_DATA_CALIBRATION_EXPORT_MESSAGE_TYPE = productDataCalibration.EXPORT_MESSAGE_TYPE;
   const PRODUCT_DATA_EXPORT_MESSAGE_TYPE = productDataContract.PRODUCT_DATA_EXPORT_MESSAGE_TYPE;
   const VISIBLE_PRODUCT_DATA_MESSAGE_TYPE = productDataCalibration.VISIBLE_PRODUCT_REQUEST_MESSAGE_TYPE;
+  const LOCAL_SYSTEM_SAVE_MESSAGE_TYPE = "PROJECT_012_SAVE_TAOBAO_PRODUCT_TO_LOCAL_SYSTEM";
+  const LOCAL_SYSTEM_TAOBAO_PRODUCTS_URL = "http://127.0.0.1:18012/api/v1/local-connector/taobao/products";
+  const LOCAL_SYSTEM_REQUEST_TIMEOUT_MS = 5000;
+  const LOCAL_SYSTEM_MAX_PAYLOAD_BYTES = 64 * 1024;
   const PAGE_STATUS_MESSAGE_TYPE = jdCalibration.PAGE_STATUS_MESSAGE_TYPE;
   const OPTIONAL_HOST_PERMISSIONS = platformApi.AUTOSCAN_OPTIONAL_HOST_PERMISSIONS;
   const JD_OPTIONAL_HOST_PERMISSIONS = platformApi.JD_CALIBRATION_OPTIONAL_HOST_PERMISSIONS;
@@ -761,6 +765,24 @@
     };
   }
 
+  function createLocalSystemSaveError(code, userMessage, diagnostic) {
+    const error = new Error(userMessage);
+    error.code = code;
+    error.userMessage = userMessage;
+    error.diagnosticMessage = diagnostic || "";
+    return error;
+  }
+
+  function getUtf8ByteLength(value) {
+    if (typeof TextEncoder !== "undefined") {
+      return new TextEncoder().encode(value).length;
+    }
+    if (typeof Buffer !== "undefined") {
+      return Buffer.byteLength(value, "utf8");
+    }
+    return unescape(encodeURIComponent(value)).length;
+  }
+
   async function collectCurrentVisibleProductDataTab(chromeApi) {
     const target = await resolveAuthorizedScanTarget(chromeApi);
     const tab = target.tab;
@@ -782,8 +804,164 @@
       ok: true,
       report,
       tabId: tab.id,
+      windowId: Number.isInteger(tab.windowId) ? tab.windowId : null,
+      pageUrl: tab.url || "",
       pageTitle: typeof tab.title === "string" ? tab.title : "",
       productId: targetProductId
+    };
+  }
+
+  async function assertVisibleProductSaveTargetStillCurrent(chromeApi, collected) {
+    const tab = await getCurrentActiveTab(chromeApi);
+    if (!tab || tab.id !== collected?.tabId) {
+      throw scanBridge.createScanBridgeError("STALE_SCAN_RESULT", "页面已经切换，请等待重新扫描。");
+    }
+    if (
+      Number.isInteger(collected?.windowId) &&
+      Number.isInteger(tab.windowId) &&
+      tab.windowId !== collected.windowId
+    ) {
+      throw scanBridge.createScanBridgeError("STALE_SCAN_RESULT", "页面已经切换，请等待重新扫描。");
+    }
+    if (collected?.pageUrl && tab.url && getPageIdentity(tab.url) !== getPageIdentity(collected.pageUrl)) {
+      throw scanBridge.createScanBridgeError("STALE_SCAN_RESULT", "页面已经切换，请等待重新扫描。");
+    }
+    const activeProductId = productDataContract.extractProductId("TAOBAO", tab.url || "");
+    if (!activeProductId || activeProductId !== collected?.productId) {
+      throw scanBridge.createScanBridgeError("STALE_SCAN_RESULT", "页面已经切换，请等待重新扫描。");
+    }
+    return true;
+  }
+
+  function validateLocalSystemSaveResponse(payload) {
+    return Boolean(
+      payload &&
+      typeof payload === "object" &&
+      payload.status === "accepted" &&
+      payload.schema_version === productDataContract.TAOBAO_VISIBLE_PRODUCT_SCHEMA_VERSION &&
+      typeof payload.created === "boolean" &&
+      Number.isInteger(payload.product_id) &&
+      Number.isInteger(payload.snapshot_id)
+    );
+  }
+
+  async function postTaobaoVisibleProductToLocalSystem(report, options = {}) {
+    const validation = productDataContract.validateTaobaoVisibleProductExport(report);
+    if (!validation.ok) {
+      throw createLocalSystemSaveError(
+        "LOCAL_SYSTEM_INVALID_PAYLOAD",
+        "商品数据未通过本机系统保存校验。",
+        validation.violations.join(", ")
+      );
+    }
+
+    let body;
+    try {
+      body = JSON.stringify(report);
+    } catch (error) {
+      throw createLocalSystemSaveError(
+        "LOCAL_SYSTEM_INVALID_PAYLOAD",
+        "商品数据无法序列化，未发送到本机系统。",
+        error instanceof Error ? error.message : String(error || "")
+      );
+    }
+    const maxBytes = Number.isInteger(options.maxPayloadBytes) ? options.maxPayloadBytes : LOCAL_SYSTEM_MAX_PAYLOAD_BYTES;
+    if (!body || getUtf8ByteLength(body) > maxBytes) {
+      throw createLocalSystemSaveError(
+        "LOCAL_SYSTEM_PAYLOAD_TOO_LARGE",
+        "商品数据超过本机系统接收上限，未发送。",
+        "max_bytes:" + String(maxBytes)
+      );
+    }
+
+    const fetchFn = options.fetchFn || (typeof fetch === "function" ? fetch : null);
+    if (typeof fetchFn !== "function") {
+      throw createLocalSystemSaveError(
+        "LOCAL_SYSTEM_UNAVAILABLE",
+        "本机系统未启动，请先启动 012-system",
+        "fetch_unavailable"
+      );
+    }
+
+    const timeoutMs = Number.isInteger(options.timeoutMs) ? options.timeoutMs : LOCAL_SYSTEM_REQUEST_TIMEOUT_MS;
+    const AbortControllerCtor = options.AbortControllerCtor || (typeof AbortController !== "undefined" ? AbortController : null);
+    const controller = AbortControllerCtor ? new AbortControllerCtor() : null;
+    let timeoutId = null;
+    if (controller && timeoutMs > 0 && typeof setTimeout === "function") {
+      timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    }
+
+    let response;
+    try {
+      response = await fetchFn(LOCAL_SYSTEM_TAOBAO_PRODUCTS_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+        credentials: "omit",
+        signal: controller?.signal
+      });
+    } catch (error) {
+      const aborted = error?.name === "AbortError" || controller?.signal?.aborted === true;
+      throw createLocalSystemSaveError(
+        aborted ? "LOCAL_SYSTEM_TIMEOUT" : "LOCAL_SYSTEM_UNAVAILABLE",
+        aborted ? "本机系统响应超时，请确认 012-system 已启动。" : "本机系统未启动，请先启动 012-system",
+        error instanceof Error ? error.message : String(error || "")
+      );
+    } finally {
+      if (timeoutId !== null && typeof clearTimeout === "function") {
+        clearTimeout(timeoutId);
+      }
+    }
+
+    if (!response || response.ok !== true) {
+      throw createLocalSystemSaveError(
+        "LOCAL_SYSTEM_HTTP_ERROR",
+        "本机系统保存失败（HTTP " + String(response?.status || "unknown") + "）。",
+        "http_status:" + String(response?.status || "")
+      );
+    }
+
+    let payload;
+    try {
+      payload = await response.json();
+    } catch (error) {
+      throw createLocalSystemSaveError(
+        "LOCAL_SYSTEM_INVALID_RESPONSE",
+        "本机系统返回格式无效。",
+        error instanceof Error ? error.message : String(error || "")
+      );
+    }
+    if (!validateLocalSystemSaveResponse(payload)) {
+      throw createLocalSystemSaveError(
+        "LOCAL_SYSTEM_INVALID_RESPONSE",
+        "本机系统返回格式无效。",
+        "invalid_local_connector_response"
+      );
+    }
+
+    return {
+      ok: true,
+      created: payload.created,
+      product_id: payload.product_id,
+      snapshot_id: payload.snapshot_id,
+      received_at: typeof payload.received_at === "string" ? payload.received_at : "",
+      schema_version: payload.schema_version,
+      message: payload.created ? "已保存到本机系统" : "数据没有变化，本机系统中已存在"
+    };
+  }
+
+  async function saveCurrentVisibleProductToLocalSystem(chromeApi, options = {}) {
+    const collected = await collectCurrentVisibleProductDataTab(chromeApi);
+    const localSystem = await postTaobaoVisibleProductToLocalSystem(collected.report, options);
+    await assertVisibleProductSaveTargetStillCurrent(chromeApi, collected);
+    return {
+      ...localSystem,
+      report: collected.report,
+      tabId: collected.tabId,
+      windowId: collected.windowId,
+      pageUrl: collected.pageUrl,
+      pageTitle: collected.pageTitle,
+      productId: collected.productId
     };
   }
 
@@ -1206,7 +1384,8 @@
         PRODUCT_DATA_CALIBRATION_MESSAGE_TYPE,
         PRODUCT_DATA_CALIBRATION_EXPORT_MESSAGE_TYPE,
         VISIBLE_PRODUCT_DATA_MESSAGE_TYPE,
-        PRODUCT_DATA_EXPORT_MESSAGE_TYPE
+        PRODUCT_DATA_EXPORT_MESSAGE_TYPE,
+        LOCAL_SYSTEM_SAVE_MESSAGE_TYPE
       ];
       if (!message || !knownMessageTypes.includes(message.type)) {
         return false;
@@ -1264,6 +1443,12 @@
           .catch((error) => sendResponse({ ok: false, error: error.message }));
         return true;
       }
+      if (message.type === LOCAL_SYSTEM_SAVE_MESSAGE_TYPE) {
+        saveCurrentVisibleProductToLocalSystem(chromeApi)
+          .then(sendResponse)
+          .catch((error) => sendResponse(productDataCalibration.toErrorResponse(error)));
+        return true;
+      }
       if (message.type === ANNOTATION_EXPORT_MESSAGE_TYPE) {
         downloadAnnotationReport(message, chromeApi)
           .then(sendResponse)
@@ -1286,6 +1471,10 @@
     PRODUCT_DATA_CALIBRATION_EXPORT_MESSAGE_TYPE,
     PRODUCT_DATA_CALIBRATION_MESSAGE_TYPE,
     PRODUCT_DATA_EXPORT_MESSAGE_TYPE,
+    LOCAL_SYSTEM_SAVE_MESSAGE_TYPE,
+    LOCAL_SYSTEM_TAOBAO_PRODUCTS_URL,
+    LOCAL_SYSTEM_REQUEST_TIMEOUT_MS,
+    LOCAL_SYSTEM_MAX_PAYLOAD_BYTES,
     VISIBLE_PRODUCT_DATA_MESSAGE_TYPE,
     SCAN_AUTHORIZED_TAB_MESSAGE_TYPE,
     buildJdCalibrationReportFilename,
@@ -1294,6 +1483,7 @@
     buildProductDataReportFilenameForReport,
     calibrateCurrentProductDataTab,
     collectCurrentVisibleProductDataTab,
+    createLocalSystemSaveError,
     calibrateCurrentJdTab,
     clearAuthorizedScanContext,
     containsJdCalibrationPermission,
@@ -1314,6 +1504,7 @@
     isValidJdCalibrationExportMessage,
     isValidProductDataCalibrationExportMessage,
     isValidProductDataExportMessage,
+    postTaobaoVisibleProductToLocalSystem,
     isValidDownloadCandidate,
     normalizeDownloadSource,
     JD_OPTIONAL_HOST_PERMISSIONS,
@@ -1327,7 +1518,9 @@
     registerMessageListener,
     resolveAuthorizedScanTarget,
     resolveAuthorizedTab,
+    saveCurrentVisibleProductToLocalSystem,
     scanAuthorizedTab,
+    validateLocalSystemSaveResponse,
     validateDownloadSource,
     waitForDownload
   };
