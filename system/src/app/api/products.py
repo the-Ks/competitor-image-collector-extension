@@ -1,0 +1,133 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import FileResponse
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.db.deps import get_session
+from app.models.product import Product, ProductImage, ProductSnapshot
+from app.services.product_images import (
+    image_summary,
+    image_to_public_dict,
+    list_product_images,
+    cover_image_url,
+    resolve_image_file_path,
+)
+from app.services.taobao_snapshots import SUPPORTED_PLATFORM, snapshot_to_safe_dict
+
+router = APIRouter(prefix="/products", tags=["products"])
+
+
+def get_product_or_404(session: Session, product_id: int) -> Product:
+    product = session.get(Product, product_id)
+    if product is None:
+        raise HTTPException(status_code=404, detail={"code": "product_not_found"})
+    return product
+
+
+def latest_snapshot_for_product(session: Session, product_id: int) -> ProductSnapshot | None:
+    return session.scalar(
+        select(ProductSnapshot)
+        .where(ProductSnapshot.product_id == product_id)
+        .order_by(ProductSnapshot.server_received_at.desc(), ProductSnapshot.id.desc())
+        .limit(1)
+    )
+
+
+def snapshot_count(session: Session, product_id: int) -> int:
+    return int(session.scalar(select(func.count(ProductSnapshot.id)).where(ProductSnapshot.product_id == product_id)) or 0)
+
+
+def product_to_dict(session: Session, product: Product, include_latest: bool = True) -> dict[str, object]:
+    latest = latest_snapshot_for_product(session, product.id) if include_latest else None
+    images = image_summary(session, product.id)
+    return {
+        "id": product.id,
+        "platform": product.platform,
+        "external_product_id": product.external_product_id,
+        "canonical_url": product.canonical_url,
+        "first_seen_at": product.first_seen_at.isoformat(),
+        "last_seen_at": product.last_seen_at.isoformat(),
+        "snapshot_count": snapshot_count(session, product.id),
+        "cover_image_url": cover_image_url(session, product.id),
+        "image_count": images["total"],
+        "image_categories": images["categories"],
+        "latest_snapshot": snapshot_to_safe_dict(latest) if latest else None,
+    }
+
+
+@router.get("")
+def list_products(
+    session: Session = Depends(get_session),
+    platform: str = Query(default=SUPPORTED_PLATFORM),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+) -> dict[str, object]:
+    if platform != SUPPORTED_PLATFORM:
+        raise HTTPException(status_code=422, detail={"code": "unsupported_platform"})
+    total = int(session.scalar(select(func.count(Product.id)).where(Product.platform == platform)) or 0)
+    products = session.scalars(
+        select(Product)
+        .where(Product.platform == platform)
+        .order_by(Product.last_seen_at.desc(), Product.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    return {
+        "items": [product_to_dict(session, product) for product in products],
+        "page": page,
+        "page_size": page_size,
+        "total": total,
+    }
+
+
+@router.get("/{product_id}")
+def get_product(product_id: int, session: Session = Depends(get_session)) -> dict[str, object]:
+    product = get_product_or_404(session, product_id)
+    return product_to_dict(session, product)
+
+
+@router.get("/{product_id}/images")
+def get_product_images(product_id: int, session: Session = Depends(get_session)) -> dict[str, object]:
+    product = get_product_or_404(session, product_id)
+    images = list_product_images(session, product.id)
+    return {
+        "product_id": product.id,
+        "items": [image_to_public_dict(image) for image in images],
+        "total": len(images),
+        "categories": image_summary(session, product.id)["categories"],
+    }
+
+
+@router.get("/{product_id}/images/{image_id}/content")
+def get_product_image_content(product_id: int, image_id: int, request: Request, session: Session = Depends(get_session)) -> FileResponse:
+    product = get_product_or_404(session, product_id)
+    image = session.get(ProductImage, image_id)
+    if image is None or image.product_id != product.id:
+        raise HTTPException(status_code=404, detail={"code": "image_not_found"})
+
+    settings = request.app.state.settings
+    path = resolve_image_file_path(settings, image.storage_path)
+    if not path.exists() or not path.is_file():
+        raise HTTPException(status_code=404, detail={"code": "image_file_not_found"})
+    return FileResponse(
+        path,
+        media_type=image.mime_type,
+        headers={"Cache-Control": "private, max-age=86400, immutable"},
+    )
+
+
+@router.get("/{product_id}/snapshots")
+def list_product_snapshots(product_id: int, session: Session = Depends(get_session)) -> dict[str, object]:
+    product = get_product_or_404(session, product_id)
+    snapshots = session.scalars(
+        select(ProductSnapshot)
+        .where(ProductSnapshot.product_id == product.id)
+        .order_by(ProductSnapshot.server_received_at.desc(), ProductSnapshot.id.desc())
+    ).all()
+    return {
+        "product_id": product.id,
+        "items": [snapshot_to_safe_dict(snapshot) for snapshot in snapshots],
+        "total": len(snapshots),
+    }

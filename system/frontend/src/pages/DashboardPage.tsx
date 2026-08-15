@@ -1,0 +1,123 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { listBackendProducts, type BackendProduct } from '../api/products';
+import { DataTable, type DataColumn } from '../components/DataTable';
+import { EmptyState } from '../components/EmptyState';
+import { FlowSection } from '../components/FlowSection';
+import { KpiCard } from '../components/KpiCard';
+
+type LoadState = 'loading' | 'success' | 'error';
+
+function formatDateTime(value: string | undefined) {
+  if (!value) return '暂无';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString('zh-CN', {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+const productColumns: DataColumn<BackendProduct>[] = [
+  {
+    key: 'title',
+    header: '商品',
+    render: (row) => (
+      <Link className="table-link safe-wrap-text" to={`/products/${row.id}`}>
+        {row.latest_snapshot?.title ?? `淘宝商品 ${row.external_product_id}`}
+      </Link>
+    ),
+  },
+  { key: 'store', header: '店铺', render: (row) => <span className="safe-wrap-text">{row.latest_snapshot?.store ?? '未显示'}</span> },
+  { key: 'price', header: '当前价', render: (row) => row.latest_snapshot?.current_price_text ?? '未显示' },
+  { key: 'snapshots', header: '快照', render: (row) => row.snapshot_count },
+  { key: 'images', header: '图片', render: (row) => row.image_count },
+  { key: 'received', header: '最后接收', render: (row) => formatDateTime(row.last_seen_at) },
+];
+
+export function DashboardPage() {
+  const [loadState, setLoadState] = useState<LoadState>('loading');
+  const [products, setProducts] = useState<BackendProduct[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    listBackendProducts(controller.signal)
+      .then((response) => {
+        setProducts(response.items);
+        setLoadState('success');
+      })
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return;
+        setProducts([]);
+        setLoadState('error');
+        setError(reason instanceof Error ? reason.message : '本机 API 请求失败');
+      });
+    return () => controller.abort();
+  }, []);
+
+  const summary = useMemo(() => {
+    const snapshots = products.reduce((sum, product) => sum + product.snapshot_count, 0);
+    const images = products.reduce((sum, product) => sum + product.image_count, 0);
+    const stores = new Set(products.map((product) => product.latest_snapshot?.store).filter(Boolean)).size;
+    return {
+      products: products.length,
+      snapshots,
+      images,
+      stores,
+      latest: products[0]?.last_seen_at,
+    };
+  }, [products]);
+
+  return (
+    <div className="page-stack flow-sections dashboard-layout" data-testid="content-flow-sections">
+      <div className="context-layout dashboard-context-layout">
+        <div className="context-layout-main">
+          <FlowSection id="dashboard-overview" title="概览" summary="本机接收与存储状态" index={0} contentClassName="kpi-grid">
+            <KpiCard label="本机商品" value={String(summary.products)} delta="来自 /api/v1/products" tone="blue" />
+            <KpiCard label="商品快照" value={String(summary.snapshots)} delta="不可变快照记录" tone="green" />
+            <KpiCard label="本地图片" value={String(summary.images)} delta="商品级图片库" tone="purple" />
+            <KpiCard label="涉及店铺" value={String(summary.stores)} delta="由最新快照可见字段统计" tone="gray" />
+          </FlowSection>
+
+          <FlowSection id="dashboard-store-dynamic" title="商场动态" summary="等待真实店铺数据接入" index={1}>
+            <EmptyState title="暂无店铺监控数据" description="店铺目录、扫描状态和店铺变化接口尚未实现；当前不展示假店铺、假扫描或假统计。" />
+          </FlowSection>
+        </div>
+
+        <aside className="context-layout-aside" aria-label="数据总览辅助信息">
+          <FlowSection id="dashboard-priority" title="今日焦点变化" summary="等待差异分析接入" index={2}>
+            <EmptyState title="暂无真实变化" description="差异分析尚未实现，当前不展示硬编码价格、库存、图片或上下架变化。" />
+          </FlowSection>
+          <FlowSection id="dashboard-attention" title="需要关注" summary="本机模式状态" index={3}>
+            <div className="context-list">
+              <span>本机商品接收：已启用</span>
+              <span>插件图片上传：等待 M4-C.3B 实现</span>
+              <span>通知与任务：等待真实接口接入</span>
+            </div>
+          </FlowSection>
+          <FlowSection id="dashboard-collectors" title="采集端状态" summary="等待插件心跳接入" index={4}>
+            <EmptyState title="暂无采集端状态" description="本轮不实现插件在线状态、任务领取或自动同步，因此不展示虚假的在线数量。" />
+          </FlowSection>
+        </aside>
+      </div>
+
+      <FlowSection id="dashboard-latest" title="最新接收商品" summary={formatDateTime(summary.latest)} index={5}>
+        {loadState === 'loading' ? <EmptyState title="正在读取本机商品" description="正在请求当前系统 API。" /> : null}
+        {loadState === 'error' ? <EmptyState title="本机商品读取失败" description={error ?? '请确认本机服务正在运行。'} /> : null}
+        {loadState === 'success' && products.length === 0 ? (
+          <EmptyState title="暂无本机商品" description="当前数据库没有可展示的商品快照。" />
+        ) : null}
+        {loadState === 'success' && products.length > 0 ? (
+          <DataTable columns={productColumns} rows={products.slice(0, 8)} rowKey={(row) => String(row.id)} emptyText="暂无本机商品" />
+        ) : null}
+      </FlowSection>
+
+      <FlowSection id="dashboard-store-events" title="最新店铺变化" summary="等待真实店铺合同" index={6}>
+        <EmptyState title="暂无店铺变化" description="店铺变化合同尚未冻结，当前不展示模拟上下架、缺货或补货事件。" />
+      </FlowSection>
+    </div>
+  );
+}

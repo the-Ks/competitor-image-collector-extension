@@ -1,0 +1,304 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import App from '../src/App';
+import { defaultDemoUser } from '../src/auth/DemoAuthContext';
+
+const cssText = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\r\n/g, '\n');
+const appSource = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+const topbarSource = readFileSync(resolve(process.cwd(), 'src/layouts/Topbar.tsx'), 'utf8');
+const dashboardSource = readFileSync(resolve(process.cwd(), 'src/pages/DashboardPage.tsx'), 'utf8');
+const storesSource = readFileSync(resolve(process.cwd(), 'src/pages/StoresPage.tsx'), 'utf8');
+const storeDetailSource = readFileSync(resolve(process.cwd(), 'src/pages/StoreDetailPage.tsx'), 'utf8');
+const changesSource = readFileSync(resolve(process.cwd(), 'src/pages/ChangesPage.tsx'), 'utf8');
+const tasksSource = readFileSync(resolve(process.cwd(), 'src/pages/TasksPage.tsx'), 'utf8');
+const notificationsSource = readFileSync(resolve(process.cwd(), 'src/pages/NotificationsPage.tsx'), 'utf8');
+const productDetailSource = readFileSync(resolve(process.cwd(), 'src/pages/ProductDetailPage.tsx'), 'utf8');
+const productsApiSource = readFileSync(resolve(process.cwd(), 'src/api/products.ts'), 'utf8');
+const silkSource = readFileSync(resolve(process.cwd(), 'src/components/Silk.tsx'), 'utf8');
+const silkBackgroundSource = readFileSync(resolve(process.cwd(), 'src/components/SilkBackground.tsx'), 'utf8');
+
+const apiSnapshot = {
+  id: 1,
+  schema_version: 'taobao-visible-product.v1',
+  selector_contract_version: 'taobao-selector-contract.v1',
+  source_captured_at: '2026-08-14T01:02:03+08:00',
+  server_received_at: '2026-08-14T01:03:00+08:00',
+  payload_sha256: 'abc123def4567890abc123def4567890abc123def4567890abc123def4567890',
+  title: 'ANON_LOCAL_RECEIVER_SAMPLE 商品标题',
+  store: 'ANON 示例店铺',
+  current_price_text: '¥99.00',
+  original_price_text: '¥129.00',
+  sales_text: '已售 100+',
+  inventory_text: '库存 88 件',
+  promotion_texts: ['ANON 满100减10'],
+  parameters: [{ name: 'ANON_PARAM_MATERIAL', value: 'ANON_VALUE_COTTON' }],
+  reviews: { state: 'PRESENT_WITH_ITEMS', summary_display: '共 10 条匿名评价', visible_contents: ['ANON_REVIEW_BODY_ALPHA'] },
+};
+
+const apiProduct = {
+  id: 1,
+  platform: 'TAOBAO',
+  external_product_id: '12345678901',
+  canonical_url: 'https://item.taobao.com/item.htm?id=12345678901',
+  first_seen_at: '2026-08-14T01:03:00+08:00',
+  last_seen_at: '2026-08-14T01:03:00+08:00',
+  snapshot_count: 1,
+  cover_image_url: '/api/v1/products/1/images/10/content',
+  image_count: 2,
+  image_categories: { main: 1, sku: 1, detail: 0, other: 0 },
+  latest_snapshot: apiSnapshot,
+};
+
+function cssRule(selector: string) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return cssText.match(new RegExp(`${escaped}\\s*\\{([\\s\\S]*?)\\}`))?.[1] ?? '';
+}
+
+function renderAt(route = '/', options: { authed?: boolean } = {}) {
+  const { authed = true } = options;
+  return render(
+    <MemoryRouter initialEntries={[route]}>
+      <App initialUser={authed ? defaultDemoUser : null} />
+    </MemoryRouter>,
+  );
+}
+
+function jsonResponse(payload: unknown, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => payload,
+  } as Response;
+}
+
+function mockProductApi(items: Array<typeof apiProduct> = [apiProduct], imageItems: unknown[] = []) {
+  const fetchSpy = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('/api/v1/products/1/snapshots')) {
+      return jsonResponse({ product_id: 1, items: [apiSnapshot], total: 1 });
+    }
+    if (url.includes('/api/v1/products/1/images')) {
+      return jsonResponse({ product_id: 1, items: imageItems, total: imageItems.length, categories: { main: 1, sku: 1, detail: 0, other: 0 } });
+    }
+    if (url.includes('/api/v1/products/1')) {
+      return jsonResponse(items[0]);
+    }
+    if (url.includes('/api/v1/products')) {
+      return jsonResponse({ items, page: 1, page_size: 100, total: items.length });
+    }
+    return jsonResponse({ detail: 'not found' }, 404);
+  });
+  vi.stubGlobal('fetch', fetchSpy);
+  return fetchSpy;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('M4 C3A production shell and mock removal', () => {
+  it('keeps the centered demo login behavior without calling network APIs', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    renderAt('/', { authed: false });
+
+    expect(screen.getByRole('main', { name: '演示登录页面' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '登录' })).toBeInTheDocument();
+    expect(screen.getByLabelText('账号')).toHaveValue('demo-user@012.local');
+    expect(screen.getByLabelText('密码')).toHaveValue('demo-pass');
+    await user.click(screen.getByRole('button', { name: '进入演示系统' }));
+
+    expect(screen.getByRole('heading', { name: '数据总览' })).toBeInTheDocument();
+    expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('/api/v1/products?platform=TAOBAO'), expect.any(Object));
+  });
+
+  it('keeps route-aware Silk background, persistent sidebar, and normal flow sections', async () => {
+    mockProductApi([]);
+    renderAt('/');
+
+    expect(screen.getByTestId('silk-background')).toHaveAttribute('data-mode', 'app');
+    expect(screen.getByTestId('silk-background')).toHaveAttribute('data-speed', '0.18');
+    expect(screen.getByLabelText('后台常驻菜单')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: '主导航' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: '已浏览模块导航' })).not.toBeInTheDocument();
+    expect(document.querySelectorAll('[data-stack-item="true"]')).toHaveLength(0);
+    await screen.findByText('暂无本机商品');
+    const flow = screen.getByTestId('content-flow-sections');
+    const ids = Array.from(flow.querySelectorAll('.flow-section')).map((section) => section.id);
+    expect(ids).toEqual([
+      'dashboard-overview',
+      'dashboard-store-dynamic',
+      'dashboard-priority',
+      'dashboard-attention',
+      'dashboard-collectors',
+      'dashboard-latest',
+      'dashboard-store-events',
+    ]);
+  });
+
+  it('shows local mode status instead of fake plugin online counts', () => {
+    mockProductApi([]);
+    renderAt('/');
+
+    expect(screen.getByLabelText('本机模式状态')).toHaveTextContent('本机模式 · 插件发送待接入');
+    expect(topbarSource).not.toContain('插件在线 {');
+    expect(topbarSource).not.toContain('demoCollectors');
+  });
+
+  it('uses app color, wide layout, gallery, and no-scroll-stack CSS contracts', () => {
+    expect(cssText).toContain('--primary: #4F6BED');
+    expect(cssText).toContain('--secondary: #7557D9');
+    expect(cssText).toContain('--bg: #F5F7FF');
+    expect(cssText).not.toContain('#000000');
+    expect(cssText).not.toContain('100vw');
+    expect(cssRule('body')).toContain('overflow-x: clip');
+    expect(cssRule('.app-shell')).toContain('grid-template-columns: var(--sidebar-width) minmax(0, 1fr)');
+    expect(cssRule('.app-main')).toContain('width: min(100%, var(--app-max-width))');
+    expect(cssText).toContain('--app-max-width: 1680px');
+    expect(cssText).not.toContain('.scroll-stack');
+    expect(cssText).toContain('.product-gallery-grid');
+    expect(cssText).toContain('aspect-ratio: 1 / 1');
+    expect(cssText).toContain('overflow: hidden');
+    expect(cssText).toContain('object-fit: cover');
+  });
+
+  it('keeps Silk slow, reduced-motion aware, and mounted outside route branches', () => {
+    expect(appSource).toContain('<RoutedSilkBackground />');
+    expect(appSource.indexOf('<RoutedSilkBackground />')).toBeLessThan(appSource.indexOf('<Routes>'));
+    expect(silkBackgroundSource).toContain('speed: 0.35');
+    expect(silkBackgroundSource).toContain('speed: 0.18');
+    expect(silkBackgroundSource).toContain('rotation: 0');
+    expect(silkBackgroundSource).toContain('prefers-reduced-motion: reduce');
+    expect(silkBackgroundSource).toContain('visibilitychange');
+    expect(silkSource).toContain("frameloop={paused ? 'demand' : 'always'}");
+  });
+
+  it('renders dashboard from real product API and no longer includes fake business names', async () => {
+    mockProductApi([apiProduct]);
+    renderAt('/');
+
+    expect(await screen.findByText('ANON_LOCAL_RECEIVER_SAMPLE 商品标题')).toBeInTheDocument();
+    expect(screen.getByLabelText('本机商品 1')).toBeInTheDocument();
+    expect(screen.getByLabelText('商品快照 1')).toBeInTheDocument();
+    expect(screen.getByLabelText('本地图片 2')).toBeInTheDocument();
+    expect(screen.getByText('暂无真实变化')).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('便携式直播补光灯套餐');
+    expect(document.body.textContent).not.toContain('蓝海数码配件旗舰店');
+  });
+
+  it('renders dashboard API errors as empty-safe error state', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ detail: 'offline' }, 503)));
+    renderAt('/');
+
+    expect(await screen.findByText('本机商品读取失败')).toBeInTheDocument();
+    expect(screen.getByText(/本机 API 请求失败/)).toBeInTheDocument();
+  });
+
+  it('keeps stores and store detail as waiting states without mock rows', () => {
+    renderAt('/stores');
+    expect(screen.getByText('暂无店铺监控数据')).toBeInTheDocument();
+    expect(screen.getByText(/不展示模拟店铺或假扫描结果/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('蓝海数码配件旗舰店');
+
+    renderAt('/stores/demo-store-001');
+    expect(screen.getByText('店铺详情等待真实数据接入')).toBeInTheDocument();
+    expect(screen.getByText(/不展示模拟店铺商品/)).toBeInTheDocument();
+  });
+
+  it('keeps changes, tasks, and notifications as empty states without fake business data', () => {
+    renderAt('/changes');
+    expect(screen.getByText('暂无真实变化')).toBeInTheDocument();
+    expect(screen.queryByText(/价格趋势|库存趋势|主图版本发生变化/)).not.toBeInTheDocument();
+
+    renderAt('/tasks');
+    expect(screen.getByText('暂无采集任务')).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('TASK-');
+
+    renderAt('/notifications');
+    expect(screen.getByText('暂无通知')).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('未读数量');
+  });
+
+  it('keeps add dialogs available but disabled until real interfaces arrive', async () => {
+    const user = userEvent.setup();
+    mockProductApi([]);
+    renderAt('/products');
+
+    await user.click(screen.getByRole('button', { name: /添加监控商品/ }));
+    expect(screen.getByRole('dialog', { name: '添加监控商品' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '等待接口接入' })).toBeDisabled();
+  });
+
+  it('keeps account fields in memory and logs out to the demo login page', async () => {
+    const user = userEvent.setup();
+    renderAt('/account');
+
+    const nameInput = screen.getByLabelText('姓名');
+    await user.clear(nameInput);
+    await user.type(nameInput, '陈墨');
+    await user.click(screen.getByRole('button', { name: '更新演示字段' }));
+    expect(screen.getByText(/已更新当前内存中的演示账户字段/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /陈墨/ }));
+    await user.click(screen.getByRole('menuitem', { name: '退出演示登录' }));
+    expect(screen.getByRole('main', { name: '演示登录页面' })).toBeInTheDocument();
+  });
+
+  it('removes production mock imports while keeping test fixtures separate', () => {
+    for (const source of [dashboardSource, storesSource, storeDetailSource, changesSource, tasksSource, notificationsSource, topbarSource, productDetailSource]) {
+      expect(source).not.toContain('mocks/demoData');
+      expect(source).not.toContain('demoProducts');
+      expect(source).not.toContain('demoChanges');
+      expect(source).not.toContain('demoStores');
+      expect(source).not.toContain('demoTasks');
+      expect(source).not.toContain('demoNotifications');
+      expect(source).not.toContain('demoCollectors');
+    }
+    expect(productDetailSource).not.toContain("startsWith('demo-')");
+    expect(productsApiSource).not.toMatch(/img\.alicdn\.com|taobao\.com\/img|jd\.com\/img|tmall\.com\/img/);
+  });
+
+  it('treats demo product routes as invalid backend ids instead of rendering mock product pages', () => {
+    renderAt('/products/demo-001');
+
+    expect(screen.getByText('商品 ID 无效')).toBeInTheDocument();
+    expect(screen.queryByText('纵轴：价格（元）')).not.toBeInTheDocument();
+  });
+
+  it('keeps mobile menu behavior without desktop drawer regression', async () => {
+    const user = userEvent.setup();
+    const originalMatchMedia = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: query === '(max-width: 760px)',
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+
+    mockProductApi([]);
+    renderAt('/');
+    const menuButton = await screen.findByRole('button', { name: '菜单' });
+    await user.click(menuButton);
+    expect(screen.getByLabelText('移动端菜单')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '关闭菜单' }));
+    expect(screen.queryByLabelText('移动端菜单')).not.toBeInTheDocument();
+
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: originalMatchMedia,
+    });
+  });
+});

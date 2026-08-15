@@ -1,0 +1,1617 @@
+{
+  "generatedAt": "2026-08-15T02:33:34.844Z",
+  "frontendBaseUrl": "http://127.0.0.1:18014",
+  "backendBaseUrl": "http://127.0.0.1:18012",
+  "results": [
+    {
+      "route": "/",
+      "viewport": {
+        "width": 1904,
+        "height": 920
+      },
+      "document": {
+        "scrollWidth": 1889,
+        "clientWidth": 1889,
+        "ok": true
+      },
+      "body": {
+        "scrollWidth": 1889,
+        "clientWidth": 1889
+      },
+      "sidebar": {
+        "scrollWidth": 290,
+        "clientWidth": 290,
+        "ok": true,
+        "rect": {
+          "x": 18,
+          "y": 18,
+          "width": 292,
+          "height": 884,
+          "top": 18,
+          "right": 310,
+          "bottom": 902,
+          "left": 18
+        }
+      },
+      "navList": {
+        "scrollWidth": 254,
+        "clientWidth": 254,
+        "ok": true
+      },
+      "appMain": {
+        "rect": {
+          "x": 328,
+          "y": 18,
+          "width": 1543,
+          "height": 3538,
+          "top": 18,
+          "right": 1871,
+          "bottom": 3556,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "content": {
+        "rect": {
+          "x": 328,
+          "y": 106,
+          "width": 1543,
+          "height": 3450,
+          "top": 106,
+          "right": 1871,
+          "bottom": 3556,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "topbar": {
+        "rect": {
+          "x": 328,
+          "y": 18,
+          "width": 1543,
+          "height": 88,
+          "top": 18,
+          "right": 1871,
+          "bottom": 106,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "contextLayout": {
+        "columns": "1161px 360px",
+        "rect": {
+          "x": 328,
+          "y": 128,
+          "width": 1543,
+          "height": 1688,
+          "top": 128,
+          "right": 1871,
+          "bottom": 1816,
+          "left": 328
+        }
+      },
+      "tableWrap": {
+        "scrollWidth": 1497,
+        "clientWidth": 1497
+      },
+      "productTextPresent": false,
+      "routeText": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n数据总览\n演示数据 · 插件在线 2/3\n添加监控商品\n林\n林亦然\n012 演示工作台\n01\n概览\n\n核心指标与今日状态\n\n监控商品\n124\n+8 较昨日\n今日变化\n10\n+3 较昨日\n待采集任务\n7\n-2 较昨日\n异常任务\n2\n仅采集任务"
+    },
+    {
+      "route": "/",
+      "viewport": {
+        "width": 1600,
+        "height": 920
+      },
+      "document": {
+        "scrollWidth": 1585,
+        "clientWidth": 1585,
+        "ok": true
+      },
+      "body": {
+        "scrollWidth": 1585,
+        "clientWidth": 1585
+      },
+      "sidebar": {
+        "scrollWidth": 290,
+        "clientWidth": 290,
+        "ok": true,
+        "rect": {
+          "x": 18,
+          "y": 18,
+          "width": 292,
+          "height": 884,
+          "top": 18,
+          "right": 310,
+          "bottom": 902,
+          "left": 18
+        }
+      },
+      "navList": {
+        "scrollWidth": 254,
+        "clientWidth": 254,
+        "ok": true
+      },
+      "appMain": {
+        "rect": {
+          "x": 328,
+          "y": 18,
+          "width": 1239,
+          "height": 3538,
+          "top": 18,
+          "right": 1567,
+          "bottom": 3556,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "content": {
+        "rect": {
+          "x": 328,
+          "y": 106,
+          "width": 1239,
+          "height": 3450,
+          "top": 106,
+          "right": 1567,
+          "bottom": 3556,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "topbar": {
+        "rect": {
+          "x": 328,
+          "y": 18,
+          "width": 1239,
+          "height": 88,
+          "top": 18,
+          "right": 1567,
+          "bottom": 106,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "contextLayout": {
+        "columns": "857px 360px",
+        "rect": {
+          "x": 328,
+          "y": 128,
+          "width": 1239,
+          "height": 1688,
+          "top": 128,
+          "right": 1567,
+          "bottom": 1816,
+          "left": 328
+        }
+      },
+      "tableWrap": {
+        "scrollWidth": 1193,
+        "clientWidth": 1193
+      },
+      "productTextPresent": false,
+      "routeText": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n数据总览\n演示数据 · 插件在线 2/3\n添加监控商品\n林\n林亦然\n012 演示工作台\n01\n概览\n\n核心指标与今日状态\n\n监控商品\n124\n+8 较昨日\n今日变化\n10\n+3 较昨日\n待采集任务\n7\n-2 较昨日\n异常任务\n2\n仅采集任务"
+    },
+    {
+      "route": "/",
+      "viewport": {
+        "width": 1440,
+        "height": 920
+      },
+      "document": {
+        "scrollWidth": 1425,
+        "clientWidth": 1425,
+        "ok": true
+      },
+      "body": {
+        "scrollWidth": 1425,
+        "clientWidth": 1425
+      },
+      "sidebar": {
+        "scrollWidth": 290,
+        "clientWidth": 290,
+        "ok": true,
+        "rect": {
+          "x": 18,
+          "y": 18,
+          "width": 292,
+          "height": 884,
+          "top": 18,
+          "right": 310,
+          "bottom": 902,
+          "left": 18
+        }
+      },
+      "navList": {
+        "scrollWidth": 254,
+        "clientWidth": 254,
+        "ok": true
+      },
+      "appMain": {
+        "rect": {
+          "x": 328,
+          "y": 18,
+          "width": 1079,
+          "height": 3538,
+          "top": 18,
+          "right": 1407,
+          "bottom": 3556,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "content": {
+        "rect": {
+          "x": 328,
+          "y": 106,
+          "width": 1079,
+          "height": 3450,
+          "top": 106,
+          "right": 1407,
+          "bottom": 3556,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "topbar": {
+        "rect": {
+          "x": 328,
+          "y": 18,
+          "width": 1079,
+          "height": 88,
+          "top": 18,
+          "right": 1407,
+          "bottom": 106,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "contextLayout": {
+        "columns": "697px 360px",
+        "rect": {
+          "x": 328,
+          "y": 128,
+          "width": 1079,
+          "height": 1688,
+          "top": 128,
+          "right": 1407,
+          "bottom": 1816,
+          "left": 328
+        }
+      },
+      "tableWrap": {
+        "scrollWidth": 1033,
+        "clientWidth": 1033
+      },
+      "productTextPresent": false,
+      "routeText": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n数据总览\n演示数据 · 插件在线 2/3\n添加监控商品\n林\n林亦然\n012 演示工作台\n01\n概览\n\n核心指标与今日状态\n\n监控商品\n124\n+8 较昨日\n今日变化\n10\n+3 较昨日\n待采集任务\n7\n-2 较昨日\n异常任务\n2\n仅采集任务"
+    },
+    {
+      "route": "/",
+      "viewport": {
+        "width": 1024,
+        "height": 920
+      },
+      "document": {
+        "scrollWidth": 1009,
+        "clientWidth": 1009,
+        "ok": true
+      },
+      "body": {
+        "scrollWidth": 1009,
+        "clientWidth": 1009
+      },
+      "sidebar": {
+        "scrollWidth": 242,
+        "clientWidth": 242,
+        "ok": true,
+        "rect": {
+          "x": 18,
+          "y": 18,
+          "width": 244,
+          "height": 884,
+          "top": 18,
+          "right": 262,
+          "bottom": 902,
+          "left": 18
+        }
+      },
+      "navList": {
+        "scrollWidth": 206,
+        "clientWidth": 206,
+        "ok": true
+      },
+      "appMain": {
+        "rect": {
+          "x": 280,
+          "y": 18,
+          "width": 711,
+          "height": 4025,
+          "top": 18,
+          "right": 991,
+          "bottom": 4043,
+          "left": 280
+        },
+        "rightGap": 33
+      },
+      "content": {
+        "rect": {
+          "x": 280,
+          "y": 106,
+          "width": 711,
+          "height": 3937,
+          "top": 106,
+          "right": 991,
+          "bottom": 4043,
+          "left": 280
+        },
+        "rightGap": 33
+      },
+      "topbar": {
+        "rect": {
+          "x": 280,
+          "y": 18,
+          "width": 711,
+          "height": 88,
+          "top": 18,
+          "right": 991,
+          "bottom": 106,
+          "left": 280
+        },
+        "rightGap": 33
+      },
+      "contextLayout": {
+        "columns": "711px",
+        "rect": {
+          "x": 280,
+          "y": 128,
+          "width": 711,
+          "height": 2123,
+          "top": 128,
+          "right": 991,
+          "bottom": 2251,
+          "left": 280
+        }
+      },
+      "tableWrap": {
+        "scrollWidth": 860,
+        "clientWidth": 665
+      },
+      "productTextPresent": false,
+      "routeText": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n数据总览\n演示数据 · 插件在线 2/3\n添加监控商品\n林\n林亦然\n012 演示工作台\n01\n概览\n\n核心指标与今日状态\n\n监控商品\n124\n+8 较昨日\n今日变化\n10\n+3 较昨日\n待采集任务\n7\n-2 较昨日\n异常任务\n2\n仅采集任务"
+    },
+    {
+      "route": "/",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "document": {
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "ok": true
+      },
+      "body": {
+        "scrollWidth": 390,
+        "clientWidth": 390
+      },
+      "sidebar": null,
+      "navList": null,
+      "appMain": {
+        "rect": {
+          "x": 12,
+          "y": 12,
+          "width": 366,
+          "height": 5737.19,
+          "top": 12,
+          "right": 378,
+          "bottom": 5749.19,
+          "left": 12
+        },
+        "rightGap": 12
+      },
+      "content": {
+        "rect": {
+          "x": 12,
+          "y": 240.19,
+          "width": 366,
+          "height": 5509,
+          "top": 240.19,
+          "right": 378,
+          "bottom": 5749.19,
+          "left": 12
+        },
+        "rightGap": 12
+      },
+      "topbar": {
+        "rect": {
+          "x": 12,
+          "y": 56,
+          "width": 366,
+          "height": 184.19,
+          "top": 56,
+          "right": 378,
+          "bottom": 240.19,
+          "left": 12
+        },
+        "rightGap": 12
+      },
+      "contextLayout": {
+        "columns": "334px",
+        "rect": {
+          "x": 28,
+          "y": 262.19,
+          "width": 334,
+          "height": 3704,
+          "top": 262.19,
+          "right": 362,
+          "bottom": 3966.19,
+          "left": 28
+        }
+      },
+      "tableWrap": {
+        "scrollWidth": 860,
+        "clientWidth": 288
+      },
+      "productTextPresent": false,
+      "routeText": "菜单\n数据总览\n演示数据 · 插件在线 2/3\n添加监控商品\n林\n林亦然\n012 演示工作台\n01\n概览\n\n核心指标与今日状态\n\n监控商品\n124\n+8 较昨日\n今日变化\n10\n+3 较昨日\n待采集任务\n7\n-2 较昨日\n异常任务\n2\n仅采集任务异常\n02\n店铺动态\n\n店铺监控今日口径\n\n店铺监控今日口径\n\n店铺监控使用独立模拟数据；扫描不完整时不生成上下架或库存结论。\n\n查看店铺监控\n监控店铺\n4\n本地模拟范围\n今日新发现商品\n6\n不等于真实上架时间\n疑似下架\n2\n单次缺失"
+    },
+    {
+      "route": "/stores",
+      "viewport": {
+        "width": 1904,
+        "height": 920
+      },
+      "document": {
+        "scrollWidth": 1889,
+        "clientWidth": 1889,
+        "ok": true
+      },
+      "body": {
+        "scrollWidth": 1889,
+        "clientWidth": 1889
+      },
+      "sidebar": {
+        "scrollWidth": 290,
+        "clientWidth": 290,
+        "ok": true,
+        "rect": {
+          "x": 18,
+          "y": 18,
+          "width": 292,
+          "height": 884,
+          "top": 18,
+          "right": 310,
+          "bottom": 902,
+          "left": 18
+        }
+      },
+      "navList": {
+        "scrollWidth": 254,
+        "clientWidth": 254,
+        "ok": true
+      },
+      "appMain": {
+        "rect": {
+          "x": 328,
+          "y": 18,
+          "width": 1543,
+          "height": 1485,
+          "top": 18,
+          "right": 1871,
+          "bottom": 1503,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "content": {
+        "rect": {
+          "x": 328,
+          "y": 106,
+          "width": 1543,
+          "height": 1397,
+          "top": 106,
+          "right": 1871,
+          "bottom": 1503,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "topbar": {
+        "rect": {
+          "x": 328,
+          "y": 18,
+          "width": 1543,
+          "height": 88,
+          "top": 18,
+          "right": 1871,
+          "bottom": 106,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "contextLayout": {
+        "columns": "1161px 360px",
+        "rect": {
+          "x": 328,
+          "y": 128,
+          "width": 1543,
+          "height": 1323,
+          "top": 128,
+          "right": 1871,
+          "bottom": 1451,
+          "left": 328
+        }
+      },
+      "tableWrap": {
+        "scrollWidth": 1115,
+        "clientWidth": 1115
+      },
+      "productTextPresent": false,
+      "routeText": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n店铺监控\n演示数据 · 插件在线 2/3\n添加监控店铺\n林\n林亦然\n012 演示工作台\n全部监控店铺 · 今日动态\n\n统计范围：4家监控店铺｜今日完成有效扫描3家｜截至11:36；不完整扫描只记录原因，不进入可靠结论。\n\n较昨日\n较前3日平"
+    },
+    {
+      "route": "/stores",
+      "viewport": {
+        "width": 1440,
+        "height": 920
+      },
+      "document": {
+        "scrollWidth": 1425,
+        "clientWidth": 1425,
+        "ok": true
+      },
+      "body": {
+        "scrollWidth": 1425,
+        "clientWidth": 1425
+      },
+      "sidebar": {
+        "scrollWidth": 290,
+        "clientWidth": 290,
+        "ok": true,
+        "rect": {
+          "x": 18,
+          "y": 18,
+          "width": 292,
+          "height": 884,
+          "top": 18,
+          "right": 310,
+          "bottom": 902,
+          "left": 18
+        }
+      },
+      "navList": {
+        "scrollWidth": 254,
+        "clientWidth": 254,
+        "ok": true
+      },
+      "appMain": {
+        "rect": {
+          "x": 328,
+          "y": 18,
+          "width": 1079,
+          "height": 1742,
+          "top": 18,
+          "right": 1407,
+          "bottom": 1760,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "content": {
+        "rect": {
+          "x": 328,
+          "y": 106,
+          "width": 1079,
+          "height": 1654,
+          "top": 106,
+          "right": 1407,
+          "bottom": 1760,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "topbar": {
+        "rect": {
+          "x": 328,
+          "y": 18,
+          "width": 1079,
+          "height": 88,
+          "top": 18,
+          "right": 1407,
+          "bottom": 106,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "contextLayout": {
+        "columns": "697px 360px",
+        "rect": {
+          "x": 328,
+          "y": 128,
+          "width": 1079,
+          "height": 1580,
+          "top": 128,
+          "right": 1407,
+          "bottom": 1708,
+          "left": 328
+        }
+      },
+      "tableWrap": {
+        "scrollWidth": 985,
+        "clientWidth": 651
+      },
+      "productTextPresent": false,
+      "routeText": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n店铺监控\n演示数据 · 插件在线 2/3\n添加监控店铺\n林\n林亦然\n012 演示工作台\n全部监控店铺 · 今日动态\n\n统计范围：4家监控店铺｜今日完成有效扫描3家｜截至11:36；不完整扫描只记录原因，不进入可靠结论。\n\n较昨日\n较前3日平"
+    },
+    {
+      "route": "/stores",
+      "viewport": {
+        "width": 1024,
+        "height": 920
+      },
+      "document": {
+        "scrollWidth": 1009,
+        "clientWidth": 1009,
+        "ok": true
+      },
+      "body": {
+        "scrollWidth": 1009,
+        "clientWidth": 1009
+      },
+      "sidebar": {
+        "scrollWidth": 242,
+        "clientWidth": 242,
+        "ok": true,
+        "rect": {
+          "x": 18,
+          "y": 18,
+          "width": 244,
+          "height": 884,
+          "top": 18,
+          "right": 262,
+          "bottom": 902,
+          "left": 18
+        }
+      },
+      "navList": {
+        "scrollWidth": 206,
+        "clientWidth": 206,
+        "ok": true
+      },
+      "appMain": {
+        "rect": {
+          "x": 280,
+          "y": 18,
+          "width": 711,
+          "height": 2465,
+          "top": 18,
+          "right": 991,
+          "bottom": 2483,
+          "left": 280
+        },
+        "rightGap": 33
+      },
+      "content": {
+        "rect": {
+          "x": 280,
+          "y": 106,
+          "width": 711,
+          "height": 2377,
+          "top": 106,
+          "right": 991,
+          "bottom": 2483,
+          "left": 280
+        },
+        "rightGap": 33
+      },
+      "topbar": {
+        "rect": {
+          "x": 280,
+          "y": 18,
+          "width": 711,
+          "height": 88,
+          "top": 18,
+          "right": 991,
+          "bottom": 106,
+          "left": 280
+        },
+        "rightGap": 33
+      },
+      "contextLayout": {
+        "columns": "711px",
+        "rect": {
+          "x": 280,
+          "y": 128,
+          "width": 711,
+          "height": 2303,
+          "top": 128,
+          "right": 991,
+          "bottom": 2431,
+          "left": 280
+        }
+      },
+      "tableWrap": {
+        "scrollWidth": 985,
+        "clientWidth": 665
+      },
+      "productTextPresent": false,
+      "routeText": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n店铺监控\n演示数据 · 插件在线 2/3\n添加监控店铺\n林\n林亦然\n012 演示工作台\n全部监控店铺 · 今日动态\n\n统计范围：4家监控店铺｜今日完成有效扫描3家｜截至11:36；不完整扫描只记录原因，不进入可靠结论。\n\n较昨日\n较前3日平"
+    },
+    {
+      "route": "/products",
+      "viewport": {
+        "width": 1904,
+        "height": 920
+      },
+      "document": {
+        "scrollWidth": 1904,
+        "clientWidth": 1904,
+        "ok": true
+      },
+      "body": {
+        "scrollWidth": 1904,
+        "clientWidth": 1904
+      },
+      "sidebar": {
+        "scrollWidth": 290,
+        "clientWidth": 290,
+        "ok": true,
+        "rect": {
+          "x": 18,
+          "y": 18,
+          "width": 292,
+          "height": 884,
+          "top": 18,
+          "right": 310,
+          "bottom": 902,
+          "left": 18
+        }
+      },
+      "navList": {
+        "scrollWidth": 254,
+        "clientWidth": 254,
+        "ok": true
+      },
+      "appMain": {
+        "rect": {
+          "x": 328,
+          "y": 18,
+          "width": 1558,
+          "height": 737,
+          "top": 18,
+          "right": 1886,
+          "bottom": 755,
+          "left": 328
+        },
+        "rightGap": 18
+      },
+      "content": {
+        "rect": {
+          "x": 328,
+          "y": 106,
+          "width": 1558,
+          "height": 649,
+          "top": 106,
+          "right": 1886,
+          "bottom": 755,
+          "left": 328
+        },
+        "rightGap": 18
+      },
+      "topbar": {
+        "rect": {
+          "x": 328,
+          "y": 18,
+          "width": 1558,
+          "height": 88,
+          "top": 18,
+          "right": 1886,
+          "bottom": 106,
+          "left": 328
+        },
+        "rightGap": 18
+      },
+      "contextLayout": {
+        "columns": "1176px 360px",
+        "rect": {
+          "x": 328,
+          "y": 128,
+          "width": 1558,
+          "height": 575,
+          "top": 128,
+          "right": 1886,
+          "bottom": 703,
+          "left": 328
+        }
+      },
+      "tableWrap": {
+        "scrollWidth": 1130,
+        "clientWidth": 1130
+      },
+      "productTextPresent": true,
+      "routeText": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n监控商品\n演示数据 · 插件在线 2/3\n添加监控商品\n林\n林亦然\n012 演示工作台\n搜索商品名称、店铺或商品 ID\n排序：\n最后接收\n商品标题\n快照数量\n本机接收商品\n\n仅展示 `/api/v1/local-connector/taob"
+    },
+    {
+      "route": "/products",
+      "viewport": {
+        "width": 1440,
+        "height": 920
+      },
+      "document": {
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "ok": true
+      },
+      "body": {
+        "scrollWidth": 1440,
+        "clientWidth": 1440
+      },
+      "sidebar": {
+        "scrollWidth": 290,
+        "clientWidth": 290,
+        "ok": true,
+        "rect": {
+          "x": 18,
+          "y": 18,
+          "width": 292,
+          "height": 884,
+          "top": 18,
+          "right": 310,
+          "bottom": 902,
+          "left": 18
+        }
+      },
+      "navList": {
+        "scrollWidth": 254,
+        "clientWidth": 254,
+        "ok": true
+      },
+      "appMain": {
+        "rect": {
+          "x": 328,
+          "y": 18,
+          "width": 1094,
+          "height": 737,
+          "top": 18,
+          "right": 1422,
+          "bottom": 755,
+          "left": 328
+        },
+        "rightGap": 18
+      },
+      "content": {
+        "rect": {
+          "x": 328,
+          "y": 106,
+          "width": 1094,
+          "height": 649,
+          "top": 106,
+          "right": 1422,
+          "bottom": 755,
+          "left": 328
+        },
+        "rightGap": 18
+      },
+      "topbar": {
+        "rect": {
+          "x": 328,
+          "y": 18,
+          "width": 1094,
+          "height": 88,
+          "top": 18,
+          "right": 1422,
+          "bottom": 106,
+          "left": 328
+        },
+        "rightGap": 18
+      },
+      "contextLayout": {
+        "columns": "712px 360px",
+        "rect": {
+          "x": 328,
+          "y": 128,
+          "width": 1094,
+          "height": 575,
+          "top": 128,
+          "right": 1422,
+          "bottom": 703,
+          "left": 328
+        }
+      },
+      "tableWrap": {
+        "scrollWidth": 980,
+        "clientWidth": 666
+      },
+      "productTextPresent": true,
+      "routeText": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n监控商品\n演示数据 · 插件在线 2/3\n添加监控商品\n林\n林亦然\n012 演示工作台\n搜索商品名称、店铺或商品 ID\n排序：\n最后接收\n商品标题\n快照数量\n本机接收商品\n\n仅展示 `/api/v1/local-connector/taob"
+    },
+    {
+      "route": "/products",
+      "viewport": {
+        "width": 1024,
+        "height": 920
+      },
+      "document": {
+        "scrollWidth": 1009,
+        "clientWidth": 1009,
+        "ok": true
+      },
+      "body": {
+        "scrollWidth": 1009,
+        "clientWidth": 1009
+      },
+      "sidebar": {
+        "scrollWidth": 242,
+        "clientWidth": 242,
+        "ok": true,
+        "rect": {
+          "x": 18,
+          "y": 18,
+          "width": 244,
+          "height": 884,
+          "top": 18,
+          "right": 262,
+          "bottom": 902,
+          "left": 18
+        }
+      },
+      "navList": {
+        "scrollWidth": 206,
+        "clientWidth": 206,
+        "ok": true
+      },
+      "appMain": {
+        "rect": {
+          "x": 280,
+          "y": 18,
+          "width": 711,
+          "height": 1254,
+          "top": 18,
+          "right": 991,
+          "bottom": 1272,
+          "left": 280
+        },
+        "rightGap": 33
+      },
+      "content": {
+        "rect": {
+          "x": 280,
+          "y": 106,
+          "width": 711,
+          "height": 1166,
+          "top": 106,
+          "right": 991,
+          "bottom": 1272,
+          "left": 280
+        },
+        "rightGap": 33
+      },
+      "topbar": {
+        "rect": {
+          "x": 280,
+          "y": 18,
+          "width": 711,
+          "height": 88,
+          "top": 18,
+          "right": 991,
+          "bottom": 106,
+          "left": 280
+        },
+        "rightGap": 33
+      },
+      "contextLayout": {
+        "columns": "711px",
+        "rect": {
+          "x": 280,
+          "y": 128,
+          "width": 711,
+          "height": 1092,
+          "top": 128,
+          "right": 991,
+          "bottom": 1220,
+          "left": 280
+        }
+      },
+      "tableWrap": {
+        "scrollWidth": 860,
+        "clientWidth": 665
+      },
+      "productTextPresent": true,
+      "routeText": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n监控商品\n演示数据 · 插件在线 2/3\n添加监控商品\n林\n林亦然\n012 演示工作台\n搜索商品名称、店铺或商品 ID\n排序：\n最后接收\n商品标题\n快照数量\n本机接收商品\n\n仅展示 `/api/v1/local-connector/taob"
+    },
+    {
+      "route": "/changes",
+      "viewport": {
+        "width": 1904,
+        "height": 920
+      },
+      "document": {
+        "scrollWidth": 1889,
+        "clientWidth": 1889,
+        "ok": true
+      },
+      "body": {
+        "scrollWidth": 1889,
+        "clientWidth": 1889
+      },
+      "sidebar": {
+        "scrollWidth": 290,
+        "clientWidth": 290,
+        "ok": true,
+        "rect": {
+          "x": 18,
+          "y": 18,
+          "width": 292,
+          "height": 884,
+          "top": 18,
+          "right": 310,
+          "bottom": 902,
+          "left": 18
+        }
+      },
+      "navList": {
+        "scrollWidth": 254,
+        "clientWidth": 254,
+        "ok": true
+      },
+      "appMain": {
+        "rect": {
+          "x": 328,
+          "y": 18,
+          "width": 1543,
+          "height": 1992,
+          "top": 18,
+          "right": 1871,
+          "bottom": 2010,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "content": {
+        "rect": {
+          "x": 328,
+          "y": 106,
+          "width": 1543,
+          "height": 1904,
+          "top": 106,
+          "right": 1871,
+          "bottom": 2010,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "topbar": {
+        "rect": {
+          "x": 328,
+          "y": 18,
+          "width": 1543,
+          "height": 88,
+          "top": 18,
+          "right": 1871,
+          "bottom": 106,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "contextLayout": {
+        "columns": "1161px 360px",
+        "rect": {
+          "x": 328,
+          "y": 128,
+          "width": 1543,
+          "height": 1830,
+          "top": 128,
+          "right": 1871,
+          "bottom": 1958,
+          "left": 328
+        }
+      },
+      "tableWrap": null,
+      "productTextPresent": false,
+      "routeText": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n变化中心\n演示数据 · 插件在线 2/3\n林\n林亦然\n012 演示工作台\n今日变化概览\n\n只展示可靠记录、系统观察中或待人工复核的业务变化；采集失败、验证码、插件离线留在采集任务页。\n\n今日变化总数\n10\n点击作为本地快捷筛选\n降价商品\n1"
+    },
+    {
+      "route": "/changes",
+      "viewport": {
+        "width": 1440,
+        "height": 920
+      },
+      "document": {
+        "scrollWidth": 1425,
+        "clientWidth": 1425,
+        "ok": true
+      },
+      "body": {
+        "scrollWidth": 1425,
+        "clientWidth": 1425
+      },
+      "sidebar": {
+        "scrollWidth": 290,
+        "clientWidth": 290,
+        "ok": true,
+        "rect": {
+          "x": 18,
+          "y": 18,
+          "width": 292,
+          "height": 884,
+          "top": 18,
+          "right": 310,
+          "bottom": 902,
+          "left": 18
+        }
+      },
+      "navList": {
+        "scrollWidth": 254,
+        "clientWidth": 254,
+        "ok": true
+      },
+      "appMain": {
+        "rect": {
+          "x": 328,
+          "y": 18,
+          "width": 1079,
+          "height": 2248,
+          "top": 18,
+          "right": 1407,
+          "bottom": 2266,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "content": {
+        "rect": {
+          "x": 328,
+          "y": 106,
+          "width": 1079,
+          "height": 2160,
+          "top": 106,
+          "right": 1407,
+          "bottom": 2266,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "topbar": {
+        "rect": {
+          "x": 328,
+          "y": 18,
+          "width": 1079,
+          "height": 88,
+          "top": 18,
+          "right": 1407,
+          "bottom": 106,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "contextLayout": {
+        "columns": "697px 360px",
+        "rect": {
+          "x": 328,
+          "y": 128,
+          "width": 1079,
+          "height": 2086,
+          "top": 128,
+          "right": 1407,
+          "bottom": 2214,
+          "left": 328
+        }
+      },
+      "tableWrap": null,
+      "productTextPresent": false,
+      "routeText": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n变化中心\n演示数据 · 插件在线 2/3\n林\n林亦然\n012 演示工作台\n今日变化概览\n\n只展示可靠记录、系统观察中或待人工复核的业务变化；采集失败、验证码、插件离线留在采集任务页。\n\n今日变化总数\n10\n点击作为本地快捷筛选\n降价商品\n1"
+    },
+    {
+      "route": "/changes",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "document": {
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "ok": true
+      },
+      "body": {
+        "scrollWidth": 390,
+        "clientWidth": 390
+      },
+      "sidebar": null,
+      "navList": null,
+      "appMain": {
+        "rect": {
+          "x": 12,
+          "y": 12,
+          "width": 366,
+          "height": 5710.19,
+          "top": 12,
+          "right": 378,
+          "bottom": 5722.19,
+          "left": 12
+        },
+        "rightGap": 12
+      },
+      "content": {
+        "rect": {
+          "x": 12,
+          "y": 228.19,
+          "width": 366,
+          "height": 5494,
+          "top": 228.19,
+          "right": 378,
+          "bottom": 5722.19,
+          "left": 12
+        },
+        "rightGap": 12
+      },
+      "topbar": {
+        "rect": {
+          "x": 12,
+          "y": 56,
+          "width": 366,
+          "height": 172.19,
+          "top": 56,
+          "right": 378,
+          "bottom": 228.19,
+          "left": 12
+        },
+        "rightGap": 12
+      },
+      "contextLayout": {
+        "columns": "334px",
+        "rect": {
+          "x": 28,
+          "y": 250.19,
+          "width": 334,
+          "height": 5420,
+          "top": 250.19,
+          "right": 362,
+          "bottom": 5670.19,
+          "left": 28
+        }
+      },
+      "tableWrap": null,
+      "productTextPresent": false,
+      "routeText": "菜单\n变化中心\n演示数据 · 插件在线 2/3\n林\n林亦然\n012 演示工作台\n今日变化概览\n\n只展示可靠记录、系统观察中或待人工复核的业务变化；采集失败、验证码、插件离线留在采集任务页。\n\n今日变化总数\n10\n点击作为本地快捷筛选\n降价商品\n1\n点击作为本地快捷筛选\n涨价商品\n1\n点击作为本地快捷筛选\n新增缺货\n1\n点击作为本地快捷筛选\n恢复有货\n1\n点击作为本地快捷筛选\n观察中下架\n1\n点击作为本地快捷筛选\n筛选\n搜索变化、商品或店铺\n变化时间范围\n今天\n近 7 天\n近 "
+    },
+    {
+      "route": "/products/1",
+      "viewport": {
+        "width": 1904,
+        "height": 920
+      },
+      "document": {
+        "scrollWidth": 1889,
+        "clientWidth": 1889,
+        "ok": true
+      },
+      "body": {
+        "scrollWidth": 1889,
+        "clientWidth": 1889
+      },
+      "sidebar": {
+        "scrollWidth": 290,
+        "clientWidth": 290,
+        "ok": true,
+        "rect": {
+          "x": 18,
+          "y": 18,
+          "width": 292,
+          "height": 884,
+          "top": 18,
+          "right": 310,
+          "bottom": 902,
+          "left": 18
+        }
+      },
+      "navList": {
+        "scrollWidth": 254,
+        "clientWidth": 254,
+        "ok": true
+      },
+      "appMain": {
+        "rect": {
+          "x": 328,
+          "y": 18,
+          "width": 1543,
+          "height": 1270,
+          "top": 18,
+          "right": 1871,
+          "bottom": 1288,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "content": {
+        "rect": {
+          "x": 328,
+          "y": 106,
+          "width": 1543,
+          "height": 1182,
+          "top": 106,
+          "right": 1871,
+          "bottom": 1288,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "topbar": {
+        "rect": {
+          "x": 328,
+          "y": 18,
+          "width": 1543,
+          "height": 88,
+          "top": 18,
+          "right": 1871,
+          "bottom": 106,
+          "left": 328
+        },
+        "rightGap": 33
+      },
+      "contextLayout": {
+        "columns": "1161px 360px",
+        "rect": {
+          "x": 328,
+          "y": 128,
+          "width": 1543,
+          "height": 1108,
+          "top": 128,
+          "right": 1871,
+          "bottom": 1236,
+          "left": 328
+        }
+      },
+      "tableWrap": null,
+      "productTextPresent": true,
+      "routeText": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n返回监控商品\n商品详情\n演示数据 · 插件在线 2/3\n林\n林亦然\n012 演示工作台\n01\n商品概览\n\nANON 示例店铺\n\n淘宝\n淘宝\n本机接收\ntaobao-visible-product.v1\nANON_LOCAL_RECEIVER"
+    },
+    {
+      "route": "/products/1",
+      "viewport": {
+        "width": 1024,
+        "height": 920
+      },
+      "document": {
+        "scrollWidth": 1009,
+        "clientWidth": 1009,
+        "ok": true
+      },
+      "body": {
+        "scrollWidth": 1009,
+        "clientWidth": 1009
+      },
+      "sidebar": {
+        "scrollWidth": 242,
+        "clientWidth": 242,
+        "ok": true,
+        "rect": {
+          "x": 18,
+          "y": 18,
+          "width": 244,
+          "height": 884,
+          "top": 18,
+          "right": 262,
+          "bottom": 902,
+          "left": 18
+        }
+      },
+      "navList": {
+        "scrollWidth": 206,
+        "clientWidth": 206,
+        "ok": true
+      },
+      "appMain": {
+        "rect": {
+          "x": 280,
+          "y": 18,
+          "width": 711,
+          "height": 2046,
+          "top": 18,
+          "right": 991,
+          "bottom": 2064,
+          "left": 280
+        },
+        "rightGap": 33
+      },
+      "content": {
+        "rect": {
+          "x": 280,
+          "y": 106,
+          "width": 711,
+          "height": 1958,
+          "top": 106,
+          "right": 991,
+          "bottom": 2064,
+          "left": 280
+        },
+        "rightGap": 33
+      },
+      "topbar": {
+        "rect": {
+          "x": 280,
+          "y": 18,
+          "width": 711,
+          "height": 88,
+          "top": 18,
+          "right": 991,
+          "bottom": 106,
+          "left": 280
+        },
+        "rightGap": 33
+      },
+      "contextLayout": {
+        "columns": "711px",
+        "rect": {
+          "x": 280,
+          "y": 128,
+          "width": 711,
+          "height": 1884,
+          "top": 128,
+          "right": 991,
+          "bottom": 2012,
+          "left": 280
+        }
+      },
+      "tableWrap": null,
+      "productTextPresent": true,
+      "routeText": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n返回监控商品\n商品详情\n演示数据 · 插件在线 2/3\n林\n林亦然\n012 演示工作台\n01\n商品概览\n\nANON 示例店铺\n\n淘宝\n淘宝\n本机接收\ntaobao-visible-product.v1\nANON_LOCAL_RECEIVER"
+    },
+    {
+      "route": "/settings",
+      "viewport": {
+        "width": 1904,
+        "height": 920
+      },
+      "document": {
+        "scrollWidth": 1904,
+        "clientWidth": 1904,
+        "ok": true
+      },
+      "body": {
+        "scrollWidth": 1904,
+        "clientWidth": 1904
+      },
+      "sidebar": {
+        "scrollWidth": 290,
+        "clientWidth": 290,
+        "ok": true,
+        "rect": {
+          "x": 18,
+          "y": 18,
+          "width": 292,
+          "height": 884,
+          "top": 18,
+          "right": 310,
+          "bottom": 902,
+          "left": 18
+        }
+      },
+      "navList": {
+        "scrollWidth": 254,
+        "clientWidth": 254,
+        "ok": true
+      },
+      "appMain": {
+        "rect": {
+          "x": 328,
+          "y": 18,
+          "width": 1558,
+          "height": 693,
+          "top": 18,
+          "right": 1886,
+          "bottom": 711,
+          "left": 328
+        },
+        "rightGap": 18
+      },
+      "content": {
+        "rect": {
+          "x": 328,
+          "y": 106,
+          "width": 1558,
+          "height": 605,
+          "top": 106,
+          "right": 1886,
+          "bottom": 711,
+          "left": 328
+        },
+        "rightGap": 18
+      },
+      "topbar": {
+        "rect": {
+          "x": 328,
+          "y": 18,
+          "width": 1558,
+          "height": 88,
+          "top": 18,
+          "right": 1886,
+          "bottom": 106,
+          "left": 328
+        },
+        "rightGap": 18
+      },
+      "contextLayout": null,
+      "tableWrap": null,
+      "productTextPresent": false,
+      "routeText": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n系统设置\n演示数据 · 插件在线 2/3\n林\n林亦然\n012 演示工作台\n当前为界面预览，设置不会保存。\n本页不接入真实配置保存，也不展示敏感账号材料输入框。\n采集端连接\n显示插件在线状态\n展示最近模拟同步时间\n连接配置等待契约确定\n默认监"
+    },
+    {
+      "route": "/settings",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "document": {
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "ok": true
+      },
+      "body": {
+        "scrollWidth": 390,
+        "clientWidth": 390
+      },
+      "sidebar": null,
+      "navList": null,
+      "appMain": {
+        "rect": {
+          "x": 12,
+          "y": 12,
+          "width": 366,
+          "height": 1589.19,
+          "top": 12,
+          "right": 378,
+          "bottom": 1601.19,
+          "left": 12
+        },
+        "rightGap": 12
+      },
+      "content": {
+        "rect": {
+          "x": 12,
+          "y": 228.19,
+          "width": 366,
+          "height": 1373,
+          "top": 228.19,
+          "right": 378,
+          "bottom": 1601.19,
+          "left": 12
+        },
+        "rightGap": 12
+      },
+      "topbar": {
+        "rect": {
+          "x": 12,
+          "y": 56,
+          "width": 366,
+          "height": 172.19,
+          "top": 56,
+          "right": 378,
+          "bottom": 228.19,
+          "left": 12
+        },
+        "rightGap": 12
+      },
+      "contextLayout": null,
+      "tableWrap": null,
+      "productTextPresent": false,
+      "routeText": "菜单\n系统设置\n演示数据 · 插件在线 2/3\n林\n林亦然\n012 演示工作台\n当前为界面预览，设置不会保存。\n本页不接入真实配置保存，也不展示敏感账号材料输入框。\n采集端连接\n显示插件在线状态\n展示最近模拟同步时间\n连接配置等待契约确定\n默认监控频率\n每天一次\n每天两次\n每 6 小时一次\n默认监控字段\n价格\n平台展示销量\n优惠\n库存\n主图\n详情图\n通知规则\n价格下降提示\n库存异常提示\n采集异常提示\n数据保留策略\n保留策略待定\n历史清理待定\n导出能力待定\n系统信息\n前端演示端"
+    }
+  ],
+  "pass": {
+    "noPageHorizontalOverflow": true,
+    "sidebarOverflowRemoved": true,
+    "wideMainUsesWorkspace": true,
+    "productApiUiRegression": true,
+    "consoleErrorsEmpty": true
+  },
+  "consoleIssues": [],
+  "screenshots": [
+    "m4-c1r2-dashboard-wide.png",
+    "m4-c1r2-dashboard-mobile.png",
+    "m4-c1r2-products-wide.png",
+    "m4-c1r2-changes-wide.png",
+    "m4-c1r2-product-detail-wide.png",
+    "m4-c1r2-settings-mobile.png"
+  ],
+  "wideMainNormalRightGapMaxPx": 33.0
+}

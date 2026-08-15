@@ -1,0 +1,235 @@
+{
+  "status": "PASS",
+  "base": "http://127.0.0.1:18014",
+  "productId": 1,
+  "login": [
+    {
+      "width": 1440,
+      "route": "/login",
+      "centerDeltaX": 0,
+      "centerDeltaY": 0,
+      "panelWidth": 448,
+      "hasOldHero": false,
+      "panelBackground": "rgb(255, 255, 255)",
+      "panelBackdropFilter": "none",
+      "buttonBackground": "linear-gradient(135deg, rgb(79, 107, 237), rgb(117, 87, 217))",
+      "buttonIsPureBlack": false,
+      "silkCount": 1,
+      "silkLayerCount": 1,
+      "canvasCount": 1,
+      "silkSpeed": "0.35",
+      "textIncludesSystemName": true,
+      "overflow": {
+        "ok": true,
+        "htmlScrollWidth": 1440,
+        "htmlClientWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "width": 1024,
+      "route": "/login",
+      "centerDeltaX": 0,
+      "centerDeltaY": 0,
+      "panelWidth": 448,
+      "hasOldHero": false,
+      "panelBackground": "rgb(255, 255, 255)",
+      "panelBackdropFilter": "none",
+      "buttonBackground": "linear-gradient(135deg, rgb(79, 107, 237), rgb(117, 87, 217))",
+      "buttonIsPureBlack": false,
+      "silkCount": 1,
+      "silkLayerCount": 1,
+      "canvasCount": 1,
+      "silkSpeed": "0.35",
+      "textIncludesSystemName": true,
+      "overflow": {
+        "ok": true,
+        "htmlScrollWidth": 1024,
+        "htmlClientWidth": 1024,
+        "bodyScrollWidth": 1024,
+        "innerWidth": 1024
+      }
+    },
+    {
+      "width": 390,
+      "route": "/login",
+      "centerDeltaX": 0,
+      "centerDeltaY": 0,
+      "panelWidth": 358,
+      "hasOldHero": false,
+      "panelBackground": "rgb(255, 255, 255)",
+      "panelBackdropFilter": "none",
+      "buttonBackground": "linear-gradient(135deg, rgb(79, 107, 237), rgb(117, 87, 217))",
+      "buttonIsPureBlack": false,
+      "silkCount": 1,
+      "silkLayerCount": 1,
+      "canvasCount": 1,
+      "silkSpeed": "0.35",
+      "textIncludesSystemName": true,
+      "overflow": {
+        "ok": true,
+        "htmlScrollWidth": 390,
+        "htmlClientWidth": 390,
+        "bodyScrollWidth": 390,
+        "innerWidth": 390
+      }
+    }
+  ],
+  "dashboard": [
+    {
+      "width": 1440,
+      "route": "/",
+      "sectionIds": [
+        "dashboard-overview",
+        "dashboard-store-dynamic",
+        "dashboard-priority",
+        "dashboard-attention",
+        "dashboard-collectors",
+        "dashboard-latest",
+        "dashboard-store-events"
+      ],
+      "hasScrollStack": false,
+      "hasStickyOrScaleSection": false,
+      "ordered": true,
+      "activeNavBackground": "linear-gradient(135deg, rgb(79, 107, 237), rgb(117, 87, 217))",
+      "silkSpeed": "0.18",
+      "silkCount": 1,
+      "canvasCount": 1,
+      "overflow": {
+        "ok": true,
+        "htmlScrollWidth": 1425,
+        "htmlClientWidth": 1425,
+        "bodyScrollWidth": 1425,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "width": 1024,
+      "route": "/",
+      "sectionIds": [
+        "dashboard-overview",
+        "dashboard-store-dynamic",
+        "dashboard-priority",
+        "dashboard-attention",
+        "dashboard-collectors",
+        "dashboard-latest",
+        "dashboard-store-events"
+      ],
+      "hasScrollStack": false,
+      "hasStickyOrScaleSection": false,
+      "ordered": true,
+      "activeNavBackground": "linear-gradient(135deg, rgb(79, 107, 237), rgb(117, 87, 217))",
+      "silkSpeed": "0.18",
+      "silkCount": 1,
+      "canvasCount": 1,
+      "overflow": {
+        "ok": true,
+        "htmlScrollWidth": 1009,
+        "htmlClientWidth": 1009,
+        "bodyScrollWidth": 1009,
+        "innerWidth": 1024
+      }
+    },
+    {
+      "width": 390,
+      "route": "/",
+      "sectionIds": [
+        "dashboard-overview",
+        "dashboard-store-dynamic",
+        "dashboard-priority",
+        "dashboard-attention",
+        "dashboard-collectors",
+        "dashboard-latest",
+        "dashboard-store-events"
+      ],
+      "hasScrollStack": false,
+      "hasStickyOrScaleSection": false,
+      "ordered": true,
+      "activeNavBackground": null,
+      "silkSpeed": "0.18",
+      "silkCount": 1,
+      "canvasCount": 1,
+      "overflow": {
+        "ok": true,
+        "htmlScrollWidth": 390,
+        "htmlClientWidth": 390,
+        "bodyScrollWidth": 390,
+        "innerWidth": 390
+      }
+    }
+  ],
+  "routes": {
+    "productList": {
+      "route": "/products",
+      "width": 1440,
+      "overflow": {
+        "ok": true,
+        "htmlScrollWidth": 1440,
+        "htmlClientWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "bodyTextSample": "\n    012012 System后台系统数据总览01店铺监控02监控商品03变化中心04采集任务05通知中心06系统设置07演示账户08Mock-only012-system本地演示 · 不连接真实账号监控商品演示数据 · 插件在线 2/3添加监控商品林林亦然012 演示工作台搜索商品名称、店铺或商品 ID排序：最后接收商品标题快照数量本机接收商品仅展示 `/api/v1/local-connector/taobao/products` 已接收并保存的淘宝可见商品快照。第 1 页 / 共 1 页商品平台店铺当前价原价最后采集最后接收快照数操作淘宝ANON_LOCAL_RECEIVER_SAMPLE 商品标题https://item.taobao.com/item.htm?id=12345678901 · 打开商品淘宝ANON 示例店铺¥99.00¥129.0008/14 01:0208/15 01:331查看详情\n    \n  \n\n"
+    },
+    "productDetail": {
+      "route": "/products/1",
+      "width": 1440,
+      "overflow": {
+        "ok": true,
+        "htmlScrollWidth": 1440,
+        "htmlClientWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "bodyTextSample": "\n    012012 System后台系统数据总览01店铺监控02监控商品03变化中心04采集任务05通知中心06系统设置07演示账户08Mock-only012-system本地演示 · 不连接真实账号返回监控商品商品详情演示数据 · 插件在线 2/3林林亦然012 演示工作台01商品概览ANON 示例店铺淘宝淘宝本机接收taobao-visible-product.v1ANON_LOCAL_RECEIVER_SAMPLE 商品标题https://item.taobao.com/item.htm?id=12345678901商品 ID：12345678901店铺：ANON 示例店铺快照数：1最后接收：08/15 01:3302当前可见字段价格、销量、库存、优惠当前可见商品字段字段按插件可见商品合同原样展示，不进行价格换算、销量推断或库存推断。采集 08/14 01:02当前价¥99.00原价¥129.00平台展示销量已售 100+库存展示库存 88 件优惠展示文本ANON 满100减10优惠展示文本ANON 店铺券可叠加03参数2 条商品参数ANON_PARAM_MATERIALA"
+    },
+    "stores": {
+      "route": "/stores",
+      "width": 1440,
+      "overflow": {
+        "ok": true,
+        "htmlScrollWidth": 1440,
+        "htmlClientWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "bodyTextSample": "\n    012012 System后台系统数据总览01店铺监控02监控商品03变化中心04采集任务05通知中心06系统设置07演示账户08Mock-only012-system本地演示 · 不连接真实账号店铺监控演示数据 · 插件在线 2/3添加监控店铺林林亦然012 演示工作台全部监控店铺 · 今日动态统计范围：4家监控店铺｜今日完成有效扫描3家｜截至11:36；不完整扫描只记录原因，不进入可靠结论。较昨日较前3日平均较前7日平均新发现商品6件涉及1家店铺前3日平均 7.3｜↓ 1.3（-18%）疑似下架商品2件涉及1家店铺前3日平均 7.7｜↓ 5.7（-74%）确认下架商品1件涉及1家店铺前3日平均 0｜较基准新增 1缺货商品3件涉及1家店铺前3日平均 8｜↓ 5（-62%）补货商品3件涉及2家店铺前3日平均 3.7｜↓ 0.7（-18%）搜索店铺名称或链接筛选状态说明店铺列表共 4 条演示店铺；新发现不等于平台真实首次上架。店铺平台在售商品今日动态最近扫描下次计划扫描状态操作蓝海蓝海数码配件旗舰店demo.local · 打开店铺淘宝128 件新发现6↑4（+200%）疑似下"
+    },
+    "changes": {
+      "route": "/changes",
+      "width": 1440,
+      "overflow": {
+        "ok": true,
+        "htmlScrollWidth": 1440,
+        "htmlClientWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "bodyTextSample": "\n    012012 System后台系统数据总览01店铺监控02监控商品03变化中心04采集任务05通知中心06系统设置07演示账户08Mock-only012-system本地演示 · 不连接真实账号变化中心演示数据 · 插件在线 2/3林林亦然012 演示工作台今日变化概览只展示可靠记录、系统观察中或待人工复核的业务变化；采集失败、验证码、插件离线留在采集任务页。今日变化总数10点击作为本地快捷筛选降价商品1点击作为本地快捷筛选涨价商品1点击作为本地快捷筛选新增缺货1点击作为本地快捷筛选恢复有货1点击作为本地快捷筛选观察中下架1点击作为本地快捷筛选筛选搜索变化、商品或店铺变化时间范围今天近 7 天近 30 天补光灯便携式直播补光灯套餐蓝海数码配件旗舰店｜淘宝｜商品｜11:28降价 ¥10（-7.2%）¥139 → ¥129；变化幅度：-¥10 / -7.2%重要程度：高系统：已记录用户：未读台灯儿童护眼台灯 Pro蓝海数码配件旗舰店｜京东｜商品｜11:12涨价 ¥10（+2.9%）¥339 → ¥349；变化幅度：+¥10 / +2.9%重要程度：中系统：已记录用户：已读键盘无"
+    }
+  },
+  "reducedMotion": {
+    "reducedMotion": true,
+    "silkPaused": "true",
+    "silkSpeed": "0.35",
+    "canvasCount": 1
+  },
+  "consoleErrors": [],
+  "screenshots": [
+    "docs/previews/m4-c1r-login-centered-app-color.png",
+    "docs/previews/m4-c1r-dashboard-flow-cards.png",
+    "docs/previews/m4-c1r-product-api-ui.png"
+  ],
+  "checks": {
+    "M4_C1R_CENTERED_LOGIN": "PASS",
+    "M4_C1R_GLASS_HERO_REMOVED": "PASS",
+    "M4_C1R_APPLICATION_COLOR_SYSTEM": "PASS",
+    "M4_C1R_SILK_COMFORT_SPEED": "PASS",
+    "M4_C1R_REDUCED_MOTION": "PASS",
+    "M4_C1R_HORIZONTAL_OVERFLOW_REMOVED": "PASS",
+    "M4_C1R_SCROLLSTACK_REMOVED": "PASS",
+    "M4_C1R_PRODUCT_API_UI_REGRESSION": "PASS",
+    "M4_C1R_REAL_UI_RETEST": "PASS"
+  }
+}

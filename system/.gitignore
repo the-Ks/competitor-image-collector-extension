@@ -1,0 +1,70 @@
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials/
+
+# Login state and browser/account material
+cookies/
+tokens/
+profiles/
+browser-profiles/
+account-pools/
+session/
+sessions/
+local-storage/
+storage-state*.json
+
+# Python / virtual environments
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node / frontend dependencies
+node_modules/
+.pnpm-store/
+dist/
+build/
+.next/
+.vite/
+coverage/
+
+# Runtime, cache, and logs
+runtime/
+run/
+tmp/
+.tmp/
+temp/
+cache/
+.cache/
+logs/
+*.log
+
+# Databases and local data
+*.sqlite
+*.sqlite3
+*.db
+data/
+datasets/
+exports/
+snapshots/
+customer-data/
+customer_data/
+raw-records/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

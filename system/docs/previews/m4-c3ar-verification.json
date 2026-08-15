@@ -1,0 +1,136 @@
+{
+  "checkedAt": "2026-08-15T09:13:10.753Z",
+  "frontendBase": "http://127.0.0.1:18014",
+  "backendBase": "http://127.0.0.1:18012",
+  "productId": 4,
+  "externalProductId": "810424495799",
+  "productCount": 4,
+  "sourceHref": "https://item.taobao.com/item.htm?id=810424495799",
+  "externalClickStayedOnProducts": true,
+  "internalDetailUrl": "http://127.0.0.1:18014/products/4",
+  "consoleErrors": [],
+  "externalImageRequests": [],
+  "checks": [
+    {
+      "route": "/products",
+      "width": 1440,
+      "screenshot": "D:\\work\\012-system\\docs\\previews\\m4-c3ar-products-1440.png",
+      "metrics": {
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "sidebarScrollWidth": 290,
+        "sidebarClientWidth": 290,
+        "cardTheme": {
+          "background": "#F1EFEE",
+          "border": "#C2B2AD"
+        },
+        "heroTheme": null,
+        "hasTable": false,
+        "hasProductCard": true,
+        "visibleText": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n监控商品\n本机模式 · 插件发送待接入\n添加监控商品\n林\n林亦然\n012 演示工作台\n搜索商品名称、店铺或商品 ID\n排序：\n最后接收\n商品标题\n快照数量\n本机接收商品\n\n仅展示 `/api/v1/local-connector/taobao/products` 已接收并保存的淘宝可见商品快照。\n\n第 1 页 / 共 1 页\n淘宝\n23 张本机图片\nJAVA公路车轮组鱼雷3鱼雷6top轮圈防水自行车定制个性改色贴纸\n\n店铺：贴膜侠\n\n当前价\n店铺优惠后 ￥ 10.5\n原价\n12\n最后采集\n08/15 08:08\n最后接收\n08/15 08:08\n快照 2 条\n淘宝原页 ↗\n淘宝\n25 张本机图片\nboarse博睿思土坡车自行车山地车整车动作铝合金6.0自行车\n\n店铺：骑迹工坊山地车\n\n当前价\n￥ 1950\n原价\n未显示\n最后采集\n08/15 08:08\n最后接收\n08/15 08:08\n快照 2 条\n淘宝原页 ↗\n淘宝\n21 张本机图片\n适用拉布布公路自行车单车labubu娃衣套装安全帽头骑行盔挂件装饰\n\n店铺：潮玩布布娃衣\n\n当前价\n店铺优惠后 ￥ 13.9\n原价\n15.8\n最后采集\n08/15 08:07\n最后接收\n08/15 08:07\n快照 1 条\n淘宝原页 ↗\n淘宝\n84 张本机图片\ncsk丘比特“26ss掌管高级与纯欲感的T2.0” 莱赛尔&羊毛亲肤短袖T\n\n店铺：[Csk] 丘比特Cupids Kiss\n\n当前价\n店铺优惠后 ￥ 117.3\n原价\n138\n最后采集\n08/15 08:05\n最后接收\n08/15 08:05\n快照 9 条\n淘宝原页 ↗\n本机接收摘要\n已保存商品\n4\n当前筛选结果\n4\n快照总数\n14\n本地图片\n153\n涉及店铺\n4\n最近接收\n08/15 08:08\n只读取当前系统 API，不连接淘宝或外部网络。"
+      }
+    },
+    {
+      "route": "/products",
+      "width": 1024,
+      "screenshot": "D:\\work\\012-system\\docs\\previews\\m4-c3ar-products-1024.png",
+      "metrics": {
+        "scrollWidth": 1024,
+        "clientWidth": 1024,
+        "bodyScrollWidth": 1024,
+        "sidebarScrollWidth": 242,
+        "sidebarClientWidth": 242,
+        "cardTheme": {
+          "background": "#F1EFEE",
+          "border": "#C2B2AD"
+        },
+        "heroTheme": null,
+        "hasTable": false,
+        "hasProductCard": true,
+        "visibleText": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n监控商品\n本机模式 · 插件发送待接入\n添加监控商品\n林\n林亦然\n012 演示工作台\n搜索商品名称、店铺或商品 ID\n排序：\n最后接收\n商品标题\n快照数量\n本机接收商品\n\n仅展示 `/api/v1/local-connector/taobao/products` 已接收并保存的淘宝可见商品快照。\n\n第 1 页 / 共 1 页\n淘宝\n23 张本机图片\nJAVA公路车轮组鱼雷3鱼雷6top轮圈防水自行车定制个性改色贴纸\n\n店铺：贴膜侠\n\n当前价\n店铺优惠后 ￥ 10.5\n原价\n12\n最后采集\n08/15 08:08\n最后接收\n08/15 08:08\n快照 2 条\n淘宝原页 ↗\n淘宝\n25 张本机图片\nboarse博睿思土坡车自行车山地车整车动作铝合金6.0自行车\n\n店铺：骑迹工坊山地车\n\n当前价\n￥ 1950\n原价\n未显示\n最后采集\n08/15 08:08\n最后接收\n08/15 08:08\n快照 2 条\n淘宝原页 ↗\n淘宝\n21 张本机图片\n适用拉布布公路自行车单车labubu娃衣套装安全帽头骑行盔挂件装饰\n\n店铺：潮玩布布娃衣\n\n当前价\n店铺优惠后 ￥ 13.9\n原价\n15.8\n最后采集\n08/15 08:07\n最后接收\n08/15 08:07\n快照 1 条\n淘宝原页 ↗\n淘宝\n84 张本机图片\ncsk丘比特“26ss掌管高级与纯欲感的T2.0” 莱赛尔&羊毛亲肤短袖T\n\n店铺：[Csk] 丘比特Cupids Kiss\n\n当前价\n店铺优惠后 ￥ 117.3\n原价\n138\n最后采集\n08/15 08:05\n最后接收\n08/15 08:05\n快照 9 条\n淘宝原页 ↗\n本机接收摘要\n已保存商品\n4\n当前筛选结果\n4\n快照总数\n14\n本地图片\n153\n涉及店铺\n4\n最近接收\n08/15 08:08\n只读取当前系统 API，不连接淘宝或外部网络。"
+      }
+    },
+    {
+      "route": "/products",
+      "width": 390,
+      "screenshot": "D:\\work\\012-system\\docs\\previews\\m4-c3ar-products-390.png",
+      "metrics": {
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "bodyScrollWidth": 390,
+        "sidebarScrollWidth": null,
+        "sidebarClientWidth": null,
+        "cardTheme": {
+          "background": "#F1EFEE",
+          "border": "#C2B2AD"
+        },
+        "heroTheme": null,
+        "hasTable": false,
+        "hasProductCard": true,
+        "visibleText": "菜单\n监控商品\n本机模式 · 插件发送待接入\n添加监控商品\n林\n林亦然\n012 演示工作台\n搜索商品名称、店铺或商品 ID\n排序：\n最后接收\n商品标题\n快照数量\n本机接收商品\n\n仅展示 `/api/v1/local-connector/taobao/products` 已接收并保存的淘宝可见商品快照。\n\n第 1 页 / 共 1 页\n淘宝\n23 张本机图片\nJAVA公路车轮组鱼雷3鱼雷6top轮圈防水自行车定制个性改色贴纸\n\n店铺：贴膜侠\n\n当前价\n店铺优惠后 ￥ 10.5\n原价\n12\n最后采集\n08/15 08:08\n最后接收\n08/15 08:08\n快照 2 条\n淘宝原页 ↗\n淘宝\n25 张本机图片\nboarse博睿思土坡车自行车山地车整车动作铝合金6.0自行车\n\n店铺：骑迹工坊山地车\n\n当前价\n￥ 1950\n原价\n未显示\n最后采集\n08/15 08:08\n最后接收\n08/15 08:08\n快照 2 条\n淘宝原页 ↗\n淘宝\n21 张本机图片\n适用拉布布公路自行车单车labubu娃衣套装安全帽头骑行盔挂件装饰\n\n店铺：潮玩布布娃衣\n\n当前价\n店铺优惠后 ￥ 13.9\n原价\n15.8\n最后采集\n08/15 08:07\n最后接收\n08/15 08:07\n快照 1 条\n淘宝原页 ↗\n淘宝\n84 张本机图片\ncsk丘比特“26ss掌管高级与纯欲感的T2.0” 莱赛尔&羊毛亲肤短袖T\n\n店铺：[Csk] 丘比特Cupids Kiss\n\n当前价\n店铺优惠后 ￥ 117.3\n原价\n138\n最后采集\n08/15 08:05\n最后接收\n08/15 08:05\n快照 9 条\n淘宝原页 ↗\n本机接收摘要\n已保存商品\n4\n当前筛选结果\n4\n快照总数\n14\n本地图片\n153\n涉及店铺\n4\n最近接收\n08/15 08:08\n只读取当前系统 API，不连接淘宝或外部网络。"
+      }
+    },
+    {
+      "route": "/products/4",
+      "width": 1440,
+      "screenshot": "D:\\work\\012-system\\docs\\previews\\m4-c3ar-product-detail-1440.png",
+      "metrics": {
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "sidebarScrollWidth": 290,
+        "sidebarClientWidth": 290,
+        "cardTheme": null,
+        "heroTheme": {
+          "background": "#F1EFEE",
+          "border": "#C2B2AD"
+        },
+        "hasTable": false,
+        "hasProductCard": false,
+        "visibleText": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n返回监控商品\n商品详情\n本机模式 · 插件发送待接入\n林\n林亦然\n012 演示工作台\n01\n商品概览\n\n贴膜侠\n\n淘宝\n本机接收\ntaobao-visible-product.v1\nJAVA公路车轮组鱼雷3鱼雷6top轮圈防水自行车定制个性改色贴纸\n\nhttps://item.taobao.com/item.htm?id=810424495799\n\n商品 ID：810424495799\n店铺：贴膜侠\n快照数：2\n本地图片：23\n最后接收：08/15 08:08\n02\n当前可见字段\n\n价格、销量、库存、优惠\n\n当前可见商品字段\n\n字段按插件可见商品合同原样展示，不进行价格换算、销量推断或库存推断。\n\n采集 08/15 08:08\n当前价\n店铺优惠后 ￥ 10.5\n原价\n12\n平台展示销量\n已售 300+\n库存展示\n未显示\n优惠展示文本\n已享受: 官方立减12%省1.5元\n优惠展示文本\n优惠前 ￥ 12\n03\n商品图片库\n\n23 张\n\n商品图片库\n\n图片来自本机保存文件，不直接依赖淘宝远程外链。\n\n共 23 张\n主图\n5 张\nWEBP · 84.8 KB\nhash 9b9942a4beb9\n950x950\nWEBP · 31.5 KB\nhash baf72bd424bf\n800x800\nWEBP · 37.0 KB\nhash 15a5c04a3ee2\n800x800\nWEBP · 29.7 KB\nhash 40155f4096de\n800x800\nWEBP · 15.9 KB\nhash 6fe0cb84e669\n800x800\n详情图\n18 张\nJPEG · 266.8 KB\nhash 13b42ddb4aec\n950x950\nJPEG · 396.7 KB\nhash 8871efc052e0\n1200x900\nJPEG · 110.5 KB\nhash e70784ab434e\n800x809\nJPEG · 237.1 KB\nhash cb9134543616\n800x608\nJPEG · 134.3 KB\nhash 1731db3263f7\n800x800\nJPEG · 210.3 KB\nhash 42c2e54f5ee3\n800x800\nJPEG · 131.5 KB\nhash ba302b7c3eb3\n800x800\nJPEG · 92.8 KB\nhash 408fe8da9d75\n800x549\nJPEG · 79.8 KB\nhash 9b63da7843ef\n800x559\nJPEG · 77.6 KB\nhash 348e757bfc76\n800x800\nJPEG · 111.7 KB\nhash 54101f781ca8\n800x800\nJPEG · 57.3 KB\nhash 617fcef35397\n800x799\nJPEG · 148.5 KB\nhash 258b8ec4526e\n800x800\nJPEG · 134.5 KB\nhash 89a59e1a6bd7\n800x670\nJPEG · 126.4 KB\nhash f38fb1cf1fc9\n800x800\nJPEG · 182.7 KB\nhash 735c547aebe7\n1080x810\nJPEG · 213.5 KB\nhash a63f51ae2324\n1189x1189\nPNG · 99.8 KB\nhash b802f27c2c79\n1125x1446\n04\n参数\n\n1 条\n\n商品参数\n颜色分类\n车圈宽度3cm及以上）荧光粉,车圈宽度3cm及以上）镭射,车圈宽度3cm及以上）芭比粉,车圈宽度3cm及以上）蒂芙尼,车圈宽度3cm及以上）反光银,【车圈贴】其他颜色联系备注,荧光粉【御夫座】,镭射【御夫座】,芭比粉【御夫座】,蒂芙尼【御夫座】,荧光粉【火6鱼雷6top】,镭射【火6鱼雷6top】,芭比粉【火6鱼雷6top】,蒂芙尼【火6鱼雷6top】,【车身贴】其他颜色联系备注,【御夫座】车身+车轮贴\n05\n评价\n\nPRESENT_WITH_ITEMS\n\n评价状态与可见评论\n\n只显示插件合同允许的匿名可见评论文本，不保存头像、昵称、用户标识或 DOM 证据。\n\nPRESENT_WITH_ITEMS\n\n评价摘要：用户评价·100+ 近3个月好评率高达100.0%\n\n可见评论\n贴上效果非常好\n可见评论\n挺好看的，我很喜欢，就是贴坏了一张，还有一个不太粘，商家立马给补发了，赞一个！\n06\n快照历史\n\n2 条\n\n快照历史\n#17 · "
+      }
+    },
+    {
+      "route": "/products/4",
+      "width": 1024,
+      "screenshot": "D:\\work\\012-system\\docs\\previews\\m4-c3ar-product-detail-1024.png",
+      "metrics": {
+        "scrollWidth": 1024,
+        "clientWidth": 1024,
+        "bodyScrollWidth": 1024,
+        "sidebarScrollWidth": 242,
+        "sidebarClientWidth": 242,
+        "cardTheme": null,
+        "heroTheme": {
+          "background": "#F1EFEE",
+          "border": "#C2B2AD"
+        },
+        "hasTable": false,
+        "hasProductCard": false,
+        "visibleText": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n返回监控商品\n商品详情\n本机模式 · 插件发送待接入\n林\n林亦然\n012 演示工作台\n01\n商品概览\n\n贴膜侠\n\n淘宝\n本机接收\ntaobao-visible-product.v1\nJAVA公路车轮组鱼雷3鱼雷6top轮圈防水自行车定制个性改色贴纸\n\nhttps://item.taobao.com/item.htm?id=810424495799\n\n商品 ID：810424495799\n店铺：贴膜侠\n快照数：2\n本地图片：23\n最后接收：08/15 08:08\n02\n当前可见字段\n\n价格、销量、库存、优惠\n\n当前可见商品字段\n\n字段按插件可见商品合同原样展示，不进行价格换算、销量推断或库存推断。\n\n采集 08/15 08:08\n当前价\n店铺优惠后 ￥ 10.5\n原价\n12\n平台展示销量\n已售 300+\n库存展示\n未显示\n优惠展示文本\n已享受: 官方立减12%省1.5元\n优惠展示文本\n优惠前 ￥ 12\n03\n商品图片库\n\n23 张\n\n商品图片库\n\n图片来自本机保存文件，不直接依赖淘宝远程外链。\n\n共 23 张\n主图\n5 张\nWEBP · 84.8 KB\nhash 9b9942a4beb9\n950x950\nWEBP · 31.5 KB\nhash baf72bd424bf\n800x800\nWEBP · 37.0 KB\nhash 15a5c04a3ee2\n800x800\nWEBP · 29.7 KB\nhash 40155f4096de\n800x800\nWEBP · 15.9 KB\nhash 6fe0cb84e669\n800x800\n详情图\n18 张\nJPEG · 266.8 KB\nhash 13b42ddb4aec\n950x950\nJPEG · 396.7 KB\nhash 8871efc052e0\n1200x900\nJPEG · 110.5 KB\nhash e70784ab434e\n800x809\nJPEG · 237.1 KB\nhash cb9134543616\n800x608\nJPEG · 134.3 KB\nhash 1731db3263f7\n800x800\nJPEG · 210.3 KB\nhash 42c2e54f5ee3\n800x800\nJPEG · 131.5 KB\nhash ba302b7c3eb3\n800x800\nJPEG · 92.8 KB\nhash 408fe8da9d75\n800x549\nJPEG · 79.8 KB\nhash 9b63da7843ef\n800x559\nJPEG · 77.6 KB\nhash 348e757bfc76\n800x800\nJPEG · 111.7 KB\nhash 54101f781ca8\n800x800\nJPEG · 57.3 KB\nhash 617fcef35397\n800x799\nJPEG · 148.5 KB\nhash 258b8ec4526e\n800x800\nJPEG · 134.5 KB\nhash 89a59e1a6bd7\n800x670\nJPEG · 126.4 KB\nhash f38fb1cf1fc9\n800x800\nJPEG · 182.7 KB\nhash 735c547aebe7\n1080x810\nJPEG · 213.5 KB\nhash a63f51ae2324\n1189x1189\nPNG · 99.8 KB\nhash b802f27c2c79\n1125x1446\n04\n参数\n\n1 条\n\n商品参数\n颜色分类\n车圈宽度3cm及以上）荧光粉,车圈宽度3cm及以上）镭射,车圈宽度3cm及以上）芭比粉,车圈宽度3cm及以上）蒂芙尼,车圈宽度3cm及以上）反光银,【车圈贴】其他颜色联系备注,荧光粉【御夫座】,镭射【御夫座】,芭比粉【御夫座】,蒂芙尼【御夫座】,荧光粉【火6鱼雷6top】,镭射【火6鱼雷6top】,芭比粉【火6鱼雷6top】,蒂芙尼【火6鱼雷6top】,【车身贴】其他颜色联系备注,【御夫座】车身+车轮贴\n05\n评价\n\nPRESENT_WITH_ITEMS\n\n评价状态与可见评论\n\n只显示插件合同允许的匿名可见评论文本，不保存头像、昵称、用户标识或 DOM 证据。\n\nPRESENT_WITH_ITEMS\n\n评价摘要：用户评价·100+ 近3个月好评率高达100.0%\n\n可见评论\n贴上效果非常好\n可见评论\n挺好看的，我很喜欢，就是贴坏了一张，还有一个不太粘，商家立马给补发了，赞一个！\n06\n快照历史\n\n2 条\n\n快照历史\n#17 · "
+      }
+    },
+    {
+      "route": "/products/4",
+      "width": 390,
+      "screenshot": "D:\\work\\012-system\\docs\\previews\\m4-c3ar-product-detail-390.png",
+      "metrics": {
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "bodyScrollWidth": 390,
+        "sidebarScrollWidth": null,
+        "sidebarClientWidth": null,
+        "cardTheme": null,
+        "heroTheme": {
+          "background": "#F1EFEE",
+          "border": "#C2B2AD"
+        },
+        "hasTable": false,
+        "hasProductCard": false,
+        "visibleText": "菜单\n返回监控商品\n商品详情\n本机模式 · 插件发送待接入\n林\n林亦然\n012 演示工作台\n01\n商品概览\n\n贴膜侠\n\n淘宝\n本机接收\ntaobao-visible-product.v1\nJAVA公路车轮组鱼雷3鱼雷6top轮圈防水自行车定制个性改色贴纸\n\nhttps://item.taobao.com/item.htm?id=810424495799\n\n商品 ID：810424495799\n店铺：贴膜侠\n快照数：2\n本地图片：23\n最后接收：08/15 08:08\n02\n当前可见字段\n\n价格、销量、库存、优惠\n\n当前可见商品字段\n\n字段按插件可见商品合同原样展示，不进行价格换算、销量推断或库存推断。\n\n采集 08/15 08:08\n当前价\n店铺优惠后 ￥ 10.5\n原价\n12\n平台展示销量\n已售 300+\n库存展示\n未显示\n优惠展示文本\n已享受: 官方立减12%省1.5元\n优惠展示文本\n优惠前 ￥ 12\n03\n商品图片库\n\n23 张\n\n商品图片库\n\n图片来自本机保存文件，不直接依赖淘宝远程外链。\n\n共 23 张\n主图\n5 张\nWEBP · 84.8 KB\nhash 9b9942a4beb9\n950x950\nWEBP · 31.5 KB\nhash baf72bd424bf\n800x800\nWEBP · 37.0 KB\nhash 15a5c04a3ee2\n800x800\nWEBP · 29.7 KB\nhash 40155f4096de\n800x800\nWEBP · 15.9 KB\nhash 6fe0cb84e669\n800x800\n详情图\n18 张\nJPEG · 266.8 KB\nhash 13b42ddb4aec\n950x950\nJPEG · 396.7 KB\nhash 8871efc052e0\n1200x900\nJPEG · 110.5 KB\nhash e70784ab434e\n800x809\nJPEG · 237.1 KB\nhash cb9134543616\n800x608\nJPEG · 134.3 KB\nhash 1731db3263f7\n800x800\nJPEG · 210.3 KB\nhash 42c2e54f5ee3\n800x800\nJPEG · 131.5 KB\nhash ba302b7c3eb3\n800x800\nJPEG · 92.8 KB\nhash 408fe8da9d75\n800x549\nJPEG · 79.8 KB\nhash 9b63da7843ef\n800x559\nJPEG · 77.6 KB\nhash 348e757bfc76\n800x800\nJPEG · 111.7 KB\nhash 54101f781ca8\n800x800\nJPEG · 57.3 KB\nhash 617fcef35397\n800x799\nJPEG · 148.5 KB\nhash 258b8ec4526e\n800x800\nJPEG · 134.5 KB\nhash 89a59e1a6bd7\n800x670\nJPEG · 126.4 KB\nhash f38fb1cf1fc9\n800x800\nJPEG · 182.7 KB\nhash 735c547aebe7\n1080x810\nJPEG · 213.5 KB\nhash a63f51ae2324\n1189x1189\nPNG · 99.8 KB\nhash b802f27c2c79\n1125x1446\n04\n参数\n\n1 条\n\n商品参数\n颜色分类\n车圈宽度3cm及以上）荧光粉,车圈宽度3cm及以上）镭射,车圈宽度3cm及以上）芭比粉,车圈宽度3cm及以上）蒂芙尼,车圈宽度3cm及以上）反光银,【车圈贴】其他颜色联系备注,荧光粉【御夫座】,镭射【御夫座】,芭比粉【御夫座】,蒂芙尼【御夫座】,荧光粉【火6鱼雷6top】,镭射【火6鱼雷6top】,芭比粉【火6鱼雷6top】,蒂芙尼【火6鱼雷6top】,【车身贴】其他颜色联系备注,【御夫座】车身+车轮贴\n05\n评价\n\nPRESENT_WITH_ITEMS\n\n评价状态与可见评论\n\n只显示插件合同允许的匿名可见评论文本，不保存头像、昵称、用户标识或 DOM 证据。\n\nPRESENT_WITH_ITEMS\n\n评价摘要：用户评价·100+ 近3个月好评率高达100.0%\n\n可见评论\n贴上效果非常好\n可见评论\n挺好看的，我很喜欢，就是贴坏了一张，还有一个不太粘，商家立马给补发了，赞一个！\n06\n快照历史\n\n2 条\n\n快照历史\n#17 · 08/15 08:08 · 店铺优惠后 ￥ 10.5\n采集 08/15 08:08 · hash 209e930227cb\n#13 · 08/15 08:06 · 店铺优惠后 ￥ 10.5\n采集 08/15 08:06 · hash "
+      }
+    }
+  ],
+  "pass": true
+}
