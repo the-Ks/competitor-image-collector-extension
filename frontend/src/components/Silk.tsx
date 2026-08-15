@@ -139,11 +139,11 @@ const SilkPlane = forwardRef<Mesh<PlaneGeometry, ShaderMaterial>, SilkPlaneProps
 SilkPlane.displayName = 'SilkPlane';
 
 export default function Silk({
-  speed = 1.5,
-  scale = 1.2,
-  color = '#C9C9C5',
-  noiseIntensity = 0.3,
-  rotation = 0.2,
+  speed = 0.35,
+  scale = 1,
+  color = '#D8DFFF',
+  noiseIntensity = 0.2,
+  rotation = 0,
   paused = false,
 }: SilkProps) {
   const meshRef = useRef<Mesh<PlaneGeometry, ShaderMaterial>>(null);

@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { CardDetailPopover, type CardDetail } from '../components/CardDetailPopover';
 import { DataTable, type DataColumn } from '../components/DataTable';
 import { KpiCard } from '../components/KpiCard';
-import { ScrollStack, ScrollStackItem } from '../components/ScrollStack';
+import { FlowSection } from '../components/FlowSection';
 import { StatusBadge } from '../components/StatusBadge';
 import { demoChanges, demoCollectors, demoProducts, demoStoreEvents, demoStoreSummary, demoStores, kpis } from '../mocks/demoData';
 import type { UiDemoChange, UiDemoStoreEvent } from '../types/ui';
@@ -183,18 +183,18 @@ export function DashboardPage() {
   const unreadImportantChanges = demoChanges.filter((change) => change.severity === '高' && change.userStatus === '未读').length;
 
   return (
-    <ScrollStack>
-      <ScrollStackItem id="dashboard-overview" title="概览" summary="核心指标与今日状态" index={0} contentClassName="kpi-grid">
+    <div className="page-stack flow-sections" data-testid="content-flow-sections">
+      <FlowSection id="dashboard-overview" title="概览" summary="核心指标与今日状态" index={0} contentClassName="kpi-grid">
         {kpis.map((item) => (
           <CardDetailPopover key={item.label} detail={kpiDetails[item.label]}>
             <KpiCard label={item.label} value={item.value} delta={item.delta} tone={item.tone} />
           </CardDetailPopover>
         ))}
-      </ScrollStackItem>
-      <ScrollStackItem id="dashboard-store-dynamic" title="店铺动态" summary="店铺监控今日口径" index={1}>
+      </FlowSection>
+      <FlowSection id="dashboard-store-dynamic" title="店铺动态" summary="店铺监控今日口径" index={1}>
         <div className="panel-header">
           <div>
-            <h2>店铺动态</h2>
+            <strong className="panel-title">店铺监控今日口径</strong>
             <p>店铺监控使用独立模拟数据；扫描不完整时不生成上下架或库存结论。</p>
           </div>
           <Link className="secondary-button" to="/stores">
@@ -208,11 +208,11 @@ export function DashboardPage() {
             </CardDetailPopover>
           ))}
         </div>
-      </ScrollStackItem>
-      <ScrollStackItem id="dashboard-priority" title="今日重点变化" summary="高优先级业务变化" index={2} className="priority-change-panel">
+      </FlowSection>
+      <FlowSection id="dashboard-priority" title="今日重点变化" summary="高优先级业务变化" index={2} className="priority-change-panel">
           <div className="panel-header">
             <div>
-              <h2>今日重点变化</h2>
+              <strong className="panel-title">高优先级业务变化</strong>
               <p>只展示可定位到具体商品、店铺和变化结论的 Mock 业务变化。</p>
             </div>
           </div>
@@ -242,11 +242,11 @@ export function DashboardPage() {
               </CardDetailPopover>
             ))}
           </div>
-      </ScrollStackItem>
-      <ScrollStackItem id="dashboard-attention" title="需要关注" summary="业务变化与运行状态" index={3} className="attention-panel">
+      </FlowSection>
+      <FlowSection id="dashboard-attention" title="需要关注" summary="业务变化与运行状态" index={3} className="attention-panel">
           <div className="panel-header">
             <div>
-              <h2>需要关注</h2>
+              <strong className="panel-title">业务变化与运行状态</strong>
               <p>业务变化和运行状态分开展示，扫描异常不伪装成商品变化。</p>
             </div>
           </div>
@@ -291,11 +291,11 @@ export function DashboardPage() {
               </div>
             </CardDetailPopover>
           </div>
-      </ScrollStackItem>
-      <ScrollStackItem id="dashboard-collectors" title="采集端状态" summary="模拟插件在线情况" index={4} className="compact-status-panel">
+      </FlowSection>
+      <FlowSection id="dashboard-collectors" title="采集端状态" summary="模拟插件在线情况" index={4} className="compact-status-panel">
         <div className="panel-header">
           <div>
-            <h2>采集端状态</h2>
+            <strong className="panel-title">模拟插件在线情况</strong>
             <p>紧凑展示在线情况；插件离线不进入变化中心。</p>
           </div>
         </div>
@@ -310,25 +310,25 @@ export function DashboardPage() {
               </article>
             ))}
         </div>
-      </ScrollStackItem>
-      <ScrollStackItem id="dashboard-latest" title="最新变化" summary="商品级变化列表" index={5}>
+      </FlowSection>
+      <FlowSection id="dashboard-latest" title="最新变化" summary="商品级变化列表" index={5}>
         <div className="panel-header">
           <div>
-            <h2>最新变化</h2>
+            <strong className="panel-title">商品级变化列表</strong>
             <p>点击商品名称进入模拟商品详情页。</p>
           </div>
         </div>
         <DataTable columns={latestColumns} rows={demoChanges} rowKey={(row) => row.id} />
-      </ScrollStackItem>
-      <ScrollStackItem id="dashboard-store-events" title="最近店铺变化" summary="店铺目录事件" index={6}>
+      </FlowSection>
+      <FlowSection id="dashboard-store-events" title="最近店铺变化" summary="店铺目录事件" index={6}>
         <div className="panel-header">
           <div>
-            <h2>最近店铺变化</h2>
+            <strong className="panel-title">店铺目录事件</strong>
             <p>新发现不等于真实首次上架，单次目录缺失只显示疑似下架。</p>
           </div>
         </div>
         <DataTable columns={storeEventColumns} rows={dashboardStoreEvents.slice(0, 5)} rowKey={(row) => row.id} />
-      </ScrollStackItem>
-    </ScrollStack>
+      </FlowSection>
+    </div>
   );
 }

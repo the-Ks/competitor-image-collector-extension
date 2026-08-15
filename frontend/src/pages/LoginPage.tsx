@@ -36,17 +36,13 @@ export function LoginPage() {
 
   return (
     <main className="login-screen" aria-label="演示登录页面">
-      <section className="login-brand" aria-label="012 品牌区域">
-        <span className="login-brand-code">012</span>
-        <h1>电商情报看板</h1>
-        <p>观察商品、店铺与变化。</p>
-        <small>当前阶段仅展示后台交互壳，不连接真实平台账户。</small>
-      </section>
       <section className="login-panel" aria-label="登录面板">
-        <div>
+        <div className="login-card-heading">
+          <span className="login-brand-code">012</span>
           <span className="login-eyebrow">演示登录</span>
+          <strong>项目 012 后台系统</strong>
           <h2>登录</h2>
-          <p>当前为演示登录，不验证真实账户；已预填演示账号，不发送网络请求，不保存浏览器登录态。</p>
+          <p>本机后台演示入口。已预填演示账号，不发送网络请求，不保存浏览器登录态。</p>
         </div>
         <form className="login-form" onSubmit={onSubmit} noValidate>
           <label>

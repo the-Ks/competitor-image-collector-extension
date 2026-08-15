@@ -15,18 +15,18 @@ export const SILK_PRESENTATION_CONFIGS: Record<
   }
 > = {
   login: {
-    speed: 1.5,
-    scale: 1.2,
-    color: '#C9C9C5',
-    noiseIntensity: 0.3,
-    rotation: 0.2,
+    speed: 0.35,
+    scale: 1,
+    color: '#D8DFFF',
+    noiseIntensity: 0.2,
+    rotation: 0,
   },
   app: {
-    speed: 0.5,
-    scale: 1.1,
-    color: '#D1D1CD',
-    noiseIntensity: 0.24,
-    rotation: 0.2,
+    speed: 0.18,
+    scale: 1,
+    color: '#E4E8FF',
+    noiseIntensity: 0.18,
+    rotation: 0,
   },
 };
 

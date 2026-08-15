@@ -2,9 +2,9 @@
 
 ## Next Recommended Step
 
-`NEXT = WAITING_FOR_M4_C1_LOCAL_RECEIVER_REAL_CHECK`
+`NEXT = WAITING_FOR_USER_NEXT_STAGE_DECISION`
 
-下一步由用户先验证本机接收服务和后台展示：启动 `127.0.0.1:18012` 后，用匿名或用户确认可发送的 `taobao-visible-product.v1` payload 调用本机接收接口，再在 `/products` 查看商品列表与数字商品详情。
+下一步等待用户明确决定。M4-C.1R 本轮只完成后台前端视觉舒适度收口，没有实现插件发送链路，也没有进入 M4-C.2。
 
 ## Allowed Next Check
 
@@ -13,6 +13,7 @@
 - 可以验证 `GET /api/v1/products`、详情和快照历史。
 - 可以验证前端 `/products` 与数字 `/products/:id` 是否展示本机 API 数据。
 - 可以继续使用 `demo-*` 商品详情路由验证原 M1 趋势 UI 回归。
+- 可以在用户明确授权后，另开阶段从插件端实现手动本机发送最小闭环。
 
 ## Still Not Started
 
@@ -42,3 +43,4 @@
 - 不访问真实淘宝、天猫、京东或浏览器资料。
 - 不保存 Cookie、Token、浏览器 Profile、请求头或账号池。
 - 不进入 M4-C.2；扩展 Origin、配对机制和手动发送仍未实现。
+- M4-C.2 未在本轮启动；未获用户明确授权时，不修改插件端 `D:\work\012`。

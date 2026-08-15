@@ -8,7 +8,7 @@ import App from '../src/App';
 import { defaultDemoUser } from '../src/auth/DemoAuthContext';
 import { MetricTrendChart, type TrendLine } from '../src/components/MetricTrendChart';
 
-const cssText = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+const cssText = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\r\n/g, '\n');
 
 const sampleLines: TrendLine[] = [
   {

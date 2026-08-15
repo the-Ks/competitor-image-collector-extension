@@ -18,11 +18,10 @@ import {
   productAccentCacheSizeForTests,
 } from '../src/utils/productAccent';
 
-const cssText = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+const cssText = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\r\n/g, '\n');
 const appSource = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8');
 const silkSource = readFileSync(resolve(process.cwd(), 'src/components/Silk.tsx'), 'utf8');
 const silkBackgroundSource = readFileSync(resolve(process.cwd(), 'src/components/SilkBackground.tsx'), 'utf8');
-const scrollStackSource = readFileSync(resolve(process.cwd(), 'src/components/ScrollStack.tsx'), 'utf8');
 const packageJson = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf8')) as {
   dependencies: Record<string, string>;
   devDependencies: Record<string, string>;
@@ -112,13 +111,14 @@ function scan(id: string, completeness: UiDemoStoreScan['completeness'], newProd
   };
 }
 
-describe('M1 UI R3 monochrome client shell', () => {
+describe('M4 C1R application color client shell', () => {
   it('redirects unauthenticated users to the demo login page', () => {
     renderAt('/', { authed: false });
 
     expect(screen.getByRole('main', { name: '演示登录页面' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '登录' })).toBeInTheDocument();
-    expect(screen.getByText(/当前为演示登录，不验证真实账户/)).toBeInTheDocument();
+    expect(screen.getByText(/本机后台演示入口/)).toBeInTheDocument();
+    expect(screen.getByText(/不发送网络请求，不保存浏览器登录态/)).toBeInTheDocument();
   });
 
   it('enters the demo system directly with prefilled credentials', async () => {
@@ -162,7 +162,7 @@ describe('M1 UI R3 monochrome client shell', () => {
     cookieSetter.mockRestore();
   });
 
-  it('renders the persistent editorial sidebar, real content scroll stack, and silk background', () => {
+  it('renders the persistent editorial sidebar, normal content flow, and silk background', () => {
     renderAt('/');
 
     expect(screen.getByRole('main', { name: '主内容区' })).toBeInTheDocument();
@@ -175,10 +175,10 @@ describe('M1 UI R3 monochrome client shell', () => {
     expect(silk).toHaveAttribute('aria-hidden', 'true');
     expect(cssRule('.silk-background')).toContain('position: fixed');
     expect(cssRule('.silk-background')).toContain('pointer-events: none');
-    const stack = screen.getByTestId('content-scroll-stack');
-    expect(stack).toBeInTheDocument();
-    const stackItems = Array.from(document.querySelectorAll('[data-stack-item="true"]')) as HTMLElement[];
-    expect(stackItems.map((item) => item.id)).toEqual([
+    const flow = screen.getByTestId('content-flow-sections');
+    expect(flow).toBeInTheDocument();
+    const sections = Array.from(flow.querySelectorAll(':scope > .flow-section')) as HTMLElement[];
+    expect(sections.map((item) => item.id)).toEqual([
       'dashboard-overview',
       'dashboard-store-dynamic',
       'dashboard-priority',
@@ -187,8 +187,11 @@ describe('M1 UI R3 monochrome client shell', () => {
       'dashboard-latest',
       'dashboard-store-events',
     ]);
-    expect(stackItems[0].querySelector('.kpi-grid')).toBeInTheDocument();
-    expect(cssText).toContain('--black: #000000');
+    expect(sections[0].querySelector('.kpi-grid')).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-stack-item="true"]')).toHaveLength(0);
+    expect(cssText).toContain('--primary: #4F6BED');
+    expect(cssText).toContain('--secondary: #7557D9');
+    expect(cssText).not.toContain('--black: #000000');
     expect(cssText).toContain('--paper: #ffffff');
     expect(cssText).toContain('--sidebar-width: 292px');
     expect(cssText).not.toContain('--section-stack-width');
@@ -245,24 +248,40 @@ describe('M1 UI R3 monochrome client shell', () => {
     expect(active).toHaveClass('active');
   });
 
-  it('defines persistent sidebar, hover, stack, motion, and reduced-motion rules without drawer width animation', () => {
+  it('defines persistent sidebar, flow sections, motion, and reduced-motion rules without drawer width animation', () => {
     expect(cssText).toContain('.editorial-sidebar');
-    expect(cssText).toContain('.scroll-stack');
-    expect(cssText).toContain('.scroll-stack-item');
-    expect(cssText).toContain('.scroll-stack-handle');
+    expect(cssText).toContain('.flow-sections');
+    expect(cssText).toContain('.flow-section');
+    expect(cssText).not.toContain('.scroll-stack');
+    expect(cssText).not.toContain('.scroll-stack-item');
+    expect(cssText).not.toContain('.scroll-stack-handle');
     expect(cssText).toContain('.silk-background');
     expect(cssText).toContain('prefers-reduced-motion: reduce');
     expect(cssText).toContain('transition: none !important');
     expect(cssText).toContain('transition-duration: 0s !important');
     expect(cssText).toContain('transform: translateX(5px)');
-    expect(cssRule('.scroll-stack-item')).toContain('position: sticky');
-    expect(cssRule('.scroll-stack-item')).toContain('transform-origin: top center');
-    expect(cssRule('.scroll-stack-item')).toContain('scroll-margin-top: var(--sticky-scroll-offset)');
+    expect(cssRule('.flow-section')).not.toContain('position: sticky');
+    expect(cssRule('.flow-section')).not.toContain('transform-origin');
+    expect(cssRule('.flow-section')).toContain('scroll-margin-top: var(--sticky-scroll-offset)');
     expect(cssText).not.toContain('.section-stack-trail');
     expect(cssText).not.toContain('.section-stack-card');
     expect(cssText).not.toContain('.sidebar-current-card');
     expect(cssText).not.toContain('width: 270px');
     expect(cssText).not.toContain('editorial-menu-overlay');
+  });
+
+  it('keeps app colors and horizontal overflow boundaries application-safe', () => {
+    expect(cssText).toContain('--primary: #4F6BED');
+    expect(cssText).toContain('--secondary: #7557D9');
+    expect(cssText).toContain('--bg: #F5F7FF');
+    expect(cssText).not.toContain('#000000');
+    expect(cssText).not.toContain('100vw');
+    expect(cssRule('body')).toContain('overflow-x: clip');
+    expect(cssRule('.app-main')).toContain('width: 100%');
+    expect(cssRule('.app-main')).toContain('max-width: 1180px');
+    expect(cssRule('.primary-button')).toContain('linear-gradient(135deg, var(--primary), var(--secondary))');
+    expect(cssRule('.primary-button')).not.toContain('#000000');
+    expect(cssRule('.table-wrap')).toContain('overflow-x: auto');
   });
 
   it('keeps the ReactBits Silk shader local, route-configured, inaccessible, and fallback-safe', () => {
@@ -275,10 +294,10 @@ describe('M1 UI R3 monochrome client shell', () => {
     expect(silkSource).toContain('noise(gl_FragCoord.xy)');
     expect(silkSource).toContain('dpr={[1, 1.5]}');
     expect(silkSource).toContain("frameloop={paused ? 'demand' : 'always'}");
-    expect(silkSource).toContain('speed = 1.5');
-    expect(silkSource).toContain('scale = 1.2');
-    expect(silkSource).toContain("color = '#C9C9C5'");
-    expect(silkSource).toContain('noiseIntensity = 0.3');
+    expect(silkSource).toContain('speed = 0.35');
+    expect(silkSource).toContain('scale = 1');
+    expect(silkSource).toContain("color = '#D8DFFF'");
+    expect(silkSource).toContain('noiseIntensity = 0.2');
     expect(silkSource).toContain('SILK_UNIFORM_SMOOTHING');
     expect(silkSource).toContain('Math.exp');
     expect(silkSource).toContain('.lerp(');
@@ -291,8 +310,9 @@ describe('M1 UI R3 monochrome client shell', () => {
     expect(silkSource).not.toContain('noiseIntensity = 1.5');
     expect(silkBackgroundSource).toContain("export type SilkPresentationMode = 'login' | 'app'");
     expect(silkBackgroundSource).toContain('SILK_PRESENTATION_CONFIGS');
-    expect(silkBackgroundSource).toContain('speed: 1.5');
-    expect(silkBackgroundSource).toContain('speed: 0.5');
+    expect(silkBackgroundSource).toContain('speed: 0.35');
+    expect(silkBackgroundSource).toContain('speed: 0.18');
+    expect(silkBackgroundSource).toContain('rotation: 0');
     expect(silkBackgroundSource).not.toContain('speed={3}');
     expect(silkBackgroundSource).toContain('prefers-reduced-motion: reduce');
     expect(silkBackgroundSource).toContain('visibilitychange');
@@ -307,26 +327,28 @@ describe('M1 UI R3 monochrome client shell', () => {
     const loginSilk = screen.getByTestId('silk-background');
     expect(loginSilk).toBeInTheDocument();
     expect(loginSilk).toHaveAttribute('data-mode', 'login');
-    expect(loginSilk).toHaveAttribute('data-speed', '1.5');
+    expect(loginSilk).toHaveAttribute('data-speed', '0.35');
     expect(document.querySelectorAll('.silk-background')).toHaveLength(1);
     expect(document.querySelectorAll('.silk-canvas-layer')).toHaveLength(1);
     expect(cssRule('.silk-background')).toContain('position: fixed');
     expect(cssRule('.silk-background')).toContain('inset: 0');
     expect(cssRule('.silk-background')).toContain('pointer-events: none');
     expect(cssRule(".silk-background[data-mode='login'] .silk-canvas-layer")).toContain('filter: none');
-    expect(cssRule(".silk-background[data-mode='app'] .silk-canvas-layer")).toContain('filter: blur(10px)');
-    expect(cssRule(".silk-background[data-mode='login']::after")).toContain('rgba(255, 255, 255, 0.06)');
-    expect(cssRule(".silk-background[data-mode='app']::after")).toContain('rgba(255, 255, 255, 0.24)');
-    expect(cssRule('.login-screen')).toContain('background: transparent');
-    expect(cssRule('.login-brand')).toContain('rgba(255, 255, 255, 0.06)');
-    expect(cssRule('.login-brand')).toContain('backdrop-filter: none');
-    expect(cssRule('.login-panel')).toContain('backdrop-filter: none');
+    expect(cssRule(".silk-background[data-mode='app'] .silk-canvas-layer")).toContain('filter: none');
+    expect(cssRule(".silk-background[data-mode='login']::after")).toContain('rgba(255, 255, 255, 0.18)');
+    expect(cssRule(".silk-background[data-mode='app']::after")).toContain('rgba(245, 247, 255, 0.3)');
+    expect(cssRule('.login-screen')).toContain('place-items: center');
+    expect(cssRule('.login-panel')).toContain('width: min(100%, 448px)');
+    expect(cssRule('.login-panel')).toContain('background: var(--paper)');
+    expect(cssRule('.login-panel')).not.toMatch(/backdrop-filter|rgba\(255, 255, 255, 0\.[0-9]+\)/);
+    expect(document.querySelector('.login-brand')).toBeNull();
+    expect(screen.queryByText('电商情报看板')).not.toBeInTheDocument();
     login.unmount();
 
     renderAt('/');
     const appSilk = screen.getByTestId('silk-background');
     expect(appSilk).toHaveAttribute('data-mode', 'app');
-    expect(appSilk).toHaveAttribute('data-speed', '0.5');
+    expect(appSilk).toHaveAttribute('data-speed', '0.18');
     expect(document.querySelectorAll('.silk-background')).toHaveLength(1);
     expect(screen.getByLabelText('演示数据提示')).toHaveTextContent('演示数据');
   });
@@ -359,11 +381,11 @@ describe('M1 UI R3 monochrome client shell', () => {
     expect(cssRule('.app-main')).not.toMatch(/filter:\s*blur/i);
     expect(cssRule('.content-area')).not.toMatch(/filter:\s*blur/i);
     expect(cssRule('.login-screen')).not.toMatch(/filter:\s*blur|backdrop-filter:\s*blur/i);
-    expect(cssRule('.scroll-stack')).not.toMatch(/filter:\s*blur|backdrop-filter:\s*blur/i);
+    expect(cssRule('.flow-section')).not.toMatch(/filter:\s*blur|backdrop-filter:\s*blur/i);
     expect(cssRule('.chart-plot')).not.toMatch(/filter:\s*blur|backdrop-filter:\s*blur/i);
     expect(cssRule('.silk-canvas-layer')).toContain('pointer-events: none');
     expect(cssRule('.silk-canvas-layer')).toContain('transition:');
-    expect(cssRule(".silk-background[data-mode='app'] .silk-canvas-layer")).toMatch(/filter:\s*blur\(10px\)/);
+    expect(cssRule(".silk-background[data-mode='app'] .silk-canvas-layer")).toMatch(/filter:\s*none/);
   });
 
   it('applies per-product accent variables only to product-owned UI surfaces', () => {
@@ -394,13 +416,12 @@ describe('M1 UI R3 monochrome client shell', () => {
     expect(readFileSync(resolve(process.cwd(), 'src/utils/productAccent.ts'), 'utf8')).not.toMatch(/localStorage|sessionStorage|fetch\(/);
   });
 
-  it('keeps store detail sections 01-08 as direct ScrollStack siblings with transparent dynamic runway', () => {
+  it('keeps store detail sections 01-08 as direct normal-flow cards without stack runway', () => {
     renderAt('/stores/demo-store-001');
 
-    const stack = screen.getByTestId('content-scroll-stack');
-    const stackChildren = Array.from(stack.children) as HTMLElement[];
-    const stackItems = stackChildren.filter((child) => child.dataset.stackItem === 'true');
-    expect(stackItems.map((item) => item.id)).toEqual([
+    const flow = screen.getByTestId('content-flow-sections');
+    const sections = Array.from(flow.querySelectorAll(':scope > .flow-section')) as HTMLElement[];
+    expect(sections.map((item) => item.id)).toEqual([
       'store-detail-overview',
       'store-detail-scan',
       'store-detail-metrics',
@@ -410,11 +431,8 @@ describe('M1 UI R3 monochrome client shell', () => {
       'store-detail-directory',
       'store-detail-pending',
     ]);
-    expect(stack.lastElementChild).toHaveAttribute('data-stack-runway', 'true');
-    expect(stack.lastElementChild).toBeEmptyDOMElement();
-    expect(cssRule('.scroll-stack-runway')).toContain('background: transparent');
-    expect(scrollStackSource).toContain('ResizeObserver');
-    expect(scrollStackSource).toContain('history.replaceState');
+    expect(flow.querySelector('[data-stack-runway="true"]')).toBeNull();
+    expect(existsSync(resolve(process.cwd(), 'src/components/ScrollStack.tsx'))).toBe(false);
     expect(cssText).not.toMatch(/20vh|30vh|--stack-start-offset: 150px|top: min\(/);
   });
   it('shows each route title once and removes the M1-UI label', () => {
@@ -898,7 +916,7 @@ describe('M1 UI R3 monochrome client shell', () => {
   it('centers all shared badges without individual offset hacks', () => {
     renderAt('/changes');
 
-    const badgeRule = cssRule('.badge,\n.status-badge,\n.platform-tag,\n.collector-pill,\n.pagination-look');
+    const badgeRule = cssText.match(/\.badge,\s*\.status-badge,\s*\.platform-tag,\s*\.collector-pill,\s*\.pagination-look\s*\{([\s\S]*?)\}/)?.[1] ?? '';
     expect(badgeRule).toContain('display: inline-flex');
     expect(badgeRule).toContain('align-items: center');
     expect(badgeRule).toContain('justify-content: center');
@@ -908,26 +926,31 @@ describe('M1 UI R3 monochrome client shell', () => {
     expect(screen.getAllByText(/重要程度：高/).length).toBeGreaterThan(0);
   });
 
-  it('uses original business sections as clickable scroll-stack cards without stacking table rows', async () => {
-    const user = userEvent.setup();
-    const scrollIntoView = vi.fn();
-    const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
-    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+  it('uses original dashboard business sections as ordinary cards without stacking table rows', () => {
     renderAt('/');
 
     expect(screen.queryByText('已浏览模块')).not.toBeInTheDocument();
     expect(document.querySelector('.section-stack-trail')).toBeNull();
-    const sections = Array.from(document.querySelectorAll('.scroll-stack-item')) as HTMLElement[];
-    expect(sections.length).toBeGreaterThan(0);
-    expect(sections.every((section) => section.dataset.stackItem === 'true')).toBe(true);
+    const sections = Array.from(document.querySelectorAll('.flow-section')) as HTMLElement[];
+    expect(sections.map((section) => section.id)).toEqual([
+      'dashboard-overview',
+      'dashboard-store-dynamic',
+      'dashboard-priority',
+      'dashboard-attention',
+      'dashboard-collectors',
+      'dashboard-latest',
+      'dashboard-store-events',
+    ]);
+    expect(cssRule('.flow-section')).not.toContain('position: sticky');
+    expect(cssRule('.flow-section')).not.toContain('scale');
+    expect(cssText).not.toContain('data-stack-item');
     expect(document.querySelectorAll('tr[data-stack-item="true"]')).toHaveLength(0);
     expect(document.querySelectorAll('.priority-change-item[data-stack-item="true"]')).toHaveLength(0);
-    expect(cssRule('.scroll-stack-item')).toContain('position: sticky');
-    expect(cssRule('.scroll-stack-item')).toContain('transform-origin: top center');
-
-    await user.click(screen.getByRole('button', { name: /02店铺动态店铺监控今日口径/ }));
-    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
-    expect(window.location.hash).toBe('#dashboard-store-dynamic');
-    HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+    expect(screen.getByRole('heading', { name: '概览' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '店铺动态' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '今日重点变化' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '需要关注' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '采集端状态' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '最新变化' })).toBeInTheDocument();
   });
 });

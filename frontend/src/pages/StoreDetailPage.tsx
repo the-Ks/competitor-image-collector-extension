@@ -4,7 +4,7 @@ import { DataTable, type DataColumn } from '../components/DataTable';
 import { EmptyState } from '../components/EmptyState';
 import { MetricTrendChart, type TrendLine } from '../components/MetricTrendChart';
 import { Modal } from '../components/Modal';
-import { ScrollStack, ScrollStackItem } from '../components/ScrollStack';
+import { FlowSection } from '../components/FlowSection';
 import { StatusBadge } from '../components/StatusBadge';
 import { demoProducts, demoStores } from '../mocks/demoData';
 import type { UiDemoStoreEvent, UiDemoStoreProduct, UiTrendRange } from '../types/ui';
@@ -135,8 +135,8 @@ export function StoreDetailPage() {
 
   return (
     <>
-    <ScrollStack>
-      <ScrollStackItem id="store-detail-overview" title="店铺概览" summary={store.name} index={0} contentClassName="product-hero">
+    <div className="page-stack flow-sections" data-testid="content-flow-sections">
+      <FlowSection id="store-detail-overview" title="店铺概览" summary={store.name} index={0} contentClassName="product-hero">
         <div>
           <span className="platform-tag">{store.platform}</span>
           <h2>{store.name}</h2>
@@ -153,12 +153,12 @@ export function StoreDetailPage() {
           <StatusBadge tone={store.scanTone}>{store.scanResult}</StatusBadge>
           <StatusBadge tone="blue">Mock-only</StatusBadge>
         </div>
-      </ScrollStackItem>
-      <ScrollStackItem id="store-detail-scan" title="扫描口径" summary="完整性决定是否生成结论" index={1} contentClassName={incompleteScan ? 'warning-panel' : ''}>
+      </FlowSection>
+      <FlowSection id="store-detail-scan" title="扫描口径" summary="完整性决定是否生成结论" index={1} contentClassName={incompleteScan ? 'warning-panel' : ''}>
         <strong>{store.scanCompletenessText}</strong>
         <span>库存结果可能受地区、SKU、账号状态影响；店铺列表中的暂时缺失不得直接当作缺货。</span>
-      </ScrollStackItem>
-      <ScrollStackItem id="store-detail-metrics" title="今日指标" summary="店铺目录事件数" index={2} contentClassName="store-metric-grid">
+      </FlowSection>
+      <FlowSection id="store-detail-metrics" title="今日指标" summary="店铺目录事件数" index={2} contentClassName="store-metric-grid">
         {[
           ['本次发现商品', String(store.activeProducts)],
           ['新发现商品', conclusionLabel(store.newProducts)],
@@ -172,8 +172,8 @@ export function StoreDetailPage() {
             <strong>{value}</strong>
           </article>
         ))}
-      </ScrollStackItem>
-      <ScrollStackItem id="store-detail-trends" title="每日趋势" summary="零基线多指标事件图" index={3}>
+      </FlowSection>
+      <FlowSection id="store-detail-trends" title="每日趋势" summary="零基线多指标事件图" index={3}>
           <div className="panel-header">
             <div>
               <h2>{store.name} · 每日变化趋势</h2>
@@ -199,8 +199,8 @@ export function StoreDetailPage() {
             interactiveLegend
             hideTitle
           />
-      </ScrollStackItem>
-      <ScrollStackItem id="store-detail-summary" title="店铺动态汇总" summary="库存、补货与下架摘要" index={4}>
+      </FlowSection>
+      <FlowSection id="store-detail-summary" title="店铺动态汇总" summary="库存、补货与下架摘要" index={4}>
           <h2>店铺动态汇总</h2>
           <div className="split-list">
             <span>缺货商品：{outOfStockProducts.length > 0 ? `${outOfStockProducts.length} 个` : '暂无缺货商品'}</span>
@@ -208,8 +208,8 @@ export function StoreDetailPage() {
             <span>疑似下架商品：{suspectedProducts.length} 个，单次缺失不得确认下架。</span>
             <span>库存状态不确定商品：{uncertainStockProducts.length} 个。</span>
           </div>
-      </ScrollStackItem>
-      <ScrollStackItem id="store-detail-timeline" title="变化时间线" summary="结论与流程状态分离" index={5}>
+      </FlowSection>
+      <FlowSection id="store-detail-timeline" title="变化时间线" summary="结论与流程状态分离" index={5}>
         <div className="panel-header">
           <div>
             <h2>变化时间线</h2>
@@ -237,8 +237,8 @@ export function StoreDetailPage() {
             <span className="muted-text">扫描完整且没有变化，暂无变化时间线。</span>
           )}
         </div>
-      </ScrollStackItem>
-      <ScrollStackItem id="store-detail-directory" title="店铺商品目录" summary="商品目录当前状态" index={6}>
+      </FlowSection>
+      <FlowSection id="store-detail-directory" title="店铺商品目录" summary="商品目录当前状态" index={6}>
         <div className="panel-header">
           <div>
             <h2>店铺商品目录</h2>
@@ -246,8 +246,8 @@ export function StoreDetailPage() {
           </div>
         </div>
         <DataTable columns={productColumns} rows={store.products} rowKey={(row) => row.id} emptyText="尚未添加店铺目录商品" />
-      </ScrollStackItem>
-      <ScrollStackItem id="store-detail-pending" title="需复核或观察变化" summary="人工复核与系统观察分开" index={7}>
+      </FlowSection>
+      <FlowSection id="store-detail-pending" title="需复核或观察变化" summary="人工复核与系统观察分开" index={7}>
         <div className="panel-header">
           <div>
             <h2>需复核或观察变化</h2>
@@ -269,8 +269,8 @@ export function StoreDetailPage() {
             <span>{pendingEvents.length > 0 ? `${pendingEvents.length} 条需查看依据` : '暂无需查看依据事件'}</span>
           </article>
         </div>
-      </ScrollStackItem>
-    </ScrollStack>
+      </FlowSection>
+    </div>
       <Modal open={selectedEvent !== null} title="查看依据" onClose={() => setSelectedEvent(null)}>
         {selectedEvent ? (
           <div className="detail-dialog">

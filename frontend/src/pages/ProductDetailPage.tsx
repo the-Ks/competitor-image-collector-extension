@@ -8,7 +8,7 @@ import {
 } from '../api/products';
 import { EmptyState } from '../components/EmptyState';
 import { MetricTrendChart, type TrendLine } from '../components/MetricTrendChart';
-import { ScrollStack, ScrollStackItem } from '../components/ScrollStack';
+import { FlowSection } from '../components/FlowSection';
 import { StatusBadge } from '../components/StatusBadge';
 import { demoChanges, demoProducts, demoTasks } from '../mocks/demoData';
 import type { Tone, UiDemoTrendPoint, UiTrendRange } from '../types/ui';
@@ -112,8 +112,8 @@ function BackendProductDetailPage({ productId }: { productId: number }) {
   }
 
   return (
-    <ScrollStack>
-      <ScrollStackItem id="product-detail-overview" title="商品概览" summary={latest.store ?? '淘宝商品'} index={0} contentClassName="product-hero ecommerce-hero">
+    <div className="page-stack flow-sections" data-testid="content-flow-sections">
+      <FlowSection id="product-detail-overview" title="商品概览" summary={latest.store ?? '淘宝商品'} index={0} contentClassName="product-hero ecommerce-hero">
         <span className="mock-thumb hero-thumb" aria-hidden="true">淘宝</span>
         <div>
           <div className="row-actions">
@@ -130,9 +130,9 @@ function BackendProductDetailPage({ productId }: { productId: number }) {
             <span>最后接收：{formatDateTime(product.last_seen_at)}</span>
           </div>
         </div>
-      </ScrollStackItem>
+      </FlowSection>
 
-      <ScrollStackItem id="product-detail-current-fields" title="当前可见字段" summary="价格、销量、库存、优惠" index={1}>
+      <FlowSection id="product-detail-current-fields" title="当前可见字段" summary="价格、销量、库存、优惠" index={1}>
         <div className="panel-header">
           <div>
             <h2>当前可见商品字段</h2>
@@ -158,9 +158,9 @@ function BackendProductDetailPage({ productId }: { productId: number }) {
         ) : (
           <EmptyState title="暂无优惠文本" description="当前最新快照没有可见优惠文本。" />
         )}
-      </ScrollStackItem>
+      </FlowSection>
 
-      <ScrollStackItem id="product-detail-parameters" title="参数" summary={`${latest.parameters.length} 条`} index={2}>
+      <FlowSection id="product-detail-parameters" title="参数" summary={`${latest.parameters.length} 条`} index={2}>
         <h2>商品参数</h2>
         {latest.parameters.length > 0 ? (
           <div className="parameter-list">
@@ -174,9 +174,9 @@ function BackendProductDetailPage({ productId }: { productId: number }) {
         ) : (
           <EmptyState title="暂无参数" description="当前最新快照没有可见参数。" />
         )}
-      </ScrollStackItem>
+      </FlowSection>
 
-      <ScrollStackItem id="product-detail-reviews" title="评价" summary={latest.reviews.state} index={3}>
+      <FlowSection id="product-detail-reviews" title="评价" summary={latest.reviews.state} index={3}>
         <div className="panel-header">
           <div>
             <h2>评价状态与可见评论</h2>
@@ -197,9 +197,9 @@ function BackendProductDetailPage({ productId }: { productId: number }) {
         ) : (
           <EmptyState title="暂无可见评论" description="当前快照没有可展示的可见评论内容。" />
         )}
-      </ScrollStackItem>
+      </FlowSection>
 
-      <ScrollStackItem id="product-detail-history" title="快照历史" summary={`${history.length} 条`} index={4}>
+      <FlowSection id="product-detail-history" title="快照历史" summary={`${history.length} 条`} index={4}>
         <h2>快照历史</h2>
         <div className="timeline">
           {history.map((snapshot) => (
@@ -209,8 +209,8 @@ function BackendProductDetailPage({ productId }: { productId: number }) {
             </article>
           ))}
         </div>
-      </ScrollStackItem>
-    </ScrollStack>
+      </FlowSection>
+    </div>
   );
 }
 
@@ -265,8 +265,8 @@ function DemoProductDetailPage({ productId }: { productId: string }) {
           : null;
 
   return (
-    <ScrollStack>
-      <ScrollStackItem
+    <div className="page-stack flow-sections" data-testid="content-flow-sections">
+      <FlowSection
         id="product-detail-overview"
         title="商品概览"
         summary={product.storeName}
@@ -291,9 +291,9 @@ function DemoProductDetailPage({ productId }: { productId: string }) {
             <span>下次计划：{product.nextRunAt}</span>
           </div>
         </div>
-      </ScrollStackItem>
+      </FlowSection>
 
-      <ScrollStackItem id="product-detail-analysis" title="多指标分析" summary="价格、销量、库存、优惠、图片" index={1} contentClassName="metric-analysis-panel">
+      <FlowSection id="product-detail-analysis" title="多指标分析" summary="价格、销量、库存、优惠、图片" index={1} contentClassName="metric-analysis-panel">
         <div className="panel-header">
           <div>
             <h2>同一商品多指标分析</h2>
@@ -391,9 +391,9 @@ function DemoProductDetailPage({ productId }: { productId: string }) {
             </div>
           </div>
         ) : null}
-      </ScrollStackItem>
+      </FlowSection>
 
-      <ScrollStackItem id="product-detail-recent" title="最近变化" summary="商品变化时间线" index={2}>
+      <FlowSection id="product-detail-recent" title="最近变化" summary="商品变化时间线" index={2}>
         <h2>最近变化时间线</h2>
         <div className="timeline">
           {relatedChanges.map((change) => (
@@ -403,8 +403,8 @@ function DemoProductDetailPage({ productId }: { productId: string }) {
             </article>
           ))}
         </div>
-      </ScrollStackItem>
-      <ScrollStackItem id="product-detail-tasks" title="采集摘要" summary="近期模拟任务" index={3}>
+      </FlowSection>
+      <FlowSection id="product-detail-tasks" title="采集摘要" summary="近期模拟任务" index={3}>
         <h2>最近采集任务摘要</h2>
         <div className="timeline">
           {relatedTasks.map((task) => (
@@ -417,8 +417,8 @@ function DemoProductDetailPage({ productId }: { productId: string }) {
         <Link className="secondary-button" to="/tasks">
           查看全部任务
         </Link>
-      </ScrollStackItem>
-    </ScrollStack>
+      </FlowSection>
+    </div>
   );
 }
 

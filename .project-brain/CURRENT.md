@@ -11,6 +11,13 @@
 - 本轮只读核对插件仓库 `D:\work\012`，未修改、未提交、未切换、未复制真实数据。
 - M0 后端基线保留：FastAPI、SQLAlchemy 2、Alembic、SQLite 本地开发、健康检查、就绪检查和能力声明。
 - M4-C.1 已完成淘宝本机可见商品快照接收、严格合同校验、SQLite 存储、幂等快照、查询 API 和后台商品列表/详情展示基础。
+- M4-C.1R 已完成前端应用化配色与视觉舒适度收口：登录页改为居中实色卡片，删除左侧透明展示板和“电商情报看板”旧 hero，登录和系统壳统一为蓝紫应用色。
+- M4-C.1R 已将 Silk 背景降速到 login `speed=0.35`、app `speed=0.18`、`rotation=0`，reduced-motion 时暂停，登录页和应用页继续复用单一 fixed Silk 背景层。
+- M4-C.1R 已删除 Dashboard/店铺详情/商品详情生产使用的 ScrollStack，改为普通纵向 `FlowSection` 卡片，不再 sticky、层叠、缩放、吸附或遮挡。
+- M4-C.1R 已修复页面级横向溢出；真实浏览器验证 `/login` 与 `/` 在 1440、1024、390 宽度下 `documentElement.scrollWidth <= clientWidth`。
+- M4-C.1R 已验证 `/products` 与 `/products/1` 本机 API 展示回归，匿名 fixture 商品 `ANON_LOCAL_RECEIVER_SAMPLE 商品标题` 可在商品列表和数字商品详情中展示。
+- M4-C.1R 截图已保存到 `docs/previews/m4-c1r-login-centered-app-color.png`、`docs/previews/m4-c1r-dashboard-flow-cards.png`、`docs/previews/m4-c1r-product-api-ui.png`。
+- M4-C.1R live UI 结构化验证结果已保存到 `docs/previews/m4-c1r-ui-comfort-verification.json`。
 - M4-C.1 只接受插件冻结合同：`reportType=PROJECT_012_PRODUCT_DATA_EXPORT`、`schema_version=taobao-visible-product.v1`、`platform=TAOBAO`、`source=VISIBLE_PAGE`、`selector_contract_version=taobao-selector-contract.v1`。
 - M4-C.1 本机接收服务固定使用 `127.0.0.1:18012`，路径为 `GET /api/v1/local-connector/health` 和 `POST /api/v1/local-connector/taobao/products`。
 - M4-C.1 查询 API 为 `GET /api/v1/products`、`GET /api/v1/products/{product_id}`、`GET /api/v1/products/{product_id}/snapshots`。
@@ -36,7 +43,7 @@
 - NATIVE_MESSAGING = NOT_IMPLEMENTED
 - TMALL_BACKEND_INTEGRATION = NOT_AUTHORIZED
 - JD_BACKEND_INTEGRATION = NOT_AUTHORIZED
-- NEXT = WAITING_FOR_M4_C1_LOCAL_RECEIVER_REAL_CHECK
+- NEXT = WAITING_FOR_USER_NEXT_STAGE_DECISION
 - M1 只实现 UI 演示壳。
 - M1-UI.1 只实现店铺监控模拟 UI。
 - M1-UI.1 已使用隔离临时端口 `18014` 完成 live UI 验证；默认前端端口仍为 `18013`。

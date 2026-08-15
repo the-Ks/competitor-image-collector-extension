@@ -33,12 +33,12 @@ type TooltipState = {
 };
 
 const palette: Record<Tone, string> = {
-  blue: '#111111',
-  green: '#3a3a3a',
-  orange: '#666666',
-  red: '#000000',
-  purple: '#8a8a8a',
-  gray: '#b1b1b1',
+  blue: '#4F6BED',
+  green: '#27A875',
+  orange: '#E9A23B',
+  red: '#D9534F',
+  purple: '#7557D9',
+  gray: '#8A94A8',
 };
 
 const lineStyles = [
