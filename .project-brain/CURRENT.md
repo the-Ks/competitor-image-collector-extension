@@ -1,10 +1,24 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m4-c3b-taobao-selected-image-upload-implemented"
+status: "m4-c3br-image-permission-message-port-fix-implemented"
 ---
 
 # 当前事实
+
+## KNOWN: M4-C.3BR Taobao image permission and message port fix (2026-08-15)
+- KNOWN: User real Chrome retest for M4-C.3B failed: product save succeeded, default main image selection showed 5 images, image upload result was `0/5`, local image download still worked, no `alicdn.com` optional permission prompt appeared, and Chrome reported `Unchecked runtime.lastError: The message port closed before a response was received.`
+- KNOWN: `M4_C3B_REAL_CHROME_IMAGE_UPLOAD = FAIL`; `ROOT_CAUSE_AREA = PERMISSION_AND_MESSAGE_PORT`.
+- CONFIRMED_BY_CODE: Root cause was the old image permission order. Side Panel clicked `保存商品与图片`, sent a save-with-images message to Service Worker, and Service Worker called `chrome.permissions.request()` only after message delivery, live product read, and local product save. That lost the direct user gesture required for the optional `https://*.alicdn.com/*` permission prompt.
+- CONFIRMED_BY_CODE: Root cause also included unsafe message-channel handling around the image upload path: progress `runtime.sendMessage` callbacks did not read `runtime.lastError`, and Side Panel image-save messaging did not map closed ports or unavailable Service Worker failures to stable reason codes.
+- CONFIRMED_BY_CODE: New flow requests `https://*.alicdn.com/*` directly from the Side Panel click path before any save-with-images runtime message is sent. `重试失败图片` uses the same direct-click permission path. `不导入图片` and selected count `0` skip permission requests.
+- CONFIRMED_BY_CODE: User denial or permission API failure now saves product text data with an empty image queue and displays `商品已保存，图片访问权限未授权`; it is not treated as local-system failure.
+- CONFIRMED_BY_CODE: Service Worker no longer calls `chrome.permissions.request()` for image upload. It only checks `chrome.permissions.contains()` and fails image upload closed if permission is absent.
+- CONFIRMED_BY_CODE: Side Panel maps image-upload messaging failures to stable safe codes including `IMAGE_UPLOAD_MESSAGE_PORT_CLOSED`, `IMAGE_UPLOAD_SERVICE_WORKER_UNAVAILABLE`, `IMAGE_UPLOAD_RESPONSE_INVALID`, and `IMAGE_UPLOAD_TIMEOUT`.
+- CONFIRMED_BY_CODE: The save-with-images listener branch now responds exactly once through an async response wrapper, and best-effort progress callbacks read `chrome.runtime.lastError` to avoid unchecked runtime error noise.
+- KNOWN: Focused M4-A.5/M4-B/M4-C image-upload tests are now `106/106 PASS`; full Node automation is now `293/293 PASS`.
+- KNOWN: `M4_C3BR_PERMISSION_USER_GESTURE = PASS`; `M4_C3BR_MESSAGE_PORT_LIFECYCLE = PASS`; `M4_C3BR_RUNTIME_LAST_ERROR_HANDLING = PASS`; `M4_C3BR_EXISTING_UPLOAD_CONTRACT = PASS`; `M4_C3BR_REAL_CHROME_IMAGE_UPLOAD = NOT_RUN`.
+- KNOWN: `AUTO_SYNC = NOT_IMPLEMENTED`; `CLOUD_SYNC = NOT_IMPLEMENTED`; `TMALL_JD_IMAGE_UPLOAD = NOT_AUTHORIZED`; `NEXT = WAITING_FOR_SINGLE_REAL_CHROME_IMAGE_UPLOAD_RETEST`.
 
 ## KNOWN: M4-C.3B Taobao selected image upload to local image library (2026-08-15)
 - KNOWN: User authorized manual Taobao selected-image upload from the 012 extension to the local 012-system image library after the M4-C.2 product save path. Automatic sync, cloud sync, Tmall/JD image upload, and real Chrome validation remain out of scope for this implementation pass.

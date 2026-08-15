@@ -3570,6 +3570,318 @@ test("M4-C.3B product-data UI shows selected image counts, upload progress and f
   assert.deepEqual(providerRequests[1].candidates.map((item) => item.source_url), ["https://img.alicdn.com/imgextra/i1/main-a.png"]);
 });
 
+test("M4-C.3BR save click requests image permission before runtime save message", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const { calibrationReport, visibleReport } = createTaobaoProductCalibrationAndVisibleReports({ title: "图片权限商品" });
+  const collection = imageScanCollection("https://item.taobao.com/item.htm?id=1000123");
+  collection.report.candidates = taobaoImageUploadCandidates().slice(0, 1);
+  const events = [];
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => collection,
+    productDataCalibrationProvider: async () => ({ ok: true, report: calibrationReport, tabId: 15 }),
+    productDataVisibleExportProvider: async () => ({ ok: true, report: visibleReport, tabId: 15 }),
+    productImageCdnPermissionProvider: async (request) => {
+      events.push("permission:" + String(request.candidates.length));
+      return { granted: true, requested: true, code: "IMAGE_PERMISSION_GRANTED" };
+    },
+    productDataLocalSystemImageSaveProvider: async (request) => {
+      events.push("runtime-save:" + String(request.candidates.length));
+      return {
+        ok: true,
+        report: visibleReport,
+        tabId: 15,
+        productId: "1000123",
+        created: true,
+        imageUpload: { total: request.candidates.length, successCount: request.candidates.length, createdCount: request.candidates.length, existingCount: 0, failedCount: 0, failures: [] }
+      };
+    }
+  });
+  instance.mount(rootElement);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  instance.state.assistant.routeBusy = false;
+  instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+
+  await instance.scan();
+  const button = findAllByClass(rootElement, "product-data-local-save")[0];
+  assert.ok(button);
+  button.dispatch("click");
+  await flushAsyncTurns(8);
+
+  assert.deepEqual(events, ["permission:1", "runtime-save:1"]);
+  assert.match(renderedNodeText(findByRenderedId(rootElement, "project012-product-data-panel")), /保存商品与图片/);
+});
+
+test("M4-C.3BR permission denial saves product text without uploading images", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const { calibrationReport, visibleReport } = createTaobaoProductCalibrationAndVisibleReports({ title: "图片拒绝商品" });
+  const collection = imageScanCollection("https://item.taobao.com/item.htm?id=1000123");
+  collection.report.candidates = taobaoImageUploadCandidates().slice(0, 1);
+  const providerRequests = [];
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => collection,
+    productDataCalibrationProvider: async () => ({ ok: true, report: calibrationReport, tabId: 15 }),
+    productDataVisibleExportProvider: async () => ({ ok: true, report: visibleReport, tabId: 15 }),
+    productImageCdnPermissionProvider: async () => ({ granted: false, requested: true, code: "IMAGE_PERMISSION_DENIED", error: "图片访问权限未授权" }),
+    productDataLocalSystemImageSaveProvider: async (request) => {
+      providerRequests.push(request);
+      return {
+        ok: true,
+        report: visibleReport,
+        tabId: 15,
+        productId: "1000123",
+        created: true,
+        imageUpload: { total: 0, successCount: 0, createdCount: 0, existingCount: 0, failedCount: 0, failures: [] }
+      };
+    }
+  });
+  instance.mount(rootElement);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  instance.state.assistant.routeBusy = false;
+  instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+
+  await instance.scan();
+  await instance.saveProductDataToLocalSystem();
+
+  assert.equal(providerRequests.length, 1);
+  assert.deepEqual(providerRequests[0].candidates, []);
+  assert.match(renderedNodeText(findByRenderedId(rootElement, "project012-product-data-panel")), /商品已保存，图片访问权限未授权/);
+});
+
+test("M4-C.3BR zero image and no-image mode do not request image permission", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const { calibrationReport, visibleReport } = createTaobaoProductCalibrationAndVisibleReports({ title: "无图上传商品" });
+  const collection = imageScanCollection("https://item.taobao.com/item.htm?id=1000123");
+  collection.report.candidates = taobaoImageUploadCandidates().slice(0, 1);
+  let permissionCalls = 0;
+  let saveCalls = 0;
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => collection,
+    productDataCalibrationProvider: async () => ({ ok: true, report: calibrationReport, tabId: 15 }),
+    productDataVisibleExportProvider: async () => ({ ok: true, report: visibleReport, tabId: 15 }),
+    productImageCdnPermissionProvider: async () => {
+      permissionCalls += 1;
+      return { granted: true };
+    },
+    productDataLocalSystemImageSaveProvider: async (request) => {
+      saveCalls += 1;
+      assert.deepEqual(request.candidates, []);
+      return {
+        ok: true,
+        report: visibleReport,
+        tabId: 15,
+        productId: "1000123",
+        created: true,
+        imageUpload: { total: 0, successCount: 0, createdCount: 0, existingCount: 0, failedCount: 0, failures: [] }
+      };
+    }
+  });
+  instance.mount(rootElement);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  instance.state.assistant.routeBusy = false;
+  instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+
+  await instance.scan();
+  instance.state.productImageImportMode = sidebar.PRODUCT_IMAGE_IMPORT_MODE.NONE;
+  await instance.saveProductDataToLocalSystem();
+
+  assert.equal(permissionCalls, 0);
+  assert.equal(saveCalls, 1);
+});
+
+test("M4-C.3BR retry failed images requests permission from the retry click path", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const { calibrationReport, visibleReport } = createTaobaoProductCalibrationAndVisibleReports({ title: "重试图片权限商品" });
+  const collection = imageScanCollection("https://item.taobao.com/item.htm?id=1000123");
+  collection.report.candidates = taobaoImageUploadCandidates().slice(0, 1);
+  const events = [];
+  let saveIndex = 0;
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => collection,
+    productDataCalibrationProvider: async () => ({ ok: true, report: calibrationReport, tabId: 15 }),
+    productDataVisibleExportProvider: async () => ({ ok: true, report: visibleReport, tabId: 15 }),
+    productImageCdnPermissionProvider: async (request) => {
+      events.push("permission:" + String(request.candidates.length));
+      return { granted: true };
+    },
+    productDataLocalSystemImageSaveProvider: async (request) => {
+      saveIndex += 1;
+      events.push("runtime-save:" + String(request.candidates.length));
+      return {
+        ok: true,
+        report: visibleReport,
+        tabId: 15,
+        productId: "1000123",
+        created: true,
+        imageUpload: saveIndex === 1
+          ? { total: 1, successCount: 0, createdCount: 0, existingCount: 0, failedCount: 1, failures: [{ absoluteUrl: "https://img.alicdn.com/imgextra/i1/main-a.png", source_url: "https://img.alicdn.com/imgextra/i1/main-a.png", category: "main", sort_order: 1, code: "IMAGE_FETCH_FAILED", error: "图片获取失败。" }] }
+          : { total: 1, successCount: 1, createdCount: 1, existingCount: 0, failedCount: 0, failures: [] }
+      };
+    }
+  });
+  instance.mount(rootElement);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  instance.state.assistant.routeBusy = false;
+  instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+
+  await instance.scan();
+  await instance.saveProductDataToLocalSystem();
+  const retryButton = findAllByClass(rootElement, "product-data-retry-images")[0];
+  assert.ok(retryButton);
+  retryButton.dispatch("click");
+  await flushAsyncTurns(8);
+
+  assert.deepEqual(events, ["permission:1", "runtime-save:1", "permission:1", "runtime-save:1"]);
+});
+
+test("M4-C.3BR Side Panel converts closed image upload message ports into stable errors", async () => {
+  const chromeApi = {
+    runtime: {
+      lastError: null,
+      sendMessage(_message, callback) {
+        this.lastError = { message: "The message port closed before a response was received." };
+        callback();
+        this.lastError = null;
+      }
+    }
+  };
+
+  await assert.rejects(
+    () => sidePanel.saveTaobaoProductAndImagesToLocalSystem({
+      clientRequestId: "req-port-closed",
+      candidates: [{ source_url: "https://img.alicdn.com/imgextra/i1/main-a.png", category: "main", sort_order: 1 }]
+    }, chromeApi),
+    (error) => {
+      assert.equal(error.code, "IMAGE_UPLOAD_MESSAGE_PORT_CLOSED");
+      assert.match(error.message, /图片上传消息通道已关闭/);
+      assert.doesNotMatch(error.message, /Unchecked runtime\.lastError/);
+      return true;
+    }
+  );
+});
+
+test("M4-C.3BR image permission request lastError becomes a safe permission failure", async () => {
+  const chromeApi = {
+    runtime: { lastError: null },
+    permissions: {
+      request(_options, callback) {
+        chromeApi.runtime.lastError = { message: "This function must be called during a user gesture." };
+        callback(false);
+        chromeApi.runtime.lastError = null;
+      }
+    }
+  };
+
+  const result = await sidePanel.requestTaobaoImageCdnPermissionForUpload({
+    candidates: [{ source_url: "https://img.alicdn.com/imgextra/i1/main-a.png", category: "main", sort_order: 1 }]
+  }, chromeApi);
+
+  assert.equal(result.granted, false);
+  assert.equal(result.code, "IMAGE_PERMISSION_REQUEST_FAILED");
+  assert.doesNotMatch(result.error, /user gesture/i);
+});
+
+test("M4-C.3BR image save listener keeps port open and responds once on fetch failures", async () => {
+  const visibleReport = productCalibration.buildVisibleProductExportReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, promotionalPriceStructure: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  visibleReport.product_id = "1000123";
+  const { chromeApi } = createDownloadChromeForProductCalibration({ visibleReport, firstPingMissing: false });
+  const listeners = [];
+  chromeApi.runtime.onMessage = {
+    addListener(listener) {
+      listeners.push(listener);
+    }
+  };
+  serviceWorker.registerMessageListener(chromeApi);
+  const originalFetch = global.fetch;
+  global.fetch = async () => {
+    throw new Error("offline receiver");
+  };
+  const responses = [];
+  try {
+    const keepOpen = listeners[0]({
+      type: serviceWorker.LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE,
+      clientRequestId: "req-listener-fail",
+      candidates: []
+    }, {}, (response) => {
+      responses.push(response);
+    });
+    await flushAsyncTurns(10);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(keepOpen, true);
+    assert.equal(responses.length, 1);
+    assert.equal(responses[0].ok, false);
+    assert.equal(responses[0].code, "LOCAL_SYSTEM_UNAVAILABLE");
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test("M4-C.3BR image upload progress callback reads runtime.lastError", async () => {
+  const visibleReport = productCalibration.buildVisibleProductExportReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, promotionalPriceStructure: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  visibleReport.product_id = "1000123";
+  const { chromeApi } = createDownloadChromeForProductCalibration({
+    visibleReport,
+    firstPingMissing: false,
+    permissionContains: true
+  });
+  let progressCallbackActive = false;
+  let progressLastErrorReads = 0;
+  Object.defineProperty(chromeApi.runtime, "lastError", {
+    configurable: true,
+    get() {
+      if (progressCallbackActive) {
+        progressLastErrorReads += 1;
+        return { message: "The message port closed before a response was received." };
+      }
+      return null;
+    },
+    set() {}
+  });
+  chromeApi.runtime.sendMessage = (message, callback) => {
+    assert.equal(message.type, serviceWorker.LOCAL_SYSTEM_IMAGE_UPLOAD_PROGRESS_MESSAGE_TYPE);
+    progressCallbackActive = true;
+    callback();
+    progressCallbackActive = false;
+  };
+
+  const saved = await serviceWorker.saveCurrentTaobaoProductAndImagesToLocalSystem(chromeApi, {
+    type: serviceWorker.LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE,
+    clientRequestId: "req-progress-last-error",
+    candidates: [{ absoluteUrl: "https://img.alicdn.com/imgextra/i1/main-a.png", category: "MAIN", sort_order: 1 }]
+  }, {
+    timeoutMs: 0,
+    imageTimeoutMs: 0,
+    BlobCtor: FakeBlob,
+    FormDataCtor: FakeFormData,
+    fetchFn: async (url) => {
+      if (url.endsWith("/images")) {
+        return { ok: true, status: 200, json: async () => ({ status: "accepted", image: { id: 1, created: true } }) };
+      }
+      if (url === serviceWorker.LOCAL_SYSTEM_TAOBAO_PRODUCTS_URL) {
+        return { ok: true, status: 200, json: async () => acceptedLocalSystemResponse({ created: true }) };
+      }
+      return imageBinaryResponse();
+    }
+  });
+
+  assert.equal(saved.ok, true);
+  assert.equal(saved.imageUpload.failedCount, 0);
+  assert.ok(progressLastErrorReads >= 1);
+});
+
 test("M4-C.3B service worker saves product before multipart image uploads with exact local contract", async () => {
   const visibleReport = productCalibration.buildVisibleProductExportReport(
     makeTaobaoCandidatePlanFixture({ nestedRoot: true, promotionalPriceStructure: true }).documentRef,
@@ -3581,7 +3893,7 @@ test("M4-C.3B service worker saves product before multipart image uploads with e
     url: "https://item.taobao.com/item.htm?id=1000123",
     visibleReport,
     firstPingMissing: false,
-    permissionContains: false,
+    permissionContains: true,
     permissionRequest: true
   });
   const events = [];
@@ -3624,7 +3936,8 @@ test("M4-C.3B service worker saves product before multipart image uploads with e
   assert.equal(saved.imageUpload.createdCount, 1);
   assert.equal(saved.imageUpload.existingCount, 1);
   assert.equal(saved.imageUpload.failedCount, 0);
-  assert.equal(calls.some((call) => call.requestPermission?.origins?.includes(serviceWorker.TAOBAO_IMAGE_CDN_PERMISSION)), true);
+  assert.equal(calls.some((call) => call.contains?.origins?.includes(serviceWorker.TAOBAO_IMAGE_CDN_PERMISSION)), true);
+  assert.equal(calls.some((call) => call.requestPermission?.origins?.includes(serviceWorker.TAOBAO_IMAGE_CDN_PERMISSION)), false);
   assert.equal(uploads[0].url, serviceWorker.LOCAL_SYSTEM_TAOBAO_PRODUCTS_URL + "/1000123/images");
   assert.equal(uploads[0].request.method, "POST");
   assert.equal(uploads[0].request.credentials, "omit");
@@ -3715,7 +4028,8 @@ test("M4-C.3B image CDN permission denial fails images closed after product save
   assert.equal(saved.imageUpload.total, 1);
   assert.equal(saved.imageUpload.failedCount, 1);
   assert.equal(saved.imageUpload.failures[0].code, "IMAGE_UPLOAD_PERMISSION_DENIED");
-  assert.equal(calls.some((call) => call.requestPermission?.origins?.includes(serviceWorker.TAOBAO_IMAGE_CDN_PERMISSION)), true);
+  assert.equal(calls.some((call) => call.contains?.origins?.includes(serviceWorker.TAOBAO_IMAGE_CDN_PERMISSION)), true);
+  assert.equal(calls.some((call) => call.requestPermission?.origins?.includes(serviceWorker.TAOBAO_IMAGE_CDN_PERMISSION)), false);
 });
 test("M4-C.2 Manifest adds only the loopback permission needed for local save", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "extension", "manifest.json"), "utf8"));

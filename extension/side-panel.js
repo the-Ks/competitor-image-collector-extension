@@ -17,6 +17,8 @@
   const LOCAL_SYSTEM_SAVE_MESSAGE_TYPE = "PROJECT_012_SAVE_TAOBAO_PRODUCT_TO_LOCAL_SYSTEM";
   const LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE = "PROJECT_012_SAVE_TAOBAO_PRODUCT_AND_IMAGES_TO_LOCAL_SYSTEM";
   const LOCAL_SYSTEM_IMAGE_UPLOAD_PROGRESS_MESSAGE_TYPE = "PROJECT_012_TAOBAO_PRODUCT_IMAGE_UPLOAD_PROGRESS";
+  const TAOBAO_IMAGE_CDN_PERMISSION = "https://*.alicdn.com/*";
+  const TAOBAO_IMAGE_UPLOAD_ALLOWED_HOST_SUFFIX = ".alicdn.com";
   const AUTOSCAN_OPTIONAL_HOST_PERMISSIONS = platformApi.AUTOSCAN_OPTIONAL_HOST_PERMISSIONS || [];
   const JD_CALIBRATION_OPTIONAL_HOST_PERMISSIONS = platformApi.JD_CALIBRATION_OPTIONAL_HOST_PERMISSIONS || [];
   const state = {
@@ -43,6 +45,32 @@
     error.userMessage = userMessage;
     error.diagnosticMessage = detail;
     return error;
+  }
+
+  function classifyRuntimeMessageError(error, fallbackCode = "RUNTIME_MESSAGE_FAILED") {
+    const message = getErrorMessage(error);
+    if (/message port closed/i.test(message)) {
+      return {
+        code: "IMAGE_UPLOAD_MESSAGE_PORT_CLOSED",
+        userMessage: "图片上传消息通道已关闭，请重新加载扩展后重试。"
+      };
+    }
+    if (/receiving end does not exist|could not establish connection|extension context invalidated/i.test(message)) {
+      return {
+        code: "IMAGE_UPLOAD_SERVICE_WORKER_UNAVAILABLE",
+        userMessage: "图片上传后台服务暂不可用，请重新加载扩展后重试。"
+      };
+    }
+    if (/timeout|timed out/i.test(message)) {
+      return {
+        code: "IMAGE_UPLOAD_TIMEOUT",
+        userMessage: "图片上传请求超时，请稍后重试。"
+      };
+    }
+    return {
+      code: fallbackCode,
+      userMessage: "图片上传请求失败，请稍后重试。"
+    };
   }
 
   function errorFromScanResponse(response) {
@@ -101,11 +129,19 @@
     if (!chromeApi?.runtime || typeof chromeApi.runtime.sendMessage !== "function") {
       throw createScanRequestError("BRIDGE_UNREACHABLE", "当前扩展上下文不支持向后台发送消息。");
     }
-    return invokeChromeMethod(
-      chromeApi.runtime.sendMessage.bind(chromeApi.runtime),
-      [message],
-      chromeApi.runtime
-    );
+    try {
+      return await invokeChromeMethod(
+        chromeApi.runtime.sendMessage.bind(chromeApi.runtime),
+        [message],
+        chromeApi.runtime
+      );
+    } catch (error) {
+      if (message?.type === LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE) {
+        const classified = classifyRuntimeMessageError(error, "IMAGE_UPLOAD_RESPONSE_INVALID");
+        throw createScanRequestError(classified.code, classified.userMessage, error);
+      }
+      throw error;
+    }
   }
 
   async function getCurrentPageStatus(chromeApi = state.chromeApi) {
@@ -228,6 +264,68 @@
       response?.error || "保存商品与图片失败。",
       response?.diagnostic || response?.violations
     );
+  }
+
+  function isAllowedTaobaoImageUploadHost(hostname) {
+    const host = String(hostname || "").toLowerCase();
+    return host === "alicdn.com" || host.endsWith(TAOBAO_IMAGE_UPLOAD_ALLOWED_HOST_SUFFIX);
+  }
+
+  function hasTaobaoImageCdnUploadCandidate(candidates) {
+    if (!Array.isArray(candidates)) {
+      return false;
+    }
+    return candidates.some((candidate) => {
+      const source = candidate?.absoluteUrl || candidate?.source_url || "";
+      if (!source || typeof source !== "string") {
+        return false;
+      }
+      try {
+        const parsed = new URL(source, "https://item.taobao.com/");
+        return parsed.protocol === "https:" && isAllowedTaobaoImageUploadHost(parsed.hostname);
+      } catch (_error) {
+        return false;
+      }
+    });
+  }
+
+  async function requestTaobaoImageCdnPermissionForUpload(request = {}, chromeApi = state.chromeApi) {
+    const candidates = Array.isArray(request.candidates) ? request.candidates : [];
+    if (!hasTaobaoImageCdnUploadCandidate(candidates)) {
+      return { granted: true, requested: false, code: "IMAGE_PERMISSION_NOT_REQUIRED" };
+    }
+    if (!chromeApi?.permissions || typeof chromeApi.permissions.request !== "function") {
+      return {
+        granted: false,
+        requested: false,
+        code: "IMAGE_PERMISSION_REQUEST_FAILED",
+        error: "当前扩展上下文不支持请求图片访问权限。"
+      };
+    }
+    try {
+      const granted = await invokeChromeMethod(
+        chromeApi.permissions.request.bind(chromeApi.permissions),
+        [{ origins: [TAOBAO_IMAGE_CDN_PERMISSION] }],
+        chromeApi.runtime
+      );
+      if (granted === true) {
+        return { granted: true, requested: true, code: "IMAGE_PERMISSION_GRANTED" };
+      }
+      return {
+        granted: false,
+        requested: true,
+        code: "IMAGE_PERMISSION_DENIED",
+        error: "图片访问权限未授权。"
+      };
+    } catch (error) {
+      return {
+        granted: false,
+        requested: true,
+        code: "IMAGE_PERMISSION_REQUEST_FAILED",
+        error: "图片访问权限请求失败。",
+        diagnostic: getErrorMessage(error)
+      };
+    }
   }
 
   async function containsOriginPermission(chromeApi, origin) {
@@ -421,6 +519,7 @@
       productDataExportProvider: (report) => exportProductDataReport(report, chromeApi),
       productDataLocalSystemSaveProvider: () => saveTaobaoProductToLocalSystem(chromeApi),
       productDataLocalSystemImageSaveProvider: (request) => saveTaobaoProductAndImagesToLocalSystem(request, chromeApi),
+      productImageCdnPermissionProvider: (request) => requestTaobaoImageCdnPermissionForUpload(request, chromeApi),
       scanProvider: () => requestAuthorizedScan(chromeApi)
     });
     state.instance.mount(rootElement);
@@ -441,6 +540,7 @@
     LOCAL_SYSTEM_SAVE_MESSAGE_TYPE,
     LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE,
     LOCAL_SYSTEM_IMAGE_UPLOAD_PROGRESS_MESSAGE_TYPE,
+    TAOBAO_IMAGE_CDN_PERMISSION,
     VISIBLE_PRODUCT_DATA_MESSAGE_TYPE,
     clearIfActiveTabChanged,
     containsOriginPermission,
@@ -465,6 +565,7 @@
     exportProductDataReport,
     saveTaobaoProductToLocalSystem,
     saveTaobaoProductAndImagesToLocalSystem,
+    requestTaobaoImageCdnPermissionForUpload,
     schedulePanelScan,
     state
   };

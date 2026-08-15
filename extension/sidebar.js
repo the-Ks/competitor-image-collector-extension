@@ -4979,7 +4979,7 @@ void main() {
       }
       const saveGeneration = state.scanGeneration;
       const retryQueue = retryFailedImages ? state.localSystemImageUploadFailures.slice() : null;
-      const imageQueue = imageUploadEnabled
+      let imageQueue = imageUploadEnabled
         ? buildProductImageUploadQueue(state, state.productImageImportMode, retryQueue)
         : [];
       const requestId = "local-image-save-" + String(saveGeneration) + "-" + String(Date.now());
@@ -4992,6 +4992,7 @@ void main() {
         clientRequestId: requestId,
         candidates: imageQueue
       };
+      let imagePermissionStatus = null;
       state.localSystemSaveInFlight = true;
       state.localSystemSaveRequestId = requestId;
       state.localSystemImageProgress = imageQueue.length > 0 ? { completed: 0, total: imageQueue.length } : null;
@@ -5002,6 +5003,35 @@ void main() {
       updateStatus(imageQueue.length > 0 ? "正在保存商品并准备上传图片……" : "正在保存商品到本机系统……");
       render();
       try {
+        if (imageUploadEnabled && imageQueue.length > 0 && typeof options.productImageCdnPermissionProvider === "function") {
+          state.localSystemSaveMessage = "正在请求图片访问权限…";
+          updateStatus(state.localSystemSaveMessage);
+          render();
+          try {
+            imagePermissionStatus = await options.productImageCdnPermissionProvider({
+              clientRequestId: requestId,
+              imageImportMode: request.imageImportMode,
+              candidates: imageQueue
+            });
+          } catch (permissionError) {
+            imagePermissionStatus = {
+              granted: false,
+              code: permissionError?.code || "IMAGE_PERMISSION_REQUEST_FAILED",
+              error: permissionError?.userMessage || permissionError?.message || "图片访问权限请求失败。"
+            };
+          }
+          if (state.scanGeneration !== saveGeneration) {
+            return null;
+          }
+          if (!imagePermissionStatus || imagePermissionStatus.granted !== true) {
+            imageQueue = [];
+            request.candidates = [];
+            state.localSystemImageProgress = null;
+            state.localSystemSaveMessage = "正在保存商品…";
+            updateStatus(state.localSystemSaveMessage);
+            render();
+          }
+        }
         const response = await saveProvider(request);
         const report = response?.report;
         if (!visibleProductReportMatchesCurrentScan(report, response, saveGeneration)) {
@@ -5028,11 +5058,14 @@ void main() {
         state.localSystemImageUploadFailures = Array.isArray(response?.imageUpload?.failures)
           ? response.imageUpload.failures
           : [];
-        const message = imageUploadEnabled
-          ? formatLocalSystemImageUploadSummary(response, imageQueue.length)
-          : (response?.created === false ? "数据没有变化，本机系统中已存在" : "已保存到本机系统");
+        const permissionDenied = imagePermissionStatus && imagePermissionStatus.granted !== true;
+        const message = permissionDenied
+          ? "商品已保存，图片访问权限未授权"
+          : imageUploadEnabled
+            ? formatLocalSystemImageUploadSummary(response, imageQueue.length)
+            : (response?.created === false ? "数据没有变化，本机系统中已存在" : "已保存到本机系统");
         state.localSystemSaveMessage = message;
-        state.localSystemSaveType = response?.imageUpload?.failedCount > 0 ? "error" : "success";
+        state.localSystemSaveType = permissionDenied ? "warning" : response?.imageUpload?.failedCount > 0 ? "error" : "success";
         updateStatus(message, state.localSystemSaveType);
         return { ok: true, report, response };
       } catch (error) {

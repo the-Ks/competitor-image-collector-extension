@@ -6,6 +6,17 @@ status: "waiting-for-single-real-chrome-image-upload-retest"
 
 # 下一步
 
+## M4-C.3BR image permission and message port fix: waiting for one real Chrome image upload retest (2026-08-15)
+
+- Current real finding: `M4_C3B_REAL_CHROME_IMAGE_UPLOAD = FAIL`; product save succeeded, 5 default main images were selected, image upload returned `0/5`, local image download still worked, no `alicdn.com` permission prompt appeared, and Chrome showed `The message port closed before a response was received`.
+- Root cause: `chrome.permissions.request()` for image CDN access was previously called inside Service Worker after runtime messaging, live product read, and local product save, so the direct user gesture was lost. The image-upload progress/message path also lacked stable `runtime.lastError` handling for closed ports.
+- Fix status: `M4_C3BR_PERMISSION_USER_GESTURE = PASS`, `M4_C3BR_MESSAGE_PORT_LIFECYCLE = PASS`, `M4_C3BR_RUNTIME_LAST_ERROR_HANDLING = PASS`, `M4_C3BR_EXISTING_UPLOAD_CONTRACT = PASS`, `M4_C3BR_REAL_CHROME_IMAGE_UPLOAD = NOT_RUN`.
+- Validation status: focused M4-A.5/M4-B/M4-C image-upload tests `106/106 PASS`; full Node automation `293/293 PASS`.
+- Permission boundary: Side Panel now requests only `https://*.alicdn.com/*` directly from the save/retry click path when selected alicdn images exist. Service Worker only checks permission with `contains()` and never opens the permission prompt.
+- Upload boundary: receiver address remains `http://127.0.0.1:18012`; multipart fields remain `file`, `category`, `sort_order`, `source_url`; image binary fetch, concurrency `2`, partial failure, retry, and `created=false` behavior remain unchanged.
+- User next action: reload the extension, open the same Taobao product, wait for product and image completion, click `保存商品与图片`, confirm the `alicdn.com` permission prompt appears, choose allow, confirm image upload succeeds, confirm system cover/gallery, then save again once to confirm duplicate image handling.
+- Do not push, create PR, merge, modify remote, modify `D:\work\012-system`, change selectors/schema/classification, start auto sync/cloud sync, or claim real Chrome pass before this retest is reviewed.
+
 ## M4-C.3B Taobao selected image upload: waiting for one real Chrome image upload retest (2026-08-15)
 
 - Current status: `M4_C3B_DEFAULT_MAIN_SELECTION = PASS`, `M4_C3B_IMAGE_SCOPE_SELECTION = PASS`, `M4_C3B_BINARY_IMAGE_FETCH = PASS`, `M4_C3B_MULTIPART_UPLOAD = PASS`, `M4_C3B_BOUNDED_CONCURRENCY = PASS`, `M4_C3B_SERVER_DEDUP_RESPONSE = PASS`, `M4_C3B_PARTIAL_FAILURE = PASS`, `M4_C3B_FAILED_IMAGE_RETRY = PASS`, `M4_C3B_TAB_PRODUCT_ISOLATION = PASS`, `M4_C3B_IMAGE_SCAN_REGRESSION = PASS`, `M4_C3B_LOCAL_DOWNLOAD_REGRESSION = PASS`, `M4_C3B_REAL_CHROME_IMAGE_UPLOAD = NOT_RUN`.

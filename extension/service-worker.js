@@ -1071,7 +1071,7 @@
     if (!chromeApi?.permissions || typeof chromeApi.permissions.contains !== "function") {
       throw createImageUploadError(
         "IMAGE_UPLOAD_PERMISSION_UNAVAILABLE",
-        "当前扩展上下文不支持请求图片 CDN 权限。",
+        "当前扩展上下文不支持校验图片 CDN 权限。",
         "permissions_api_unavailable"
       );
     }
@@ -1079,26 +1079,11 @@
     if (contains) {
       return true;
     }
-    if (typeof chromeApi.permissions.request !== "function") {
-      throw createImageUploadError(
-        "IMAGE_UPLOAD_PERMISSION_UNAVAILABLE",
-        "当前扩展上下文不支持请求图片 CDN 权限。",
-        "permissions_request_unavailable"
-      );
-    }
-    const granted = await invokeChromeMethod(
-      chromeApi.permissions.request.bind(chromeApi.permissions),
-      [{ origins: [TAOBAO_IMAGE_CDN_PERMISSION] }],
-      chromeApi.runtime
+    throw createImageUploadError(
+      "IMAGE_UPLOAD_PERMISSION_DENIED",
+      "未获得淘宝图片 CDN 权限，图片未上传。",
+      TAOBAO_IMAGE_CDN_PERMISSION
     );
-    if (granted !== true) {
-      throw createImageUploadError(
-        "IMAGE_UPLOAD_PERMISSION_DENIED",
-        "未获得淘宝图片 CDN 权限，图片未上传。",
-        TAOBAO_IMAGE_CDN_PERMISSION
-      );
-    }
-    return true;
   }
 
   function detectUploadImageMime(bytes, clientMime = "") {
@@ -1319,10 +1304,31 @@
         type: LOCAL_SYSTEM_IMAGE_UPLOAD_PROGRESS_MESSAGE_TYPE,
         clientRequestId,
         ...progress
-      }, () => {});
+      }, () => {
+        const _runtimeError = chromeApi.runtime.lastError;
+      });
     } catch (_error) {
       // Progress is best-effort; final response remains authoritative.
     }
+  }
+
+  function respondAsyncOnce(sendResponse, promise, toErrorResponse) {
+    let responded = false;
+    const safeSend = (response) => {
+      if (responded) {
+        return;
+      }
+      responded = true;
+      try {
+        sendResponse(response);
+      } catch (_error) {
+        // The sender may have gone away; the async branch has still completed.
+      }
+    };
+    Promise.resolve(promise)
+      .then(safeSend)
+      .catch((error) => safeSend(toErrorResponse(error)));
+    return true;
   }
 
   function summarizeImageUploadResults(results) {
@@ -1917,10 +1923,11 @@
         return true;
       }
       if (message.type === LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE) {
-        saveCurrentTaobaoProductAndImagesToLocalSystem(chromeApi, message)
-          .then(sendResponse)
-          .catch((error) => sendResponse(productDataCalibration.toErrorResponse(error)));
-        return true;
+        return respondAsyncOnce(
+          sendResponse,
+          saveCurrentTaobaoProductAndImagesToLocalSystem(chromeApi, message),
+          (error) => productDataCalibration.toErrorResponse(error)
+        );
       }
       if (message.type === ANNOTATION_EXPORT_MESSAGE_TYPE) {
         downloadAnnotationReport(message, chromeApi)
