@@ -52,6 +52,14 @@
 - 本轮不修改 `D:\work\012` 插件，不实现插件图片选择、插件真实上传、自动同步、图片变化检测、图片删除/编辑、云端存储或 Tauri/App 打包。
 - `M4_C3A_REAL_PLUGIN_IMAGE_UPLOAD = NOT_RUN`，不得把匿名本机验证冒充为真实插件上传。
 
+## Frozen M4-C.3AR Boundaries
+
+- M4-C.3AR 只修改后台系统仓库内的商品列表前端交互、商品主图浅色主题、受控测试数据清理脚本、测试和第二大脑记录。
+- 商品主色只从本机系统已保存图片通过前端同源 Canvas 提取，不请求淘宝、天猫、京东或其他外部图片。
+- 主色只用于低饱和浅色视觉辅助，不进入数据库字段，不改变 API 合同，不代表业务状态语义。
+- 测试数据清理必须由显式脚本手动 dry-run/apply 执行，不进入系统启动流程，不按普通 `ANON` 或主观标题判断批量删除。
+- M4-C.3AR 不修改插件端仓库，不修改图片上传合同、`taobao-visible-product.v1`、multipart 字段、`127.0.0.1:18012` 或 Vite `/api` proxy。
+- REPOSITORY_MERGE = NOT_STARTED，仓库合并必须等待用户另行授权。
 ## Frozen Git Boundaries
 
 - 默认本地 Git。

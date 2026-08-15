@@ -2,22 +2,24 @@
 
 ## Next Recommended Step
 
-`NEXT = M4-C.3B_TAOBAO_SELECTED_IMAGE_UPLOAD`
+`NEXT = WAITING_FOR_REPOSITORY_MERGE_AUTHORIZATION`
 
-下一步保持为 `M4-C.3B_TAOBAO_SELECTED_IMAGE_UPLOAD`。M4-C.3A 本轮只在后台系统端建立本机商品图片库、单图上传合同、前端封面/图库展示和 demo 业务数据清理，没有修改插件端，也没有实现插件选择图片或真实上传。
+M4-C.3AR 已在后台系统仓库内完成商品列表卡片交互、主图浅色主题、明确测试数据清理和真实 UI 回归。项目当前不继续 M4-C.3B，也不自动合并 `D:\work\012` 与 `D:\work\012-system`。
+
+下一步必须等待用户明确授权是否进行仓库合并或新的阶段任务。
 
 ## Allowed Next Check
 
 - 可以验证 `GET /api/v1/local-connector/health`。
-- 可以验证 `POST /api/v1/local-connector/taobao/products`。
-- 可以验证 `GET /api/v1/products`、详情和快照历史。
-- 可以验证 `POST /api/v1/local-connector/taobao/products/{taobao_product_id}/images` 单张图片上传合同。
-- 可以验证 `GET /api/v1/products/{product_id}/images` 和图片 content 读取。
+- 可以验证 `GET /api/v1/products`、数字商品详情、图片列表和图片 content 读取。
 - 可以验证前端 `/products` 与数字 `/products/:id` 是否展示本机 API 数据。
-- 可以在用户明确授权后，另开阶段从插件端实现选中图片并逐张上传到后台的最小闭环。
+- 可以复核 `docs/previews/m4-c3ar-verification.json` 和截图证据。
+- 只有用户明确授权后，才可以进入仓库合并或插件端后续工作。
 
 ## Still Not Started
 
+- 仓库合并
+- 插件端图片选择和真实上传的新开发
 - 商品页面采集
 - 真实店铺采集
 - 插件任务领取
@@ -33,7 +35,6 @@
 - 自动同步
 - 桌面 App
 - Native Messaging
-- 插件图片选择和真实上传
 - 天猫后端集成
 - 京东后端集成
 - 拼多多采集或监控支持
@@ -43,5 +44,5 @@
 - 不修改 `D:\work\012`。
 - 不访问真实淘宝、天猫、京东或浏览器资料。
 - 不保存 Cookie、Token、浏览器 Profile、请求头或账号池。
-- 不进入插件实现；扩展 Origin、配对机制、图片选择和真实上传仍未在本仓库实现。
-- M4-C.3B 未在本轮启动；未获用户明确授权时，不修改插件端 `D:\work\012`。
+- 不进入插件实现；扩展 Origin、配对机制、图片选择和真实上传未在本轮继续。
+- 不合并 `D:\work\012` 与 `D:\work\012-system`，除非用户明确授权。

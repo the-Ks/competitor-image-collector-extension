@@ -14,6 +14,12 @@ import { FlowSection } from '../components/FlowSection';
 import { Modal } from '../components/Modal';
 import { StatusBadge } from '../components/StatusBadge';
 import type { Tone } from '../types/ui';
+import {
+  FALLBACK_PRODUCT_LIGHT_THEME,
+  extractLightThemeFromImage,
+  productLightThemeStyle,
+  type ProductLightTheme,
+} from '../utils/productAccent';
 
 type LoadState = 'loading' | 'success' | 'error';
 
@@ -54,11 +60,13 @@ function ProductImageThumb({
   image,
   label,
   onClick,
+  onThemeReady,
   large = false,
 }: {
   image: BackendProductImage | null;
   label: string;
   onClick?: () => void;
+  onThemeReady?: (theme: ProductLightTheme) => void;
   large?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
@@ -68,7 +76,16 @@ function ProductImageThumb({
   }
   return (
     <button type="button" className={`${className} image-button-reset`} onClick={onClick} aria-label={`预览${label}`}>
-      <img src={image.content_url} alt={label} loading="lazy" onError={() => setFailed(true)} />
+      <img
+        src={image.content_url}
+        alt={label}
+        loading="lazy"
+        onLoad={(event) => onThemeReady?.(extractLightThemeFromImage(event.currentTarget, image.content_url))}
+        onError={() => {
+          setFailed(true);
+          onThemeReady?.(FALLBACK_PRODUCT_LIGHT_THEME);
+        }}
+      />
     </button>
   );
 }
@@ -82,6 +99,10 @@ export function ProductDetailPage() {
   const [history, setHistory] = useState<BackendProductSnapshot[]>([]);
   const [images, setImages] = useState<BackendProductImage[]>([]);
   const [preview, setPreview] = useState<BackendProductImage | null>(null);
+  const [heroThemeState, setHeroThemeState] = useState<{ coverUrl: string | null; theme: ProductLightTheme }>({
+    coverUrl: null,
+    theme: FALLBACK_PRODUCT_LIGHT_THEME,
+  });
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -140,13 +161,26 @@ export function ProductDetailPage() {
   }
 
   const cover = images.find((image) => image.content_url === product.cover_image_url) ?? images.find((image) => image.category === 'main') ?? images[0] ?? null;
+  const coverThemeKey = cover?.content_url ?? product.cover_image_url ?? null;
+  const heroTheme = heroThemeState.coverUrl === coverThemeKey ? heroThemeState.theme : FALLBACK_PRODUCT_LIGHT_THEME;
+  const handleHeroThemeReady = (nextTheme: ProductLightTheme) => {
+    setHeroThemeState({ coverUrl: coverThemeKey, theme: nextTheme });
+  };
 
   return (
     <div className="page-stack flow-sections" data-testid="content-flow-sections">
       <div className="context-layout product-detail-context-layout">
         <div className="context-layout-main">
-          <FlowSection id="product-detail-overview" title="商品概览" summary={latest.store ?? '淘宝商品'} index={0} contentClassName="product-hero ecommerce-hero">
-            <ProductImageThumb image={cover} label="淘宝商品主图" large onClick={() => cover && setPreview(cover)} />
+          <FlowSection
+            id="product-detail-overview"
+            title="商品概览"
+            summary={latest.store ?? '淘宝商品'}
+            index={0}
+            className="product-detail-hero-section product-theme-surface"
+            contentClassName="product-hero ecommerce-hero"
+            style={productLightThemeStyle(heroTheme)}
+          >
+            <ProductImageThumb image={cover} label="淘宝商品主图" large onClick={() => cover && setPreview(cover)} onThemeReady={handleHeroThemeReady} />
             <div>
               <div className="row-actions">
                 <span className="platform-tag">淘宝</span>

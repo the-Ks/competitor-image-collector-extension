@@ -20,8 +20,8 @@ if str(SRC) not in sys.path:
 from app.core.config import Settings  # noqa: E402
 
 PRESERVED_TAOBAO_PRODUCT_ID = "1055488863462"
-EXPLICIT_DEMO_PRODUCT_IDS = {"12345678901"}
-DEMO_MARKERS = ("ANON_LOCAL_RECEIVER_SAMPLE", "demo-", "mock", "fixture")
+EXPLICIT_DEMO_PRODUCT_IDS = {"12345678901", "1000123"}
+DEMO_MARKERS = ("ANON_LOCAL_RECEIVER_SAMPLE", "ANON_TITLE_ALPHA", "demo-", "fixture")
 
 
 @dataclass(frozen=True)
@@ -36,6 +36,20 @@ class CandidateRecord:
             "table": self.table,
             "id": self.id,
             "external_id": self.external_id,
+            "reason": self.reason,
+        }
+
+
+@dataclass(frozen=True)
+class ImageDirectoryTarget:
+    external_id: str
+    path: Path
+    reason: str
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "external_id": self.external_id,
+            "path": str(self.path),
             "reason": self.reason,
         }
 
@@ -161,7 +175,57 @@ def preserved_product_exists(connection: sqlite3.Connection) -> bool:
     return row is not None
 
 
-def build_report(database_path: Path, records: list[CandidateRecord], preserved_exists: bool, mode: str, backup_path: Path | None = None) -> dict[str, Any]:
+def resolve_image_storage_base(image_storage_dir: Path | None = None) -> Path:
+    if image_storage_dir is not None:
+        return image_storage_dir.expanduser().resolve()
+    return Settings().resolved_product_image_storage_dir
+
+
+def discover_image_directory_targets(products: list[CandidateRecord], image_storage_dir: Path | None = None) -> list[ImageDirectoryTarget]:
+    base = resolve_image_storage_base(image_storage_dir)
+    targets: list[ImageDirectoryTarget] = []
+    for product in products:
+        if not product.external_id:
+            continue
+        target = (base / "taobao" / product.external_id).resolve()
+        if target != base and base not in target.parents:
+            raise SystemExit(f"refusing image cleanup outside storage base: {target}")
+        if target.exists():
+            targets.append(ImageDirectoryTarget(product.external_id, target, f"image directory for demo product {product.external_id}"))
+    return targets
+
+
+def count_files_under(targets: list[ImageDirectoryTarget]) -> int:
+    total = 0
+    for target in targets:
+        if target.path.is_file():
+            total += 1
+        elif target.path.is_dir():
+            total += sum(1 for child in target.path.rglob("*") if child.is_file())
+    return total
+
+
+def delete_image_directories(targets: list[ImageDirectoryTarget]) -> dict[str, int]:
+    files = count_files_under(targets)
+    removed_dirs = 0
+    for target in targets:
+        if target.path.is_dir():
+            shutil.rmtree(target.path)
+            removed_dirs += 1
+        elif target.path.exists():
+            target.path.unlink()
+    return {"directories": removed_dirs, "files": files}
+
+
+def build_report(
+    database_path: Path,
+    records: list[CandidateRecord],
+    preserved_exists: bool,
+    mode: str,
+    backup_path: Path | None = None,
+    image_targets: list[ImageDirectoryTarget] | None = None,
+) -> dict[str, Any]:
+    image_targets = image_targets or []
     return {
         "mode": mode,
         "database_path": str(database_path),
@@ -170,6 +234,8 @@ def build_report(database_path: Path, records: list[CandidateRecord], preserved_
         "preserved_product_exists": preserved_exists,
         "counts": count_by_table(records),
         "records": [record.to_dict() for record in records],
+        "image_directory_targets": [target.to_dict() for target in image_targets],
+        "image_file_count": count_files_under(image_targets),
     }
 
 
@@ -195,31 +261,39 @@ def delete_records(connection: sqlite3.Connection, records: list[CandidateRecord
         connection.execute(f"DELETE FROM {table} WHERE id IN ({placeholders})", ids)
 
 
-def run(database_url: str, apply: bool, backup_dir: Path | None = None) -> dict[str, Any]:
+def run(database_url: str, apply: bool, backup_dir: Path | None = None, image_storage_dir: Path | None = None) -> dict[str, Any]:
     database_path = sqlite_database_path(database_url)
     if not database_path.exists():
         raise SystemExit(f"database does not exist: {database_path}")
 
     with sqlite3.connect(database_path) as connection:
-        before_records = discover_candidates(connection)
+        before_products = discover_demo_products(connection)
+        before_records = expand_related_records(connection, before_products)
+        before_image_targets = discover_image_directory_targets(before_products, image_storage_dir)
         preserved_before = preserved_product_exists(connection)
         if not apply:
-            return build_report(database_path, before_records, preserved_before, mode="dry-run")
+            return build_report(database_path, before_records, preserved_before, mode="dry-run", image_targets=before_image_targets)
 
     backup_path = create_backup(database_path, backup_dir)
     with sqlite3.connect(database_path) as connection:
         connection.execute("PRAGMA foreign_keys = ON")
-        planned = discover_candidates(connection)
+        planned_products = discover_demo_products(connection)
+        planned = expand_related_records(connection, planned_products)
+        planned_image_targets = discover_image_directory_targets(planned_products, image_storage_dir)
         if [record.to_dict() for record in planned] != [record.to_dict() for record in before_records]:
             raise SystemExit("delete target changed after dry-run discovery; stopped without deleting")
+        if [target.to_dict() for target in planned_image_targets] != [target.to_dict() for target in before_image_targets]:
+            raise SystemExit("image cleanup target changed after dry-run discovery; stopped without deleting")
         with connection:
             delete_records(connection, planned)
         after_records = discover_candidates(connection)
         preserved_after = preserved_product_exists(connection)
         if preserved_before and not preserved_after:
             raise SystemExit(f"preserved product {PRESERVED_TAOBAO_PRODUCT_ID} was removed; inspect backup {backup_path}")
-        report = build_report(database_path, planned, preserved_after, mode="apply", backup_path=backup_path)
+        deleted_files = delete_image_directories(planned_image_targets)
+        report = build_report(database_path, planned, preserved_after, mode="apply", backup_path=backup_path, image_targets=planned_image_targets)
         report["deleted_counts"] = count_by_table(planned)
+        report["deleted_file_counts"] = deleted_files
         report["remaining_demo_records"] = [record.to_dict() for record in after_records]
         return report
 
@@ -231,6 +305,7 @@ def parse_args() -> argparse.Namespace:
     mode.add_argument("--apply", action="store_true", help="Back up the database and delete reported demo records.")
     parser.add_argument("--database-url", default=None, help="Override DATABASE_URL for tests or maintenance.")
     parser.add_argument("--backup-dir", default=None, help="Override backup directory. Defaults to data/backups.")
+    parser.add_argument("--image-storage-dir", default=None, help="Override product image storage directory. Defaults to Settings.product_image_storage_dir.")
     return parser.parse_args()
 
 
@@ -238,7 +313,8 @@ def main() -> None:
     args = parse_args()
     database_url = args.database_url or Settings().database_url
     backup_dir = Path(args.backup_dir).resolve() if args.backup_dir else None
-    report = run(database_url, apply=bool(args.apply), backup_dir=backup_dir)
+    image_storage_dir = Path(args.image_storage_dir).resolve() if args.image_storage_dir else None
+    report = run(database_url, apply=bool(args.apply), backup_dir=backup_dir, image_storage_dir=image_storage_dir)
     print(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True))
 
 

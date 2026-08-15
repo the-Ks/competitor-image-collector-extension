@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -6,6 +6,13 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import { defaultDemoUser } from '../src/auth/DemoAuthContext';
+import {
+  FALLBACK_PRODUCT_LIGHT_THEME,
+  clearProductAccentCacheForTests,
+  contrastRatio,
+  createLightProductTheme,
+  extractLightThemeFromImage,
+} from '../src/utils/productAccent';
 
 const productPageSource = readFileSync(resolve(process.cwd(), 'src/pages/ProductDetailPage.tsx'), 'utf8');
 const productsApiSource = readFileSync(resolve(process.cwd(), 'src/api/products.ts'), 'utf8');
@@ -114,7 +121,24 @@ function mockFetchWithProduct(overrides: Partial<typeof snapshot> = {}, imageIte
   }));
 }
 
+function mockCanvasDominantColor(red: number, green: number, blue: number, alpha = 255) {
+  const data = new Uint8ClampedArray(32 * 32 * 4);
+  for (let index = 0; index < data.length; index += 4) {
+    data[index] = red;
+    data[index + 1] = green;
+    data[index + 2] = blue;
+    data[index + 3] = alpha;
+  }
+
+  return vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    drawImage: vi.fn(),
+    getImageData: vi.fn(() => ({ data })),
+  } as unknown as CanvasRenderingContext2D);
+}
+
 afterEach(() => {
+  clearProductAccentCacheForTests();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -141,32 +165,103 @@ describe('local backend product display', () => {
     mockFetchWithProduct();
     renderAt('/products');
     expect(await screen.findByText('ANON_LOCAL_RECEIVER_SAMPLE 商品标题')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: '淘宝 本地主图' })).toHaveAttribute('src', images[0].content_url);
-    expect(screen.getByText('ANON 示例店铺')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'ANON_LOCAL_RECEIVER_SAMPLE 商品标题 本地主图' })).toHaveAttribute('src', images[0].content_url);
+    expect(screen.getByText('店铺：ANON 示例店铺')).toBeInTheDocument();
     expect(screen.getByText('¥99.00')).toBeInTheDocument();
     expect(screen.getByText('¥129.00')).toBeInTheDocument();
-    expect(within(screen.getByRole('table')).getByText('1')).toBeInTheDocument();
-    expect(screen.getByText('本地图片')).toBeInTheDocument();
-    expect(screen.getByText('2')).toBeInTheDocument();
+    expect(screen.getByText('2 张本机图片')).toBeInTheDocument();
+    expect(screen.getByText('快照 1 条')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '淘宝原页 ↗' })).toHaveAttribute('href', product.canonical_url);
+    expect(screen.getByRole('link', { name: /进入系统商品页/ })).toHaveAttribute('href', '/products/1');
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByText('查看详情')).not.toBeInTheDocument();
+    expect(screen.queryByText('打开商品')).not.toBeInTheDocument();
+    expect(screen.queryByText(product.canonical_url)).not.toBeInTheDocument();
   });
 
   it('falls back to the placeholder when a local cover image fails to load', async () => {
     mockFetchWithProduct();
     renderAt('/products');
 
-    const cover = await screen.findByRole('img', { name: '淘宝 本地主图' });
+    const cover = await screen.findByRole('img', { name: 'ANON_LOCAL_RECEIVER_SAMPLE 商品标题 本地主图' });
     fireEvent.error(cover);
     expect(screen.getAllByText('淘宝').length).toBeGreaterThan(0);
     expect(document.querySelector('.product-image-fallback')).toBeInTheDocument();
   });
 
+  it('opens internal detail from the product card link with mouse, Enter, and Space', async () => {
+    const user = userEvent.setup();
+    mockFetchWithProduct();
+    const clickRender = renderAt('/products?sort=recent');
+    await user.click(await screen.findByRole('link', { name: /进入系统商品页/ }));
+    expect(await screen.findByText(/当前可见商品字段/)).toBeInTheDocument();
+    clickRender.unmount();
+
+    mockFetchWithProduct();
+    const enterRender = renderAt('/products');
+    const enterLink = await screen.findByRole('link', { name: /进入系统商品页/ });
+    enterLink.focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText(/当前可见商品字段/)).toBeInTheDocument();
+    enterRender.unmount();
+
+    mockFetchWithProduct();
+    renderAt('/products');
+    const spaceLink = await screen.findByRole('link', { name: /进入系统商品页/ });
+    spaceLink.focus();
+    await user.keyboard(' ');
+    expect(await screen.findByText(/当前可见商品字段/)).toBeInTheDocument();
+  });
+
+  it('keeps the Taobao source link separate from internal detail navigation', async () => {
+    const user = userEvent.setup();
+    mockFetchWithProduct();
+    renderAt('/products');
+
+    const sourceLink = await screen.findByRole('link', { name: '淘宝原页 ↗' });
+    expect(sourceLink).toHaveAttribute('href', product.canonical_url);
+    expect(sourceLink).toHaveAttribute('target', '_blank');
+    await user.click(sourceLink);
+
+    expect(screen.queryByText(/当前可见商品字段/)).not.toBeInTheDocument();
+    expect(await screen.findByText('ANON_LOCAL_RECEIVER_SAMPLE 商品标题')).toBeInTheDocument();
+  });
+
+  it('derives a readable light product theme from the local cover image', async () => {
+    mockCanvasDominantColor(202, 92, 40);
+    mockFetchWithProduct();
+    renderAt('/products');
+
+    const cover = await screen.findByRole('img', { name: 'ANON_LOCAL_RECEIVER_SAMPLE 商品标题 本地主图' });
+    const card = screen.getByRole('link', { name: /进入系统商品页/ }).closest('.product-card') as HTMLElement;
+    const expected = createLightProductTheme('#CA5C28');
+    fireEvent.load(cover);
+
+    await waitFor(() => expect(card.style.getPropertyValue('--product-theme-bg')).toBe(expected.background));
+    expect(contrastRatio(expected.text, expected.background)).toBeGreaterThanOrEqual(7);
+  });
+
+  it('uses the fallback product theme when image color extraction has no usable pixels', () => {
+    mockCanvasDominantColor(0, 0, 0, 0);
+    const canvas = document.createElement('canvas');
+    const theme = extractLightThemeFromImage(canvas, 'transparent-test-image');
+
+    expect(theme).toEqual(FALLBACK_PRODUCT_LIGHT_THEME);
+    expect(contrastRatio(theme.text, theme.background)).toBeGreaterThanOrEqual(7);
+  });
+
   it('renders local product detail fields, classified gallery, preview, and safe long text without HTML injection', async () => {
     const user = userEvent.setup();
+    mockCanvasDominantColor(77, 120, 157);
     const injectedTitle = '<img src=x onerror=alert(1)> ANON very long visible product title '.repeat(4);
     mockFetchWithProduct({ title: injectedTitle });
     renderAt('/products/1');
 
     expect(await screen.findByText(/当前可见商品字段/)).toBeInTheDocument();
+    const detailTheme = createLightProductTheme('#4D789D');
+    const hero = document.querySelector('.product-detail-hero-section') as HTMLElement;
+    fireEvent.load(screen.getByRole('img', { name: '淘宝商品主图' }));
+    await waitFor(() => expect(hero.style.getPropertyValue('--product-theme-bg')).toBe(detailTheme.background));
     expect(screen.getAllByText((content) => content.includes('<img src=x onerror=alert(1)> ANON very long')).length).toBeGreaterThan(0);
     expect(screen.getAllByText('商品图片库').length).toBeGreaterThan(0);
     expect(screen.getByText('主图')).toBeInTheDocument();

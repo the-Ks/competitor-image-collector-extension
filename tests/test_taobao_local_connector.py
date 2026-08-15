@@ -408,10 +408,13 @@ def test_product_list_reports_null_cover_when_no_images_exist(tmp_path):
     assert item["image_categories"] == {"main": 0, "sku": 0, "detail": 0, "other": 0}
 
 
-def run_cleanup_script(database_url: str, *args: str):
+def run_cleanup_script(database_url: str, *args: str, image_storage_dir: Path | None = None):
     root = Path(__file__).resolve().parents[1]
+    command = [sys.executable, str(root / "scripts" / "cleanup_demo_business_data.py"), *args, "--database-url", database_url]
+    if image_storage_dir is not None:
+        command.extend(["--image-storage-dir", str(image_storage_dir)])
     result = subprocess.run(
-        [sys.executable, str(root / "scripts" / "cleanup_demo_business_data.py"), *args, "--database-url", database_url],
+        command,
         cwd=root,
         check=True,
         capture_output=True,
@@ -423,41 +426,63 @@ def run_cleanup_script(database_url: str, *args: str):
 def test_cleanup_demo_business_data_dry_run_reports_only_explicit_demo_records(tmp_path):
     database_path = tmp_path / "taobao-local.db"
     database_url = f"sqlite:///{database_path}"
-    with local_connector_client(tmp_path) as client:
-        client.post("/api/v1/local-connector/taobao/products", json=payload_for_product("12345678901"))
+    storage_dir = tmp_path / "product-images"
+    demo_payload = payload_for_product("1000123")
+    demo_payload["product"]["title"] = "ANON_TITLE_ALPHA"
+    real_payload = payload_for_product("810424495799")
+    real_payload["product"]["title"] = "ANON 真实淘宝商品"
+    real_payload["product"]["store_display"] = "ANON 真实店铺"
+    with local_connector_client(tmp_path, product_image_storage_dir=str(storage_dir)) as client:
+        client.post("/api/v1/local-connector/taobao/products", json=demo_payload)
+        client.post("/api/v1/local-connector/taobao/products", json=real_payload)
         client.post("/api/v1/local-connector/taobao/products", json=payload_for_product("1055488863462"))
+        upload_image(client, "1000123", PNG_BYTES, "image/png")
 
-    report = run_cleanup_script(database_url, "--dry-run")
+    report = run_cleanup_script(database_url, "--dry-run", image_storage_dir=storage_dir)
 
     assert report["mode"] == "dry-run"
     assert report["preserved_product_exists"] is True
-    assert report["counts"] == {"product_snapshots": 1, "products": 1}
-    assert any(record["external_id"] == "12345678901" for record in report["records"])
-    assert all(record["external_id"] != "1055488863462" for record in report["records"])
+    assert report["counts"] == {"product_images": 1, "product_snapshots": 1, "products": 1}
+    assert [record["external_id"] for record in report["records"] if record["table"] == "products"] == ["1000123"]
+    assert all(record["external_id"] not in {"810424495799", "1055488863462"} for record in report["records"])
+    assert [target["external_id"] for target in report["image_directory_targets"]] == ["1000123"]
+    assert report["image_file_count"] == 1
 
 
-def test_cleanup_demo_business_data_apply_backs_up_and_preserves_real_product(tmp_path):
+def test_cleanup_demo_business_data_apply_backs_up_deletes_fixture_images_and_preserves_real_product(tmp_path):
     database_path = tmp_path / "taobao-local.db"
     database_url = f"sqlite:///{database_path}"
     backup_dir = tmp_path / "backups"
-    with local_connector_client(tmp_path) as client:
-        client.post("/api/v1/local-connector/taobao/products", json=payload_for_product("12345678901"))
+    storage_dir = tmp_path / "product-images"
+    demo_payload = payload_for_product("1000123")
+    demo_payload["product"]["title"] = "ANON_TITLE_ALPHA"
+    real_payload = payload_for_product("810424495799")
+    real_payload["product"]["title"] = "ANON 真实淘宝商品"
+    real_payload["product"]["store_display"] = "ANON 真实店铺"
+    with local_connector_client(tmp_path, product_image_storage_dir=str(storage_dir)) as client:
+        client.post("/api/v1/local-connector/taobao/products", json=demo_payload)
+        client.post("/api/v1/local-connector/taobao/products", json=real_payload)
         client.post("/api/v1/local-connector/taobao/products", json=payload_for_product("1055488863462"))
-        upload_image(client, "12345678901", PNG_BYTES, "image/png")
+        upload_image(client, "1000123", PNG_BYTES, "image/png")
 
-    report = run_cleanup_script(database_url, "--apply", "--backup-dir", str(backup_dir))
+    demo_image_dir = storage_dir / "taobao" / "1000123"
+    assert demo_image_dir.exists()
+
+    report = run_cleanup_script(database_url, "--apply", "--backup-dir", str(backup_dir), image_storage_dir=storage_dir)
 
     assert report["mode"] == "apply"
     assert report["deleted_counts"] == {"product_images": 1, "product_snapshots": 1, "products": 1}
+    assert report["deleted_file_counts"] == {"directories": 1, "files": 1}
     assert report["remaining_demo_records"] == []
     assert Path(report["backup_path"]).exists()
+    assert not demo_image_dir.exists()
 
-    with local_connector_client(tmp_path) as client:
+    with local_connector_client(tmp_path, product_image_storage_dir=str(storage_dir)) as client:
         with client.app.state.session_factory() as session:
             products = session.scalars(select(Product).order_by(Product.external_product_id)).all()
             snapshots = session.scalars(select(ProductSnapshot)).all()
             images = session.scalars(select(ProductImage)).all()
 
-    assert [product.external_product_id for product in products] == ["1055488863462"]
-    assert len(snapshots) == 1
+    assert [product.external_product_id for product in products] == ["1055488863462", "810424495799"]
+    assert len(snapshots) == 2
     assert images == []

@@ -17,3 +17,4 @@
 - `2026-08-15-m4-c1r-application-ui-comfort-cleanup.md` - M4-C.1R centered login, app color system, slowed Silk, overflow cleanup, ScrollStack removal and live UI validation.
 - `2026-08-15-m4-c1r2-wide-screen-responsive-layout.md` - M4-C.1R2 wide-screen workspace use, contextual layouts, sidebar overflow removal and responsive live validation.
 - `2026-08-15-m4-c3a-local-product-image-library.md` - M4-C.3A local product image library, single-image upload contract, frontend cover/gallery, demo cleanup and verification.
+- 2026-08-15-m4-c3ar-product-list-interaction-palette-cleanup.md - M4-C.3AR product card interaction, local image light palette, explicit fixture cleanup and real UI validation.

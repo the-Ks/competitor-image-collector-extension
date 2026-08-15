@@ -5,7 +5,7 @@
 - 项目暂定名：项目 012 后台系统 / 012-system
 - 仓库路径：`D:\work\012-system`
 - 插件端仓库路径：`D:\work\012`
-- 当前阶段：M4_C3A_LOCAL_PRODUCT_IMAGE_LIBRARY
+- 当前阶段：M4_C3AR_PRODUCT_LIST_INTERACTION_PALETTE_CLEANUP
 - 本仓库独立于 `D:\work\012` 插件端开发。
 - 后台与插件继续物理隔离，未来只通过版本化 API 契约连接。
 - 本轮只读核对插件仓库 `D:\work\012`，未修改、未提交、未切换、未复制真实数据。
@@ -54,6 +54,26 @@
 - M4_C3A_REAL_PRODUCT_PRESERVED = PASS
 - M4_C3A_PRODUCTION_MOCK_REMOVAL = PASS
 - M4_C3A_REAL_PLUGIN_IMAGE_UPLOAD = NOT_RUN
+- M4-C.3AR 已完成商品列表交互、主图配色与测试数据清理：商品列表从表格改为响应式商品卡片，整张卡片通过系统内部覆盖层链接进入数字商品详情页，支持鼠标、Enter 和 Space。
+- M4-C.3AR 商品列表已删除“操作”列、“查看详情”按钮、“打开商品”文字入口和完整淘宝 URL 展示，仅保留独立小链接 `淘宝原页 ↗`；外链点击不触发内部详情跳转。
+- M4-C.3AR 已基于本机已保存封面图做前端小尺寸 Canvas 主色提取，生成低饱和浅色商品主题，用于商品卡片背景/色带、封面边框、平台标签和商品详情顶部摘要；无封面、损坏图或透明图回退到蓝紫浅色 fallback。
+- M4-C.3AR 已将颜色转换拆为可测试纯函数：`createLightProductTheme`、`contrastRatio`、`productLightThemeStyle`、`extractLightThemeFromImage`；不新增依赖，不请求淘宝或其他外部图片。
+- M4-C.3AR 已扩展受控清理脚本，支持清理明确测试商品对应图片目录；清理规则收紧为固定测试 ID、`ANON_LOCAL_RECEIVER_SAMPLE`、`ANON_TITLE_ALPHA`、`demo-` 和 `fixture` 明确标记，不按普通 `ANON` 或宽泛 `mock` 删除。
+- M4-C.3AR 真实 SQLite 清理已执行：删除明确测试商品 `1000123`、2 条测试快照、0 条图片记录、0 个图片目录/文件；保留真实商品 `1055488863462`、`810424495799`、`1071228420344`、`985295301531`。
+- M4-C.3AR SQLite 备份路径：`data/backups/demo-business-data-cleanup-20260815-170655/012-system.db`。
+- M4-C.3AR 真实 UI 验证使用临时前端端口 `18014`，验证后已停止；既有 `18013` 未被结束、重启或修改。
+- M4-C.3AR 真实 UI 验证通过：`/products` 与 `/products/4` 在 1440、1024、390 宽度下无页面级横向滚动，商品卡片存在且不再渲染表格，商品详情顶部使用同一商品主题，浏览器 console errors 为 0，外部图片请求为 0。
+- M4-C.3AR 证据已保存到 `docs/previews/m4-c3ar-verification.json`、`docs/previews/m4-c3ar-products-1440.png`、`docs/previews/m4-c3ar-products-1024.png`、`docs/previews/m4-c3ar-products-390.png`、`docs/previews/m4-c3ar-product-detail-1440.png`、`docs/previews/m4-c3ar-product-detail-1024.png`、`docs/previews/m4-c3ar-product-detail-390.png`。
+- M4_C3AR_CLICKABLE_PRODUCT_CARD = PASS
+- M4_C3AR_EXTERNAL_TAOBAO_LINK = PASS
+- M4_C3AR_RESPONSIVE_PRODUCT_LIST = PASS
+- M4_C3AR_MAIN_IMAGE_LIGHT_PALETTE = PASS
+- M4_C3AR_PALETTE_FALLBACK = PASS
+- M4_C3AR_FIXTURE_DATA_CLEANUP = PASS
+- M4_C3AR_REAL_PRODUCT_PRESERVATION = PASS
+- M4_C3AR_REAL_UI_RETEST = PASS
+- TAOBAO_LOCAL_PRODUCT_IMAGE_LOOP = CLOSED
+- REPOSITORY_MERGE = NOT_STARTED
 - M4-C.1 只接受插件冻结合同：`reportType=PROJECT_012_PRODUCT_DATA_EXPORT`、`schema_version=taobao-visible-product.v1`、`platform=TAOBAO`、`source=VISIBLE_PAGE`、`selector_contract_version=taobao-selector-contract.v1`。
 - M4-C.1 本机接收服务固定使用 `127.0.0.1:18012`，路径为 `GET /api/v1/local-connector/health` 和 `POST /api/v1/local-connector/taobao/products`。
 - M4-C.1 查询 API 为 `GET /api/v1/products`、`GET /api/v1/products/{product_id}`、`GET /api/v1/products/{product_id}/snapshots`。
@@ -80,7 +100,7 @@
 - NATIVE_MESSAGING = NOT_IMPLEMENTED
 - TMALL_BACKEND_INTEGRATION = NOT_AUTHORIZED
 - JD_BACKEND_INTEGRATION = NOT_AUTHORIZED
-- NEXT = M4-C.3B_TAOBAO_SELECTED_IMAGE_UPLOAD
+- NEXT = WAITING_FOR_REPOSITORY_MERGE_AUTHORIZATION
 - M1 只实现 UI 演示壳。
 - M1-UI.1 只实现店铺监控模拟 UI。
 - M1-UI.1 已使用隔离临时端口 `18014` 完成 live UI 验证；默认前端端口仍为 `18013`。
