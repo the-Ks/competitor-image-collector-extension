@@ -22,6 +22,22 @@ function formatDateTime(value: string) {
   });
 }
 
+function ProductCover({ url, label }: { url: string | null; label: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!url || failed) {
+    return <span className="mock-thumb small-thumb product-image-fallback" aria-hidden="true">{label}</span>;
+  }
+  return (
+    <img
+      className="product-cover-thumb"
+      src={url}
+      alt={`${label} 本地主图`}
+      loading="lazy"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 function searchableText(product: BackendProduct) {
   const latest = product.latest_snapshot;
   return [
@@ -94,7 +110,7 @@ export function ProductsPage() {
           const latest = row.latest_snapshot;
           return (
             <div className="product-cell rich-product-cell">
-              <span className="mock-thumb small-thumb" aria-hidden="true">淘宝</span>
+              <ProductCover url={row.cover_image_url} label="淘宝" />
               <div>
                 <strong className="safe-wrap-text">{latest?.title ?? `淘宝商品 ${row.external_product_id}`}</strong>
                 <span className="domain-link safe-wrap-text">
@@ -130,6 +146,7 @@ export function ProductsPage() {
     ? '本页只展示本机接收 API 已保存的匿名或真实可见商品快照；当前数据库为空。'
     : '请调整搜索关键词，或等待新的本机快照接收。';
   const totalSnapshots = products.reduce((sum, product) => sum + product.snapshot_count, 0);
+  const totalImages = products.reduce((sum, product) => sum + product.image_count, 0);
   const uniqueStores = new Set(products.map((product) => product.latest_snapshot?.store).filter(Boolean)).size;
   const latestReceived = products[0]?.last_seen_at;
 
@@ -183,6 +200,10 @@ export function ProductsPage() {
               <article>
                 <span>快照总数</span>
                 <strong>{totalSnapshots}</strong>
+              </article>
+              <article>
+                <span>本地图片</span>
+                <strong>{totalImages}</strong>
               </article>
               <article>
                 <span>涉及店铺</span>

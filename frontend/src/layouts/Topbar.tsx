@@ -1,8 +1,7 @@
 import { ArrowLeft, ChevronDown, LogOut, Plus, UserCircle } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useDemoAuth } from '../auth/DemoAuthContext';
-import { demoCollectors } from '../mocks/demoData';
 import { resolveTitle } from '../navigation';
 
 type TopbarProps = {
@@ -17,7 +16,6 @@ export function Topbar({ onAddProduct, onAddStore }: TopbarProps) {
   const [accountOpen, setAccountOpen] = useState(false);
   const accountRef = useRef<HTMLDivElement | null>(null);
   const title = resolveTitle(location.pathname);
-  const onlineCount = useMemo(() => demoCollectors.filter((collector) => collector.status === '在线').length, []);
   const isStoreDetail = location.pathname.startsWith('/stores/');
   const isProductDetail = location.pathname.startsWith('/products/');
   const returnToStores = `/stores${location.search}`;
@@ -64,7 +62,7 @@ export function Topbar({ onAddProduct, onAddStore }: TopbarProps) {
         <h1 className="topbar-title">{title}</h1>
       </div>
       <div className="topbar-tools">
-        <span className="collector-pill demo-data-pill" aria-label="演示数据提示">演示数据 · 插件在线 {onlineCount}/{demoCollectors.length}</span>
+        <span className="collector-pill demo-data-pill" aria-label="本机模式状态">本机模式 · 插件发送待接入</span>
         {location.pathname === '/stores' ? (
           <button type="button" className="primary-button" onClick={onAddStore}>
             <Plus size={17} aria-hidden="true" />

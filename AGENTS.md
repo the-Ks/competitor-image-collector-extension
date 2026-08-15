@@ -3,7 +3,7 @@
 ## 项目身份
 
 - 项目暂定名：项目 012 后台系统 / 012-system
-- 当前阶段：M4_C1_TAOBAO_LOCAL_RECEIVER_STORAGE
+- 当前阶段：M4_C3A_LOCAL_PRODUCT_IMAGE_LIBRARY
 - 本仓库路径：`D:\work\012-system`
 - 插件端仓库路径：`D:\work\012`
 
@@ -70,10 +70,14 @@ M1_UI_R3_2_SILK_STACK_ACCENT_CORRECTIONS 已允许建立：
 - M4-C.1 淘宝本机可见商品快照接收、严格合同校验、SQLite 存储、幂等快照和后台商品展示基础
 - M4-C.1 只读核对插件合同 `taobao-visible-product.v1`、`TAOBAO`、`VISIBLE_PAGE` 和 `taobao-selector-contract.v1`
 - M4-C.1 本机接收固定在 `127.0.0.1:18012`，不新增 wildcard CORS、局域网监听或公网入口
+- M4-C.3A 后台系统端商品级本机图片库、`product_images` 模型和 Alembic migration `20260815_0003`
+- M4-C.3A 单张图片 multipart 上传合同、服务端 SHA-256 去重、JPEG/PNG/WebP 签名校验和本机文件保存
+- M4-C.3A 商品图片列表/content 读取接口、商品列表本机封面和商品详情分类图库
+- M4-C.3A 生产页面 Mock 业务数据移除、demo 业务数据受控清理脚本和本地验证证据
 
 ## 当前禁止开发内容
 
-M4_C1_TAOBAO_LOCAL_RECEIVER_STORAGE 阶段不得实现：
+M4_C3A_LOCAL_PRODUCT_IMAGE_LIBRARY 阶段不得实现：
 
 - 真实登录 API
 - 用户表、账户表、权限表或数据库迁移
@@ -81,14 +85,14 @@ M4_C1_TAOBAO_LOCAL_RECEIVER_STORAGE 阶段不得实现：
 - 商品页面采集
 - 真实店铺采集
 - 插件任务领取
-- 商品图片下载
+- 服务端外部图片抓取或淘宝图片下载
 - 正式店铺快照契约
 - 差异算法
 - 定时任务
 - 通知发送
 - AI 分析
 - 插件手动同步、自动同步、扩展 Origin、配对机制或 Native Messaging
-- 图片传输、图片下载或商品图片处理服务
+- 插件端图片选择、插件真实上传、图片自动同步、图片变化检测、图片删除/编辑或云端存储
 - 正式后台管理能力
 - 服务器部署
 - 拼多多采集、监控、适配、契约、接口或占位能力

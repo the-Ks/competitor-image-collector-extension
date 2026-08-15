@@ -1,4 +1,5 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { MemoryRouter } from 'react-router-dom';
@@ -27,6 +28,41 @@ const snapshot = {
   reviews: { state: 'PRESENT_WITH_ITEMS', summary_display: '共 10 条匿名评价', visible_contents: ['ANON_REVIEW_BODY_ALPHA'] },
 };
 
+const images = [
+  {
+    id: 10,
+    product_id: 1,
+    category: 'main',
+    sort_order: 1,
+    source_url: 'https://img.alicdn.com/imgextra/source.jpg',
+    sha256: 'a'.repeat(64),
+    mime_type: 'image/png',
+    file_size: 2048,
+    width: 1,
+    height: 1,
+    first_snapshot_id: 1,
+    content_url: '/api/v1/products/1/images/10/content',
+    created_at: '2026-08-14T01:04:00+08:00',
+    updated_at: '2026-08-14T01:04:00+08:00',
+  },
+  {
+    id: 11,
+    product_id: 1,
+    category: 'sku',
+    sort_order: 2,
+    source_url: null,
+    sha256: 'b'.repeat(64),
+    mime_type: 'image/webp',
+    file_size: 4096,
+    width: null,
+    height: null,
+    first_snapshot_id: 1,
+    content_url: '/api/v1/products/1/images/11/content',
+    created_at: '2026-08-14T01:05:00+08:00',
+    updated_at: '2026-08-14T01:05:00+08:00',
+  },
+] as const;
+
 const product = {
   id: 1,
   platform: 'TAOBAO',
@@ -35,6 +71,9 @@ const product = {
   first_seen_at: '2026-08-14T01:03:00+08:00',
   last_seen_at: '2026-08-14T01:03:00+08:00',
   snapshot_count: 1,
+  cover_image_url: images[0].content_url,
+  image_count: 2,
+  image_categories: { main: 1, sku: 1, detail: 0, other: 0 },
   latest_snapshot: snapshot,
 };
 
@@ -54,13 +93,16 @@ function response(payload: unknown, status = 200) {
   } as Response;
 }
 
-function mockFetchWithProduct(overrides: Partial<typeof snapshot> = {}) {
+function mockFetchWithProduct(overrides: Partial<typeof snapshot> = {}, imageItems: unknown[] = [...images]) {
   const latest = { ...snapshot, ...overrides };
-  const currentProduct = { ...product, latest_snapshot: latest };
+  const currentProduct = { ...product, image_count: imageItems.length, cover_image_url: imageItems.length > 0 ? images[0].content_url : null, latest_snapshot: latest };
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.includes('/api/v1/products/1/snapshots')) {
       return response({ product_id: 1, items: [latest], total: 1 });
+    }
+    if (url.includes('/api/v1/products/1/images')) {
+      return response({ product_id: 1, items: imageItems, total: imageItems.length, categories: { main: imageItems.length > 0 ? 1 : 0, sku: imageItems.length > 1 ? 1 : 0, detail: 0, other: 0 } });
     }
     if (url.includes('/api/v1/products/1')) {
       return response(currentProduct);
@@ -77,7 +119,7 @@ afterEach(() => {
 });
 
 describe('local backend product display', () => {
-  it('covers product list loading, empty, error, and success states', async () => {
+  it('covers product list loading, empty, error, success, and local cover image states', async () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined)));
     const loading = renderAt('/products');
     expect(screen.getByText('正在读取本机接收数据')).toBeInTheDocument();
@@ -99,19 +141,42 @@ describe('local backend product display', () => {
     mockFetchWithProduct();
     renderAt('/products');
     expect(await screen.findByText('ANON_LOCAL_RECEIVER_SAMPLE 商品标题')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '淘宝 本地主图' })).toHaveAttribute('src', images[0].content_url);
     expect(screen.getByText('ANON 示例店铺')).toBeInTheDocument();
     expect(screen.getByText('¥99.00')).toBeInTheDocument();
     expect(screen.getByText('¥129.00')).toBeInTheDocument();
     expect(within(screen.getByRole('table')).getByText('1')).toBeInTheDocument();
+    expect(screen.getByText('本地图片')).toBeInTheDocument();
+    expect(screen.getByText('2')).toBeInTheDocument();
   });
 
-  it('renders local product detail fields, history, and safe long text without HTML injection', async () => {
+  it('falls back to the placeholder when a local cover image fails to load', async () => {
+    mockFetchWithProduct();
+    renderAt('/products');
+
+    const cover = await screen.findByRole('img', { name: '淘宝 本地主图' });
+    fireEvent.error(cover);
+    expect(screen.getAllByText('淘宝').length).toBeGreaterThan(0);
+    expect(document.querySelector('.product-image-fallback')).toBeInTheDocument();
+  });
+
+  it('renders local product detail fields, classified gallery, preview, and safe long text without HTML injection', async () => {
+    const user = userEvent.setup();
     const injectedTitle = '<img src=x onerror=alert(1)> ANON very long visible product title '.repeat(4);
     mockFetchWithProduct({ title: injectedTitle });
     renderAt('/products/1');
 
     expect(await screen.findByText(/当前可见商品字段/)).toBeInTheDocument();
     expect(screen.getAllByText((content) => content.includes('<img src=x onerror=alert(1)> ANON very long')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('商品图片库').length).toBeGreaterThan(0);
+    expect(screen.getByText('主图')).toBeInTheDocument();
+    expect(screen.getByText('SKU')).toBeInTheDocument();
+    expect(screen.queryByText('详情图')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '预览主图 #1' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '预览主图 #1' }));
+    expect(screen.getByRole('dialog', { name: '商品图片预览' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: '商品图片预览' })).not.toBeInTheDocument();
     expect(screen.getByText('ANON 满100减10')).toBeInTheDocument();
     expect(screen.getByText('ANON_PARAM_MATERIAL')).toBeInTheDocument();
     expect(screen.getByText('ANON_VALUE_COTTON')).toBeInTheDocument();
@@ -119,16 +184,21 @@ describe('local backend product display', () => {
     expect(screen.getByText(/#1 ·/)).toBeInTheDocument();
     expect(document.querySelector('img[src="x"]')).toBeNull();
     expect(productPageSource).not.toContain('dangerouslySetInnerHTML');
-    expect(productsApiSource).not.toMatch(/taobao\.com|jd\.com|tmall\.com/);
+    expect(productsApiSource).not.toMatch(/img\.alicdn\.com|taobao\.com\/img|jd\.com\/img|tmall\.com\/img/);
   });
 
-  it('keeps demo product trend ranges available while backend product routes use numeric ids', async () => {
+  it('shows the exact product image empty state when no images exist', async () => {
+    mockFetchWithProduct({}, []);
+    renderAt('/products/1');
+
+    expect(await screen.findByText('暂无商品图片')).toBeInTheDocument();
+    expect(screen.getByText('暂无商品图片，请在插件中选择图片并保存到本机系统')).toBeInTheDocument();
+  });
+
+  it('does not render demo product trend routes in production product detail', () => {
     renderAt('/products/demo-001');
 
-    expect(screen.getByText('纵轴：价格（元）')).toBeInTheDocument();
-    expect(screen.getByLabelText(/08-13 价格 129元/)).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('button', { name: '近3天' })).toBeInTheDocument());
-    expect(screen.getByRole('button', { name: '近7天' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '近30天' })).toBeInTheDocument();
+    expect(screen.getByText('商品 ID 无效')).toBeInTheDocument();
+    expect(screen.queryByText('纵轴：价格（元）')).not.toBeInTheDocument();
   });
 });

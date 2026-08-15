@@ -1,11 +1,19 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.deps import get_session
-from app.models.product import Product, ProductSnapshot
+from app.models.product import Product, ProductImage, ProductSnapshot
+from app.services.product_images import (
+    image_summary,
+    image_to_public_dict,
+    list_product_images,
+    cover_image_url,
+    resolve_image_file_path,
+)
 from app.services.taobao_snapshots import SUPPORTED_PLATFORM, snapshot_to_safe_dict
 
 router = APIRouter(prefix="/products", tags=["products"])
@@ -33,6 +41,7 @@ def snapshot_count(session: Session, product_id: int) -> int:
 
 def product_to_dict(session: Session, product: Product, include_latest: bool = True) -> dict[str, object]:
     latest = latest_snapshot_for_product(session, product.id) if include_latest else None
+    images = image_summary(session, product.id)
     return {
         "id": product.id,
         "platform": product.platform,
@@ -41,6 +50,9 @@ def product_to_dict(session: Session, product: Product, include_latest: bool = T
         "first_seen_at": product.first_seen_at.isoformat(),
         "last_seen_at": product.last_seen_at.isoformat(),
         "snapshot_count": snapshot_count(session, product.id),
+        "cover_image_url": cover_image_url(session, product.id),
+        "image_count": images["total"],
+        "image_categories": images["categories"],
         "latest_snapshot": snapshot_to_safe_dict(latest) if latest else None,
     }
 
@@ -74,6 +86,36 @@ def list_products(
 def get_product(product_id: int, session: Session = Depends(get_session)) -> dict[str, object]:
     product = get_product_or_404(session, product_id)
     return product_to_dict(session, product)
+
+
+@router.get("/{product_id}/images")
+def get_product_images(product_id: int, session: Session = Depends(get_session)) -> dict[str, object]:
+    product = get_product_or_404(session, product_id)
+    images = list_product_images(session, product.id)
+    return {
+        "product_id": product.id,
+        "items": [image_to_public_dict(image) for image in images],
+        "total": len(images),
+        "categories": image_summary(session, product.id)["categories"],
+    }
+
+
+@router.get("/{product_id}/images/{image_id}/content")
+def get_product_image_content(product_id: int, image_id: int, request: Request, session: Session = Depends(get_session)) -> FileResponse:
+    product = get_product_or_404(session, product_id)
+    image = session.get(ProductImage, image_id)
+    if image is None or image.product_id != product.id:
+        raise HTTPException(status_code=404, detail={"code": "image_not_found"})
+
+    settings = request.app.state.settings
+    path = resolve_image_file_path(settings, image.storage_path)
+    if not path.exists() or not path.is_file():
+        raise HTTPException(status_code=404, detail={"code": "image_file_not_found"})
+    return FileResponse(
+        path,
+        media_type=image.mime_type,
+        headers={"Cache-Control": "private, max-age=86400, immutable"},
+    )
 
 
 @router.get("/{product_id}/snapshots")

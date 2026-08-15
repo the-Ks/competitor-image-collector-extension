@@ -35,7 +35,29 @@ export type BackendProduct = {
   first_seen_at: string;
   last_seen_at: string;
   snapshot_count: number;
+  cover_image_url: string | null;
+  image_count: number;
+  image_categories: Record<'main' | 'sku' | 'detail' | 'other', number>;
   latest_snapshot: BackendProductSnapshot | null;
+};
+
+export type BackendProductImageCategory = 'main' | 'sku' | 'detail' | 'other';
+
+export type BackendProductImage = {
+  id: number;
+  product_id: number;
+  category: BackendProductImageCategory;
+  sort_order: number;
+  source_url: string | null;
+  sha256: string;
+  mime_type: 'image/jpeg' | 'image/png' | 'image/webp';
+  file_size: number;
+  width: number | null;
+  height: number | null;
+  first_snapshot_id: number | null;
+  content_url: string;
+  created_at: string;
+  updated_at: string;
 };
 
 export type BackendProductListResponse = {
@@ -49,6 +71,13 @@ export type BackendProductSnapshotsResponse = {
   product_id: number;
   items: BackendProductSnapshot[];
   total: number;
+};
+
+export type BackendProductImagesResponse = {
+  product_id: number;
+  items: BackendProductImage[];
+  total: number;
+  categories: Record<BackendProductImageCategory, number>;
 };
 
 async function requestJson<T>(path: string, signal?: AbortSignal): Promise<T> {
@@ -75,4 +104,8 @@ export function getBackendProduct(productId: number, signal?: AbortSignal) {
 
 export function listBackendProductSnapshots(productId: number, signal?: AbortSignal) {
   return requestJson<BackendProductSnapshotsResponse>(`/api/v1/products/${productId}/snapshots`, signal);
+}
+
+export function listBackendProductImages(productId: number, signal?: AbortSignal) {
+  return requestJson<BackendProductImagesResponse>(`/api/v1/products/${productId}/images`, signal);
 }

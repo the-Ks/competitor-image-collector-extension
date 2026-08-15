@@ -5,7 +5,7 @@
 - 项目暂定名：项目 012 后台系统 / 012-system
 - 仓库路径：`D:\work\012-system`
 - 插件端仓库路径：`D:\work\012`
-- 当前阶段：M4_C1_TAOBAO_LOCAL_RECEIVER_STORAGE
+- 当前阶段：M4_C3A_LOCAL_PRODUCT_IMAGE_LIBRARY
 - 本仓库独立于 `D:\work\012` 插件端开发。
 - 后台与插件继续物理隔离，未来只通过版本化 API 契约连接。
 - 本轮只读核对插件仓库 `D:\work\012`，未修改、未提交、未切换、未复制真实数据。
@@ -32,12 +32,34 @@
 - M4_C1R2_RESPONSIVE_REGRESSION = PASS
 - M4_C1R2_PRODUCT_API_UI_REGRESSION = PASS
 - M4_C1R2_REAL_UI_RETEST = PASS
+- M4-C.3A 已完成本机商品图片库基础：新增 `product_images` 表、SQLAlchemy 模型和 Alembic migration `20260815_0003`。
+- M4-C.3A 图片文件保存到配置解析后的本地目录 `data/product-images/taobao/{taobao_product_id}/{sha256}.{ext}`；服务端使用实际文件 SHA-256 命名，不返回本机绝对路径。
+- M4-C.3A 新增插件后续可用的单图上传合同：`POST /api/v1/local-connector/taobao/products/{taobao_product_id}/images`，字段为 `file`、`category`、`sort_order`、可选 HTTPS-only `source_url`。
+- M4-C.3A 新增图片读取接口：`GET /api/v1/products/{product_id}/images` 和 `GET /api/v1/products/{product_id}/images/{image_id}/content`。
+- M4-C.3A 商品列表与详情 API 返回 `cover_image_url`、`image_count` 和 `image_categories`；封面优先第一张 `main`，没有 `main` 时使用第一张其他图片。
+- M4-C.3A 前端商品列表显示本机主图并保留加载失败占位；商品详情新增按 `主图 / SKU / 详情图 / 其他` 分类的商品图片库和 Esc 可关闭的本机大图预览。
+- M4-C.3A 已移除生产页面中的硬编码业务 Mock 注入；店铺、变化、任务和通知等未实现模块显示等待真实数据或空状态。
+- M4-C.3A 已新增受控维护脚本 `scripts/cleanup_demo_business_data.py --dry-run|--apply`，只清理明确 demo 标记业务数据，并在 apply 前备份 SQLite 数据库。
+- M4-C.3A 本地清理备份路径：`data/backups/demo-business-data-cleanup-20260815-122857/012-system.db`。
+- M4-C.3A 清理后真实插件导入商品 `1055488863462` 仍存在；匿名验证商品 `12345678901`、`ANON_LOCAL_RECEIVER_SAMPLE` 运行时业务记录和对应 demo 图片目录已清理。
+- M4-C.3A 证据已保存到 `docs/previews/m4-c3a-api-upload-verification.json`、`docs/previews/m4-c3a-local-image-library-verification.json`、`docs/previews/m4-c3a-products-cover.png`、`docs/previews/m4-c3a-product-gallery.png`。
+- M4_C3A_PRODUCT_IMAGE_MODEL = PASS
+- M4_C3A_LOCAL_BINARY_STORAGE = PASS
+- M4_C3A_SINGLE_IMAGE_UPLOAD_CONTRACT = PASS
+- M4_C3A_SERVER_SHA256_DEDUPLICATION = PASS
+- M4_C3A_PRODUCT_COVER = PASS
+- M4_C3A_PRODUCT_GALLERY = PASS
+- M4_C3A_DEMO_DATA_DRY_RUN = PASS
+- M4_C3A_DEMO_DATA_CLEANUP = PASS
+- M4_C3A_REAL_PRODUCT_PRESERVED = PASS
+- M4_C3A_PRODUCTION_MOCK_REMOVAL = PASS
+- M4_C3A_REAL_PLUGIN_IMAGE_UPLOAD = NOT_RUN
 - M4-C.1 只接受插件冻结合同：`reportType=PROJECT_012_PRODUCT_DATA_EXPORT`、`schema_version=taobao-visible-product.v1`、`platform=TAOBAO`、`source=VISIBLE_PAGE`、`selector_contract_version=taobao-selector-contract.v1`。
 - M4-C.1 本机接收服务固定使用 `127.0.0.1:18012`，路径为 `GET /api/v1/local-connector/health` 和 `POST /api/v1/local-connector/taobao/products`。
 - M4-C.1 查询 API 为 `GET /api/v1/products`、`GET /api/v1/products/{product_id}`、`GET /api/v1/products/{product_id}/snapshots`。
 - M4-C.1 数据库新增 `products` 与不可变 `product_snapshots`，迁移 revision 为 `20260814_0002`。
 - M4-C.1 幂等规则：服务端规范化 JSON 后计算 SHA-256；同一商品完全相同 canonical payload 返回既有 snapshot id 且 `created=false`，不同 payload 创建新快照。
-- M4-C.1 前端 `/products` 与数字 `/products/:id` 读取本机系统 API；`/products/demo-*` 仍保留为 Mock UI/趋势回归路由。
+- M4-C.3A 前端 `/products` 与数字 `/products/:id` 读取本机系统 API；`/products/demo-*` 不再作为生产 Mock 商品详情路由。
 - M4_B_TAOBAO_PLUGIN = CLOSED
 - M4_C_TAOBAO_BACKEND_INTEGRATION = AUTHORIZED
 - M4_C1_LOOPBACK_RECEIVER = PASS
@@ -51,13 +73,14 @@
 - M4_C1_FRONTEND_DISPLAY = PASS
 - M4_C1_LOOPBACK_ONLY = PASS
 - PLUGIN_MANUAL_SYNC = NOT_IMPLEMENTED
-- IMAGE_TRANSFER = NOT_IMPLEMENTED
+- PLUGIN_IMAGE_UPLOAD = NOT_IMPLEMENTED
+- REAL_PLUGIN_IMAGE_UPLOAD = NOT_RUN
 - AUTO_SYNC = NOT_IMPLEMENTED
 - DESKTOP_APP = NOT_IMPLEMENTED
 - NATIVE_MESSAGING = NOT_IMPLEMENTED
 - TMALL_BACKEND_INTEGRATION = NOT_AUTHORIZED
 - JD_BACKEND_INTEGRATION = NOT_AUTHORIZED
-- NEXT = M4-C.2_TAOBAO_PLUGIN_LOCAL_SEND
+- NEXT = M4-C.3B_TAOBAO_SELECTED_IMAGE_UPLOAD
 - M1 只实现 UI 演示壳。
 - M1-UI.1 只实现店铺监控模拟 UI。
 - M1-UI.1 已使用隔离临时端口 `18014` 完成 live UI 验证；默认前端端口仍为 `18013`。

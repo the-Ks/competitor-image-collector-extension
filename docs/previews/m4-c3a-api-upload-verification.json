@@ -1,0 +1,204 @@
+{
+  "generated_at": "2026-08-15T12:20:00+08:00",
+  "request_contract": {
+    "ingest": "POST /api/v1/local-connector/taobao/products",
+    "image_upload": "POST /api/v1/local-connector/taobao/products/{taobao_product_id}/images multipart(file, category, sort_order, source_url)",
+    "image_list": "GET /api/v1/products/{product_id}/images",
+    "image_content": "GET /api/v1/products/{product_id}/images/{image_id}/content"
+  },
+  "ingest_response": {
+    "status": "accepted",
+    "product_id": 3,
+    "snapshot_id": 3,
+    "created": true,
+    "received_at": "2026-08-15T04:19:54.644070+00:00",
+    "schema_version": "taobao-visible-product.v1"
+  },
+  "upload_responses": [
+    {
+      "status": "accepted",
+      "image": {
+        "id": 1,
+        "product_id": 3,
+        "category": "main",
+        "sort_order": 1,
+        "source_url": "https://img.alicdn.com/imgextra/anon-local-source.jpg",
+        "sha256": "766150cf40fcda91221a5a7bb8feab4cb57f566a7112887507fae9105abf4790",
+        "mime_type": "image/png",
+        "file_size": 88,
+        "width": 1,
+        "height": 1,
+        "first_snapshot_id": 3,
+        "content_url": "/api/v1/products/3/images/1/content",
+        "created_at": "2026-08-15T04:19:54.684012",
+        "updated_at": "2026-08-15T04:19:54.684012",
+        "created": true
+      }
+    },
+    {
+      "status": "accepted",
+      "image": {
+        "id": 2,
+        "product_id": 3,
+        "category": "sku",
+        "sort_order": 2,
+        "source_url": "https://img.alicdn.com/imgextra/anon-local-source.jpg",
+        "sha256": "c92e9e4de768dffe3fb2a8c6f2e640814e9928eb23e7abc3515f0d4b3338dac1",
+        "mime_type": "image/jpeg",
+        "file_size": 762,
+        "width": 1,
+        "height": 1,
+        "first_snapshot_id": 3,
+        "content_url": "/api/v1/products/3/images/2/content",
+        "created_at": "2026-08-15T04:19:54.699705",
+        "updated_at": "2026-08-15T04:19:54.699705",
+        "created": true
+      }
+    },
+    {
+      "status": "accepted",
+      "image": {
+        "id": 3,
+        "product_id": 3,
+        "category": "detail",
+        "sort_order": 3,
+        "source_url": "https://img.alicdn.com/imgextra/anon-local-source.jpg",
+        "sha256": "e08f7dc34baf733c678c60812d00ec46766d4c1ef5f56653a2037303fd37efcd",
+        "mime_type": "image/webp",
+        "file_size": 552,
+        "width": 1,
+        "height": 1,
+        "first_snapshot_id": 3,
+        "content_url": "/api/v1/products/3/images/3/content",
+        "created_at": "2026-08-15T04:19:54.728969",
+        "updated_at": "2026-08-15T04:19:54.728969",
+        "created": true
+      }
+    }
+  ],
+  "duplicate_response": {
+    "status": "accepted",
+    "image": {
+      "id": 1,
+      "product_id": 3,
+      "category": "main",
+      "sort_order": 1,
+      "source_url": "https://img.alicdn.com/imgextra/anon-local-source.jpg",
+      "sha256": "766150cf40fcda91221a5a7bb8feab4cb57f566a7112887507fae9105abf4790",
+      "mime_type": "image/png",
+      "file_size": 88,
+      "width": 1,
+      "height": 1,
+      "first_snapshot_id": 3,
+      "content_url": "/api/v1/products/3/images/1/content",
+      "created_at": "2026-08-15T04:19:54.684012",
+      "updated_at": "2026-08-15T04:19:54.684012",
+      "created": false
+    }
+  },
+  "product_list_item": {
+    "id": 3,
+    "platform": "TAOBAO",
+    "external_product_id": "12345678901",
+    "canonical_url": "https://item.taobao.com/item.htm?id=12345678901",
+    "first_seen_at": "2026-08-15T04:19:54.644070",
+    "last_seen_at": "2026-08-15T04:19:54.644070",
+    "snapshot_count": 1,
+    "cover_image_url": "/api/v1/products/3/images/1/content",
+    "image_count": 3,
+    "image_categories": {
+      "main": 1,
+      "sku": 1,
+      "detail": 1,
+      "other": 0
+    },
+    "latest_snapshot": {
+      "id": 3,
+      "schema_version": "taobao-visible-product.v1",
+      "selector_contract_version": "taobao-selector-contract.v1",
+      "source_captured_at": "2026-08-15T12:20:00",
+      "server_received_at": "2026-08-15T04:19:54.644070",
+      "payload_sha256": "5c6e06da33a8ba574c2634dc9d1c7f70892b066ed604c4e153867c6c24387f96",
+      "title": "ANON_LOCAL_RECEIVER_SAMPLE M4-C3A 图片验证商品",
+      "store": "ANON 图片验证店铺",
+      "current_price_text": "¥88.00",
+      "original_price_text": "¥109.00",
+      "sales_text": "已售 8",
+      "inventory_text": "库存 12 件",
+      "promotion_texts": [
+        "ANON 图片验证优惠"
+      ],
+      "parameters": [
+        {
+          "name": "ANON_PARAM_COLOR",
+          "value": "ANON_VALUE_BLUE"
+        }
+      ],
+      "reviews": {
+        "state": "PRESENT_EMPTY",
+        "summary_display": "暂无匿名评价",
+        "visible_contents": []
+      }
+    }
+  },
+  "image_list_response": {
+    "product_id": 3,
+    "items": [
+      {
+        "id": 1,
+        "product_id": 3,
+        "category": "main",
+        "sort_order": 1,
+        "source_url": "https://img.alicdn.com/imgextra/anon-local-source.jpg",
+        "sha256": "766150cf40fcda91221a5a7bb8feab4cb57f566a7112887507fae9105abf4790",
+        "mime_type": "image/png",
+        "file_size": 88,
+        "width": 1,
+        "height": 1,
+        "first_snapshot_id": 3,
+        "content_url": "/api/v1/products/3/images/1/content",
+        "created_at": "2026-08-15T04:19:54.684012",
+        "updated_at": "2026-08-15T04:19:54.684012"
+      },
+      {
+        "id": 2,
+        "product_id": 3,
+        "category": "sku",
+        "sort_order": 2,
+        "source_url": "https://img.alicdn.com/imgextra/anon-local-source.jpg",
+        "sha256": "c92e9e4de768dffe3fb2a8c6f2e640814e9928eb23e7abc3515f0d4b3338dac1",
+        "mime_type": "image/jpeg",
+        "file_size": 762,
+        "width": 1,
+        "height": 1,
+        "first_snapshot_id": 3,
+        "content_url": "/api/v1/products/3/images/2/content",
+        "created_at": "2026-08-15T04:19:54.699705",
+        "updated_at": "2026-08-15T04:19:54.699705"
+      },
+      {
+        "id": 3,
+        "product_id": 3,
+        "category": "detail",
+        "sort_order": 3,
+        "source_url": "https://img.alicdn.com/imgextra/anon-local-source.jpg",
+        "sha256": "e08f7dc34baf733c678c60812d00ec46766d4c1ef5f56653a2037303fd37efcd",
+        "mime_type": "image/webp",
+        "file_size": 552,
+        "width": 1,
+        "height": 1,
+        "first_snapshot_id": 3,
+        "content_url": "/api/v1/products/3/images/3/content",
+        "created_at": "2026-08-15T04:19:54.728969",
+        "updated_at": "2026-08-15T04:19:54.728969"
+      }
+    ],
+    "total": 3,
+    "categories": {
+      "main": 1,
+      "sku": 1,
+      "detail": 1,
+      "other": 0
+    }
+  }
+}

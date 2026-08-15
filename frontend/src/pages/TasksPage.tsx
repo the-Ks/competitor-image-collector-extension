@@ -1,38 +1,14 @@
-import { DataTable, type DataColumn } from '../components/DataTable';
-import { StatusBadge } from '../components/StatusBadge';
-import { demoTasks } from '../mocks/demoData';
-import type { UiDemoTask } from '../types/ui';
-
-const columns: DataColumn<UiDemoTask>[] = [
-  { key: 'id', header: '任务编号', render: (row) => row.id },
-  { key: 'product', header: '商品', render: (row) => row.productName },
-  { key: 'platform', header: '平台', render: (row) => <span className="platform-tag">{row.platform}</span> },
-  { key: 'planned', header: '计划时间', render: (row) => row.plannedAt },
-  { key: 'collector', header: '领取端', render: (row) => row.collector },
-  { key: 'started', header: '开始时间', render: (row) => row.startedAt },
-  { key: 'finished', header: '完成时间', render: (row) => row.finishedAt },
-  { key: 'status', header: '任务状态', render: (row) => <StatusBadge tone={row.statusTone}>{row.status}</StatusBadge> },
-  { key: 'summary', header: '结果摘要', render: (row) => row.summary },
-  {
-    key: 'action',
-    header: '操作',
-    render: () => (
-      <button type="button" className="ghost-button small-button" disabled title="等待任务接口接入">
-        重新执行
-      </button>
-    ),
-  },
-];
+import { EmptyState } from '../components/EmptyState';
 
 export function TasksPage() {
   return (
     <section className="page-stack">
       <section className="panel warning-panel">
         <strong>任务执行边界</strong>
-        <span>“重新执行”等待任务接口接入，本轮不会创建或调度真实采集任务；任务异常不等于商品业务变化。</span>
+        <span>任务领取、调度、重试和自动同步尚未实现，本轮不展示模拟任务列表。</span>
       </section>
       <section className="panel">
-        <DataTable columns={columns} rows={demoTasks} rowKey={(row) => row.id} />
+        <EmptyState title="暂无采集任务" description="等待真实任务接口接入；当前不会创建或调度采集任务。" />
       </section>
     </section>
   );

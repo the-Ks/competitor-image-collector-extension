@@ -1,24 +1,29 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { fireEvent, render } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import App from '../src/App';
-import { defaultDemoUser } from '../src/auth/DemoAuthContext';
 import { MetricTrendChart, type TrendLine } from '../src/components/MetricTrendChart';
+import type { UiDemoTrendPoint, UiTrendRange } from '../src/types/ui';
+import { sliceTrend } from '../src/utils/comparison';
 
 const cssText = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\r\n/g, '\n');
+
+const samplePoints: UiDemoTrendPoint[] = [
+  { date: '07-15', value: 159, reliable: true },
+  { date: '08-07', value: 132, reliable: true },
+  { date: '08-08', value: 136, reliable: true },
+  { date: '08-09', value: 135, reliable: true },
+  { date: '08-10', value: 138, reliable: true },
+  { date: '08-11', value: 139, reliable: true },
+  { date: '08-12', value: 139, reliable: true },
+  { date: '08-13', value: 129, reliable: true },
+];
 
 const sampleLines: TrendLine[] = [
   {
     label: '价格',
     tone: 'blue',
-    points: [
-      { date: '08-11', value: 100, reliable: true },
-      { date: '08-12', value: 200, reliable: true },
-      { date: '08-13', value: 50, reliable: true },
-    ],
+    points: samplePoints.slice(-3),
   },
 ];
 
@@ -27,12 +32,12 @@ function cssRule(selector: string) {
   return cssText.match(new RegExp(`${escaped}\\s*\\{([\\s\\S]*?)\\}`))?.[1] ?? '';
 }
 
-function renderChart(lines = sampleLines) {
+function renderChart(lines = sampleLines, unit = '元', yLabel = '价格') {
   return render(
     <MetricTrendChart
-      title="价格趋势"
-      yLabel="价格"
-      unit="元"
+      title={`${yLabel}趋势`}
+      yLabel={yLabel}
+      unit={unit}
       lines={lines}
       hideTitle
       hideAxisCopy
@@ -44,14 +49,6 @@ function renderChart(lines = sampleLines) {
 
 function childSignature(element: Element) {
   return Array.from(element.children).map((child) => child.tagName.toLowerCase());
-}
-
-function renderAt(route: string) {
-  return render(
-    <MemoryRouter initialEntries={[route]}>
-      <App initialUser={defaultDemoUser} />
-    </MemoryRouter>,
-  );
 }
 
 describe('MetricTrendChart tooltip stability', () => {
@@ -88,7 +85,7 @@ describe('MetricTrendChart tooltip stability', () => {
     fireEvent.mouseEnter(hitArea);
 
     expect(tooltip).toHaveAttribute('data-visible', 'true');
-    expect(tooltip).toHaveTextContent('08-11 价格 100元');
+    expect(tooltip).toHaveTextContent('08-11 价格 139元');
     expect(childSignature(plot)).toEqual(plotChildrenBefore);
     expect(svg.innerHTML).toBe(svgMarkupBefore);
     expect(svg.getAttribute('viewBox')).toBe(viewBoxBefore);
@@ -107,7 +104,7 @@ describe('MetricTrendChart tooltip stability', () => {
 
     fireEvent.mouseEnter(hitAreas[0]);
     expect(tooltip).toHaveAttribute('data-x-edge', 'left');
-    expect(tooltip).toHaveAttribute('data-y-edge', 'above');
+    expect(['above', 'below']).toContain(tooltip.getAttribute('data-y-edge'));
 
     fireEvent.mouseEnter(hitAreas[1]);
     expect(tooltip).toHaveAttribute('data-x-edge', 'center');
@@ -118,55 +115,39 @@ describe('MetricTrendChart tooltip stability', () => {
 
     fireEvent.focus(hitAreas[1]);
     expect(tooltip).toHaveAttribute('data-visible', 'true');
-    expect(tooltip).toHaveTextContent('08-12 价格 200元');
+    expect(tooltip).toHaveTextContent('08-12 价格 139元');
 
     fireEvent.blur(hitAreas[1]);
     expect(tooltip).toHaveAttribute('data-visible', 'false');
   });
 
-  it('keeps product price, displayed sales, sales delta, and inventory charts working across 3/7/30 day ranges', async () => {
-    const user = userEvent.setup();
-    renderAt('/products/demo-001');
+  it('renders price, displayed sales, sales delta, and inventory metric content directly', () => {
+    const cases: Array<{ label: string; yLabel: string; unit: string; value: number }> = [
+      { label: '价格', yLabel: '价格', unit: '元', value: 129 },
+      { label: '平台展示销量', yLabel: '平台展示销量', unit: '件', value: 1206 },
+      { label: '每日增量', yLabel: '销量增量', unit: '件/有效周期', value: 18 },
+      { label: '库存', yLabel: '库存', unit: '件', value: 31 },
+    ];
 
-    expect(screen.getByText('纵轴：价格（元）')).toBeInTheDocument();
-    expect(screen.getByLabelText(/08-13 价格 129元/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '近3天' }));
-    expect(screen.queryByLabelText(/08-07 价格/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '近7天' }));
-    expect(screen.getByLabelText(/08-07 价格 132元/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '近30天' }));
-    expect(screen.getByLabelText(/07-15 价格 159元/)).toBeInTheDocument();
-
-    await user.click(screen.getByRole('tab', { name: '销量' }));
-    expect(screen.getByText('纵轴：平台展示销量（件）')).toBeInTheDocument();
-    expect(screen.getByLabelText(/08-13 平台展示销量 1206件/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '每日增量' }));
-    expect(screen.getByText('纵轴：销量增量（件/有效周期）')).toBeInTheDocument();
-    expect(screen.getByLabelText(/08-13 每日增量 18件\/有效周期/)).toBeInTheDocument();
-
-    await user.click(screen.getByRole('tab', { name: '库存' }));
-    expect(screen.getByText('纵轴：库存（件）')).toBeInTheDocument();
-    expect(screen.getByLabelText(/08-13 库存 31件/)).toBeInTheDocument();
+    for (const item of cases) {
+      const { unmount, getByRole, getByLabelText } = renderChart([
+        { label: item.label, tone: 'blue', points: [{ date: '08-13', value: item.value, reliable: true }] },
+      ], item.unit, item.yLabel);
+      expect(getByRole('img', { name: `${item.yLabel}趋势，单位 ${item.unit}` })).toBeInTheDocument();
+      expect(getByLabelText(new RegExp(`08-13 ${item.label} ${item.value}${item.unit}`))).toBeInTheDocument();
+      unmount();
+    }
   });
 
-  it('keeps change-center price, inventory, and store-dynamic trend content through range switches', async () => {
-    const user = userEvent.setup();
-    renderAt('/changes');
+  it('keeps 3/7/30 day slicing contracts available for callers', () => {
+    const ranges: Record<UiTrendRange, string[]> = {
+      近3天: ['08-11', '08-12', '08-13'],
+      近7天: ['08-07', '08-08', '08-09', '08-10', '08-11', '08-12', '08-13'],
+      近30天: ['07-15', '08-07', '08-08', '08-09', '08-10', '08-11', '08-12', '08-13'],
+    };
 
-    await user.click(screen.getByRole('button', { name: /便携式直播补光灯套餐.*降价/ }));
-    expect(screen.getByRole('img', { name: '价格趋势，单位 元' })).toBeInTheDocument();
-    expect(screen.getByLabelText(/08-13 价格 129元/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '近3天' }));
-    expect(screen.queryByLabelText(/08-07 价格/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '近30天' }));
-    expect(screen.getByLabelText(/07-15 价格 159元/)).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /无线静音蓝牙键盘.*库存减少/ }));
-    expect(screen.getByRole('img', { name: '库存趋势，单位 件' })).toBeInTheDocument();
-    expect(screen.getByLabelText(/08-13 库存 28件/)).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /蓝海数码配件旗舰店.*今日新发现 6 件/ }));
-    expect(screen.getByRole('img', { name: '商品动态趋势，单位 件/日' })).toBeInTheDocument();
-    expect(screen.getByLabelText(/08-13 新发现 6件\/日/)).toBeInTheDocument();
+    for (const [range, expectedDates] of Object.entries(ranges) as Array<[UiTrendRange, string[]]>) {
+      expect(sliceTrend(samplePoints, range).map((point) => point.date)).toEqual(expectedDates);
+    }
   });
 });

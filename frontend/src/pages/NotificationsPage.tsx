@@ -1,52 +1,13 @@
-import { useMemo, useState } from 'react';
-import { StatusBadge } from '../components/StatusBadge';
-import { demoNotifications } from '../mocks/demoData';
+import { EmptyState } from '../components/EmptyState';
 
 export function NotificationsPage() {
-  const [notifications, setNotifications] = useState(demoNotifications);
-  const [filter, setFilter] = useState('全部');
-  const unreadCount = notifications.filter((item) => item.unread).length;
-  const types = ['全部', '价格下降', '优惠变化', '缺货', '补货', '图片变化', '采集异常'];
-  const visible = useMemo(() => notifications.filter((item) => filter === '全部' || item.type === filter), [filter, notifications]);
-
   return (
     <section className="page-stack">
-      <section className="panel notification-summary">
-        <div>
-          <span>未读数量</span>
-          <strong>{unreadCount}</strong>
-        </div>
-        <label>
-          通知类型筛选
-          <select value={filter} onChange={(event) => setFilter(event.target.value)}>
-            {types.map((item) => (
-              <option key={item}>{item}</option>
-            ))}
-          </select>
-        </label>
-      </section>
-      <section className="notification-list">
-        {visible.map((item) => (
-          <article key={item.id} className="panel notification-card">
-            <div>
-              <StatusBadge tone={item.tone}>{item.type}</StatusBadge>
-              <h2>{item.productName}</h2>
-              <p>{item.message}</p>
-              <small>{item.time}，仅演示数据</small>
-            </div>
-            <button
-              type="button"
-              className={item.unread ? 'secondary-button' : 'ghost-button'}
-              onClick={() =>
-                setNotifications((current) =>
-                  current.map((notice) => (notice.id === item.id ? { ...notice, unread: !notice.unread } : notice)),
-                )
-              }
-            >
-              {item.unread ? '标记已读' : '标记未读'}
-            </button>
-          </article>
-        ))}
+      <section className="panel">
+        <EmptyState
+          title="暂无通知"
+          description="通知发送和消息状态尚未实现；当前不展示硬编码价格、缺货、补货或图片变化通知。"
+        />
       </section>
     </section>
   );

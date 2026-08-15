@@ -1,0 +1,160 @@
+{
+  "generated_at": "2026-08-15T04:28:01.318Z",
+  "target_id": "1B5415C65FDFF823F8F1E3083F0F8509",
+  "routes": {
+    "/products": {
+      "route": "/products",
+      "title": "监控商品",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "noPageOverflow": true,
+      "sidebarScrollWidth": 290,
+      "sidebarClientWidth": 290,
+      "noSidebarOverflow": true,
+      "hasAppShell": true,
+      "bodyHasWaitingState": false,
+      "bodyTextSample": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n监控商品\n本机模式 · 插件发送待接入\n添加监控商品\n林\n林亦然\n012 演示工作台\n搜索商品名称、店铺或商品 ID\n排序：\n最后接收\n商品标题\n快照数量\n本机接收商品\n\n仅展示 `/api/v1/local-connector/taobao/products` 已接收并保存的淘宝可见商品快照。\n\n第 1 页 / 共 1 页\n商品\t平台\t店铺\t当前价\t原价\t最后采集\t最后接收\t快照数\t操作\n\nANON_LOCAL_RECEIVER_SAMPLE M4-C3A 图片验证商品https://item.taobao.com/item.htm?id=12345678901 · 打开商品\n\t淘宝\tANON 图片验证店铺\t¥88.00\t¥109.00\t08/15 12:20\t08/15 04:19\t1\t查看详情\n\n淘宝\ncsk丘比特“26ss掌管高级与纯欲感的T2.0” 莱赛尔&羊毛亲肤短袖Thttps://item.taobao.com/item.htm?id=1055488863462 · 打开商品\n\t淘宝\t[Csk] 丘比特Cupids Kiss\t店铺优惠后 ￥ 117.3\t138\t08/15 02:48\t08/15 02:48\t1\t查看详情\n本机接收摘要\n已保存商品\n2\n当前筛选结果\n2\n快照总数\n2\n本地图片\n3\n涉及店铺\n2\n最近接收\n08/15 04:19\n只读取当前系统 API，不连接淘宝或外部网络。",
+      "rows": 2,
+      "coverImages": [
+        {
+          "src": "/api/v1/products/3/images/1/content",
+          "complete": true,
+          "naturalWidth": 1,
+          "naturalHeight": 1
+        }
+      ],
+      "hasLocalCover": true,
+      "hasRealProduct": true,
+      "hasTempProduct": true,
+      "misleadingMockStatus": false
+    },
+    "/products/3": {
+      "route": "/products/3",
+      "title": "商品详情",
+      "scrollWidth": 1425,
+      "clientWidth": 1425,
+      "noPageOverflow": true,
+      "sidebarScrollWidth": 290,
+      "sidebarClientWidth": 290,
+      "noSidebarOverflow": true,
+      "hasAppShell": true,
+      "bodyHasWaitingState": false,
+      "bodyTextSample": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n返回监控商品\n商品详情\n本机模式 · 插件发送待接入\n林\n林亦然\n012 演示工作台\n01\n商品概览\n\nANON 图片验证店铺\n\n淘宝\n本机接收\ntaobao-visible-product.v1\nANON_LOCAL_RECEIVER_SAMPLE M4-C3A 图片验证商品\n\nhttps://item.taobao.com/item.htm?id=12345678901\n\n商品 ID：12345678901\n店铺：ANON 图片验证店铺\n快照数：1\n本地图片：3\n最后接收：08/15 04:19\n02\n当前可见字段\n\n价格、销量、库存、优惠\n\n当前可见商品字段\n\n字段按插件可见商品合同原样展示，不进行价格换算、销量推断或库存推断。\n\n采集 08/15 12:20\n当前价\n¥88.00\n原价\n¥109.00\n平台展示销量\n已售 8\n库存展示\n库存 12 件\n优惠展示文本\nANON 图片验证优惠\n03\n商品图片库\n\n3 张\n\n商品图片库\n\n图片来自本机保存文件，不直接依赖淘宝远程外链。\n\n共 3 张\n主图\n1 张\nPNG · 88 B\nhash 766150cf40fc\n1x1\nSKU\n1 张\nJPEG · 762 B\nhash c92e9e4de768\n1x1\n详情图\n1 张\nWEBP · 552 B\nhash e08f7dc34baf\n1x1\n04\n参数\n\n1 条\n\n商品参数\nANON_PARAM_COLOR\nANON_VALUE_BLUE\n05\n评价\n\nPRESENT_EMPTY\n\n评价状态与可见评论\n\n只显示插件合同允许的匿名可见评论文本，不保存头像、昵称、用户标识或 DOM 证据。\n\nPRESENT_EMPTY\n\n评价摘要：暂无匿名评价\n\n暂无可见评论\n\n当前快照没有可展示的可见评论内容。\n\n06\n快照历史\n\n1 条\n\n快照历史\n#3 · 08/15 04:19 · ¥88.00\n采集 08/15 12:20 · hash 5c6e06da33a8",
+      "galleryCards": 3,
+      "galleryButtons": [
+        "预览主图 #1",
+        "预览SKU #2",
+        "预览详情图 #3"
+      ],
+      "groups": [
+        "主图",
+        "SKU",
+        "详情图"
+      ],
+      "hasEmptyOtherGroup": false,
+      "images": [
+        {
+          "src": "/api/v1/products/3/images/1/content",
+          "complete": true,
+          "naturalWidth": 1,
+          "naturalHeight": 1
+        },
+        {
+          "src": "/api/v1/products/3/images/2/content",
+          "complete": true,
+          "naturalWidth": 1,
+          "naturalHeight": 1
+        },
+        {
+          "src": "/api/v1/products/3/images/3/content",
+          "complete": true,
+          "naturalWidth": 1,
+          "naturalHeight": 1
+        }
+      ]
+    },
+    "/stores": {
+      "route": "/stores",
+      "title": "店铺监控",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "noPageOverflow": true,
+      "sidebarScrollWidth": 290,
+      "sidebarClientWidth": 290,
+      "noSidebarOverflow": true,
+      "hasAppShell": true,
+      "bodyHasWaitingState": false,
+      "bodyTextSample": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n店铺监控\n本机模式 · 插件发送待接入\n添加监控店铺\n林\n林亦然\n012 演示工作台\n暂无店铺监控数据\n\n店铺列表、扫描状态和上下架结论接口尚未实现；当前页面不展示模拟店铺或假扫描结果。\n\n当前能力边界\n商品快照接收：已启用\n店铺目录合同：未冻结\n店铺扫描任务：未实现"
+    },
+    "/changes": {
+      "route": "/changes",
+      "title": "变化中心",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "noPageOverflow": true,
+      "sidebarScrollWidth": 290,
+      "sidebarClientWidth": 290,
+      "noSidebarOverflow": true,
+      "hasAppShell": true,
+      "bodyHasWaitingState": false,
+      "bodyTextSample": "012\n012 SYSTEM\n后台系统\n数据总览\n01\n店铺监控\n02\n监控商品\n03\n变化中心\n04\n采集任务\n05\n通知中心\n06\n系统设置\n07\n演示账户\n08\nMock-only\n012-system\n本地演示 · 不连接真实账号\n变化中心\n本机模式 · 插件发送待接入\n林\n林亦然\n012 演示工作台\n今日变化概览\n\n差异分析尚未实现，当前只保留页面入口和真实能力边界，不展示硬编码变化记录。\n\n暂无真实变化\n\n价格、库存、优惠、图片版本和上下架变化需要后续差异分析接入；当前不使用生产 Mock 数据。\n\n后续接入\n商品图片上传：M4-C.3B 插件端实现\n图片变化检测：未实现\n业务差异分析：未实现"
+    },
+    "/products@390": {
+      "route": "/products",
+      "title": "监控商品",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "noPageOverflow": true,
+      "sidebarScrollWidth": null,
+      "sidebarClientWidth": null,
+      "noSidebarOverflow": true,
+      "hasAppShell": true,
+      "bodyHasWaitingState": false,
+      "bodyTextSample": "菜单\n监控商品\n本机模式 · 插件发送待接入\n添加监控商品\n林\n林亦然\n012 演示工作台\n搜索商品名称、店铺或商品 ID\n排序：\n最后接收\n商品标题\n快照数量\n本机接收商品\n\n仅展示 `/api/v1/local-connector/taobao/products` 已接收并保存的淘宝可见商品快照。\n\n第 1 页 / 共 1 页\n商品\t平台\t店铺\t当前价\t原价\t最后采集\t最后接收\t快照数\t操作\n\nANON_LOCAL_RECEIVER_SAMPLE M4-C3A 图片验证商品https://item.taobao.com/item.htm?id=12345678901 · 打开商品\n\t淘宝\tANON 图片验证店铺\t¥88.00\t¥109.00\t08/15 12:20\t08/15 04:19\t1\t查看详情\n\n淘宝\ncsk丘比特“26ss掌管高级与纯欲感的T2.0” 莱赛尔&羊毛亲肤短袖Thttps://item.taobao.com/item.htm?id=1055488863462 · 打开商品\n\t淘宝\t[Csk] 丘比特Cupids Kiss\t店铺优惠后 ￥ 117.3\t138\t08/15 02:48\t08/15 02:48\t1\t查看详情\n本机接收摘要\n已保存商品\n2\n当前筛选结果\n2\n快照总数\n2\n本地图片\n3\n涉及店铺\n2\n最近接收\n08/15 04:19\n只读取当前系统 API，不连接淘宝或外部网络。"
+    }
+  },
+  "console_errors": [],
+  "screenshots": [
+    "docs/previews/m4-c3a-products-cover.png",
+    "docs/previews/m4-c3a-product-gallery.png"
+  ],
+  "external_requests": [],
+  "image_decode": [
+    {
+      "url": "/api/v1/products/3/images/1/content",
+      "ok": true,
+      "w": 1,
+      "h": 1
+    },
+    {
+      "url": "/api/v1/products/3/images/2/content",
+      "ok": true,
+      "w": 1,
+      "h": 1
+    },
+    {
+      "url": "/api/v1/products/3/images/3/content",
+      "ok": true,
+      "w": 1,
+      "h": 1
+    }
+  ],
+  "product_detail_modal": {
+    "open": true,
+    "title": "商品图片预览",
+    "imageSrc": "/api/v1/products/3/images/1/content",
+    "clickProbe": {
+      "x": 427.125,
+      "y": 432.125,
+      "width": 126.25,
+      "height": 126.25,
+      "top": 369,
+      "left": 364,
+      "hit": "预览主图 #1",
+      "hitIsPreviewButton": true
+    },
+    "openMethod": "CDP element.click after coordinate hit-test",
+    "closed_by_escape": true,
+    "closeMethod": "CDP DOM KeyboardEvent Escape"
+  }
+}

@@ -14,7 +14,7 @@ type DataTableProps<T> = {
   emptyText?: string;
 };
 
-export function DataTable<T>({ columns, rows, rowKey, emptyText = '暂无匹配的演示数据' }: DataTableProps<T>) {
+export function DataTable<T>({ columns, rows, rowKey, emptyText = '暂无数据' }: DataTableProps<T>) {
   return (
     <div className="table-wrap">
       <table className="data-table">

@@ -3,13 +3,14 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.db.deps import get_session
 from app.schemas.taobao_visible_product import TaobaoVisibleProductPayload
+from app.services.product_images import image_to_public_dict, store_upload_for_taobao_product
 from app.services.taobao_snapshots import (
     MAX_TAOBAO_PAYLOAD_BYTES,
     SUPPORTED_PLATFORM,
@@ -86,4 +87,29 @@ async def receive_taobao_product(
         "created": created,
         "received_at": received_at.isoformat(),
         "schema_version": payload.schema_version,
+    }
+
+
+@router.post("/taobao/products/{taobao_product_id}/images")
+async def receive_taobao_product_image(
+    taobao_product_id: str,
+    file: UploadFile = File(...),
+    category: str = Form(...),
+    sort_order: int = Form(0),
+    source_url: str | None = Form(None),
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_app_settings),
+) -> dict[str, object]:
+    image, created = await store_upload_for_taobao_product(
+        session,
+        settings,
+        taobao_product_id=taobao_product_id,
+        file=file,
+        category=category,
+        sort_order=sort_order,
+        source_url=source_url,
+    )
+    return {
+        "status": "accepted",
+        "image": image_to_public_dict(image, created=created),
     }
