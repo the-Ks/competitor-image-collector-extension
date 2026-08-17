@@ -2,7 +2,7 @@
 type: project-brain-report-index
 project: "012"
 scope: "integration"
-status: "m6-ar-snapshot-context-comparability"
+status: "m6-ar2-full-source-url-and-incomplete-page-guard"
 ---
 
 # 集成报告索引
@@ -17,6 +17,7 @@ status: "m6-ar-snapshot-context-comparability"
 ## 集成报告
 
 - [[REPORTS/integration/2026-08-17-m6-ar1-taobao-url-time-snapshot-consistency|2026-08-17-m6-ar1-taobao-url-time-snapshot-consistency]]
+- [[REPORTS/integration/2026-08-17-m6-ar2-full-source-url-and-incomplete-page-guard|2026-08-17-m6-ar2-full-source-url-and-incomplete-page-guard]]
 - [[REPORTS/integration/2026-08-17-m6-ar-snapshot-context-comparability|2026-08-17-m6-ar-snapshot-context-comparability]]
 
 - [[REPORTS/integration/2026-08-17-m6-a-taobao-product-change-engine|2026-08-17-m6-a-taobao-product-change-engine]]

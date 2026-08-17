@@ -17,6 +17,7 @@ from app.services.taobao_snapshots import (
     MAX_TAOBAO_PAYLOAD_BYTES,
     SUPPORTED_PLATFORM,
     SUPPORTED_SCHEMA,
+    is_complete_taobao_payload,
     reject_sensitive_content,
     store_taobao_product_snapshot,
 )
@@ -79,6 +80,15 @@ async def receive_taobao_product(
             status_code=422,
             detail={"code": "invalid_taobao_payload", "message": str(error)},
         ) from error
+
+    if not is_complete_taobao_payload(payload):
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "incomplete_taobao_payload",
+                "message": "淘宝商品页面信息不完整，未保存商品或快照。",
+            },
+        )
 
     received_at = datetime.now(timezone.utc)
     product, snapshot, created = store_taobao_product_snapshot(session, payload, received_at=received_at)

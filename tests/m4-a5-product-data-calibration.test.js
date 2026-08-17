@@ -1413,7 +1413,7 @@ test("M4-B visible Taobao product export preserves displayed starting price and 
   assert.equal(report.platform, "TAOBAO");
   assert.equal(report.source, "VISIBLE_PAGE");
   assert.equal(report.product_id, "1000123");
-  assert.equal(report.product_url, "https://item.taobao.com/item.htm?id=1000123");
+  assert.equal(report.product_url, "https://item.taobao.com/item.htm?id=1000123&spm=tracking#frag");
   assert.equal(report.selector_contract_version, productContract.TAOBAO_SELECTOR_CONTRACT_VERSION);
   assert.deepEqual(report.capture_context, {
     schema_version: productContract.TAOBAO_SNAPSHOT_CONTEXT_SCHEMA_VERSION,
@@ -1451,6 +1451,23 @@ test("M4-B visible Taobao product export preserves displayed starting price and 
       selected_options: [{ name: "ANON_OPTION_COLOR", value: "ANON_OPTION_BLACK", role: "ignored" }]
     }
   }).ok, false);
+});
+
+test("M6-A.R2 visible Taobao export fails closed for simplified pages without complete parameters and reviews", async () => {
+  const fixture = makeTaobaoCandidatePlanFixture({
+    nestedRoot: true,
+    includeParams: false,
+    includeReviews: false
+  });
+
+  await assertRejectsWithCode(
+    Promise.resolve().then(() => productCalibration.buildVisibleProductExportReport(
+      fixture.documentRef,
+      { href: "https://item.taobao.com/item.htm?id=1000123" }
+    )),
+    "TAOBAO_VISIBLE_EXPORT_INCOMPLETE_PAGE",
+    /当前淘宝页面信息不完整，请从系统打开上次成功采集链接/
+  );
 });
 
 test("M4-B visible Taobao product export separates current and original price displays", () => {
@@ -2253,7 +2270,7 @@ test("M4-B service worker collects visible Taobao product data and downloads ver
   const collected = await serviceWorker.collectCurrentVisibleProductDataTab(chromeApi);
   assert.equal(collected.ok, true);
   assert.equal(collected.report.schema_version, productContract.TAOBAO_VISIBLE_PRODUCT_SCHEMA_VERSION);
-  assert.equal(collected.report.product_url, "https://item.taobao.com/item.htm?id=1000123");
+  assert.equal(collected.report.product_url, "https://item.taobao.com/item.htm?id=1000123&spm=tracking#frag");
   assert.equal(collected.productId, "1000123");
   assert.equal(calls.some((call) => call.sendMessage?.type === productCalibration.VISIBLE_PRODUCT_COLLECT_MESSAGE_TYPE), true);
   assert.equal(calls.some((call) => call.sendMessage?.type === productCalibration.COLLECT_MESSAGE_TYPE), false);
@@ -2267,7 +2284,24 @@ test("M4-B service worker collects visible Taobao product data and downloads ver
   assert.match(downloaded.filename, /taobao-product-1000123-\d+\.json$/);
   const download = calls.find((call) => call.download)?.download;
   assert.ok(download);
-  assert.equal(decodeURIComponent(download.url).includes("spm=tracking"), false);
+  assert.equal(decodeURIComponent(download.url).includes("spm=tracking"), true);
+});
+
+test("M6-A.R2 visible collection rejects a same-product raw URL mismatch", async () => {
+  const visibleReport = productCalibration.buildVisibleProductExportReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, promotionalPriceStructure: true, paramCount: 5 }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123&spm=new-page" }
+  );
+  const { chromeApi } = createDownloadChromeForProductCalibration({
+    url: "https://item.taobao.com/item.htm?id=1000123&spm=old-page",
+    visibleReport,
+    firstPingMissing: false
+  });
+
+  await assert.rejects(
+    () => serviceWorker.collectCurrentVisibleProductDataTab(chromeApi),
+    (error) => error.code === "STALE_SCAN_RESULT"
+  );
 });
 
 test("M4-C.3BR2 visible product data bridge reconnects with bounded retry", async () => {
@@ -2431,6 +2465,25 @@ test("M4-C.2 service worker handles idempotent, failed and stale local-system sa
       timeoutMs: 0,
       fetchFn: async () => {
         staleChrome.setTabUrl("https://item.taobao.com/item.htm?id=2000456");
+        return { ok: true, status: 200, json: async () => acceptedLocalSystemResponse() };
+      }
+    }),
+    "STALE_SCAN_RESULT"
+  );
+
+  const staleQueryChrome = createDownloadChromeForProductCalibration({
+    url: "https://item.taobao.com/item.htm?id=1000123&spm=old-page",
+    visibleReport: productCalibration.buildVisibleProductExportReport(
+      makeTaobaoCandidatePlanFixture({ nestedRoot: true, promotionalPriceStructure: true, paramCount: 5 }).documentRef,
+      { href: "https://item.taobao.com/item.htm?id=1000123&spm=old-page" }
+    ),
+    firstPingMissing: false
+  });
+  await assertRejectsWithCode(
+    () => serviceWorker.saveCurrentVisibleProductToLocalSystem(staleQueryChrome.chromeApi, {
+      timeoutMs: 0,
+      fetchFn: async () => {
+        staleQueryChrome.setTabUrl("https://item.taobao.com/item.htm?id=1000123&spm=new-page");
         return { ok: true, status: 200, json: async () => acceptedLocalSystemResponse() };
       }
     }),
@@ -2985,6 +3038,36 @@ test("M4-B.1 Side Panel fails closed when visible product read is unavailable", 
   assert.doesNotMatch(safeRenderedText(rootElement), /ANON_TITLE_ALPHA/);
 });
 
+test("M6-A.R2 Side Panel distinguishes incomplete Taobao pages from unsupported pages", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const calibrationReport = productCalibration.buildCalibrationReport(
+    makeTaobaoCandidatePlanFixture({ nestedRoot: true, promotionalPriceStructure: true }).documentRef,
+    { href: "https://item.taobao.com/item.htm?id=1000123" }
+  );
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => imageScanCollection("https://item.taobao.com/item.htm?id=1000123"),
+    productDataCalibrationProvider: async () => ({ ok: true, report: calibrationReport, tabId: 15 }),
+    productDataVisibleExportProvider: async () => {
+      throw productCalibration.createProductDataCalibrationError(
+        "TAOBAO_VISIBLE_EXPORT_INCOMPLETE_PAGE",
+        "当前淘宝页面信息不完整，请从系统打开上次成功采集链接"
+      );
+    }
+  });
+  instance.mount(rootElement);
+  instance.state.assistant.route = sidebar.ASSISTANT_ROUTE.PRODUCT_WORKBENCH;
+  instance.state.assistant.routeState = sidebar.ASSISTANT_ROUTE_STATE.WORKBENCH_ACTIVE;
+  instance.state.assistant.routeBusy = false;
+  instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
+
+  await instance.scan();
+
+  const text = safeRenderedText(rootElement);
+  assert.match(text, /当前淘宝页面信息不完整，请从系统打开上次成功采集链接/);
+  assert.doesNotMatch(text, /当前页面未读取到商品数据/);
+});
+
 test("M4-B.1R1 Side Panel renders visible product data before image scan resolves", async () => {
   const { documentRef, rootElement } = createSidebarFixtureDocument();
   const { calibrationReport, visibleReport } = createTaobaoProductCalibrationAndVisibleReports({
@@ -3502,7 +3585,7 @@ function taobaoImageUploadCandidates() {
   ];
 }
 
-test("M4-C.3B image import queue defaults to reliable main images and keeps manual selection separate", () => {
+test("M4-C.3B explicit image import modes keep reliable scope and manual selection separate", () => {
   const selected = new Set([
     "https://img.alicdn.com/imgextra/i1/main-generic.png",
     "https://img.alicdn.com/imgextra/i1/other-a.png"
@@ -3517,11 +3600,23 @@ test("M4-C.3B image import queue defaults to reliable main images and keeps manu
     "https://img.alicdn.com/imgextra/i1/main-a.png"
   ]);
   assert.deepEqual(sidebar.buildProductImageUploadQueue(state, sidebar.PRODUCT_IMAGE_IMPORT_MODE.MAIN_SKU).map((item) => item.category), ["main", "sku"]);
-  assert.deepEqual(sidebar.buildProductImageUploadQueue(state, sidebar.PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT).map((item) => item.category), ["main", "detail", "sku"]);
+  assert.deepEqual(sidebar.buildProductImageUploadQueue(state, sidebar.PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT).map((item) => item.category), ["main", "detail", "sku", "other"]);
   assert.deepEqual(sidebar.buildProductImageUploadQueue(state, sidebar.PRODUCT_IMAGE_IMPORT_MODE.MANUAL).map((item) => item.category), ["main", "other"]);
   assert.equal(selected.size, 2);
   assert.deepEqual(sidebar.buildProductImageUploadQueue(state, sidebar.PRODUCT_IMAGE_IMPORT_MODE.NONE), []);
-  assert.deepEqual(sidebar.buildProductImageUploadQueue({ candidates: [state.candidates[1], state.candidates[2]], selected: new Set() }), []);
+  assert.deepEqual(sidebar.buildProductImageUploadQueue(
+    { candidates: [state.candidates[1], state.candidates[2]], selected: new Set() },
+    sidebar.PRODUCT_IMAGE_IMPORT_MODE.MAIN_ONLY
+  ), []);
+});
+
+test("M6-A.R2 image import mode defaults to all product images", () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
+  instance.mount(rootElement);
+
+  assert.equal(instance.state.productImageImportMode, sidebar.PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT);
+  assert.equal(sidebar.PRODUCT_IMAGE_IMPORT_MODE_LABELS[sidebar.PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT], "全部商品图片（默认）");
 });
 
 test("M4-C.3B Side Panel sends image save requests and forwards progress to the current sidebar instance", async () => {
@@ -3602,6 +3697,8 @@ test("M4-C.3B product-data UI shows selected image counts, upload progress and f
   instance.state.assistant.productTab = sidebar.PRODUCT_WORKBENCH_TAB.DATA;
 
   await instance.scan();
+  instance.state.productImageImportMode = sidebar.PRODUCT_IMAGE_IMPORT_MODE.MAIN_ONLY;
+  instance.render();
   assert.match(safeRenderedText(rootElement), /保存商品与图片（已选 1 张）/);
   const savePromise = instance.saveProductDataToLocalSystem();
   await flushAsyncTurns();

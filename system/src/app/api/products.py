@@ -93,6 +93,7 @@ def product_to_dict(session: Session, product: Product, include_latest: bool = T
         "platform": product.platform,
         "external_product_id": product.external_product_id,
         "canonical_url": product.canonical_url,
+        "last_successful_page_url": product.last_successful_page_url,
         "first_seen_at": utc_iso(product.first_seen_at),
         "last_seen_at": utc_iso(product.last_seen_at),
         "snapshot_count": snapshot_count(session, product.id),

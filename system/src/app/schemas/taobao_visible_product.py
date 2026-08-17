@@ -101,7 +101,7 @@ class TaobaoVisibleProductPayload(BaseModel):
     captured_at: datetime
     platform: Literal["TAOBAO"]
     product_id: str = Field(min_length=5, max_length=80, pattern=r"^\d{5,}$")
-    product_url: str = Field(min_length=1, max_length=512)
+    product_url: str = Field(min_length=1, max_length=65536)
     selector_contract_version: Literal["taobao-selector-contract.v1"]
     source: Literal["VISIBLE_PAGE"]
     product: ProductDisplayFields
@@ -117,13 +117,16 @@ class TaobaoVisibleProductPayload(BaseModel):
         return value
 
     @model_validator(mode="after")
-    def validate_canonical_taobao_url(self) -> "TaobaoVisibleProductPayload":
+    def validate_taobao_source_url(self) -> "TaobaoVisibleProductPayload":
         parsed = urlparse(self.product_url)
         query = parse_qs(parsed.query, keep_blank_values=False)
         product_ids = query.get("id", [])
         if (
             parsed.scheme != "https"
-            or parsed.netloc != "item.taobao.com"
+            or parsed.netloc.lower() != "item.taobao.com"
+            or (parsed.hostname or "").lower() != "item.taobao.com"
+            or parsed.username
+            or parsed.password
             or parsed.path != "/item.htm"
             or product_ids != [self.product_id]
         ):

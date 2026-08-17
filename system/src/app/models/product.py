@@ -18,6 +18,7 @@ class Product(Base):
     platform: Mapped[str] = mapped_column(String(24), nullable=False, index=True)
     external_product_id: Mapped[str] = mapped_column(String(80), nullable=False)
     canonical_url: Mapped[str] = mapped_column(String(512), nullable=False)
+    last_successful_page_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
 

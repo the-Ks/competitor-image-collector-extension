@@ -1265,6 +1265,22 @@ button:disabled {
   flex-wrap: wrap;
 }
 
+.product-source-url-row {
+  align-items: center;
+}
+
+.product-source-url-row > .domain-link {
+  flex: 1 1 280px;
+  min-width: 0;
+  margin: 0;
+}
+
+.product-source-url-row > .secondary-button,
+.product-source-url-row > .product-source-url-open {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 .filter-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

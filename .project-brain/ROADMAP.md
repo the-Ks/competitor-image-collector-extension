@@ -1,7 +1,7 @@
 ---
 type: project-brain-roadmap
 project: "012"
-status: "m6-ar1-taobao-url-time-snapshot-consistency"
+status: "m6-ar2-full-source-url-and-incomplete-page-guard"
 ---
 
 # 总路线
@@ -76,6 +76,8 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 - M6-A.R 已完成淘宝快照上下文可比性保护：同一已知上下文才比较上下文敏感展示字段，不同或未知上下文 fail-closed。
 - M6-A.R1 已完成淘宝 URL canonical identity、商品 page readiness 有界重试、UTC 时间输出/本地显示、详情可见刷新、canonical URL 复制和语义快照去重。
 - M6-A.R1 已完成本地迁移与数据保护验证；当前真实 Chrome URL/重复保存/切换上下文复验为 `NOT_RUN`，不得进入 M6-B。
+- M6-A.R2 已完成完整成功淘宝 raw URL 独立持久化、URL-only 语义去重、简化页面 fail-closed 保护、默认全商品图片导入和详情复制/打开 raw URL。
+- M6-A.R2 已完成本地备份、0007 nullable TEXT 迁移、数据计数保持和自动化回归；真实 Chrome 完整来源 URL 复验为 `NOT_RUN`，不得进入下一阶段。
 
 待实现或待复验：
 
@@ -88,6 +90,7 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 - 真实淘宝商品发生变化后的再次保存复验。
 - M6-A.R 真实淘宝同一上下文与切换上下文复验。
 - M6-A.R1 真实淘宝短/长 URL、页面 readiness、时间和状态快照复验。
+- M6-A.R2 真实淘宝完整 raw URL、简化页面保护、URL-only 去重、默认全商品图片和详情链接复验。
 
 定时采集必须依赖用户本机可见浏览器和已授权页面，不实现账号池、云端模拟登录或绕过平台风控。
 

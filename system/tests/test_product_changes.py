@@ -210,9 +210,38 @@ def test_semantic_duplicate_ignores_capture_time_and_tracking_url_but_updates_la
     assert second_snapshot.last_received_at.replace(tzinfo=timezone.utc) == datetime(2026, 8, 17, 6, 20, tzinfo=timezone.utc)
     assert product_response.status_code == 200
     assert product_response.json()["canonical_url"] == "https://item.taobao.com/item.htm?id=12345678901"
+    assert product_response.json()["last_successful_page_url"] == second_payload["product_url"]
     assert product_response.json()["snapshot_count"] == 1
     assert product_response.json()["latest_snapshot"]["status_formed_at"].startswith("2026-08-17T06:15:00")
     assert product_response.json()["latest_snapshot"]["last_received_at"].endswith("Z")
+    assert history_response.status_code == 200
+    assert history_response.json()["total"] == 1
+
+
+def test_incomplete_payload_cannot_overwrite_last_successful_page_url_or_create_snapshot(tmp_path):
+    complete = fixture_payload()
+    complete["product_url"] = (
+        "https://item.taobao.com/item.htm?id=12345678901&abbucket=16&skuId=9001&spm=anon"
+    )
+    incomplete = copy.deepcopy(complete)
+    incomplete["captured_at"] = "2026-08-17T06:25:00Z"
+    incomplete["parameters"] = []
+    incomplete["reviews"] = {
+        "state": "NOT_FOUND",
+        "summary_display": None,
+        "visible_contents": [],
+    }
+
+    with local_client(tmp_path) as client:
+        first = post_product(client, complete)
+        rejected = client.post("/api/v1/local-connector/taobao/products", json=incomplete)
+        product_response = client.get(f"/api/v1/products/{first['product_id']}")
+        history_response = client.get(f"/api/v1/products/{first['product_id']}/snapshots")
+
+    assert rejected.status_code == 422
+    assert rejected.json()["detail"]["code"] == "incomplete_taobao_payload"
+    assert product_response.status_code == 200
+    assert product_response.json()["last_successful_page_url"] == complete["product_url"]
     assert history_response.status_code == 200
     assert history_response.json()["total"] == 1
 

@@ -24,6 +24,7 @@ SUPPORTED_SELECTOR_CONTRACT = "taobao-selector-contract.v1"
 SUPPORTED_CONTEXT_CONTRACT = TAOBAO_SNAPSHOT_CONTEXT_SCHEMA_VERSION
 CONTEXT_STATUS_KNOWN = "KNOWN"
 CONTEXT_STATUS_UNKNOWN = "UNKNOWN"
+COMPLETE_REVIEW_STATES = {"PRESENT_WITH_ITEMS", "PRESENT_EMPTY"}
 
 FORBIDDEN_KEY_PATTERN = re.compile(
     r"(?:^|_)(?:cookie|authorization|tokens?|password|passwd|secret|localstorage|sessionstorage|storage|headers?|profile|dom|html|innerhtml|outerhtml|xpath|csspath|css_path|classes?|classname|class_name|evidence|evidenceid|evidence_id|score|fingerprint|candidate|candidatecount|candidate_count)(?:_|$)",
@@ -62,6 +63,18 @@ def reject_sensitive_content(value: Any) -> None:
     visit(value, "")
     if violations:
         raise ValueError(", ".join(sorted(set(violations))))
+
+
+def is_complete_taobao_payload(payload: TaobaoVisibleProductPayload) -> bool:
+    reviews = payload.reviews
+    return bool(
+        payload.parameters and
+        reviews.state in COMPLETE_REVIEW_STATES and
+        (
+            reviews.state != "PRESENT_WITH_ITEMS" or
+            bool(reviews.visible_contents)
+        )
+    )
 
 
 def canonical_payload_json(payload: TaobaoVisibleProductPayload) -> str:
@@ -266,6 +279,8 @@ def store_taobao_product_snapshot(
     payload: TaobaoVisibleProductPayload,
     received_at: datetime | None = None,
 ) -> tuple[Product, ProductSnapshot, bool]:
+    if not is_complete_taobao_payload(payload):
+        raise ValueError("incomplete_taobao_payload")
     server_received_at = as_utc(received_at or datetime.now(timezone.utc))
     assert server_received_at is not None
     source_captured_at = as_utc(payload.captured_at)
@@ -286,6 +301,7 @@ def store_taobao_product_snapshot(
             platform=SUPPORTED_PLATFORM,
             external_product_id=payload.product_id,
             canonical_url=payload.canonical_url,
+            last_successful_page_url=payload.product_url,
             first_seen_at=server_received_at,
             last_seen_at=server_received_at,
         )
@@ -293,6 +309,7 @@ def store_taobao_product_snapshot(
         session.flush()
     else:
         product.canonical_url = payload.canonical_url
+        product.last_successful_page_url = payload.product_url
         product.last_seen_at = server_received_at
         session.flush()
 

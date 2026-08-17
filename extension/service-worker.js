@@ -633,7 +633,7 @@
     return (await resolveAuthorizedScanTarget(chromeApi, now)).tab;
   }
 
-  async function assertScanTargetStillCurrent(chromeApi, target) {
+  async function assertScanTargetStillCurrent(chromeApi, target, options = {}) {
     if (!target || !chromeApi?.tabs || typeof chromeApi.tabs.get !== "function") {
       return true;
     }
@@ -654,6 +654,9 @@
       throw scanBridge.createScanBridgeError("STALE_SCAN_RESULT", "页面已切换或刷新，已忽略旧扫描结果。");
     }
     if (target.pageIdentity && tab.url && getPageIdentity(tab.url) !== target.pageIdentity) {
+      throw scanBridge.createScanBridgeError("STALE_SCAN_RESULT", "页面已切换或刷新，已忽略旧扫描结果。");
+    }
+    if (options.exactUrl === true && tab.url !== target.tab.url) {
       throw scanBridge.createScanBridgeError("STALE_SCAN_RESULT", "页面已切换或刷新，已忽略旧扫描结果。");
     }
     return true;
@@ -876,13 +879,17 @@
     const report = await productDataCalibration.collectVisibleProductDataTab(chromeApi, tab, {
       ...options,
       isCurrent: async () => {
-        await assertScanTargetStillCurrent(chromeApi, target);
+        await assertScanTargetStillCurrent(chromeApi, target, { exactUrl: true });
         return true;
       }
     });
-    await assertScanTargetStillCurrent(chromeApi, target);
+    await assertScanTargetStillCurrent(chromeApi, target, { exactUrl: true });
     const targetProductId = productDataContract.extractProductId("TAOBAO", tab.url || "");
-    if (!targetProductId || report?.product_id !== targetProductId) {
+    if (
+      !targetProductId ||
+      report?.product_id !== targetProductId ||
+      report?.product_url !== tab.url
+    ) {
       throw scanBridge.createScanBridgeError("STALE_SCAN_RESULT", "页面已经切换，请等待重新扫描。");
     }
     return {
@@ -908,7 +915,7 @@
     ) {
       throw scanBridge.createScanBridgeError("STALE_SCAN_RESULT", "页面已经切换，请等待重新扫描。");
     }
-    if (collected?.pageUrl && tab.url && getPageIdentity(tab.url) !== getPageIdentity(collected.pageUrl)) {
+    if (collected?.pageUrl && tab.url !== collected.pageUrl) {
       throw scanBridge.createScanBridgeError("STALE_SCAN_RESULT", "页面已经切换，请等待重新扫描。");
     }
     const activeProductId = productDataContract.extractProductId("TAOBAO", tab.url || "");
@@ -1037,6 +1044,7 @@
 
   async function saveCurrentVisibleProductToLocalSystem(chromeApi, options = {}) {
     const collected = await collectCurrentVisibleProductDataTab(chromeApi);
+    await assertVisibleProductSaveTargetStillCurrent(chromeApi, collected);
     const localSystem = await postTaobaoVisibleProductToLocalSystem(collected.report, options);
     await assertVisibleProductSaveTargetStillCurrent(chromeApi, collected);
     return {
@@ -1493,6 +1501,7 @@
       throw createLocalSystemSaveError("LOCAL_SYSTEM_INVALID_REQUEST", "保存商品与图片请求格式无效。", "invalid_save_with_images_message");
     }
     const collected = await collectCurrentVisibleProductDataTab(chromeApi);
+    await assertVisibleProductSaveTargetStillCurrent(chromeApi, collected);
     const localSystem = await postTaobaoVisibleProductToLocalSystem(collected.report, options);
     await assertVisibleProductSaveTargetStillCurrent(chromeApi, collected);
     const imageUpload = await uploadTaobaoProductImages(

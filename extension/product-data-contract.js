@@ -19,6 +19,7 @@
   const MAX_TEXT_LENGTH = 240;
   const MAX_PROMOTION_TEXTS = 12;
   const MAX_VISIBLE_REVIEWS = 5;
+  const MAX_VISIBLE_PRODUCT_URL_LENGTH = 65536;
 
   const SECTION_STATUS = Object.freeze({
     NOT_CALIBRATED: "NOT_CALIBRATED",
@@ -88,6 +89,26 @@
   function buildCanonicalTaobaoProductUrl(productId) {
     const id = clampText(productId, 80);
     return /^\d{5,}$/.test(id) ? "https://item.taobao.com/item.htm?id=" + id : "";
+  }
+
+  function isValidTaobaoVisibleProductUrl(value, productId) {
+    if (typeof value !== "string" || !value || value.length > MAX_VISIBLE_PRODUCT_URL_LENGTH || value !== value.trim()) {
+      return false;
+    }
+    try {
+      const parsed = new URL(value);
+      const ids = parsed.searchParams.getAll("id");
+      return parsed.protocol === "https:" &&
+        parsed.hostname.toLowerCase() === "item.taobao.com" &&
+        parsed.port === "" &&
+        !parsed.username &&
+        !parsed.password &&
+        parsed.pathname === "/item.htm" &&
+        ids.length === 1 &&
+        ids[0] === productId;
+    } catch (_error) {
+      return false;
+    }
   }
 
   function extractProductId(platform, pageUrl) {
@@ -513,7 +534,6 @@
     const product = report.product;
     const reviews = report.reviews;
     const productId = clampText(report.product_id, 80);
-    const canonicalUrl = buildCanonicalTaobaoProductUrl(productId);
     return report.reportType === PRODUCT_DATA_REPORT_TYPE &&
       report.schema_version === TAOBAO_VISIBLE_PRODUCT_SCHEMA_VERSION &&
       report.platform === "TAOBAO" &&
@@ -521,7 +541,7 @@
       report.selector_contract_version === TAOBAO_SELECTOR_CONTRACT_VERSION &&
       isTaobaoSnapshotCaptureContext(report.capture_context) &&
       /^\d{5,}$/.test(productId) &&
-      report.product_url === canonicalUrl &&
+      isValidTaobaoVisibleProductUrl(report.product_url, productId) &&
       typeof report.captured_at === "string" &&
       isPlainObject(product) &&
       Boolean(clampText(product.title, MAX_TEXT_LENGTH)) &&
@@ -606,6 +626,7 @@
     ADAPTER_VERSION,
     EVIDENCE_PROFILE_VERSION,
     MAX_VISIBLE_REVIEWS,
+    MAX_VISIBLE_PRODUCT_URL_LENGTH,
     PRODUCT_DATA_EXPORT_MESSAGE_TYPE,
     PRODUCT_DATA_REPORT_TYPE,
     PRODUCT_DATA_SCHEMA_VERSION,
@@ -630,6 +651,7 @@
     hasTrustedIdentity,
     isTrustedProductDataExportable,
     isTaobaoVisibleProductExport,
+    isValidTaobaoVisibleProductUrl,
     normalizeParam,
     normalizeProductDataSnapshot,
     normalizeReview,

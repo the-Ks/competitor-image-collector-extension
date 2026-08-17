@@ -1,7 +1,7 @@
 ---
 type: project-brain-decisions
 project: "012"
-status: "m6-ar1-taobao-url-time-snapshot-decisions"
+status: "m6-ar2-full-source-url-and-incomplete-page-decisions"
 ---
 
 # 统一决策
@@ -55,3 +55,11 @@ status: "m6-ar1-taobao-url-time-snapshot-decisions"
 30. 后端时间统一按 timezone-aware UTC 存储/输出；历史 SQLite naive 值按 UTC 解读，前端统一按浏览器本地时区格式化。
 31. `payload_sha256` 是原始接收审计 hash；`semantic_sha256` 是排除时间、tracking URL 和传输元数据的业务状态 hash。相同业务状态只更新 `last_received_at`，不新增状态版本，既有 raw 行不删除。
 32. 商品详情以可见时有界刷新、focus/visible 立即刷新和手动刷新保证保存后可见；普通历史隐藏 raw 全局 ID/hash，区分“最近接收”和“当前状态形成于”，canonical URL 通过独立复制按钮提供。
+
+## M6-A.R2 完整来源链接与简化页面保护
+
+33. 成功淘宝可见商品 payload 的 raw `product_url` 单独保存为 `last_successful_page_url`；canonical URL 只负责商品身份和去重，raw URL 不进入 semantic hash、变化事件身份或上下文比较。
+34. 参数或评价状态不完整的淘宝页面不得写入商品、快照或覆盖上一条成功来源；插件和接收端都必须 fail-closed，并返回可操作的系统链接提示。
+35. 同一淘宝商品仅发生 URL query/hash 变化时，更新最近成功 raw URL和接收时间，但不新增业务状态快照或变化事件；页面读取/保存期间的精确 raw URL变化视为 stale，拒绝迟到结果。
+36. 图片导入默认使用 `ALL_PRODUCT_IMAGES`，显式 MAIN_ONLY、MAIN_SKU、MANUAL、NONE 等模式继续由用户选择；详情页复制和打开均使用最近成功 raw URL，旧记录回退 canonical 并明确标记。
+37. M6-A.R2 不改变时间/时区逻辑，不进入 M6-B、自动采集或其他平台阶段；0007 迁移只新增 nullable TEXT 列且必须在备份后执行。

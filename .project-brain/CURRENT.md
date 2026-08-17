@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-ar1-taobao-url-time-snapshot-consistency"
+status: "m6-ar2-full-source-url-and-incomplete-page-guard"
 ---
 
 # 当前事实
@@ -28,12 +28,13 @@ status: "m6-ar1-taobao-url-time-snapshot-consistency"
 
 ## KNOWN: 当前本机数据快照
 
-- SQLite 源路径：`D:\work\012-system\data\012-system.db`。
-- SQLite 目标路径：`D:\work\012\system\data\012-system.db`。
-- Alembic revision：`20260817_0006`。
+- SQLite 运行数据路径：`D:\work\012\system\data\012-system.db`。
+- Alembic revision：`20260817_0007`。
 - 商品记录：`4`。
-- 快照记录：`19`。
+- 快照记录：`20`。
 - 图片记录：`153`。
+- 变化事件记录：`0`。
+- 监控目标记录：`1`。
 - 本机图片文件：`153`。
 - 已确认真实商品 ID：`1055488863462`、`810424495799`、`1071228420344`、`985295301531`。
 - 测试商品 `1000123`：未出现在目标数据库。
@@ -110,6 +111,21 @@ status: "m6-ar1-taobao-url-time-snapshot-consistency"
 - KNOWN: `M6_AR1_AUTOMATED_VALIDATION = PASS`；插件 `303/303`、后端 `67`、前端 `34/34`，前端 audit 无生产依赖漏洞。
 - UNKNOWN: `M6_AR1_REAL_CHROME_RETEST = NOT_RUN`；用户还未复验短/长淘宝 URL、连续重复保存、详情刷新和切换 context。
 
+## KNOWN: M6-A.R2 完整来源链接与简化页面保护（2026-08-17）
+
+- KNOWN: `M6_AR2_ROOT_CAUSE_IDENTIFIED = PASS`；系统只保存 canonical URL，无法回到包含 query/hash 的最近一次成功浏览器页面；简化页面也缺少覆盖旧成功链接的 fail-closed guard；图片导入默认仍为 MAIN_ONLY。
+- KNOWN: `M6_AR2_CANONICAL_PRODUCT_IDENTITY = TAOBAO_PRODUCT_ID`；同一淘宝商品的 query/hash 变体仍按商品 ID 去重，raw URL 不参与语义快照 hash、变化事件身份或上下文/价格比较。
+- KNOWN: `M6_AR2_LAST_SUCCESSFUL_PAGE_URL = EXACT_BROWSER_URL`；完整成功 payload 的原始浏览器 URL 单独写入 `products.last_successful_page_url`，不排序 query、不删除 hash、不截断；只有完整成功页才能更新该字段和最近接收时间。
+- KNOWN: `M6_AR2_URL_VARIANT_DEDUPLICATION = PASS`；同商品 URL-only 变化只更新 raw 来源链接和 `last_seen_at`/最近接收时间，不新增语义快照或变化事件。
+- KNOWN: `M6_AR2_INCOMPLETE_PAGE_OVERWRITE = BLOCKED`；缺少可靠参数或评价状态的简化页在插件导出和本机接收端均 fail-closed，显示“当前淘宝页面信息不完整，请从系统打开上次成功采集链接”，不覆盖旧成功链接。
+- KNOWN: `M6_AR2_DEFAULT_IMAGE_IMPORT = ALL_PRODUCT_IMAGES`；默认导入 MAIN、SKU、DETAIL、OTHER，显式 MAIN_ONLY、MAIN_SKU、MANUAL、NONE 等模式继续有效。
+- KNOWN: `M6_AR2_DETAIL_LINK_OPERATIONS = PASS`；系统详情优先复制/打开最近一次完整 raw URL，旧数据没有该字段时回退 canonical 并标记“历史回退链接”；新标签页链接使用 `noopener noreferrer`。
+- KNOWN: `M6_AR2_TIMEZONE_LOGIC_CHANGED = false`；本轮未修改时间或时区处理。
+- KNOWN: 迁移前备份路径为 `D:\work\012\system\data\backups\m5-m6-ar2-pre-full-source-url-and-incomplete-page-guard-20260817-171705`；计数为 `products=4`、`product_snapshots=20`、`product_images=153`、`product_change_events=0`、`product_monitoring_targets=1`。
+- KNOWN: 0007 迁移只新增 nullable TEXT 列 `products.last_successful_page_url`；迁移后上述计数未减少，旧记录该列保持 NULL，Alembic revision 为 `20260817_0007`。
+- KNOWN: `M6_AR2_CHANGE_ENGINE_REGRESSION = PASS`、`M6_AR2_DATA_PRESERVATION = PASS`；插件、系统、前端自动化和迁移验证均通过。
+- UNKNOWN: `M6_AR2_REAL_CHROME_RETEST = NOT_RUN`；尚未在真实 Chrome 复验完整 raw URL 保存、简化页保护、URL-only 去重和默认全商品图片导入。
+
 ## UNKNOWN
 
 - 旧 `D:\work\012-system` 的归档或删除方式尚未获得授权。
@@ -117,3 +133,4 @@ status: "m6-ar1-taobao-url-time-snapshot-consistency"
 - 真实淘宝商品发生页面变化后的再次保存尚未复验，`M6_A_REAL_TAOBAO_CHANGE_RETEST = NOT_RUN`。
 - M6-A.R 尚未在真实淘宝页面完成同一上下文、切换规格和未知上下文的真实复验。
 - M6-A.R1 尚未在真实 Chrome 完成 URL 变体、page readiness、时间和语义快照合并复验。
+- M6-A.R2 尚未在真实 Chrome 完成完整来源 URL、简化页 fail-closed、URL-only 去重、详情链接和默认全商品图片复验。

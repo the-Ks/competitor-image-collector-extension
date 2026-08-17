@@ -234,8 +234,11 @@ export function ProductDetailPage() {
     };
   }, [invalidProductId, refreshData]);
 
-  const copyCanonicalUrl = async () => {
-    const value = product?.canonical_url;
+  const sourcePageUrl = product?.last_successful_page_url ?? product?.canonical_url ?? '';
+  const sourcePageUrlIsFallback = Boolean(product?.canonical_url && !product?.last_successful_page_url);
+
+  const copySourcePageUrl = async () => {
+    const value = sourcePageUrl;
     if (!value) return;
     try {
       if (navigator.clipboard?.writeText) {
@@ -337,11 +340,24 @@ export function ProductDetailPage() {
                 <StatusBadge tone="gray">{latest.schema_version}</StatusBadge>
               </div>
               <h2 className="safe-wrap-text">{latest.title}</h2>
-              <div className="row-actions product-canonical-url-row">
-                <p className="domain-link safe-wrap-text">{product.canonical_url}</p>
-                <button type="button" className="secondary-button" onClick={copyCanonicalUrl}>
-                  {copyState === 'copied' ? '已复制' : copyState === 'failed' ? '复制失败' : '复制商品链接'}
+              <div className="row-actions product-source-url-row">
+                <p className="domain-link safe-wrap-text" title={sourcePageUrl}>{sourcePageUrl}</p>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={copySourcePageUrl}
+                  aria-label={copyState === 'copied' ? '已复制' : copyState === 'failed' ? '复制失败' : '复制链接'}
+                >
+                  {copyState === 'copied' ? '已复制' : copyState === 'failed' ? '复制失败' : '复制链接'}
                 </button>
+                <a
+                  className="secondary-button product-source-url-open"
+                  href={sourcePageUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="打开链接"
+                >打开链接</a>
+                {sourcePageUrlIsFallback ? <span className="muted-text">历史回退链接</span> : null}
               </div>
               <div className="detail-meta">
                 <span>商品 ID：{product.external_product_id}</span>

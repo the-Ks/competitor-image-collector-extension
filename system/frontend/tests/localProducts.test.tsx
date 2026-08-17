@@ -110,6 +110,7 @@ const product = {
   platform: 'TAOBAO',
   external_product_id: '12345678901',
   canonical_url: 'https://item.taobao.com/item.htm?id=12345678901',
+  last_successful_page_url: 'https://item.taobao.com/item.htm?skuId=9001&abbucket=16&id=12345678901&spm=anon-long-tracking',
   first_seen_at: '2026-08-14T01:03:00+08:00',
   last_seen_at: '2026-08-14T01:03:00+08:00',
   snapshot_count: 1,
@@ -161,11 +162,17 @@ function response(payload: unknown, status = 200) {
   } as Response;
 }
 
-function mockFetchWithProduct(overrides: Partial<typeof snapshot> = {}, imageItems: unknown[] = [...images], changeItems: unknown[] = []) {
+function mockFetchWithProduct(
+  overrides: Partial<typeof snapshot> = {},
+  imageItems: unknown[] = [...images],
+  changeItems: unknown[] = [],
+  productOverrides: Partial<typeof product> = {},
+) {
   const latest = { ...snapshot, ...overrides };
   let currentMonitoring = product.monitoring;
   const currentProduct = () => ({
     ...product,
+    ...productOverrides,
     monitoring: currentMonitoring,
     image_count: imageItems.length,
     cover_image_url: imageItems.length > 0 ? images[0].content_url : null,
@@ -386,7 +393,7 @@ describe('local backend product display', () => {
     expect(document.body.textContent).not.toContain('canonical_payload');
   });
 
-  it('copies the stable canonical URL and keeps receipt refresh behavior bounded', async () => {
+  it('copies and opens the latest successful full source URL while keeping receipt refresh behavior bounded', async () => {
     const user = userEvent.setup();
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, 'clipboard', {
@@ -397,14 +404,29 @@ describe('local backend product display', () => {
     renderAt('/products/1');
 
     expect(await screen.findByText(/当前可见商品字段/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '复制商品链接' }));
+    const sourceUrl = product.last_successful_page_url;
+    const copyButton = screen.getByRole('button', { name: '复制链接' });
+    const openLink = screen.getByRole('link', { name: '打开链接' });
+    expect(openLink).toHaveAttribute('href', sourceUrl);
+    expect(openLink).toHaveAttribute('target', '_blank');
+    expect(openLink).toHaveAttribute('rel', 'noopener noreferrer');
+    await user.click(copyButton);
 
-    expect(writeText).toHaveBeenCalledWith(product.canonical_url);
+    expect(writeText).toHaveBeenCalledWith(sourceUrl);
     expect(screen.getByRole('button', { name: '已复制' })).toBeInTheDocument();
     expect(productPageSource).toContain('document.visibilityState');
     expect(productPageSource).toContain('}, 5000);');
     expect(productPageSource).toContain('刷新数据');
     expect(productPageSource).not.toContain('hash {snapshot.payload_sha256');
+  });
+
+  it('marks canonical URLs as historical fallbacks when no full source URL was stored', async () => {
+    mockFetchWithProduct({}, [...images], [], { last_successful_page_url: null });
+    renderAt('/products/1');
+
+    expect(await screen.findByText(/当前可见商品字段/)).toBeInTheDocument();
+    expect(screen.getByText('历史回退链接')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '打开链接' })).toHaveAttribute('href', product.canonical_url);
   });
 
   it('shows the exact product image empty state when no images exist', async () => {

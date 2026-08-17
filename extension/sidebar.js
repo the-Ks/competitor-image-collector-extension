@@ -40,9 +40,9 @@
     NONE: "NONE"
   });
   const PRODUCT_IMAGE_IMPORT_MODE_LABELS = Object.freeze({
-    [PRODUCT_IMAGE_IMPORT_MODE.MAIN_ONLY]: "仅主图（默认）",
+    [PRODUCT_IMAGE_IMPORT_MODE.MAIN_ONLY]: "仅主图",
     [PRODUCT_IMAGE_IMPORT_MODE.MAIN_SKU]: "主图 + SKU 图",
-    [PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT]: "全部商品图片",
+    [PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT]: "全部商品图片（默认）",
     [PRODUCT_IMAGE_IMPORT_MODE.MANUAL]: "手动选择",
     [PRODUCT_IMAGE_IMPORT_MODE.NONE]: "不导入图片"
   });
@@ -1022,6 +1022,7 @@ void main() {
       visibleProductReport: null,
       visibleProductReportTabId: null,
       visibleProductError: "",
+      visibleProductErrorCode: "",
       visibleProductStatus: VISIBLE_PRODUCT_READ_STATUS.IDLE,
       pageReadinessDiagnostic: null,
       localSystemSaveInFlight: false,
@@ -1031,7 +1032,7 @@ void main() {
       localSystemImageProgress: null,
       localSystemImageUploadFailures: [],
       localSystemImageUploadSummary: null,
-      productImageImportMode: PRODUCT_IMAGE_IMPORT_MODE.MAIN_ONLY,
+      productImageImportMode: PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT,
       annotationMode: false,
       jdCalibration: {
         pageStatus: null,
@@ -1169,7 +1170,7 @@ void main() {
   function normalizeProductImageImportMode(value) {
     return Object.values(PRODUCT_IMAGE_IMPORT_MODE).includes(value)
       ? value
-      : PRODUCT_IMAGE_IMPORT_MODE.MAIN_ONLY;
+      : PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT;
   }
 
   function isReliableProductImageCandidate(candidate) {
@@ -1230,7 +1231,10 @@ void main() {
     } else if (mode === PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT) {
       selected = reliable.filter((candidate) => {
         const category = candidate.category || CATEGORY.OTHER;
-        return category === CATEGORY.MAIN || category === CATEGORY.DETAIL || isSkuImageCandidate(candidate);
+        return category === CATEGORY.MAIN ||
+          category === CATEGORY.DETAIL ||
+          category === CATEGORY.OTHER ||
+          isSkuImageCandidate(candidate);
       });
     } else if (mode === PRODUCT_IMAGE_IMPORT_MODE.MANUAL) {
       selected = candidates.filter((candidate) => state?.selected?.has(candidate.absoluteUrl));
@@ -1238,7 +1242,10 @@ void main() {
     return dedupeProductImageUploadCandidates(selected).map((candidate, index) => ({
       absoluteUrl: candidate.absoluteUrl,
       source_url: candidate.absoluteUrl,
-      category: getProductImageUploadCategory(candidate, mode === PRODUCT_IMAGE_IMPORT_MODE.MANUAL),
+      category: getProductImageUploadCategory(
+        candidate,
+        mode === PRODUCT_IMAGE_IMPORT_MODE.MANUAL || mode === PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT
+      ),
       sort_order: index + 1
     })).filter((item) => item.absoluteUrl && item.category);
   }
@@ -2325,7 +2332,7 @@ void main() {
       item.value = value;
       ui.productImageImportMode.appendChild(item);
     });
-    ui.productImageImportMode.value = PRODUCT_IMAGE_IMPORT_MODE.MAIN_ONLY;
+    ui.productImageImportMode.value = PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT;
     ui.productImageImportModeLabel.append(ui.productImageImportModeText, ui.productImageImportMode);
     ui.retryFailedProductImages = element("button", "重试失败图片");
     ui.retryFailedProductImages.type = "button";
@@ -3587,6 +3594,9 @@ void main() {
       if (state.visibleProductStatus === VISIBLE_PRODUCT_READ_STATUS.READY && isTaobaoVisibleProductReport(state.visibleProductReport)) {
         return "商品数据已读取";
       }
+      if (state.visibleProductErrorCode === "TAOBAO_VISIBLE_EXPORT_INCOMPLETE_PAGE") {
+        return "当前淘宝页面信息不完整，请从系统打开上次成功采集链接";
+      }
       if (state.visibleProductStatus === VISIBLE_PRODUCT_READ_STATUS.UNAVAILABLE || state.visibleProductError) {
         return "当前页面未读取到商品数据";
       }
@@ -3597,14 +3607,16 @@ void main() {
       state.visibleProductReport = null;
       state.visibleProductReportTabId = null;
       state.visibleProductError = "正在读取商品数据…";
+      state.visibleProductErrorCode = "";
       state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.READING;
       resetLocalSystemSaveState();
     }
 
-    function setVisibleProductUnavailable() {
+    function setVisibleProductUnavailable(message = "当前页面未读取到商品数据", code = "") {
       state.visibleProductReport = null;
       state.visibleProductReportTabId = null;
-      state.visibleProductError = "当前页面未读取到商品数据";
+      state.visibleProductError = message;
+      state.visibleProductErrorCode = code;
       state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.UNAVAILABLE;
       resetLocalSystemSaveState();
     }
@@ -4330,6 +4342,7 @@ void main() {
         state.visibleProductReport = report;
         state.visibleProductReportTabId = Number.isInteger(response?.tabId) ? response.tabId : null;
         state.visibleProductError = "";
+        state.visibleProductErrorCode = "";
         state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.READY;
         state.productData = createEmptyProductData({
           platform: "TAOBAO",
@@ -4344,7 +4357,11 @@ void main() {
         return report;
       } catch (error) {
         if (state.scanGeneration === scanGeneration) {
-          setVisibleProductUnavailable();
+          const incomplete = error?.code === "TAOBAO_VISIBLE_EXPORT_INCOMPLETE_PAGE";
+          setVisibleProductUnavailable(
+            incomplete ? error.message : "当前页面未读取到商品数据",
+            incomplete ? error.code : ""
+          );
         }
         return null;
       }
@@ -4626,6 +4643,7 @@ void main() {
       state.visibleProductReport = null;
       state.visibleProductReportTabId = null;
       state.visibleProductError = "";
+      state.visibleProductErrorCode = "";
       state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.READING;
       state.pageReadinessDiagnostic = null;
       resetLocalSystemSaveState();
@@ -4694,6 +4712,7 @@ void main() {
               clearManualLabels(state);
               state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.UNAVAILABLE;
               state.visibleProductError = "当前页面未读取到商品数据";
+              state.visibleProductErrorCode = "";
               state.visibleProductReport = null;
               state.visibleProductReportTabId = null;
               state.productData = createEmptyProductData({
@@ -5012,6 +5031,7 @@ void main() {
           state.visibleProductReport = report;
           state.visibleProductReportTabId = Number.isInteger(productResponse?.tabId) ? productResponse.tabId : null;
           state.visibleProductError = "";
+          state.visibleProductErrorCode = "";
           state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.READY;
           const response = await options.productDataExportProvider(report);
           if (!response || response.ok !== true) {
@@ -5147,6 +5167,7 @@ void main() {
         state.visibleProductReport = report;
         state.visibleProductReportTabId = Number.isInteger(response?.tabId) ? response.tabId : null;
         state.visibleProductError = "";
+        state.visibleProductErrorCode = "";
         state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.READY;
         state.productData = createEmptyProductData({
           platform: "TAOBAO",
@@ -5267,6 +5288,7 @@ void main() {
       state.visibleProductReport = null;
       state.visibleProductReportTabId = null;
       state.visibleProductError = "";
+      state.visibleProductErrorCode = "";
       state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.IDLE;
       state.pageReadinessDiagnostic = null;
       resetLocalSystemSaveState();

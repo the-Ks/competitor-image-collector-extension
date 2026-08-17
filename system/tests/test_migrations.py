@@ -45,6 +45,13 @@ def test_alembic_can_upgrade_empty_database_to_head(monkeypatch, tmp_path):
     assert "last_received_at" in snapshot_columns
     assert "semantic_sha256" in snapshot_columns
 
+    with sqlite3.connect(database_path) as connection:
+        product_columns = {
+            row[1]: row
+            for row in connection.execute("PRAGMA table_info(products)")
+        }
+    assert "last_successful_page_url" in product_columns
+
 
 def test_context_migration_preserves_existing_products_snapshots_and_images(monkeypatch, tmp_path):
     root = Path(__file__).resolve().parents[1]
@@ -101,8 +108,12 @@ def test_context_migration_preserves_existing_products_snapshots_and_images(monk
             FROM product_snapshots WHERE id = 1
             """
         ).fetchone()
+        source_url = connection.execute(
+            "SELECT last_successful_page_url FROM products WHERE id = 1"
+        ).fetchone()[0]
 
     assert (product_count, snapshot_count, image_count) == (1, 1, 1)
     assert context_row[:4] == ("taobao-snapshot-context.v1", "UNKNOWN", "[]", None)
+    assert source_url is None
     assert str(context_row[4]).startswith("2026-08-17 00:00:00")
     assert isinstance(context_row[5], str) and len(context_row[5]) == 64

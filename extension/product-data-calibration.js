@@ -3508,6 +3508,23 @@
     }
   }
 
+  function assertVisibleProductExportComplete(parameters, reviews) {
+    const hasCompleteParameters = Array.isArray(parameters) && parameters.length > 0;
+    const hasCompleteReviews = reviews && (
+      reviews.state === REVIEWS_STATE.PRESENT_EMPTY ||
+      (reviews.state === REVIEWS_STATE.PRESENT_WITH_ITEMS &&
+        Array.isArray(reviews.visible_contents) &&
+        reviews.visible_contents.length > 0)
+    );
+    if (!hasCompleteParameters || !hasCompleteReviews) {
+      throw createProductDataCalibrationError(
+        "TAOBAO_VISIBLE_EXPORT_INCOMPLETE_PAGE",
+        "当前淘宝页面信息不完整，请从系统打开上次成功采集链接",
+        !hasCompleteParameters ? "parameters_incomplete" : "reviews_incomplete"
+      );
+    }
+  }
+
   function buildVisibleProductExportReport(documentRef = root.document, locationRef = root.location, options = {}) {
     const href = getLocationHref(locationRef) || documentRef?.baseURI || "";
     const platform = getPlatform(href);
@@ -3542,7 +3559,7 @@
       captured_at: capturedAt,
       platform: "TAOBAO",
       product_id: productId,
-      product_url: contract.buildCanonicalTaobaoProductUrl(productId),
+      product_url: href,
       selector_contract_version: TAOBAO_SELECTOR_CONTRACT_VERSION,
       source: contract.TAOBAO_VISIBLE_PRODUCT_SOURCE || "VISIBLE_PAGE",
       capture_context: {
@@ -3562,6 +3579,7 @@
       parameters: buildVisibleParamPairs(roles),
       reviews: buildVisibleReviews(roles, resolution.reviewsState)
     };
+    assertVisibleProductExportComplete(report.parameters, report.reviews);
     const validation = contract.validateTaobaoVisibleProductExport
       ? contract.validateTaobaoVisibleProductExport(report)
       : { ok: true, violations: [] };

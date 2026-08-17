@@ -54,6 +54,7 @@ export type BackendProduct = {
   platform: 'TAOBAO';
   external_product_id: string;
   canonical_url: string;
+  last_successful_page_url: string | null;
   first_seen_at: string;
   last_seen_at: string;
   snapshot_count: number;
