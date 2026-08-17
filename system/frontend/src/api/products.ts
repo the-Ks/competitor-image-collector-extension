@@ -15,7 +15,10 @@ export type BackendProductSnapshot = {
   selector_contract_version: string;
   source_captured_at: string;
   server_received_at: string;
+  status_formed_at: string;
+  last_received_at: string;
   payload_sha256: string;
+  semantic_sha256: string | null;
   title: string;
   store: string | null;
   current_price_text: string;

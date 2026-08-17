@@ -1,7 +1,7 @@
 ---
 type: project-brain-frozen
 project: "012"
-status: "m6-ar-snapshot-context-frozen-boundaries"
+status: "m6-ar1-taobao-url-time-snapshot-frozen-boundaries"
 ---
 
 # 冻结边界
@@ -24,8 +24,13 @@ status: "m6-ar-snapshot-context-frozen-boundaries"
 - 变化事件不得展示或保存 raw JSON、完整 payload、DOM、XPath、完整动态 class、本机绝对图片路径、Cookie、Token、Storage、Profile 或浏览器指纹。
 - 快照比较上下文合同为 `taobao-snapshot-context.v1`；只允许页面明确处于选中状态的可见规格名称和值，无法可靠确认时必须是 `UNKNOWN`。
 - 上下文签名只使用平台、商品 ID、payload/schema/source/selector 版本、上下文状态和排序后的规范化选项对；不得写入 DOM、HTML、XPath、动态 class、账号身份或浏览器指纹。
+- 淘宝商品身份只使用 `item.taobao.com/item.htm` 和有效 `id`；query 顺序及跟踪参数不进入 canonical identity 或语义状态 hash，稳定链接固定为 `https://item.taobao.com/item.htm?id={product_id}`。JD identity 不随本轮改写。
+- `skuId` 和选中规格只属于比较上下文，不属于商品身份；无法可靠确认时保持 UNKNOWN，不得由 URL 跟踪参数猜测。
 - 上下文一致才允许比较当前价、原价、优惠和销量；上下文不同只记录 `CONTEXT_CHANGED`，上下文未知的敏感文本变化只记录 `VISIBLE_TEXT_CHANGED`，不得解释为涨跌。
 - 旧快照迁移为 `UNKNOWN`，不得根据历史价格或页面内容回填猜测上下文，也不得为历史数据补造变化事件。
+- `payload_sha256` 保留原始接收审计；`semantic_sha256` 只用于业务状态幂等和历史合并，排除采集/接收时间、raw tracking URL、传输元数据和字段序列化顺序。
+- `last_received_at` 表示最近一次相同业务状态接收；`status_formed_at` 表示状态版本首次形成；API 输出带 `Z` 的 UTC，前端按浏览器本地时区显示，不能对 legacy naive UTC 二次加偏移。
+- 商品详情可见时允许约 5 秒本机 API 刷新；hidden 时停止，focus/visible 和手动刷新可立即读取；不得新增 WebSocket、SSE、持久化缓存或全页 MutationObserver。
 - 插件不得上传 Cookie、Token、Storage、Profile、完整 DOM、XPath、完整动态 class 或浏览器指纹。
 - 淘宝真实闭环已经通过的行为不得在后续阶段无授权改写。
 - 拼多多不属于当前网页采集范围。

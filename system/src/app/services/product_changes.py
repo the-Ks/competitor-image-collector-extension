@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.time import utc_iso
 from app.models.product import Product, ProductChangeEvent, ProductImage, ProductMonitoringTarget, ProductSnapshot
 from app.services.product_images import cover_image_url, image_to_public_dict
 from app.services.taobao_snapshots import SUPPORTED_SCHEMA, SUPPORTED_SELECTOR_CONTRACT, decode_json
@@ -171,7 +172,7 @@ def latest_snapshot(session: Session, product_id: int) -> ProductSnapshot | None
     return session.scalar(
         select(ProductSnapshot)
         .where(ProductSnapshot.product_id == product_id)
-        .order_by(ProductSnapshot.server_received_at.desc(), ProductSnapshot.id.desc())
+        .order_by(ProductSnapshot.last_received_at.desc(), ProductSnapshot.server_received_at.desc(), ProductSnapshot.id.desc())
         .limit(1)
     )
 
@@ -202,9 +203,9 @@ def monitoring_to_dict(target: ProductMonitoringTarget | None, product_id: int) 
         "baseline_snapshot_id": target.baseline_snapshot_id,
         "last_compared_snapshot_id": target.last_compared_snapshot_id,
         "image_baseline_max_id": target.image_baseline_max_id,
-        "started_at": target.started_at.isoformat(),
-        "paused_at": target.paused_at.isoformat() if target.paused_at else None,
-        "updated_at": target.updated_at.isoformat(),
+        "started_at": utc_iso(target.started_at),
+        "paused_at": utc_iso(target.paused_at),
+        "updated_at": utc_iso(target.updated_at),
         "last_error_code": target.last_error_code,
     }
 
@@ -642,7 +643,7 @@ def change_event_to_dict(session: Session, event: ProductChangeEvent) -> dict[st
         "new_value": event.new_value,
         "reliable_numeric_delta": event.reliable_numeric_delta,
         "numeric_delta_kind": event.numeric_delta_kind,
-        "detected_at": event.detected_at.isoformat(),
+        "detected_at": utc_iso(event.detected_at),
         "comparison_batch": event.comparison_batch,
         "product": {
             "id": product.id if product else event.product_id,

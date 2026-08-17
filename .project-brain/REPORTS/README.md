@@ -20,6 +20,7 @@ status: "m6-ar-snapshot-context-comparability"
 
 ## 当前关键报告
 
+- [[REPORTS/integration/2026-08-17-m6-ar1-taobao-url-time-snapshot-consistency|M6-A.R1 淘宝 URL、时间与快照一致性修复]]
 - [[REPORTS/integration/2026-08-17-m6-ar-snapshot-context-comparability|M6-A.R 淘宝快照上下文可比性修复]]
 
 - [[REPORTS/integration/2026-08-17-m6-a-taobao-product-change-engine|M6-A 淘宝商品变化引擎]]

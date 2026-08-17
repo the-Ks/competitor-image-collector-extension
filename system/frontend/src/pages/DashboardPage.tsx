@@ -12,6 +12,7 @@ import { EmptyState } from '../components/EmptyState';
 import { FlowSection } from '../components/FlowSection';
 import { KpiCard } from '../components/KpiCard';
 import { StatusBadge } from '../components/StatusBadge';
+import { formatLocalDateTime } from '../utils/dateTime';
 
 const changeLabels: Record<BackendChangeType, string> = {
   CONTEXT_CHANGED: '商品展示上下文发生变化',
@@ -29,18 +30,6 @@ const changeLabels: Record<BackendChangeType, string> = {
 };
 
 type LoadState = 'loading' | 'success' | 'error';
-
-function formatDateTime(value: string | undefined) {
-  if (!value) return '暂无';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString('zh-CN', {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
 
 function eventValue(event: BackendProductChangeEvent) {
   if (event.change_type === 'IMAGE_ADDED') return event.new_value ?? '新增图片';
@@ -65,7 +54,7 @@ const productColumns: DataColumn<BackendProduct>[] = [
   { key: 'price', header: '当前价', render: (row) => row.latest_snapshot?.current_price_text ?? '未显示' },
   { key: 'snapshots', header: '快照', render: (row) => row.snapshot_count },
   { key: 'images', header: '图片', render: (row) => row.image_count },
-  { key: 'received', header: '最后接收', render: (row) => formatDateTime(row.last_seen_at) },
+  { key: 'received', header: '最后接收', render: (row) => formatLocalDateTime(row.last_seen_at) },
 ];
 
 export function DashboardPage() {
@@ -165,7 +154,7 @@ export function DashboardPage() {
                     </div>
                     <div className="priority-change-actions">
                       <StatusBadge tone="blue">{changeLabels[event.change_type]}</StatusBadge>
-                      <small>{formatDateTime(event.detected_at)}</small>
+                      <small>{formatLocalDateTime(event.detected_at)}</small>
                     </div>
                   </Link>
                 ))}
@@ -185,7 +174,7 @@ export function DashboardPage() {
         </aside>
       </div>
 
-      <FlowSection id="dashboard-latest" title="最新接收商品" summary={formatDateTime(summary.latest)} index={5}>
+      <FlowSection id="dashboard-latest" title="最新接收商品" summary={formatLocalDateTime(summary.latest)} index={5}>
         {loadState === 'loading' ? <EmptyState title="正在读取本机商品" description="正在请求当前系统 API。" /> : null}
         {loadState === 'error' ? <EmptyState title="本机商品读取失败" description={error ?? '请确认本机服务正在运行。'} /> : null}
         {loadState === 'success' && products.length === 0 ? (

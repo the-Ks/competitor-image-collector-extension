@@ -19,6 +19,7 @@ const tasksSource = readFileSync(resolve(process.cwd(), 'src/pages/TasksPage.tsx
 const notificationsSource = readFileSync(resolve(process.cwd(), 'src/pages/NotificationsPage.tsx'), 'utf8');
 const productDetailSource = readFileSync(resolve(process.cwd(), 'src/pages/ProductDetailPage.tsx'), 'utf8');
 const productsApiSource = readFileSync(resolve(process.cwd(), 'src/api/products.ts'), 'utf8');
+const dateTimeSource = readFileSync(resolve(process.cwd(), 'src/utils/dateTime.ts'), 'utf8');
 const silkSource = readFileSync(resolve(process.cwd(), 'src/components/Silk.tsx'), 'utf8');
 const silkBackgroundSource = readFileSync(resolve(process.cwd(), 'src/components/SilkBackground.tsx'), 'utf8');
 
@@ -28,7 +29,10 @@ const apiSnapshot = {
   selector_contract_version: 'taobao-selector-contract.v1',
   source_captured_at: '2026-08-14T01:02:03+08:00',
   server_received_at: '2026-08-14T01:03:00+08:00',
+  status_formed_at: '2026-08-14T01:02:03Z',
+  last_received_at: '2026-08-14T01:03:00Z',
   payload_sha256: 'abc123def4567890abc123def4567890abc123def4567890abc123def4567890',
+  semantic_sha256: 'def456abc123def456abc123def456abc123def456abc123def456abc123def456',
   title: 'ANON_LOCAL_RECEIVER_SAMPLE 商品标题',
   store: 'ANON 示例店铺',
   current_price_text: '¥99.00',
@@ -234,6 +238,15 @@ describe('M4 C3A production shell and mock removal', () => {
     expect(silkBackgroundSource).toContain('prefers-reduced-motion: reduce');
     expect(silkBackgroundSource).toContain('visibilitychange');
     expect(silkSource).toContain("frameloop={paused ? 'demand' : 'always'}");
+  });
+
+  it('normalizes legacy naive API timestamps as UTC and formats them in browser local time', () => {
+    expect(dateTimeSource).toContain("`${raw}Z`");
+    expect(dateTimeSource).toContain("toLocaleString('zh-CN'");
+    expect(dateTimeSource).toContain('hour12: false');
+    expect(productDetailSource).toContain("formatLocalDateTime(product.last_seen_at)");
+    expect(dashboardSource).toContain('formatLocalDateTime(');
+    expect(changesSource).toContain('formatLocalDateTime(');
   });
 
   it('renders dashboard from real product API and no longer includes fake business names', async () => {

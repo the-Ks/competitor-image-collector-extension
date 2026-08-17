@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   createBackendProductMonitoring,
@@ -21,6 +21,7 @@ import { FlowSection } from '../components/FlowSection';
 import { Modal } from '../components/Modal';
 import { StatusBadge } from '../components/StatusBadge';
 import type { Tone } from '../types/ui';
+import { formatLocalDateTime } from '../utils/dateTime';
 import {
   FALLBACK_PRODUCT_LIGHT_THEME,
   extractLightThemeFromImage,
@@ -53,17 +54,6 @@ const changeLabels: Record<BackendChangeType, string> = {
   REVIEW_STATE_CHANGED: '评价状态变化',
   IMAGE_ADDED: '新增图片',
 };
-
-function formatDateTime(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString('zh-CN', {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
 
 function formatBytes(value: number) {
   if (value >= 1024 * 1024) return `${(value / (1024 * 1024)).toFixed(1)} MB`;
@@ -147,40 +137,126 @@ export function ProductDetailPage() {
   const [preview, setPreview] = useState<BackendProductImage | null>(null);
   const [monitoringBusy, setMonitoringBusy] = useState(false);
   const [monitoringError, setMonitoringError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const refreshGeneration = useRef(0);
+  const refreshInFlight = useRef<Promise<void> | null>(null);
+  const refreshController = useRef<AbortController | null>(null);
   const [heroThemeState, setHeroThemeState] = useState<{ coverUrl: string | null; theme: ProductLightTheme }>({
     coverUrl: null,
     theme: FALLBACK_PRODUCT_LIGHT_THEME,
   });
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (invalidProductId) return undefined;
+  const refreshData = useCallback((kind: 'initial' | 'background' | 'manual' = 'background') => {
+    if (invalidProductId) return Promise.resolve();
+    if (refreshInFlight.current) return refreshInFlight.current;
 
+    const generation = refreshGeneration.current + 1;
+    refreshGeneration.current = generation;
     const controller = new AbortController();
-    Promise.all([
+    refreshController.current = controller;
+    if (kind === 'initial') setLoadState('loading');
+    if (kind === 'manual') setRefreshing(true);
+
+    const task: Promise<void> = Promise.all([
       getBackendProduct(numericId, controller.signal),
       listBackendProductSnapshots(numericId, controller.signal),
       listBackendProductImages(numericId, controller.signal),
       listBackendProductChanges(numericId, controller.signal),
     ])
       .then(([productResponse, historyResponse, imageResponse, changeResponse]) => {
+        if (controller.signal.aborted || refreshGeneration.current !== generation) return;
         setProduct(productResponse);
         setHistory(historyResponse.items);
         setImages(imageResponse.items);
         setChanges(changeResponse.items);
         setLoadState('success');
+        setError(null);
       })
       .catch((reason: unknown) => {
-        if (controller.signal.aborted) return;
-        setProduct(null);
-        setHistory([]);
-        setImages([]);
-        setChanges([]);
-        setLoadState('error');
-        setError(reason instanceof Error ? reason.message : '本机 API 请求失败');
+        if (controller.signal.aborted || refreshGeneration.current !== generation) return;
+        if (kind === 'initial') {
+          setProduct(null);
+          setHistory([]);
+          setImages([]);
+          setChanges([]);
+          setLoadState('error');
+          setError(reason instanceof Error ? reason.message : '本机 API 请求失败');
+        }
+      })
+      .finally(() => {
+        if (refreshInFlight.current === task) refreshInFlight.current = null;
+        if (refreshController.current === controller) refreshController.current = null;
+        if (kind === 'manual') setRefreshing(false);
       });
-    return () => controller.abort();
+    refreshInFlight.current = task;
+    return task;
   }, [invalidProductId, numericId]);
+
+  useEffect(() => {
+    if (invalidProductId) return undefined;
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void refreshData('initial');
+    });
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleNext = () => {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+      if (document.visibilityState === 'hidden') return;
+      timer = setTimeout(() => {
+        timer = null;
+        void refreshData('background');
+        scheduleNext();
+      }, 5000);
+    };
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'hidden') {
+        scheduleNext();
+        return;
+      }
+      void refreshData('background');
+      scheduleNext();
+    };
+    scheduleNext();
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    window.addEventListener('focus', refreshWhenVisible);
+    return () => {
+      active = false;
+      if (timer !== null) clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+      window.removeEventListener('focus', refreshWhenVisible);
+      refreshGeneration.current += 1;
+      refreshController.current?.abort();
+      refreshController.current = null;
+      refreshInFlight.current = null;
+    };
+  }, [invalidProductId, refreshData]);
+
+  const copyCanonicalUrl = async () => {
+    const value = product?.canonical_url;
+    if (!value) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+      } else {
+        const input = document.createElement('textarea');
+        input.value = value;
+        input.setAttribute('readonly', '');
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        const copied = document.execCommand?.('copy') === true;
+        input.remove();
+        if (!copied) throw new Error('clipboard_unavailable');
+      }
+      setCopyState('copied');
+    } catch {
+      setCopyState('failed');
+    }
+  };
 
   const groupedImages = useMemo(() => {
     const groups = new Map<BackendProductImageCategory, BackendProductImage[]>();
@@ -261,17 +337,26 @@ export function ProductDetailPage() {
                 <StatusBadge tone="gray">{latest.schema_version}</StatusBadge>
               </div>
               <h2 className="safe-wrap-text">{latest.title}</h2>
-              <p className="domain-link safe-wrap-text">{product.canonical_url}</p>
+              <div className="row-actions product-canonical-url-row">
+                <p className="domain-link safe-wrap-text">{product.canonical_url}</p>
+                <button type="button" className="secondary-button" onClick={copyCanonicalUrl}>
+                  {copyState === 'copied' ? '已复制' : copyState === 'failed' ? '复制失败' : '复制商品链接'}
+                </button>
+              </div>
               <div className="detail-meta">
                 <span>商品 ID：{product.external_product_id}</span>
                 <span>店铺：{latest.store ?? '未显示'}</span>
                 <span>快照数：{product.snapshot_count}</span>
                 <span>本地图片：{product.image_count}</span>
-                <span>最后接收：{formatDateTime(product.last_seen_at)}</span>
+                <span>最近接收：{formatLocalDateTime(product.last_seen_at)}</span>
+                <span>当前状态形成于：{formatLocalDateTime(latest.status_formed_at ?? latest.server_received_at)}</span>
               </div>
               <div className="product-monitor-actions detail-monitor-actions">
                 <button type="button" className="primary-button" onClick={updateMonitoring} disabled={monitoringBusy}>
                   {monitoringBusy ? '处理中…' : monitoringActionLabel}
+                </button>
+                <button type="button" className="secondary-button" onClick={() => void refreshData('manual')} disabled={refreshing}>
+                  {refreshing ? '刷新中…' : '刷新数据'}
                 </button>
                 <span className="safe-wrap-text">当前状态：{monitoringLabel(product.monitoring.status)}</span>
                 {monitoringError ? <span className="form-error safe-wrap-text">{monitoringError}</span> : null}
@@ -285,7 +370,7 @@ export function ProductDetailPage() {
                 <h2>当前可见商品字段</h2>
                 <p>字段按插件可见商品合同原样展示，不进行价格换算、销量推断或库存推断。</p>
               </div>
-              <span className="pagination-look">采集 {formatDateTime(latest.source_captured_at)}</span>
+              <span className="pagination-look">页面采集 {formatLocalDateTime(latest.source_captured_at)}</span>
             </div>
             <div className="metric-summary-grid">
               <article><span>当前价</span><strong className="safe-wrap-text">{latest.current_price_text}</strong></article>
@@ -323,7 +408,7 @@ export function ProductDetailPage() {
                   <article key={event.id}>
                     <strong>{changeLabels[event.change_type]}</strong>
                     <span className="safe-wrap-text">{eventValue(event)}</span>
-                    <small>{formatDateTime(event.detected_at)} · {event.source}</small>
+                    <small>{formatLocalDateTime(event.detected_at)} · {event.source}</small>
                   </article>
                 ))}
               </div>
@@ -411,13 +496,14 @@ export function ProductDetailPage() {
             )}
           </FlowSection>
 
-          <FlowSection id="product-detail-history" title="快照历史" summary={`${history.length} 条`} index={6}>
-            <h2>快照历史</h2>
+          <FlowSection id="product-detail-history" title="状态版本历史" summary={`${history.length} 条`} index={6}>
+            <h2>状态版本历史</h2>
             <div className="timeline">
-              {history.map((snapshot) => (
-                <article key={snapshot.id}>
-                  <strong className="safe-wrap-text">#{snapshot.id} · {formatDateTime(snapshot.server_received_at)} · {snapshot.current_price_text}</strong>
-                  <span className="safe-wrap-text">采集 {formatDateTime(snapshot.source_captured_at)} · hash {snapshot.payload_sha256.slice(0, 12)}</span>
+              {history.map((snapshot, index) => (
+                <article key={`${snapshot.semantic_sha256 ?? snapshot.id}-${index}`}>
+                  <strong className="safe-wrap-text">状态版本 {history.length - index} · {snapshot.current_price_text}</strong>
+                  <span className="safe-wrap-text">状态形成于 {formatLocalDateTime(snapshot.status_formed_at ?? snapshot.server_received_at)} · 最近接收 {formatLocalDateTime(snapshot.last_received_at ?? snapshot.server_received_at)}</span>
+                  <small className="safe-wrap-text">页面采集 {formatLocalDateTime(snapshot.source_captured_at)}</small>
                 </article>
               ))}
             </div>

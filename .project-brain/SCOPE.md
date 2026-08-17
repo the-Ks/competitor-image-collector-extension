@@ -1,7 +1,7 @@
 ---
 type: project-brain-scope
 project: "012"
-status: "m6-ar-snapshot-context-comparability"
+status: "m6-ar1-taobao-url-time-snapshot-consistency"
 ---
 
 # 当前范围
@@ -20,6 +20,7 @@ status: "m6-ar-snapshot-context-comparability"
 - M6-A 已实现淘宝商品变化监控：同一商品新快照可与监控基线/上一已比较快照对比并生成本机变化事件。
 - 当前系统已包含真实变化中心和商品详情变化记录，数据来源为本机 API，不使用 demo 变化。
 - M6-A.R 已增加淘宝快照比较上下文的向后兼容合同和 fail-closed 变化比较；无法可靠确认规格上下文时不生成确定性价格/优惠涨跌事件。
+- M6-A.R1 已增加淘宝 canonical URL identity、页面 readiness 有界重试、统一 UTC/本地时间显示、详情刷新/稳定链接复制和语义状态快照去重；既有 raw 接收行保留。
 
 ## KNOWN：当前不属于已实现范围
 
@@ -33,6 +34,7 @@ status: "m6-ar-snapshot-context-comparability"
 - 拼多多网页采集。
 - 自动登录、账号池、验证码或风控绕过。
 - 库存、上下架和图片删除变化检测；这些变化当前不在冻结合同的可靠字段中。
+- 真实 Chrome 的 URL 变体、hydration readiness、重复保存、时间显示和切换 context 复验仍不属于已验证事实。
 
 ## SUPERSEDED：旧范围
 

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.time import utc_iso
 from app.db.deps import get_session
 from app.models.product import Product, ProductImage, ProductSnapshot
 from app.schemas.monitoring import MonitoringStatusPatch
@@ -38,32 +41,66 @@ def latest_snapshot_for_product(session: Session, product_id: int) -> ProductSna
     return session.scalar(
         select(ProductSnapshot)
         .where(ProductSnapshot.product_id == product_id)
-        .order_by(ProductSnapshot.server_received_at.desc(), ProductSnapshot.id.desc())
+        .order_by(ProductSnapshot.last_received_at.desc(), ProductSnapshot.server_received_at.desc(), ProductSnapshot.id.desc())
         .limit(1)
     )
 
 
 def snapshot_count(session: Session, product_id: int) -> int:
+    semantic_count = session.scalar(
+        select(func.count(func.distinct(ProductSnapshot.semantic_sha256))).where(
+            ProductSnapshot.product_id == product_id,
+            ProductSnapshot.semantic_sha256.is_not(None),
+        )
+    )
+    if semantic_count is not None and int(semantic_count) > 0:
+        return int(semantic_count)
     return int(session.scalar(select(func.count(ProductSnapshot.id)).where(ProductSnapshot.product_id == product_id)) or 0)
+
+
+def snapshot_state_time_bounds(session: Session, snapshot: ProductSnapshot) -> tuple[datetime, datetime]:
+    state_filter = (
+        ProductSnapshot.semantic_sha256 == snapshot.semantic_sha256
+        if snapshot.semantic_sha256
+        else ProductSnapshot.payload_sha256 == snapshot.payload_sha256
+    )
+    state_rows = session.scalars(
+        select(ProductSnapshot).where(
+            ProductSnapshot.product_id == snapshot.product_id,
+            state_filter,
+        )
+    ).all()
+    rows = state_rows or [snapshot]
+    formed_at = min(row.server_received_at for row in rows)
+    last_received_at = max(row.last_received_at or row.server_received_at for row in rows)
+    return formed_at, last_received_at
 
 
 def product_to_dict(session: Session, product: Product, include_latest: bool = True) -> dict[str, object]:
     latest = latest_snapshot_for_product(session, product.id) if include_latest else None
     images = image_summary(session, product.id)
     monitoring = get_monitoring_target(session, product.id)
+    latest_snapshot = None
+    if latest:
+        formed_at, last_received_at = snapshot_state_time_bounds(session, latest)
+        latest_snapshot = snapshot_to_safe_dict(
+            latest,
+            status_formed_at=formed_at,
+            last_received_at=last_received_at,
+        )
     return {
         "id": product.id,
         "platform": product.platform,
         "external_product_id": product.external_product_id,
         "canonical_url": product.canonical_url,
-        "first_seen_at": product.first_seen_at.isoformat(),
-        "last_seen_at": product.last_seen_at.isoformat(),
+        "first_seen_at": utc_iso(product.first_seen_at),
+        "last_seen_at": utc_iso(product.last_seen_at),
         "snapshot_count": snapshot_count(session, product.id),
         "cover_image_url": cover_image_url(session, product.id),
         "image_count": images["total"],
         "image_categories": images["categories"],
         "monitoring": monitoring_to_dict(monitoring, product.id),
-        "latest_snapshot": snapshot_to_safe_dict(latest) if latest else None,
+        "latest_snapshot": latest_snapshot,
     }
 
 
@@ -134,12 +171,36 @@ def list_product_snapshots(product_id: int, session: Session = Depends(get_sessi
     snapshots = session.scalars(
         select(ProductSnapshot)
         .where(ProductSnapshot.product_id == product.id)
-        .order_by(ProductSnapshot.server_received_at.desc(), ProductSnapshot.id.desc())
+        .order_by(ProductSnapshot.last_received_at.desc(), ProductSnapshot.server_received_at.desc(), ProductSnapshot.id.desc())
     ).all()
+    unique_snapshots: list[dict[str, object]] = []
+    seen_semantic: set[str] = set()
+    for snapshot in snapshots:
+        key = snapshot.semantic_sha256 or f"payload:{snapshot.payload_sha256}"
+        if key in seen_semantic:
+            continue
+        seen_semantic.add(key)
+        same_state = [
+            candidate
+            for candidate in snapshots
+            if (candidate.semantic_sha256 or f"payload:{candidate.payload_sha256}") == key
+        ]
+        formed_at = min(candidate.server_received_at for candidate in same_state)
+        received_at = max(
+            getattr(candidate, "last_received_at", None) or candidate.server_received_at
+            for candidate in same_state
+        )
+        unique_snapshots.append(
+            snapshot_to_safe_dict(
+                snapshot,
+                status_formed_at=formed_at,
+                last_received_at=received_at,
+            )
+        )
     return {
         "product_id": product.id,
-        "items": [snapshot_to_safe_dict(snapshot) for snapshot in snapshots],
-        "total": len(snapshots),
+        "items": unique_snapshots,
+        "total": len(unique_snapshots),
     }
 
 

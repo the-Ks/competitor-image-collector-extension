@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from app.core.time import utc_iso
 from app.core.config import Settings
 from app.db.deps import get_session
 from app.schemas.taobao_visible_product import TaobaoVisibleProductPayload
@@ -87,7 +88,7 @@ async def receive_taobao_product(
         "product_id": product.id,
         "snapshot_id": snapshot.id,
         "created": created,
-        "received_at": received_at.isoformat(),
+        "received_at": utc_iso(received_at),
         "schema_version": payload.schema_version,
         "change_detection": change_result,
     }

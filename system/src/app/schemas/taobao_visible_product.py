@@ -121,15 +121,13 @@ class TaobaoVisibleProductPayload(BaseModel):
         parsed = urlparse(self.product_url)
         query = parse_qs(parsed.query, keep_blank_values=False)
         product_ids = query.get("id", [])
-        expected_url = f"https://item.taobao.com/item.htm?id={self.product_id}"
         if (
             parsed.scheme != "https"
             or parsed.netloc != "item.taobao.com"
             or parsed.path != "/item.htm"
             or product_ids != [self.product_id]
-            or self.product_url != expected_url
         ):
-            raise ValueError("product_url must be canonical https://item.taobao.com/item.htm?id=<product_id>")
+            raise ValueError("product_url must be a valid Taobao item URL for product_id")
         return self
 
     @property

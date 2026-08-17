@@ -120,6 +120,60 @@
     return autoscanOrigin ? PERMISSION_GROUPS.TAOBAO_TMALL : "";
   }
 
+  function extractProductIdFromUrl(input) {
+    try {
+      const parsed = new URL(String(input || ""));
+      const platform = identifyPlatform(parsed.href).platform;
+      if (platform === "TAOBAO" || platform === "TMALL") {
+        const value = parsed.searchParams.get("id") ||
+          parsed.searchParams.get("itemId") ||
+          parsed.searchParams.get("item_id") ||
+          "";
+        // Keep the identity token URL-safe.  Production Taobao IDs are numeric,
+        // while anonymous browser fixtures may use stable non-numeric tokens.
+        // Reject separators so canonicalization can never copy query syntax into
+        // the canonical URL.
+        return /^[A-Za-z0-9_-]+$/.test(value) ? value : "";
+      }
+      if (platform === "JD") {
+        const match = parsed.pathname.match(/^\/(\d+)\.html$/i);
+        return match ? match[1] : "";
+      }
+    } catch (_error) {
+      return "";
+    }
+    return "";
+  }
+
+  function getCanonicalProductUrl(input) {
+    try {
+      const parsed = new URL(String(input || ""));
+      const platform = identifyPlatform(parsed.href).platform;
+      const productId = extractProductIdFromUrl(parsed.href);
+      if (!productId) {
+        return "";
+      }
+      if (platform === "TAOBAO" && parsed.protocol === "https:" &&
+        parsed.hostname.toLowerCase() === "item.taobao.com" &&
+        parsed.pathname.toLowerCase() === "/item.htm") {
+        return "https://item.taobao.com/item.htm?id=" + productId;
+      }
+      if (platform === "TMALL" && parsed.protocol === "https:" &&
+        parsed.hostname.toLowerCase() === "detail.tmall.com" &&
+        ["/item.htm", "/item"].includes(parsed.pathname.toLowerCase())) {
+        return "https://detail.tmall.com/item.htm?id=" + productId;
+      }
+      if (platform === "JD" && parsed.protocol === "https:" &&
+        parsed.hostname.toLowerCase() === "item.jd.com" &&
+        /^\/\d+\.html$/i.test(parsed.pathname)) {
+        return "https://item.jd.com/" + productId + ".html";
+      }
+    } catch (_error) {
+      return "";
+    }
+    return "";
+  }
+
   function getOptionalHostPermissionsForGroup(groupId) {
     return Array.from(OPTIONAL_HOST_PERMISSION_GROUPS[groupId] || []);
   }
@@ -149,10 +203,10 @@
       }
       const hostname = parsed.hostname.toLowerCase();
       const pathname = parsed.pathname.toLowerCase();
-      if (hostname === "item.taobao.com" && (pathname === "/item.htm" || pathname === "/item")) {
+      if (hostname === "item.taobao.com" && pathname === "/item.htm" && getCanonicalProductUrl(input)) {
         return true;
       }
-      if (hostname === "detail.tmall.com" && (pathname === "/item.htm" || pathname === "/item")) {
+      if (hostname === "detail.tmall.com" && (pathname === "/item.htm" || pathname === "/item") && getCanonicalProductUrl(input)) {
         return true;
       }
       if (isJdProductUrl(input)) {
@@ -172,6 +226,8 @@
     PLATFORM_DOMAINS,
     UNKNOWN_PLATFORM,
     getAutoscanOptionalHostPermission,
+    extractProductIdFromUrl,
+    getCanonicalProductUrl,
     getJdCalibrationOptionalHostPermission,
     getOptionalHostPermissionsForGroup,
     getPermissionGroupForUrl,

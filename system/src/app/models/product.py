@@ -2,7 +2,7 @@ from datetime import datetime
 
 from datetime import timezone
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, event
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, event, inspect
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -55,7 +55,9 @@ class ProductSnapshot(Base):
     selector_contract_version: Mapped[str] = mapped_column(String(80), nullable=False)
     source_captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     server_received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    last_received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     payload_sha256: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    semantic_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     canonical_payload: Mapped[str] = mapped_column(Text, nullable=False)
     title: Mapped[str] = mapped_column(String(240), nullable=False)
     store: Mapped[str | None] = mapped_column(String(120), nullable=True)
@@ -182,8 +184,14 @@ class ProductChangeEvent(Base):
 
 
 @event.listens_for(ProductSnapshot, "before_update")
-def prevent_snapshot_update(_mapper, _connection, _target: ProductSnapshot) -> None:
-    raise ValueError("Product snapshots are immutable")
+def prevent_snapshot_update(_mapper, _connection, target: ProductSnapshot) -> None:
+    changed = {
+        attribute.key
+        for attribute in inspect(target).attrs
+        if attribute.history.has_changes()
+    }
+    if changed - {"last_received_at", "semantic_sha256"}:
+        raise ValueError("Product snapshots are immutable")
 
 
 @event.listens_for(ProductImage, "before_update")

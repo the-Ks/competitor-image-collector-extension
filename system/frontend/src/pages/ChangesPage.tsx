@@ -7,6 +7,7 @@ import {
 } from '../api/products';
 import { EmptyState } from '../components/EmptyState';
 import { StatusBadge } from '../components/StatusBadge';
+import { formatLocalDateTime } from '../utils/dateTime';
 
 type LoadState = 'loading' | 'success' | 'error';
 
@@ -35,17 +36,6 @@ const timeOptions = [
   { value: 'today', label: '今天' },
   { value: '7d', label: '近 7 天' },
 ];
-
-function formatDateTime(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString('zh-CN', {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
 
 function eventValue(event: BackendProductChangeEvent) {
   if (event.change_type === 'IMAGE_ADDED') return event.new_value ?? '新增图片';
@@ -183,7 +173,7 @@ export function ChangesPage() {
                         <strong className="safe-wrap-text">{event.product.title ?? `淘宝商品 ${event.product.external_product_id}`}</strong>
                         <span className="safe-wrap-text">{event.product.store ?? '店铺未显示'}</span>
                         <em className="safe-wrap-text">{eventValue(event)}</em>
-                        <small>{formatDateTime(event.detected_at)}</small>
+                        <small>{formatLocalDateTime(event.detected_at)}</small>
                       </div>
                       <div className="change-status-stack">
                         <StatusBadge tone="blue">{changeLabels[event.change_type]}</StatusBadge>

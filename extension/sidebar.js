@@ -4374,10 +4374,14 @@ void main() {
       const pageUrl = getPageUrl();
       const platform = getInitialPlatform(pageUrl);
       const productId = getProductIdFromPageUrl(platform.platform || platformApi.UNKNOWN_PLATFORM, pageUrl);
+      const pageIdentity = platformApi.identifyPlatform?.(pageUrl)?.platform === "TAOBAO" &&
+        typeof platformApi.getCanonicalProductUrl === "function"
+        ? platformApi.getCanonicalProductUrl(pageUrl)
+        : pageUrl;
       return [
         Number.isInteger(scanTabId) ? String(scanTabId) : "ACTIVE_TAB_UNKNOWN",
         safeProductDataText(platform.platform || platformApi.UNKNOWN_PLATFORM),
-        safeProductDataText(pageUrl),
+        safeProductDataText(pageIdentity || pageUrl),
         safeProductDataText(productId)
       ].join("|");
     }

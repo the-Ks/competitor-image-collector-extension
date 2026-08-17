@@ -2,6 +2,7 @@ import base64
 import copy
 import json
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -12,6 +13,8 @@ from app.core.config import Settings
 from app.db.base import Base
 from app.main import create_app
 from app.models.product import Product, ProductChangeEvent, ProductImage, ProductMonitoringTarget, ProductSnapshot
+from app.schemas.taobao_visible_product import TaobaoVisibleProductPayload
+from app.services.taobao_snapshots import canonical_payload_json, payload_sha256, store_taobao_product_snapshot
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "taobao_visible_product_v1.json"
 PNG_BYTES = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=")
@@ -169,6 +172,49 @@ def test_identical_payload_is_idempotent_and_does_not_generate_events(tmp_path):
     assert duplicate["created"] is False
     assert duplicate["change_detection"]["reason"] == "existing_snapshot"
     assert events == []
+
+
+def test_semantic_duplicate_ignores_capture_time_and_tracking_url_but_updates_last_received(tmp_path):
+    first_payload = fixture_payload()
+    second_payload = copy.deepcopy(first_payload)
+    second_payload["captured_at"] = "2026-08-17T06:15:00Z"
+    second_payload["product_url"] = (
+        "https://item.taobao.com/item.htm?skuId=9001&abbucket=16&id=12345678901&spm=anon"
+    )
+    first = TaobaoVisibleProductPayload.model_validate(first_payload)
+    second = TaobaoVisibleProductPayload.model_validate(second_payload)
+
+    with local_client(tmp_path) as client:
+        with client.app.state.session_factory() as session:
+            _, first_snapshot, first_created = store_taobao_product_snapshot(
+                session,
+                first,
+                received_at=datetime(2026, 8, 17, 6, 15, tzinfo=timezone.utc),
+            )
+            first_payload_sha256 = first_snapshot.payload_sha256
+            first_semantic_sha256 = first_snapshot.semantic_sha256
+            _, second_snapshot, second_created = store_taobao_product_snapshot(
+                session,
+                second,
+                received_at=datetime(2026, 8, 17, 6, 20, tzinfo=timezone.utc),
+            )
+        product_response = client.get("/api/v1/products/1")
+        history_response = client.get("/api/v1/products/1/snapshots")
+
+    assert first_created is True
+    assert second_created is False
+    assert second_snapshot.id == first_snapshot.id
+    assert second_snapshot.payload_sha256 == first_payload_sha256
+    assert first_payload_sha256 != payload_sha256(canonical_payload_json(second))
+    assert second_snapshot.semantic_sha256 == first_semantic_sha256
+    assert second_snapshot.last_received_at.replace(tzinfo=timezone.utc) == datetime(2026, 8, 17, 6, 20, tzinfo=timezone.utc)
+    assert product_response.status_code == 200
+    assert product_response.json()["canonical_url"] == "https://item.taobao.com/item.htm?id=12345678901"
+    assert product_response.json()["snapshot_count"] == 1
+    assert product_response.json()["latest_snapshot"]["status_formed_at"].startswith("2026-08-17T06:15:00")
+    assert product_response.json()["latest_snapshot"]["last_received_at"].endswith("Z")
+    assert history_response.status_code == 200
+    assert history_response.json()["total"] == 1
 
 
 def test_current_price_change_records_text_and_reliable_numeric_delta(tmp_path):

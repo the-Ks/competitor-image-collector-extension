@@ -137,6 +137,12 @@
     if (!url || typeof url !== "string") {
       return "";
     }
+    const canonicalProductUrl = platformApi.identifyPlatform?.(url)?.platform === "TAOBAO"
+      ? platformApi.getCanonicalProductUrl?.(url)
+      : "";
+    if (canonicalProductUrl) {
+      return canonicalProductUrl;
+    }
     try {
       const parsed = new URL(url);
       if (parsed.protocol === "http:" || parsed.protocol === "https:") {
@@ -867,7 +873,13 @@
         platform.platform || platformApi.UNKNOWN_PLATFORM
       );
     }
-    const report = await productDataCalibration.collectVisibleProductDataTab(chromeApi, tab, options);
+    const report = await productDataCalibration.collectVisibleProductDataTab(chromeApi, tab, {
+      ...options,
+      isCurrent: async () => {
+        await assertScanTargetStillCurrent(chromeApi, target);
+        return true;
+      }
+    });
     await assertScanTargetStillCurrent(chromeApi, target);
     const targetProductId = productDataContract.extractProductId("TAOBAO", tab.url || "");
     if (!targetProductId || report?.product_id !== targetProductId) {

@@ -23,7 +23,10 @@ const snapshot = {
   selector_contract_version: 'taobao-selector-contract.v1',
   source_captured_at: '2026-08-14T01:02:03+08:00',
   server_received_at: '2026-08-14T01:03:00+08:00',
+  status_formed_at: '2026-08-14T01:02:03Z',
+  last_received_at: '2026-08-14T01:03:00Z',
   payload_sha256: 'abc123def4567890abc123def4567890abc123def4567890abc123def4567890',
+  semantic_sha256: 'def456abc123def456abc123def456abc123def456abc123def456abc123def456',
   title: 'ANON_LOCAL_RECEIVER_SAMPLE 商品标题',
   store: 'ANON 示例店铺',
   current_price_text: '¥99.00',
@@ -366,7 +369,8 @@ describe('local backend product display', () => {
     expect(screen.getByText('ANON_PARAM_MATERIAL')).toBeInTheDocument();
     expect(screen.getByText('ANON_VALUE_COTTON')).toBeInTheDocument();
     expect(screen.getByText('ANON_REVIEW_BODY_ALPHA')).toBeInTheDocument();
-    expect(screen.getByText(/#1 ·/)).toBeInTheDocument();
+    expect(screen.getByText(/状态版本 1 ·/)).toBeInTheDocument();
+    expect(screen.queryByText(/#1 ·/)).not.toBeInTheDocument();
     expect(document.querySelector('img[src="x"]')).toBeNull();
     expect(productPageSource).not.toContain('dangerouslySetInnerHTML');
     expect(productsApiSource).not.toMatch(/img\.alicdn\.com|taobao\.com\/img|jd\.com\/img|tmall\.com\/img/);
@@ -380,6 +384,27 @@ describe('local backend product display', () => {
     expect(screen.getByText('当前价变化')).toBeInTheDocument();
     expect(screen.getByText('¥99.00 → ¥95.00')).toBeInTheDocument();
     expect(document.body.textContent).not.toContain('canonical_payload');
+  });
+
+  it('copies the stable canonical URL and keeps receipt refresh behavior bounded', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+    mockFetchWithProduct();
+    renderAt('/products/1');
+
+    expect(await screen.findByText(/当前可见商品字段/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '复制商品链接' }));
+
+    expect(writeText).toHaveBeenCalledWith(product.canonical_url);
+    expect(screen.getByRole('button', { name: '已复制' })).toBeInTheDocument();
+    expect(productPageSource).toContain('document.visibilityState');
+    expect(productPageSource).toContain('}, 5000);');
+    expect(productPageSource).toContain('刷新数据');
+    expect(productPageSource).not.toContain('hash {snapshot.payload_sha256');
   });
 
   it('shows the exact product image empty state when no images exist', async () => {

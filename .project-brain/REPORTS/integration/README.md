@@ -16,6 +16,7 @@ status: "m6-ar-snapshot-context-comparability"
 
 ## 集成报告
 
+- [[REPORTS/integration/2026-08-17-m6-ar1-taobao-url-time-snapshot-consistency|2026-08-17-m6-ar1-taobao-url-time-snapshot-consistency]]
 - [[REPORTS/integration/2026-08-17-m6-ar-snapshot-context-comparability|2026-08-17-m6-ar-snapshot-context-comparability]]
 
 - [[REPORTS/integration/2026-08-17-m6-a-taobao-product-change-engine|2026-08-17-m6-a-taobao-product-change-engine]]

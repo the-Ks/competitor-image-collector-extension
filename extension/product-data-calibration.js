@@ -23,6 +23,7 @@
   const COLLECT_MESSAGE_TYPE = "PROJECT_012_PRODUCT_DATA_CALIBRATION_COLLECT";
   const VISIBLE_PRODUCT_COLLECT_MESSAGE_TYPE = "PROJECT_012_TAOBAO_VISIBLE_PRODUCT_COLLECT";
   const DEFAULT_BRIDGE_RETRY_DELAYS_MS = Object.freeze([0, 250, 500, 1000]);
+  const DEFAULT_VISIBLE_PRODUCT_READ_RETRY_DELAYS_MS = Object.freeze([0, 250, 500, 1000]);
   const REQUEST_MESSAGE_TYPE = "PROJECT_012_REQUEST_PRODUCT_DATA_CALIBRATION";
   const VISIBLE_PRODUCT_REQUEST_MESSAGE_TYPE = "PROJECT_012_REQUEST_TAOBAO_VISIBLE_PRODUCT_EXPORT";
   const EXPORT_MESSAGE_TYPE = "PROJECT_012_EXPORT_PRODUCT_DATA_CALIBRATION_REPORT";
@@ -3784,15 +3785,53 @@
     if (!tab || !Number.isInteger(tab.id)) {
       throw createProductDataCalibrationError("TAB_NOT_FOUND", "没有可导出的当前活动页面。");
     }
-    await ensureContentBridge(tab.id, chromeApi, options);
-    const response = await sendTabMessage(tab.id, { type: VISIBLE_PRODUCT_COLLECT_MESSAGE_TYPE }, chromeApi);
-    if (response?.ok === true && response.report) {
-      return response.report;
+    const source = Array.isArray(options?.visibleProductReadRetryDelaysMs)
+      ? options.visibleProductReadRetryDelaysMs
+      : DEFAULT_VISIBLE_PRODUCT_READ_RETRY_DELAYS_MS;
+    const delays = source
+      .map((value) => Number(value))
+      .filter((value) => Number.isFinite(value) && value >= 0)
+      .slice(0, 4);
+    const retryDelays = delays.length > 0 ? delays : [0];
+    let lastError = null;
+    for (let attempt = 0; attempt < retryDelays.length; attempt += 1) {
+      await waitForBridgeRetryDelay(retryDelays[attempt], options);
+      if (attempt > 0 && typeof options.isCurrent === "function") {
+        const current = await options.isCurrent();
+        if (current === false) {
+          throw createProductDataCalibrationError("STALE_SCAN_RESULT", "页面已切换或刷新，已忽略旧商品数据读取。", "read_identity_changed");
+        }
+      }
+      try {
+        await ensureContentBridge(tab.id, chromeApi, options);
+        const response = await sendTabMessage(tab.id, { type: VISIBLE_PRODUCT_COLLECT_MESSAGE_TYPE }, chromeApi);
+        if (response?.ok === true && response.report) {
+          return response.report;
+        }
+        lastError = createProductDataCalibrationError(
+          response?.code || "TAOBAO_VISIBLE_EXPORT_FAILED",
+          response?.error || "商品数据导出失败。",
+          response?.diagnostic
+        );
+      } catch (error) {
+        lastError = error;
+      }
+      const retryable = isNoReceivingEndError(lastError) || [
+        "TAOBAO_VISIBLE_EXPORT_TRAVERSAL_TRUNCATED",
+        "TAOBAO_VISIBLE_EXPORT_TITLE_UNREADABLE",
+        "TAOBAO_VISIBLE_EXPORT_PRICE_UNREADABLE",
+        "PRODUCT_DATA_BRIDGE_UNREACHABLE",
+        "PRODUCT_DATA_BRIDGE_OUTDATED",
+        "PRODUCT_DATA_INJECTION_FAILED"
+      ].includes(lastError?.code);
+      if (!retryable) {
+        throw lastError;
+      }
     }
-    throw createProductDataCalibrationError(
-      response?.code || "TAOBAO_VISIBLE_EXPORT_FAILED",
-      response?.error || "商品数据导出失败。",
-      response?.diagnostic
+    throw lastError || createProductDataCalibrationError(
+      "TAOBAO_VISIBLE_EXPORT_NOT_READY",
+      "正在重试读取商品数据，请稍后重新扫描。",
+      "visible product read retry exhausted"
     );
   }
 
@@ -3840,6 +3879,7 @@
     COLLECT_MESSAGE_TYPE,
     CONTENT_BRIDGE_FILES,
     DEFAULT_BRIDGE_RETRY_DELAYS_MS,
+    DEFAULT_VISIBLE_PRODUCT_READ_RETRY_DELAYS_MS,
     EXPORT_MESSAGE_TYPE,
     PING_MESSAGE_TYPE,
     REPORT_TYPE,

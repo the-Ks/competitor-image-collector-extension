@@ -42,6 +42,8 @@ def test_alembic_can_upgrade_empty_database_to_head(monkeypatch, tmp_path):
     assert snapshot_columns["context_status"][3] == 1
     assert snapshot_columns["selected_options"][3] == 1
     assert "context_signature" in snapshot_columns
+    assert "last_received_at" in snapshot_columns
+    assert "semantic_sha256" in snapshot_columns
 
 
 def test_context_migration_preserves_existing_products_snapshots_and_images(monkeypatch, tmp_path):
@@ -94,10 +96,13 @@ def test_context_migration_preserves_existing_products_snapshots_and_images(monk
         image_count = connection.execute("SELECT COUNT(*) FROM product_images").fetchone()[0]
         context_row = connection.execute(
             """
-            SELECT comparison_context_contract_version, context_status, selected_options, context_signature
+            SELECT comparison_context_contract_version, context_status, selected_options, context_signature,
+                   last_received_at, semantic_sha256
             FROM product_snapshots WHERE id = 1
             """
         ).fetchone()
 
     assert (product_count, snapshot_count, image_count) == (1, 1, 1)
-    assert context_row == ("taobao-snapshot-context.v1", "UNKNOWN", "[]", None)
+    assert context_row[:4] == ("taobao-snapshot-context.v1", "UNKNOWN", "[]", None)
+    assert str(context_row[4]).startswith("2026-08-17 00:00:00")
+    assert isinstance(context_row[5], str) and len(context_row[5]) == 64

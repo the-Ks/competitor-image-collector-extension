@@ -1,7 +1,7 @@
 ---
 type: project-brain-decisions
 project: "012"
-status: "m6-ar-snapshot-context-decisions"
+status: "m6-ar1-taobao-url-time-snapshot-decisions"
 ---
 
 # 统一决策
@@ -47,3 +47,11 @@ status: "m6-ar-snapshot-context-decisions"
 25. M6-A.R 采用独立的 `taobao-snapshot-context.v1` capture context 扩展，旧 payload 可继续接收；插件当前不能可靠确认已选规格时输出 UNKNOWN。
 26. M6-A.R 只对 KNOWN 且签名相同的快照生成确定性当前价、原价、优惠和销量变化；签名不同只生成 `CONTEXT_CHANGED`，任一上下文未知且敏感展示文本变化只生成 `VISIBLE_TEXT_CHANGED`。
 27. M6-A.R 将标题、参数、评论状态/可见数量和图片新增视为商品级比较；库存、上下架和其他未在合同中可靠表达的字段继续不推断。
+
+## M6-A.R1 URL、时间与状态快照
+
+28. 淘宝 page identity 规范化为平台、`item.taobao.com/item.htm` 和有效 `product_id`；跟踪/实验/query 顺序不改变商品身份，`skuId` 不改变商品身份。
+29. 商品数据 bridge/readiness 只做立即读取加最多 4 次短时有界重试；bridge 未就绪或页面 hydration 未完成不得伪装成 unsupported，图片扫描保持独立快路径。
+30. 后端时间统一按 timezone-aware UTC 存储/输出；历史 SQLite naive 值按 UTC 解读，前端统一按浏览器本地时区格式化。
+31. `payload_sha256` 是原始接收审计 hash；`semantic_sha256` 是排除时间、tracking URL 和传输元数据的业务状态 hash。相同业务状态只更新 `last_received_at`，不新增状态版本，既有 raw 行不删除。
+32. 商品详情以可见时有界刷新、focus/visible 立即刷新和手动刷新保证保存后可见；普通历史隐藏 raw 全局 ID/hash，区分“最近接收”和“当前状态形成于”，canonical URL 通过独立复制按钮提供。

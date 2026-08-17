@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-ar-snapshot-context-comparability"
+status: "m6-ar1-taobao-url-time-snapshot-consistency"
 ---
 
 # 当前事实
@@ -30,9 +30,9 @@ status: "m6-ar-snapshot-context-comparability"
 
 - SQLite 源路径：`D:\work\012-system\data\012-system.db`。
 - SQLite 目标路径：`D:\work\012\system\data\012-system.db`。
-- Alembic revision：`20260817_0005`。
+- Alembic revision：`20260817_0006`。
 - 商品记录：`4`。
-- 快照记录：`18`。
+- 快照记录：`19`。
 - 图片记录：`153`。
 - 本机图片文件：`153`。
 - 已确认真实商品 ID：`1055488863462`、`810424495799`、`1071228420344`、`985295301531`。
@@ -83,11 +83,32 @@ status: "m6-ar-snapshot-context-comparability"
 - KNOWN: `M6_AR_LEGACY_SNAPSHOT_HANDLING = PASS`。
 - KNOWN: `M6_AR_CHANGE_EVENT_IDEMPOTENCY = PASS`。
 - KNOWN: `M6_AR_PRODUCT_LEVEL_REGRESSION = PASS`。
-- KNOWN: `M6_AR_REAL_TAOBAO_CONTEXT_RETEST = NOT_RUN`。
+- KNOWN: `M6_AR_REAL_TAOBAO_CONTEXT_RETEST = FAIL`，用户真实 Chrome 复验暴露 URL 变体、页面 readiness、时间显示和快照历史一致性问题。
 - KNOWN: `TAURI_APP = NOT_IMPLEMENTED`。
 - KNOWN: `AUTO_COLLECTION = NOT_IMPLEMENTED`。
 - KNOWN: `CLOUD_SYNC = NOT_IMPLEMENTED`。
 - KNOWN: `TMALL_JD = NOT_IMPLEMENTED`。
+
+## KNOWN: M6-A.R1 淘宝 URL、读取时序、时间与快照一致性（2026-08-17）
+
+- KNOWN: 根因区域为 `URL_VARIANT_PAGE_READINESS_TIMEZONE_SNAPSHOT_VISIBILITY`：淘宝完整 query 被用于 page identity；商品 reader 缺少 hydration 后有界重试；naive SQLite UTC 被前端当本地时间；详情页没有可见刷新且历史展示 raw 全库 ID/hash；`payload_sha256` 包含采集时间和跟踪 URL。
+- KNOWN: `M6_AR1_ROOT_CAUSE_IDENTIFIED = PASS`。
+- KNOWN: `M6_AR1_CANONICAL_PRODUCT_URL = PASS`；淘宝同一 product ID 的短链接、query 重排和跟踪参数统一到 canonical `item.htm?id=...`，缺失/非法 ID 和错误 host/path 继续 fail-closed。
+- KNOWN: `M6_AR1_QUERY_VARIANT_IDENTITY = PASS`；`skuId` 不进入淘宝商品身份，也不进入未知 context 的猜测。
+- KNOWN: `M6_AR1_SKU_CONTEXT_SEPARATION = PASS`；继续使用 `taobao-snapshot-context.v1`，无法可靠确认选中规格时保持 UNKNOWN。
+- KNOWN: `M6_AR1_PAGE_READINESS_RETRY = PASS`；商品读取最多 4 次、默认 `0/250/500/1000ms`，图片快路径未改写。
+- KNOWN: `M6_AR1_STALE_RESULT_ISOLATION = PASS`；重试通过现有 generation、tab、canonical page identity 和 product ID 隔离。
+- KNOWN: `M6_AR1_TIMEZONE_CONSISTENCY = PASS`；后端统一输出带 `Z` 的 UTC，前端统一按浏览器本地时区显示旧 naive UTC 和新带时区时间。
+- KNOWN: `M6_AR1_PRODUCT_DETAIL_REFRESH = PASS`；可见时约 5 秒刷新，hidden 停止，focus/visible 立即刷新，手动“刷新数据”可用，旧响应不能覆盖新状态。
+- KNOWN: `M6_AR1_CANONICAL_URL_COPY = PASS`；详情页复制按钮只复制稳定淘宝 canonical URL。
+- KNOWN: `M6_AR1_SEMANTIC_SNAPSHOT_HASH = PASS`；新增 `semantic_sha256`，业务语义 hash 与原始接收 `payload_sha256` 分离。
+- KNOWN: `M6_AR1_DUPLICATE_STATE_SUPPRESSION = PASS`；同一业务状态重复接收只更新 `last_received_at`，不新增状态版本。
+- KNOWN: `M6_AR1_RAW_SNAPSHOT_PRESERVATION = PASS`；迁移保留所有既有 raw 行和 payload，普通 UI 默认合并业务状态展示。
+- KNOWN: `M6_AR1_CHANGE_ENGINE_REGRESSION = PASS`；M6-A/R 上下文 fail-closed 和商品级变化比较保持通过。
+- KNOWN: 迁移前备份路径为 `D:\work\012\system\data\backups\m5-m6-ar1-pre-url-time-snapshot-consistency-20260817-155311`。
+- KNOWN: 迁移后真实 SQLite 计数为商品 `4`、快照 `19`、图片 `153`，Alembic revision 为 `20260817_0006`。
+- KNOWN: `M6_AR1_AUTOMATED_VALIDATION = PASS`；插件 `303/303`、后端 `67`、前端 `34/34`，前端 audit 无生产依赖漏洞。
+- UNKNOWN: `M6_AR1_REAL_CHROME_RETEST = NOT_RUN`；用户还未复验短/长淘宝 URL、连续重复保存、详情刷新和切换 context。
 
 ## UNKNOWN
 
@@ -95,3 +116,4 @@ status: "m6-ar-snapshot-context-comparability"
 - Tauri、本机数据目录迁移到用户数据目录、云同步、租户模型和商业化方案尚未进入实现。
 - 真实淘宝商品发生页面变化后的再次保存尚未复验，`M6_A_REAL_TAOBAO_CHANGE_RETEST = NOT_RUN`。
 - M6-A.R 尚未在真实淘宝页面完成同一上下文、切换规格和未知上下文的真实复验。
+- M6-A.R1 尚未在真实 Chrome 完成 URL 变体、page readiness、时间和语义快照合并复验。

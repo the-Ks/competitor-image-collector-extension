@@ -1,7 +1,7 @@
 ---
 type: project-brain-roadmap
 project: "012"
-status: "m6-ar-snapshot-context-comparability"
+status: "m6-ar1-taobao-url-time-snapshot-consistency"
 ---
 
 # 总路线
@@ -74,6 +74,8 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 - M6-A 商品详情变化记录和真实变化中心。
 - M6-A Dashboard 今日变化使用真实变化 API。
 - M6-A.R 已完成淘宝快照上下文可比性保护：同一已知上下文才比较上下文敏感展示字段，不同或未知上下文 fail-closed。
+- M6-A.R1 已完成淘宝 URL canonical identity、商品 page readiness 有界重试、UTC 时间输出/本地显示、详情可见刷新、canonical URL 复制和语义快照去重。
+- M6-A.R1 已完成本地迁移与数据保护验证；当前真实 Chrome URL/重复保存/切换上下文复验为 `NOT_RUN`，不得进入 M6-B。
 
 待实现或待复验：
 
@@ -85,6 +87,7 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 - 失败、验证码和风控状态明确展示。
 - 真实淘宝商品发生变化后的再次保存复验。
 - M6-A.R 真实淘宝同一上下文与切换上下文复验。
+- M6-A.R1 真实淘宝短/长 URL、页面 readiness、时间和状态快照复验。
 
 定时采集必须依赖用户本机可见浏览器和已授权页面，不实现账号池、云端模拟登录或绕过平台风控。
 

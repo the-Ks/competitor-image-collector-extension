@@ -14,6 +14,7 @@ from fastapi import HTTPException, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.time import utc_iso
 from app.core.config import Settings
 from app.models.product import Product, ProductImage, ProductSnapshot
 from app.services.taobao_snapshots import SUPPORTED_PLATFORM
@@ -254,8 +255,8 @@ def image_to_public_dict(image: ProductImage, created: bool | None = None) -> di
         "height": image.height,
         "first_snapshot_id": image.first_snapshot_id,
         "content_url": f"/api/v1/products/{image.product_id}/images/{image.id}/content",
-        "created_at": image.created_at.isoformat(),
-        "updated_at": image.updated_at.isoformat(),
+        "created_at": utc_iso(image.created_at),
+        "updated_at": utc_iso(image.updated_at),
     }
     if created is not None:
         payload["created"] = created

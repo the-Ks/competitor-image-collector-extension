@@ -11,6 +11,7 @@ import {
 } from '../api/products';
 import { EmptyState } from '../components/EmptyState';
 import { StatusBadge } from '../components/StatusBadge';
+import { formatLocalDateTime } from '../utils/dateTime';
 import type { Tone } from '../types/ui';
 import {
   FALLBACK_PRODUCT_LIGHT_THEME,
@@ -35,17 +36,6 @@ function monitoringTone(status: BackendMonitoringStatus): Tone {
   if (status === 'ACTIVE') return 'green';
   if (status === 'PAUSED') return 'orange';
   return 'gray';
-}
-
-function formatDateTime(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString('zh-CN', {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 }
 
 function ProductCover({
@@ -176,11 +166,11 @@ function ProductCard({
         </div>
         <div>
           <dt>最后采集</dt>
-          <dd>{latest ? formatDateTime(latest.source_captured_at) : '未显示'}</dd>
+          <dd>{latest ? formatLocalDateTime(latest.source_captured_at, '未显示') : '未显示'}</dd>
         </div>
         <div>
           <dt>最后接收</dt>
-          <dd>{formatDateTime(product.last_seen_at)}</dd>
+          <dd>{formatLocalDateTime(product.last_seen_at, '未显示')}</dd>
         </div>
       </dl>
 
@@ -353,7 +343,7 @@ export function ProductsPage() {
           <section className="panel context-panel">
             <h2>最近接收</h2>
             <div className="context-list">
-              <span>{latestReceived ? formatDateTime(latestReceived) : '暂无本机快照'}</span>
+              <span>{latestReceived ? formatLocalDateTime(latestReceived, '暂无本机快照') : '暂无本机快照'}</span>
               <span>只读取当前系统 API，不连接淘宝或外部网络。</span>
             </div>
           </section>
