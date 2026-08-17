@@ -31,3 +31,73 @@ def test_alembic_can_upgrade_empty_database_to_head(monkeypatch, tmp_path):
         "product_monitoring_targets",
         "product_change_events",
     }
+
+    with sqlite3.connect(database_path) as connection:
+        snapshot_columns = {
+            row[1]: row
+            for row in connection.execute("PRAGMA table_info(product_snapshots)")
+        }
+
+    assert snapshot_columns["comparison_context_contract_version"][3] == 1
+    assert snapshot_columns["context_status"][3] == 1
+    assert snapshot_columns["selected_options"][3] == 1
+    assert "context_signature" in snapshot_columns
+
+
+def test_context_migration_preserves_existing_products_snapshots_and_images(monkeypatch, tmp_path):
+    root = Path(__file__).resolve().parents[1]
+    database_path = tmp_path / "m6-ar-existing-data.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{database_path}")
+
+    config = Config(str(root / "alembic.ini"))
+    config.set_main_option("script_location", str(root / "alembic"))
+    command.upgrade(config, "20260817_0004")
+
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            """
+            INSERT INTO products (id, platform, external_product_id, canonical_url, first_seen_at, last_seen_at)
+            VALUES (1, 'TAOBAO', '12345678901', 'https://item.taobao.com/item.htm?id=12345678901', '2026-08-17 00:00:00+00:00', '2026-08-17 00:00:00+00:00')
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO product_snapshots (
+                id, product_id, schema_version, selector_contract_version, source_captured_at, server_received_at,
+                payload_sha256, canonical_payload, title, store, current_price_text, original_price_text,
+                sales_text, inventory_text, promotion_texts, parameters, review_state, review_summary_text, visible_comments
+            ) VALUES (
+                1, 1, 'taobao-visible-product.v1', 'taobao-selector-contract.v1', '2026-08-17 00:00:00+00:00', '2026-08-17 00:00:00+00:00',
+                'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', '{}', 'ANON_TITLE', NULL, '¥99.00', NULL,
+                '已售 1', NULL, '[]', '[]', 'PRESENT_EMPTY', NULL, '[]'
+            )
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO product_images (
+                id, product_id, category, sort_order, source_url, sha256, mime_type, file_size,
+                width, height, storage_path, first_snapshot_id, created_at, updated_at
+            ) VALUES (
+                1, 1, 'main', 1, NULL, 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+                'image/png', 10, 1, 1, 'products/1/main.png', 1, '2026-08-17 00:00:00+00:00', '2026-08-17 00:00:00+00:00'
+            )
+            """
+        )
+        connection.commit()
+
+    command.upgrade(config, "head")
+
+    with sqlite3.connect(database_path) as connection:
+        product_count = connection.execute("SELECT COUNT(*) FROM products").fetchone()[0]
+        snapshot_count = connection.execute("SELECT COUNT(*) FROM product_snapshots").fetchone()[0]
+        image_count = connection.execute("SELECT COUNT(*) FROM product_images").fetchone()[0]
+        context_row = connection.execute(
+            """
+            SELECT comparison_context_contract_version, context_status, selected_options, context_signature
+            FROM product_snapshots WHERE id = 1
+            """
+        ).fetchone()
+
+    assert (product_count, snapshot_count, image_count) == (1, 1, 1)
+    assert context_row == ("taobao-snapshot-context.v1", "UNKNOWN", "[]", None)

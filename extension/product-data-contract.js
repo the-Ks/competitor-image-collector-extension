@@ -11,6 +11,7 @@
   const PRODUCT_DATA_EXPORT_MESSAGE_TYPE = "PROJECT_012_EXPORT_PRODUCT_DATA_REPORT";
   const TAOBAO_VISIBLE_PRODUCT_SCHEMA_VERSION = "taobao-visible-product.v1";
   const TAOBAO_VISIBLE_PRODUCT_SOURCE = "VISIBLE_PAGE";
+  const TAOBAO_SNAPSHOT_CONTEXT_SCHEMA_VERSION = "taobao-snapshot-context.v1";
   const ADAPTER_VERSION = "product-data-unfrozen-v1";
   const EVIDENCE_PROFILE_VERSION = "product-data-calibration-evidence.v3";
   const TAOBAO_SELECTOR_CONTRACT_VERSION = "taobao-selector-contract.v1";
@@ -474,6 +475,37 @@
     );
   }
 
+  function hasOnlyContextStringPairs(items) {
+    return Array.isArray(items) &&
+      items.length <= 32 &&
+      items.every((item) =>
+        isPlainObject(item) &&
+        Object.keys(item).length === 2 &&
+        Object.prototype.hasOwnProperty.call(item, "name") &&
+        Object.prototype.hasOwnProperty.call(item, "value") &&
+        typeof item.name === "string" &&
+        typeof item.value === "string" &&
+        Boolean(clampText(item.name, 120)) &&
+        Boolean(clampText(item.value, MAX_TEXT_LENGTH))
+      );
+  }
+
+  function isTaobaoSnapshotCaptureContext(value) {
+    if (value === undefined) {
+      return true;
+    }
+    if (!isPlainObject(value) || value.schema_version !== TAOBAO_SNAPSHOT_CONTEXT_SCHEMA_VERSION) {
+      return false;
+    }
+    if (value.status === "UNKNOWN") {
+      return Array.isArray(value.selected_options) && value.selected_options.length === 0;
+    }
+    if (value.status === "KNOWN") {
+      return hasOnlyContextStringPairs(value.selected_options) && value.selected_options.length > 0;
+    }
+    return false;
+  }
+
   function isTaobaoVisibleProductExport(report) {
     if (!isPlainObject(report)) {
       return false;
@@ -487,6 +519,7 @@
       report.platform === "TAOBAO" &&
       report.source === TAOBAO_VISIBLE_PRODUCT_SOURCE &&
       report.selector_contract_version === TAOBAO_SELECTOR_CONTRACT_VERSION &&
+      isTaobaoSnapshotCaptureContext(report.capture_context) &&
       /^\d{5,}$/.test(productId) &&
       report.product_url === canonicalUrl &&
       typeof report.captured_at === "string" &&
@@ -579,6 +612,7 @@
     PRODUCT_DATA_FROZEN_RETEST_PENDING_REASON,
     SECTION_STATUS,
     TAOBAO_SELECTOR_CONTRACT_VERSION,
+    TAOBAO_SNAPSHOT_CONTEXT_SCHEMA_VERSION,
     TAOBAO_VISIBLE_PRODUCT_SCHEMA_VERSION,
     TAOBAO_VISIBLE_PRODUCT_SOURCE,
     buildCanonicalTaobaoProductUrl,

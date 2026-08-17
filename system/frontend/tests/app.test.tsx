@@ -38,6 +38,7 @@ const apiSnapshot = {
   promotion_texts: ['ANON 满100减10'],
   parameters: [{ name: 'ANON_PARAM_MATERIAL', value: 'ANON_VALUE_COTTON' }],
   reviews: { state: 'PRESENT_WITH_ITEMS', summary_display: '共 10 条匿名评价', visible_contents: ['ANON_REVIEW_BODY_ALPHA'] },
+  comparison_context: { contract_version: 'taobao-snapshot-context.v1', status: 'UNKNOWN' },
 };
 
 const apiMonitoring = {
@@ -91,6 +92,17 @@ const apiChange: BackendProductChangeEvent = {
     store: apiSnapshot.store,
     cover_image_url: apiProduct.cover_image_url,
   },
+};
+
+const apiVisibleTextChange: BackendProductChangeEvent = {
+  ...apiChange,
+  id: 21,
+  change_type: 'VISIBLE_TEXT_CHANGED',
+  field_path: 'product.context_sensitive_display',
+  old_value: '当前价=¥99.00',
+  new_value: '当前价=¥95.00',
+  reliable_numeric_delta: null,
+  numeric_delta_kind: null,
 };
 
 function cssRule(selector: string) {
@@ -280,6 +292,17 @@ describe('M4 C3A production shell and mock removal', () => {
     expect(screen.getByText('ANON_LOCAL_RECEIVER_SAMPLE 商品标题')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /ANON_LOCAL_RECEIVER_SAMPLE 商品标题/ })).toHaveAttribute('href', '/products/1');
     expect(screen.queryByText(/价格趋势|库存趋势|主图版本发生变化/)).not.toBeInTheDocument();
+  });
+
+  it('renders unknown-context changes without presenting them as price movement', async () => {
+    mockProductApi([apiProduct], [], [apiVisibleTextChange]);
+    renderAt('/changes');
+
+    expect(await screen.findByText('可见文本变化')).toBeInTheDocument();
+    expect(screen.getByText('页面展示发生变化，但上下文不足，未判断涨跌')).toBeInTheDocument();
+    const changeCard = document.querySelector('.change-card');
+    expect(changeCard?.textContent).not.toContain('当前价变化');
+    expect(changeCard?.textContent).not.toMatch(/涨价|降价/);
   });
 
   it('keeps add dialogs available but disabled until real interfaces arrive', async () => {

@@ -1,7 +1,7 @@
 ---
 type: project-brain-roadmap
 project: "012"
-status: "m6-a-change-engine-implemented"
+status: "m6-ar-snapshot-context-comparability"
 ---
 
 # 总路线
@@ -73,6 +73,7 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 - M6-A 图片新增事件：基于图片上传 `created=true`。
 - M6-A 商品详情变化记录和真实变化中心。
 - M6-A Dashboard 今日变化使用真实变化 API。
+- M6-A.R 已完成淘宝快照上下文可比性保护：同一已知上下文才比较上下文敏感展示字段，不同或未知上下文 fail-closed。
 
 待实现或待复验：
 
@@ -83,6 +84,7 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 - 通知与人工确认。
 - 失败、验证码和风控状态明确展示。
 - 真实淘宝商品发生变化后的再次保存复验。
+- M6-A.R 真实淘宝同一上下文与切换上下文复验。
 
 定时采集必须依赖用户本机可见浏览器和已授权页面，不实现账号池、云端模拟登录或绕过平台风控。
 

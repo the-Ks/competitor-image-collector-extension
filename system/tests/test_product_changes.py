@@ -21,6 +21,21 @@ def fixture_payload() -> dict:
     return json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
 
 
+def with_context(payload: dict, status: str = "KNOWN", options: list[dict[str, str]] | None = None) -> dict:
+    updated = copy.deepcopy(payload)
+    updated["capture_context"] = {
+        "schema_version": "taobao-snapshot-context.v1",
+        "status": status,
+        "selected_options": options or [],
+    }
+    return updated
+
+
+def without_context(payload: dict) -> dict:
+    updated = copy.deepcopy(payload)
+    updated.pop("capture_context", None)
+    return updated
+
 def changed_payload(**updates) -> dict:
     payload = copy.deepcopy(fixture_payload())
     payload["captured_at"] = updates.pop("captured_at", "2026-08-14T02:02:03+08:00")
@@ -409,6 +424,167 @@ def test_reprocessing_same_snapshot_pair_is_idempotent(tmp_path):
     assert already_compared["reason"] == "already_compared"
     assert count == 1
 
+
+def test_same_known_context_price_change_generates_deterministic_price_event(tmp_path):
+    with local_client(tmp_path) as client:
+        ingest = post_product(client, fixture_payload())
+        start_monitoring(client, ingest["product_id"])
+        post_product(client, changed_payload(**{"product.current_price_display": "¥95.00"}))
+        events = list_events(client, ingest["product_id"])
+
+    assert [event["change_type"] for event in events] == ["CURRENT_PRICE_CHANGED"]
+    assert events[0]["reliable_numeric_delta"] == "-4"
+
+
+def test_different_known_context_generates_only_context_changed_for_sensitive_fields(tmp_path):
+    changed = changed_payload(
+        **{
+            "product.current_price_display": "¥88.00",
+            "product.original_price_display": "¥118.00",
+            "product.promotion_texts": ["ANON_SKU_PROMO"],
+            "product.sales_display": "已售 200+",
+            "capture_context": {
+                "schema_version": "taobao-snapshot-context.v1",
+                "status": "KNOWN",
+                "selected_options": [
+                    {"name": "ANON_OPTION_COLOR", "value": "ANON_OPTION_WHITE"},
+                    {"name": "ANON_OPTION_SIZE", "value": "ANON_OPTION_STANDARD"},
+                ],
+            },
+        }
+    )
+    with local_client(tmp_path) as client:
+        ingest = post_product(client, fixture_payload())
+        start_monitoring(client, ingest["product_id"])
+        post_product(client, changed)
+        events = list_events(client, ingest["product_id"])
+
+    assert [event["change_type"] for event in events] == ["CONTEXT_CHANGED"]
+    assert not {"CURRENT_PRICE_CHANGED", "ORIGINAL_PRICE_CHANGED", "PROMOTION_CHANGED", "SALES_CHANGED"} & {event["change_type"] for event in events}
+    assert events[0]["old_value"] == "商品展示上下文 A"
+    assert events[0]["new_value"] == "商品展示上下文 B"
+
+
+def test_legacy_unknown_context_sensitive_text_change_generates_visible_text_changed_only(tmp_path):
+    base = without_context(fixture_payload())
+    changed = without_context(changed_payload(
+        **{
+            "product.current_price_display": "¥95.00",
+            "product.original_price_display": "¥119.00",
+            "product.promotion_texts": ["ANON_UNKNOWN_PROMO"],
+            "product.sales_display": "已售 200+",
+        }
+    ))
+    with local_client(tmp_path) as client:
+        ingest = post_product(client, base)
+        start_monitoring(client, ingest["product_id"])
+        post_product(client, changed)
+        events = list_events(client, ingest["product_id"])
+
+    assert [event["change_type"] for event in events] == ["VISIBLE_TEXT_CHANGED"]
+    assert not {"CURRENT_PRICE_CHANGED", "ORIGINAL_PRICE_CHANGED", "PROMOTION_CHANGED", "SALES_CHANGED"} & {event["change_type"] for event in events}
+    assert "当前价=¥99.00" in events[0]["old_value"]
+    assert "当前价=¥95.00" in events[0]["new_value"]
+
+
+def test_legacy_unknown_to_known_context_does_not_generate_deterministic_price_event(tmp_path):
+    base = without_context(fixture_payload())
+    changed = changed_payload(**{"product.current_price_display": "¥95.00"})
+    with local_client(tmp_path) as client:
+        ingest = post_product(client, base)
+        start_monitoring(client, ingest["product_id"])
+        post_product(client, changed)
+        types = event_types(client, ingest["product_id"])
+
+    assert types == ["VISIBLE_TEXT_CHANGED"]
+
+
+def test_selected_option_order_does_not_change_context_signature(tmp_path):
+    reordered = changed_payload(
+        **{
+            "product.current_price_display": "¥95.00",
+            "capture_context": {
+                "schema_version": "taobao-snapshot-context.v1",
+                "status": "KNOWN",
+                "selected_options": [
+                    {"name": "ANON_OPTION_SIZE", "value": "ANON_OPTION_STANDARD"},
+                    {"name": "ANON_OPTION_COLOR", "value": "ANON_OPTION_BLACK"},
+                ],
+            },
+        }
+    )
+    with local_client(tmp_path) as client:
+        ingest = post_product(client, fixture_payload())
+        start_monitoring(client, ingest["product_id"])
+        changed = post_product(client, reordered)
+        events = list_events(client, ingest["product_id"])
+        with client.app.state.session_factory() as session:
+            first = session.get(ProductSnapshot, ingest["snapshot_id"])
+            second = session.get(ProductSnapshot, changed["snapshot_id"])
+
+    assert [event["change_type"] for event in events] == ["CURRENT_PRICE_CHANGED"]
+    assert first.context_signature == second.context_signature
+    assert first.context_status == "KNOWN"
+    assert second.context_status == "KNOWN"
+
+
+def test_product_level_changes_continue_when_context_changes(tmp_path):
+    changed = changed_payload(
+        parameters=[
+            {"name": "ANON_PARAM_MATERIAL", "value": "ANON_VALUE_LINEN"},
+            {"name": "ANON_PARAM_SIZE", "value": "ANON_VALUE_STANDARD"},
+        ],
+        reviews={"state": "PRESENT_EMPTY", "summary_display": None, "visible_contents": []},
+        **{
+            "product.current_price_display": "¥88.00",
+            "product.title": "ANON_LOCAL_RECEIVER_SAMPLE 新标题",
+            "capture_context": {
+                "schema_version": "taobao-snapshot-context.v1",
+                "status": "KNOWN",
+                "selected_options": [
+                    {"name": "ANON_OPTION_COLOR", "value": "ANON_OPTION_WHITE"},
+                    {"name": "ANON_OPTION_SIZE", "value": "ANON_OPTION_STANDARD"},
+                ],
+            },
+        },
+    )
+    with local_client(tmp_path) as client:
+        ingest = post_product(client, fixture_payload())
+        start_monitoring(client, ingest["product_id"])
+        post_product(client, changed)
+        types = event_types(client, ingest["product_id"])
+
+    assert types == ["CONTEXT_CHANGED", "TITLE_CHANGED", "PARAMETER_CHANGED", "REVIEW_STATE_CHANGED"]
+
+
+def test_context_changed_event_is_idempotent_when_reprocessed(tmp_path):
+    changed = changed_payload(
+        **{
+            "product.current_price_display": "¥88.00",
+            "capture_context": {
+                "schema_version": "taobao-snapshot-context.v1",
+                "status": "KNOWN",
+                "selected_options": [
+                    {"name": "ANON_OPTION_COLOR", "value": "ANON_OPTION_WHITE"},
+                    {"name": "ANON_OPTION_SIZE", "value": "ANON_OPTION_STANDARD"},
+                ],
+            },
+        }
+    )
+    with local_client(tmp_path) as client:
+        ingest = post_product(client, fixture_payload())
+        start_monitoring(client, ingest["product_id"])
+        saved = post_product(client, changed)
+        with client.app.state.session_factory() as session:
+            target = session.scalar(select(ProductMonitoringTarget).where(ProductMonitoringTarget.product_id == ingest["product_id"]))
+            target.last_compared_snapshot_id = ingest["snapshot_id"]
+            session.commit()
+            replay = product_changes.process_snapshot_change(session, ingest["product_id"], saved["snapshot_id"])
+            count = len(session.scalars(select(ProductChangeEvent)).all())
+
+    assert replay["status"] == "processed"
+    assert replay["created"] == 0
+    assert count == 1
 
 def test_changes_api_supports_filtering_pagination_and_product_scope(tmp_path):
     second = fixture_payload()

@@ -7,6 +7,14 @@
   "product_url": "https://item.taobao.com/item.htm?id=12345678901",
   "selector_contract_version": "taobao-selector-contract.v1",
   "source": "VISIBLE_PAGE",
+  "capture_context": {
+    "schema_version": "taobao-snapshot-context.v1",
+    "status": "KNOWN",
+    "selected_options": [
+      { "name": "ANON_OPTION_COLOR", "value": "ANON_OPTION_BLACK" },
+      { "name": "ANON_OPTION_SIZE", "value": "ANON_OPTION_STANDARD" }
+    ]
+  },
   "product": {
     "title": "ANON_LOCAL_RECEIVER_SAMPLE 商品标题",
     "current_price_display": "¥99.00",

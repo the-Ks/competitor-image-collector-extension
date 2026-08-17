@@ -25,7 +25,14 @@ EVENT_SOURCE_IMAGE_UPLOAD = "IMAGE_UPLOAD"
 SUPPORTED_MONITORING_STATUSES = (MONITORING_ACTIVE, MONITORING_PAUSED)
 
 PRICE_CHANGE_TYPES = {"CURRENT_PRICE_CHANGED", "ORIGINAL_PRICE_CHANGED"}
+CONTEXT_STATUS_KNOWN = "KNOWN"
+CONTEXT_STATUS_UNKNOWN = "UNKNOWN"
+CONTEXT_COMPARISON_SAME = "SAME"
+CONTEXT_COMPARISON_DIFFERENT = "DIFFERENT"
+CONTEXT_COMPARISON_UNKNOWN = "UNKNOWN"
 SNAPSHOT_CHANGE_TYPES = {
+    "CONTEXT_CHANGED",
+    "VISIBLE_TEXT_CHANGED",
     "CURRENT_PRICE_CHANGED",
     "ORIGINAL_PRICE_CHANGED",
     "PROMOTION_CHANGED",
@@ -80,6 +87,77 @@ def stable_json(value: Any) -> str:
 def joined_display(values: list[str]) -> str | None:
     cleaned = [value for value in (normalize_text(item) for item in values) if value]
     return "；".join(cleaned) if cleaned else None
+
+
+def display_pair(label: str, value: str | None) -> str | None:
+    normalized = normalize_text(value)
+    return f"{label}={normalized}" if normalized else None
+
+
+def context_sensitive_display(snapshot: ProductSnapshot) -> str | None:
+    parts = [
+        display_pair("当前价", snapshot.current_price_text),
+        display_pair("原价", snapshot.original_price_text),
+        display_pair("优惠", joined_display(decode_json(snapshot.promotion_texts))),
+        display_pair("销量", snapshot.sales_text),
+    ]
+    values = [part for part in parts if part]
+    return "；".join(values) if values else None
+
+
+def snapshot_context_relation(previous: ProductSnapshot, current: ProductSnapshot) -> str:
+    if (
+        previous.context_status == CONTEXT_STATUS_KNOWN
+        and current.context_status == CONTEXT_STATUS_KNOWN
+        and previous.context_signature
+        and current.context_signature
+    ):
+        if previous.context_signature == current.context_signature:
+            return CONTEXT_COMPARISON_SAME
+        return CONTEXT_COMPARISON_DIFFERENT
+    return CONTEXT_COMPARISON_UNKNOWN
+
+
+def append_context_changed(
+    output: list[ChangeCandidate],
+    *,
+    previous_snapshot_id: int,
+    current_snapshot_id: int,
+    comparison_batch: str,
+) -> None:
+    output.append(
+        ChangeCandidate(
+            source=EVENT_SOURCE_SNAPSHOT,
+            change_type="CONTEXT_CHANGED",
+            field_path="capture_context",
+            old_value="商品展示上下文 A",
+            new_value="商品展示上下文 B",
+            reliable_numeric_delta=None,
+            numeric_delta_kind=None,
+            previous_snapshot_id=previous_snapshot_id,
+            current_snapshot_id=current_snapshot_id,
+            comparison_batch=comparison_batch,
+        )
+    )
+
+
+def append_visible_text_changed_if_needed(
+    output: list[ChangeCandidate],
+    *,
+    previous: ProductSnapshot,
+    current: ProductSnapshot,
+    comparison_batch: str,
+) -> None:
+    append_if_changed(
+        output,
+        change_type="VISIBLE_TEXT_CHANGED",
+        field_path="product.context_sensitive_display",
+        old_value=context_sensitive_display(previous),
+        new_value=context_sensitive_display(current),
+        previous_snapshot_id=previous.id,
+        current_snapshot_id=current.id,
+        comparison_batch=comparison_batch,
+    )
 
 
 def snapshot_contract_supported(snapshot: ProductSnapshot) -> bool:
@@ -303,46 +381,62 @@ def append_if_changed(
 def build_snapshot_change_candidates(previous: ProductSnapshot, current: ProductSnapshot) -> list[ChangeCandidate]:
     comparison_batch = f"snapshot:{previous.id}:{current.id}"
     candidates: list[ChangeCandidate] = []
-    append_if_changed(
-        candidates,
-        change_type="CURRENT_PRICE_CHANGED",
-        field_path="product.current_price_display",
-        old_value=previous.current_price_text,
-        new_value=current.current_price_text,
-        previous_snapshot_id=previous.id,
-        current_snapshot_id=current.id,
-        comparison_batch=comparison_batch,
-    )
-    append_if_changed(
-        candidates,
-        change_type="ORIGINAL_PRICE_CHANGED",
-        field_path="product.original_price_display",
-        old_value=previous.original_price_text,
-        new_value=current.original_price_text,
-        previous_snapshot_id=previous.id,
-        current_snapshot_id=current.id,
-        comparison_batch=comparison_batch,
-    )
-    append_if_changed(
-        candidates,
-        change_type="PROMOTION_CHANGED",
-        field_path="product.promotion_texts",
-        old_value=joined_display(decode_json(previous.promotion_texts)),
-        new_value=joined_display(decode_json(current.promotion_texts)),
-        previous_snapshot_id=previous.id,
-        current_snapshot_id=current.id,
-        comparison_batch=comparison_batch,
-    )
-    append_if_changed(
-        candidates,
-        change_type="SALES_CHANGED",
-        field_path="product.sales_display",
-        old_value=previous.sales_text,
-        new_value=current.sales_text,
-        previous_snapshot_id=previous.id,
-        current_snapshot_id=current.id,
-        comparison_batch=comparison_batch,
-    )
+    context_relation = snapshot_context_relation(previous, current)
+    if context_relation == CONTEXT_COMPARISON_SAME:
+        append_if_changed(
+            candidates,
+            change_type="CURRENT_PRICE_CHANGED",
+            field_path="product.current_price_display",
+            old_value=previous.current_price_text,
+            new_value=current.current_price_text,
+            previous_snapshot_id=previous.id,
+            current_snapshot_id=current.id,
+            comparison_batch=comparison_batch,
+        )
+        append_if_changed(
+            candidates,
+            change_type="ORIGINAL_PRICE_CHANGED",
+            field_path="product.original_price_display",
+            old_value=previous.original_price_text,
+            new_value=current.original_price_text,
+            previous_snapshot_id=previous.id,
+            current_snapshot_id=current.id,
+            comparison_batch=comparison_batch,
+        )
+        append_if_changed(
+            candidates,
+            change_type="PROMOTION_CHANGED",
+            field_path="product.promotion_texts",
+            old_value=joined_display(decode_json(previous.promotion_texts)),
+            new_value=joined_display(decode_json(current.promotion_texts)),
+            previous_snapshot_id=previous.id,
+            current_snapshot_id=current.id,
+            comparison_batch=comparison_batch,
+        )
+        append_if_changed(
+            candidates,
+            change_type="SALES_CHANGED",
+            field_path="product.sales_display",
+            old_value=previous.sales_text,
+            new_value=current.sales_text,
+            previous_snapshot_id=previous.id,
+            current_snapshot_id=current.id,
+            comparison_batch=comparison_batch,
+        )
+    elif context_relation == CONTEXT_COMPARISON_DIFFERENT:
+        append_context_changed(
+            candidates,
+            previous_snapshot_id=previous.id,
+            current_snapshot_id=current.id,
+            comparison_batch=comparison_batch,
+        )
+    else:
+        append_visible_text_changed_if_needed(
+            candidates,
+            previous=previous,
+            current=current,
+            comparison_batch=comparison_batch,
+        )
     append_if_changed(
         candidates,
         change_type="TITLE_CHANGED",

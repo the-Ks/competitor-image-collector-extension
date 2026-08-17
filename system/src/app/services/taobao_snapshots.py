@@ -10,12 +10,18 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.product import Product, ProductSnapshot
-from app.schemas.taobao_visible_product import TaobaoVisibleProductPayload
+from app.schemas.taobao_visible_product import (
+    TAOBAO_SNAPSHOT_CONTEXT_SCHEMA_VERSION,
+    TaobaoVisibleProductPayload,
+)
 
 MAX_TAOBAO_PAYLOAD_BYTES = 64 * 1024
 SUPPORTED_PLATFORM = "TAOBAO"
 SUPPORTED_SCHEMA = "taobao-visible-product.v1"
 SUPPORTED_SELECTOR_CONTRACT = "taobao-selector-contract.v1"
+SUPPORTED_CONTEXT_CONTRACT = TAOBAO_SNAPSHOT_CONTEXT_SCHEMA_VERSION
+CONTEXT_STATUS_KNOWN = "KNOWN"
+CONTEXT_STATUS_UNKNOWN = "UNKNOWN"
 
 FORBIDDEN_KEY_PATTERN = re.compile(
     r"(?:^|_)(?:cookie|authorization|tokens?|password|passwd|secret|localstorage|sessionstorage|storage|headers?|profile|dom|html|innerhtml|outerhtml|xpath|csspath|css_path|classes?|classname|class_name|evidence|evidenceid|evidence_id|score|fingerprint|candidate|candidatecount|candidate_count)(?:_|$)",
@@ -73,6 +79,46 @@ def decode_json(value: str) -> Any:
     return json.loads(value) if value else []
 
 
+def stable_hash(value: Any) -> str:
+    encoded = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def normalized_selected_options(payload: TaobaoVisibleProductPayload) -> list[dict[str, str]]:
+    context = payload.capture_context
+    if context is None or context.status != CONTEXT_STATUS_KNOWN:
+        return []
+    seen: set[tuple[str, str]] = set()
+    output: list[dict[str, str]] = []
+    for option in context.selected_options:
+        key = (option.name, option.value)
+        if key in seen:
+            continue
+        seen.add(key)
+        output.append({"name": option.name, "value": option.value})
+    return sorted(output, key=lambda item: (item["name"], item["value"]))
+
+
+def comparison_context_for_payload(payload: TaobaoVisibleProductPayload) -> dict[str, Any]:
+    selected_options = normalized_selected_options(payload)
+    status = CONTEXT_STATUS_KNOWN if selected_options else CONTEXT_STATUS_UNKNOWN
+    signature_payload = {
+        "platform": payload.platform,
+        "product_id": payload.product_id,
+        "payload_schema_version": payload.schema_version,
+        "source": payload.source,
+        "selector_contract_version": payload.selector_contract_version,
+        "context_status": status,
+        "selected_options": selected_options,
+    }
+    return {
+        "comparison_context_contract_version": SUPPORTED_CONTEXT_CONTRACT,
+        "context_status": status,
+        "selected_options": selected_options,
+        "context_signature": stable_hash(signature_payload) if status == CONTEXT_STATUS_KNOWN else None,
+    }
+
+
 def store_taobao_product_snapshot(
     session: Session,
     payload: TaobaoVisibleProductPayload,
@@ -113,6 +159,7 @@ def store_taobao_product_snapshot(
         session.commit()
         return product, existing, False
 
+    comparison_context = comparison_context_for_payload(payload)
     snapshot = ProductSnapshot(
         product_id=product.id,
         schema_version=payload.schema_version,
@@ -132,6 +179,10 @@ def store_taobao_product_snapshot(
         review_state=payload.reviews.state,
         review_summary_text=payload.reviews.summary_display,
         visible_comments=encode_json(payload.reviews.visible_contents),
+        comparison_context_contract_version=comparison_context["comparison_context_contract_version"],
+        context_status=comparison_context["context_status"],
+        selected_options=encode_json(comparison_context["selected_options"]),
+        context_signature=comparison_context["context_signature"],
     )
     session.add(snapshot)
     session.commit()
@@ -160,5 +211,9 @@ def snapshot_to_safe_dict(snapshot: ProductSnapshot) -> dict[str, Any]:
             "state": snapshot.review_state,
             "summary_display": snapshot.review_summary_text,
             "visible_contents": decode_json(snapshot.visible_comments),
+        },
+        "comparison_context": {
+            "contract_version": snapshot.comparison_context_contract_version,
+            "status": snapshot.context_status,
         },
     }

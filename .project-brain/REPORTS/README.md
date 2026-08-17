@@ -1,7 +1,7 @@
 ---
 type: project-brain-reports-index
 project: "012"
-status: "m6-a-change-engine-implemented"
+status: "m6-ar-snapshot-context-comparability"
 ---
 
 # 报告总索引
@@ -19,6 +19,8 @@ status: "m6-a-change-engine-implemented"
 - [[REPORTS/integration/README|集成报告]]
 
 ## 当前关键报告
+
+- [[REPORTS/integration/2026-08-17-m6-ar-snapshot-context-comparability|M6-A.R 淘宝快照上下文可比性修复]]
 
 - [[REPORTS/integration/2026-08-17-m6-a-taobao-product-change-engine|M6-A 淘宝商品变化引擎]]
 - [[REPORTS/integration/2026-08-15-m5-r1-project-brain-graph-reconnect|M5-R1 统一第二大脑图谱重连与真实闭环收口]]

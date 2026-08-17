@@ -3544,6 +3544,11 @@
       product_url: contract.buildCanonicalTaobaoProductUrl(productId),
       selector_contract_version: TAOBAO_SELECTOR_CONTRACT_VERSION,
       source: contract.TAOBAO_VISIBLE_PRODUCT_SOURCE || "VISIBLE_PAGE",
+      capture_context: {
+        schema_version: contract.TAOBAO_SNAPSHOT_CONTEXT_SCHEMA_VERSION || "taobao-snapshot-context.v1",
+        status: "UNKNOWN",
+        selected_options: []
+      },
       product: {
         title,
         current_price_display: currentPrice,

@@ -68,6 +68,14 @@ class ProductSnapshot(Base):
     review_state: Mapped[str] = mapped_column(String(40), nullable=False)
     review_summary_text: Mapped[str | None] = mapped_column(String(120), nullable=True)
     visible_comments: Mapped[str] = mapped_column(Text, nullable=False)
+    comparison_context_contract_version: Mapped[str] = mapped_column(
+        String(80),
+        nullable=False,
+        default="taobao-snapshot-context.v1",
+    )
+    context_status: Mapped[str] = mapped_column(String(16), nullable=False, default="UNKNOWN", index=True)
+    selected_options: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    context_signature: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
 
     product: Mapped[Product] = relationship(back_populates="snapshots")
 

@@ -1,7 +1,7 @@
 ---
 type: project-brain-decisions
 project: "012"
-status: "m6-a-change-engine-decisions"
+status: "m6-ar-snapshot-context-decisions"
 ---
 
 # 统一决策
@@ -44,3 +44,6 @@ status: "m6-a-change-engine-decisions"
 22. 快照变化事件只基于冻结合同中的可靠展示字段生成，不推算成交价、不猜测库存或上下架。
 23. 图片变化当前只支持 `IMAGE_ADDED`，依据图片上传结果 `created=true`；不从缺失图片推断删除。
 24. 变化中心和商品详情变化记录必须使用真实本机 API 数据，不混入 demo/mock 业务变化。
+25. M6-A.R 采用独立的 `taobao-snapshot-context.v1` capture context 扩展，旧 payload 可继续接收；插件当前不能可靠确认已选规格时输出 UNKNOWN。
+26. M6-A.R 只对 KNOWN 且签名相同的快照生成确定性当前价、原价、优惠和销量变化；签名不同只生成 `CONTEXT_CHANGED`，任一上下文未知且敏感展示文本变化只生成 `VISIBLE_TEXT_CHANGED`。
+27. M6-A.R 将标题、参数、评论状态/可见数量和图片新增视为商品级比较；库存、上下架和其他未在合同中可靠表达的字段继续不推断。

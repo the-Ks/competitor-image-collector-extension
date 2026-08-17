@@ -1415,11 +1415,42 @@ test("M4-B visible Taobao product export preserves displayed starting price and 
   assert.equal(report.product_id, "1000123");
   assert.equal(report.product_url, "https://item.taobao.com/item.htm?id=1000123");
   assert.equal(report.selector_contract_version, productContract.TAOBAO_SELECTOR_CONTRACT_VERSION);
+  assert.deepEqual(report.capture_context, {
+    schema_version: productContract.TAOBAO_SNAPSHOT_CONTEXT_SCHEMA_VERSION,
+    status: "UNKNOWN",
+    selected_options: []
+  });
   assert.equal(report.product.title, "ANON_TITLE_ALPHA");
   assert.equal(report.product.current_price_display, "¥88起");
   assert.equal(report.product.original_price_display, null);
   assert.equal(report.parameters.length, 5);
   assert.equal(productContract.validateTaobaoVisibleProductExport(report).ok, true);
+
+  const knownContext = {
+    ...report,
+    capture_context: {
+      schema_version: productContract.TAOBAO_SNAPSHOT_CONTEXT_SCHEMA_VERSION,
+      status: "KNOWN",
+      selected_options: [{ name: "ANON_OPTION_COLOR", value: "ANON_OPTION_BLACK" }]
+    }
+  };
+  assert.equal(productContract.validateTaobaoVisibleProductExport(knownContext).ok, true);
+  assert.equal(productContract.validateTaobaoVisibleProductExport({
+    ...report,
+    capture_context: {
+      schema_version: productContract.TAOBAO_SNAPSHOT_CONTEXT_SCHEMA_VERSION,
+      status: "UNKNOWN",
+      selected_options: [{ name: "ANON_OPTION_COLOR", value: "ANON_OPTION_BLACK" }]
+    }
+  }).ok, false);
+  assert.equal(productContract.validateTaobaoVisibleProductExport({
+    ...report,
+    capture_context: {
+      schema_version: productContract.TAOBAO_SNAPSHOT_CONTEXT_SCHEMA_VERSION,
+      status: "KNOWN",
+      selected_options: [{ name: "ANON_OPTION_COLOR", value: "ANON_OPTION_BLACK", role: "ignored" }]
+    }
+  }).ok, false);
 });
 
 test("M4-B visible Taobao product export separates current and original price displays", () => {

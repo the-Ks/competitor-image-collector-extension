@@ -1,4 +1,6 @@
 from datetime import datetime
+import re
+import unicodedata
 from typing import Literal
 from urllib.parse import urlparse, parse_qs
 
@@ -8,7 +10,13 @@ PRODUCT_DATA_REPORT_TYPE = "PROJECT_012_PRODUCT_DATA_EXPORT"
 TAOBAO_VISIBLE_PRODUCT_SCHEMA_VERSION = "taobao-visible-product.v1"
 TAOBAO_VISIBLE_PRODUCT_SOURCE = "VISIBLE_PAGE"
 TAOBAO_SELECTOR_CONTRACT_VERSION = "taobao-selector-contract.v1"
+TAOBAO_SNAPSHOT_CONTEXT_SCHEMA_VERSION = "taobao-snapshot-context.v1"
 REVIEW_STATES = ("PRESENT_WITH_ITEMS", "PRESENT_EMPTY", "NOT_FOUND", "AMBIGUOUS")
+
+
+def normalize_visible_text(value: str) -> str:
+    normalized = unicodedata.normalize("NFKC", value)
+    return re.sub(r"\s+", " ", normalized).strip()
 
 
 class ProductDisplayFields(BaseModel):
@@ -54,6 +62,37 @@ class ProductReviews(BaseModel):
         return values
 
 
+class CaptureContextOption(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=120)
+    value: str = Field(min_length=1, max_length=240)
+
+    @field_validator("name", "value")
+    @classmethod
+    def normalize_option_text(cls, value: str) -> str:
+        normalized = normalize_visible_text(value)
+        if not normalized:
+            raise ValueError("selected option name and value must be non-empty")
+        return normalized
+
+
+class CaptureContext(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: Literal["taobao-snapshot-context.v1"]
+    status: Literal["KNOWN", "UNKNOWN"]
+    selected_options: list[CaptureContextOption] = Field(default_factory=list, max_length=32)
+
+    @model_validator(mode="after")
+    def validate_context_status(self) -> "CaptureContext":
+        if self.status == "KNOWN" and not self.selected_options:
+            raise ValueError("KNOWN capture_context requires at least one selected option")
+        if self.status == "UNKNOWN" and self.selected_options:
+            raise ValueError("UNKNOWN capture_context cannot include selected options")
+        return self
+
+
 class TaobaoVisibleProductPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -68,6 +107,7 @@ class TaobaoVisibleProductPayload(BaseModel):
     product: ProductDisplayFields
     parameters: list[ProductParameter] = Field(default_factory=list, max_length=64)
     reviews: ProductReviews
+    capture_context: CaptureContext | None = None
 
     @field_validator("captured_at")
     @classmethod

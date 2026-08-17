@@ -2,7 +2,7 @@
 type: project-brain-report-index
 project: "012"
 scope: "integration"
-status: "m6-a-change-engine-implemented"
+status: "m6-ar-snapshot-context-comparability"
 ---
 
 # 集成报告索引
@@ -15,6 +15,8 @@ status: "m6-a-change-engine-implemented"
 - [[REPORTS/README|报告总索引]]
 
 ## 集成报告
+
+- [[REPORTS/integration/2026-08-17-m6-ar-snapshot-context-comparability|2026-08-17-m6-ar-snapshot-context-comparability]]
 
 - [[REPORTS/integration/2026-08-17-m6-a-taobao-product-change-engine|2026-08-17-m6-a-taobao-product-change-engine]]
 - [[REPORTS/integration/2026-08-15-m5-r1-project-brain-graph-reconnect|2026-08-15-m5-r1-project-brain-graph-reconnect]]

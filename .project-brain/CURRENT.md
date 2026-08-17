@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-a-change-engine-implemented"
+status: "m6-ar-snapshot-context-comparability"
 ---
 
 # 当前事实
@@ -30,7 +30,7 @@ status: "m6-a-change-engine-implemented"
 
 - SQLite 源路径：`D:\work\012-system\data\012-system.db`。
 - SQLite 目标路径：`D:\work\012\system\data\012-system.db`。
-- Alembic revision：`20260817_0004`。
+- Alembic revision：`20260817_0005`。
 - 商品记录：`4`。
 - 快照记录：`18`。
 - 图片记录：`153`。
@@ -67,6 +67,23 @@ status: "m6-a-change-engine-implemented"
 - KNOWN: `M6_A_EXISTING_DATA_PRESERVATION = PASS`。
 - KNOWN: `M6_A_REAL_TAOBAO_BASELINE_RETEST = PASS_REAL_LOCAL_DATA_API`。
 - KNOWN: `M6_A_REAL_TAOBAO_CHANGE_RETEST = NOT_RUN`。
+- KNOWN: M6-A.R 已确认旧的 `taobao-visible-product.v1` 导出没有可靠的已选规格上下文；不能从价格、DOM 顺序、动态 class、活动名称或商品 ID 推断。
+- KNOWN: M6-A.R 为淘宝可见商品合同增加向后兼容的 `capture_context`；当前冻结导出在无法可靠确认已选规格时返回 `status = UNKNOWN` 和空选项，不伪造 KNOWN。
+- KNOWN: M6-A.R 系统为每个快照持久化比较上下文合同版本、上下文状态、规范化选项对和上下文签名；旧快照迁移为 UNKNOWN，不回填猜测上下文。
+- KNOWN: M6-A.R 上下文一致时才比较当前价、原价、优惠和销量；上下文不同只生成 `CONTEXT_CHANGED`；上下文未知的敏感可见文本变化只生成 `VISIBLE_TEXT_CHANGED`，不判断涨跌。
+- KNOWN: M6-A.R 标题、参数、评论状态/可见数量和图片新增仍按商品级规则比较；变化中心、Dashboard 和商品详情对新事件显示“未判断涨跌”安全文案。
+- KNOWN: M6-A.R 迁移前备份路径为 `D:\work\012\system\data\backups\m5-m6-ar-pre-context-comparability-20260817-124805`；备份包含 `154` 个文件，总大小 `33529094` 字节。
+- KNOWN: M6-A.R 迁移后真实 SQLite 计数保持：商品 `4`、快照 `18`、图片 `153`、变化事件 `0`、监控目标 `1`；Alembic revision 为 `20260817_0005`。
+- KNOWN: `M6_A_AUTOMATED_VALIDATION = PASS`。
+- KNOWN: `M6_AR_CONTEXT_MODEL = PASS`。
+- KNOWN: `M6_AR_CONTEXT_SIGNATURE = PASS`。
+- KNOWN: `M6_AR_CONTEXT_SENSITIVE_COMPARISON = PASS`。
+- KNOWN: `M6_AR_CONTEXT_CHANGED_FAIL_CLOSED = PASS`。
+- KNOWN: `M6_AR_UNKNOWN_CONTEXT_FAIL_CLOSED = PASS`。
+- KNOWN: `M6_AR_LEGACY_SNAPSHOT_HANDLING = PASS`。
+- KNOWN: `M6_AR_CHANGE_EVENT_IDEMPOTENCY = PASS`。
+- KNOWN: `M6_AR_PRODUCT_LEVEL_REGRESSION = PASS`。
+- KNOWN: `M6_AR_REAL_TAOBAO_CONTEXT_RETEST = NOT_RUN`。
 - KNOWN: `TAURI_APP = NOT_IMPLEMENTED`。
 - KNOWN: `AUTO_COLLECTION = NOT_IMPLEMENTED`。
 - KNOWN: `CLOUD_SYNC = NOT_IMPLEMENTED`。
@@ -77,3 +94,4 @@ status: "m6-a-change-engine-implemented"
 - 旧 `D:\work\012-system` 的归档或删除方式尚未获得授权。
 - Tauri、本机数据目录迁移到用户数据目录、云同步、租户模型和商业化方案尚未进入实现。
 - 真实淘宝商品发生页面变化后的再次保存尚未复验，`M6_A_REAL_TAOBAO_CHANGE_RETEST = NOT_RUN`。
+- M6-A.R 尚未在真实淘宝页面完成同一上下文、切换规格和未知上下文的真实复验。

@@ -1,7 +1,7 @@
 ---
 type: project-brain-scope
 project: "012"
-status: "m6-a-change-engine-implemented"
+status: "m6-ar-snapshot-context-comparability"
 ---
 
 # 当前范围
@@ -19,6 +19,7 @@ status: "m6-a-change-engine-implemented"
 - `M5_UNIFIED_LOCAL_LOOP = CLOSED`。
 - M6-A 已实现淘宝商品变化监控：同一商品新快照可与监控基线/上一已比较快照对比并生成本机变化事件。
 - 当前系统已包含真实变化中心和商品详情变化记录，数据来源为本机 API，不使用 demo 变化。
+- M6-A.R 已增加淘宝快照比较上下文的向后兼容合同和 fail-closed 变化比较；无法可靠确认规格上下文时不生成确定性价格/优惠涨跌事件。
 
 ## KNOWN：当前不属于已实现范围
 

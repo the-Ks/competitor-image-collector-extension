@@ -33,6 +33,7 @@ const snapshot = {
   promotion_texts: ['ANON 满100减10'],
   parameters: [{ name: 'ANON_PARAM_MATERIAL', value: 'ANON_VALUE_COTTON' }],
   reviews: { state: 'PRESENT_WITH_ITEMS', summary_display: '共 10 条匿名评价', visible_contents: ['ANON_REVIEW_BODY_ALPHA'] },
+  comparison_context: { contract_version: 'taobao-snapshot-context.v1', status: 'UNKNOWN' },
 };
 
 const images = [

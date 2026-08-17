@@ -25,6 +25,10 @@ export type BackendProductSnapshot = {
   promotion_texts: string[];
   parameters: BackendProductParameter[];
   reviews: BackendReviewFields;
+  comparison_context: {
+    contract_version: string;
+    status: 'KNOWN' | 'UNKNOWN';
+  };
 };
 
 export type BackendMonitoringStatus = 'NOT_MONITORED' | 'ACTIVE' | 'PAUSED';
@@ -77,6 +81,8 @@ export type BackendProductImage = {
 };
 
 export type BackendChangeType =
+  | 'CONTEXT_CHANGED'
+  | 'VISIBLE_TEXT_CHANGED'
   | 'CURRENT_PRICE_CHANGED'
   | 'ORIGINAL_PRICE_CHANGED'
   | 'PROMOTION_CHANGED'

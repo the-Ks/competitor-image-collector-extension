@@ -1,7 +1,7 @@
 ---
 type: project-brain-frozen
 project: "012"
-status: "m6-a-change-engine-frozen-boundaries"
+status: "m6-ar-snapshot-context-frozen-boundaries"
 ---
 
 # 冻结边界
@@ -22,6 +22,10 @@ status: "m6-a-change-engine-frozen-boundaries"
 - M6-A 商品变化事件只基于冻结的本机商品快照、图片上传结果和监控状态生成；不得为好看或演示写入假变化。
 - `taobao-visible-product.v1` 当前不含库存、上下架可靠字段，也不提交完整图片清单；因此库存/上下架和图片删除不得被推断为变化。
 - 变化事件不得展示或保存 raw JSON、完整 payload、DOM、XPath、完整动态 class、本机绝对图片路径、Cookie、Token、Storage、Profile 或浏览器指纹。
+- 快照比较上下文合同为 `taobao-snapshot-context.v1`；只允许页面明确处于选中状态的可见规格名称和值，无法可靠确认时必须是 `UNKNOWN`。
+- 上下文签名只使用平台、商品 ID、payload/schema/source/selector 版本、上下文状态和排序后的规范化选项对；不得写入 DOM、HTML、XPath、动态 class、账号身份或浏览器指纹。
+- 上下文一致才允许比较当前价、原价、优惠和销量；上下文不同只记录 `CONTEXT_CHANGED`，上下文未知的敏感文本变化只记录 `VISIBLE_TEXT_CHANGED`，不得解释为涨跌。
+- 旧快照迁移为 `UNKNOWN`，不得根据历史价格或页面内容回填猜测上下文，也不得为历史数据补造变化事件。
 - 插件不得上传 Cookie、Token、Storage、Profile、完整 DOM、XPath、完整动态 class 或浏览器指纹。
 - 淘宝真实闭环已经通过的行为不得在后续阶段无授权改写。
 - 拼多多不属于当前网页采集范围。
