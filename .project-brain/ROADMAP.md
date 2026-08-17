@@ -1,7 +1,7 @@
 ---
 type: project-brain-roadmap
 project: "012"
-status: "active"
+status: "m5-unified-loop-closed"
 ---
 
 # 总路线
@@ -26,16 +26,20 @@ status: "active"
 - 系统断网仍能查看已经保存的数据。
 - 不依赖云端才能运行。
 
-## 阶段 1：统一仓库与统一第二大脑——本轮
+## 阶段 1：统一仓库与统一第二大脑——已完成，旧仓库归档待授权
 
 目标：
 
-- 一个仓库。
-- 一个第二大脑。
-- 一个启动入口。
-- 一个测试入口。
-- 一套本机数据目录。
-- 插件和系统仍保持模块边界。
+- KNOWN: 一个 canonical repository：`D:\work\012`。
+- KNOWN: 一个活动第二大脑：根 `.project-brain/`。
+- KNOWN: 一个启动入口：`scripts/start-local.ps1`。
+- KNOWN: 一个测试入口：`scripts/test-all.ps1`。
+- KNOWN: 一套本机数据目录：`system/data/`。
+- KNOWN: 插件和系统仍保持模块边界。
+- KNOWN: 统一目录真实 Chrome 闭环已通过，`M5_UNIFIED_LOCAL_LOOP = CLOSED`。
+- KNOWN: M5-R1 已将 HOME、报告总索引、插件/系统/集成分类索引接成单一 Obsidian 图谱。
+- UNKNOWN: 旧 `D:\work\012-system` 的归档或删除尚未授权。
+- NOT_IMPLEMENTED: Tauri 桌面 App 尚未开始。
 
 ## 阶段 2：本机数据耐久性与桌面 APP
 

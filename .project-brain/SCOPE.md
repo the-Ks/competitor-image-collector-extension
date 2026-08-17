@@ -1,7 +1,7 @@
 ---
 type: project-brain-scope
 project: "012"
-status: "m5-unified-scope"
+status: "m5-unified-loop-closed"
 ---
 
 # 当前范围
@@ -14,7 +14,9 @@ status: "m5-unified-scope"
 - `system/` 负责 FastAPI 本机 API、SQLite、图片文件库、商品列表、详情、图库和历史快照展示。
 - 根 `.project-brain/` 是唯一活动第二大脑。
 - 本机系统固定使用 `127.0.0.1:18012`。
-- 当前已完成淘宝手动本机闭环；下一步是统一仓库真实复验。
+- 当前已完成淘宝手动本机闭环和统一仓库目录下的真实 Chrome 闭环复验。
+- `UNIFIED_REPOSITORY_REAL_CHROME_RETEST = PASS`。
+- `M5_UNIFIED_LOCAL_LOOP = CLOSED`。
 
 ## KNOWN：当前不属于已实现范围
 
@@ -35,5 +37,5 @@ status: "m5-unified-scope"
 
 ## UNKNOWN
 
-- 统一仓库目录下的真实 Chrome 闭环复验仍未由用户反馈，状态为 `NOT_RUN`。
+- 旧 `D:\work\012-system` 的归档或删除方式尚未获得授权。
 - Tauri、本机数据目录迁移到用户数据目录、云同步、租户模型和商业化方案尚未进入实现。

@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m5-unified-repository-validated"
+status: "m5-r1-graph-reconnected"
 ---
 
 # 当前事实
@@ -19,6 +19,12 @@ status: "m5-unified-repository-validated"
 - KNOWN: 当前业务数据位于本机 SQLite 和本机图片库；云同步、Tauri、多租户、MySQL、SaaS 和其他平台扩展尚未实施。
 - KNOWN: M5 数据迁移使用 SQLite backup API 复制数据库，图片和既有备份按文件 SHA 防覆盖复制；源 `D:\work\012-system\data` 未删除。
 - KNOWN: M5 自动化验证结果以 `.project-brain/REPORTS/integration/2026-08-15-m5-unified-local-application-repository.md` 为准；插件 Node 测试 `300/300 PASS`，后端 pytest `31 PASS`，前端 Vitest `28 PASS`，统一本机 health/product/detail/image content/frontend probes 均通过。
+- KNOWN: 用户已从统一目录完成真实 Chrome 闭环复验，证据来源为用户真实操作确认，不是自动化浏览器验证。
+- KNOWN: 真实闭环链路 `D:\work\012\extension` → `127.0.0.1:18012` → `D:\work\012\system\data` → 商品列表 → 商品详情 → 本机图库 已通过。
+- KNOWN: `UNIFIED_REPOSITORY_REAL_CHROME_RETEST = PASS`。
+- KNOWN: `M5_UNIFIED_LOCAL_LOOP = CLOSED`。
+- KNOWN: M5-R1 已定位第二大脑图谱散点根因为报告迁入 `REPORTS/extension`、`REPORTS/system`、`REPORTS/integration` 后分类索引未递归覆盖全部 Markdown 节点；当前任务正在通过 HOME、总索引、分类索引和图谱验证脚本收口。
+- KNOWN: 旧 `D:\work\012-system` 仍作为安全副本保留，未删除、未归档。
 
 ## KNOWN: 当前本机数据快照
 
@@ -34,4 +40,5 @@ status: "m5-unified-repository-validated"
 
 ## UNKNOWN
 
-- `UNIFIED_REPOSITORY_REAL_CHROME_RETEST` 仍为 `NOT_RUN`，不能由自动化测试替代。
+- 旧 `D:\work\012-system` 的归档或删除方式尚未获得授权。
+- Tauri、本机数据目录迁移到用户数据目录、云同步、租户模型和商业化方案尚未进入实现。

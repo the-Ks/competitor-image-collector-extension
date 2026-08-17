@@ -42,6 +42,10 @@ Invoke-Step "Manifest JSON and permission boundary" {
     node -e "const fs=require('fs');const m=JSON.parse(fs.readFileSync('extension/manifest.json','utf8'));const text=JSON.stringify(m);const forbidden=['<all_urls>','http://*/*','https://*/*','http://localhost/*','http://0.0.0.0/*'];for(const p of forbidden){if(text.includes(p)){throw new Error('forbidden manifest permission: '+p)}};console.log('manifest-ok')"
 }
 
+Invoke-Step "Project brain graph" {
+    node scripts\validate-project-brain-graph.js
+}
+
 Invoke-Step "Backend pytest" {
     Set-Location $systemRoot
     & $pythonExe -m pytest -q
