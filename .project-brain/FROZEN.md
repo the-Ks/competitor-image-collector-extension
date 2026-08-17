@@ -1,7 +1,7 @@
 ---
 type: project-brain-frozen
 project: "012"
-status: "m5-unified-frozen-boundaries"
+status: "m6-a-change-engine-frozen-boundaries"
 ---
 
 # 冻结边界
@@ -19,6 +19,9 @@ status: "m5-unified-frozen-boundaries"
 - multipart 图片字段冻结。
 - SQLite 快照幂等规则冻结。
 - 图片 SHA-256 去重规则冻结。
+- M6-A 商品变化事件只基于冻结的本机商品快照、图片上传结果和监控状态生成；不得为好看或演示写入假变化。
+- `taobao-visible-product.v1` 当前不含库存、上下架可靠字段，也不提交完整图片清单；因此库存/上下架和图片删除不得被推断为变化。
+- 变化事件不得展示或保存 raw JSON、完整 payload、DOM、XPath、完整动态 class、本机绝对图片路径、Cookie、Token、Storage、Profile 或浏览器指纹。
 - 插件不得上传 Cookie、Token、Storage、Profile、完整 DOM、XPath、完整动态 class 或浏览器指纹。
 - 淘宝真实闭环已经通过的行为不得在后续阶段无授权改写。
 - 拼多多不属于当前网页采集范围。

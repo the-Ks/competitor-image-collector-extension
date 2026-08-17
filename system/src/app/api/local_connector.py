@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.db.deps import get_session
 from app.schemas.taobao_visible_product import TaobaoVisibleProductPayload
+from app.services.product_changes import process_image_added_change, process_snapshot_change
 from app.services.product_images import image_to_public_dict, store_upload_for_taobao_product
 from app.services.taobao_snapshots import (
     MAX_TAOBAO_PAYLOAD_BYTES,
@@ -80,6 +81,7 @@ async def receive_taobao_product(
 
     received_at = datetime.now(timezone.utc)
     product, snapshot, created = store_taobao_product_snapshot(session, payload, received_at=received_at)
+    change_result = process_snapshot_change(session, product.id, snapshot.id) if created else {"status": "skipped", "reason": "existing_snapshot"}
     return {
         "status": "accepted",
         "product_id": product.id,
@@ -87,6 +89,7 @@ async def receive_taobao_product(
         "created": created,
         "received_at": received_at.isoformat(),
         "schema_version": payload.schema_version,
+        "change_detection": change_result,
     }
 
 
@@ -109,7 +112,9 @@ async def receive_taobao_product_image(
         sort_order=sort_order,
         source_url=source_url,
     )
+    change_result = process_image_added_change(session, image, created)
     return {
         "status": "accepted",
         "image": image_to_public_dict(image, created=created),
+        "change_detection": change_result,
     }

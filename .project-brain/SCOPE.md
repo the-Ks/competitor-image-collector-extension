@@ -1,7 +1,7 @@
 ---
 type: project-brain-scope
 project: "012"
-status: "m5-unified-loop-closed"
+status: "m6-a-change-engine-implemented"
 ---
 
 # 当前范围
@@ -17,6 +17,8 @@ status: "m5-unified-loop-closed"
 - 当前已完成淘宝手动本机闭环和统一仓库目录下的真实 Chrome 闭环复验。
 - `UNIFIED_REPOSITORY_REAL_CHROME_RETEST = PASS`。
 - `M5_UNIFIED_LOCAL_LOOP = CLOSED`。
+- M6-A 已实现淘宝商品变化监控：同一商品新快照可与监控基线/上一已比较快照对比并生成本机变化事件。
+- 当前系统已包含真实变化中心和商品详情变化记录，数据来源为本机 API，不使用 demo 变化。
 
 ## KNOWN：当前不属于已实现范围
 
@@ -29,6 +31,7 @@ status: "m5-unified-loop-closed"
 - 天猫/JD 推送和图片上传。
 - 拼多多网页采集。
 - 自动登录、账号池、验证码或风控绕过。
+- 库存、上下架和图片删除变化检测；这些变化当前不在冻结合同的可靠字段中。
 
 ## SUPERSEDED：旧范围
 

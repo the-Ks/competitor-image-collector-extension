@@ -1,7 +1,7 @@
 ---
 type: project-brain-reports-index
 project: "012"
-status: "m5-r1-graph-reconnected"
+status: "m6-a-change-engine-implemented"
 ---
 
 # 报告总索引
@@ -20,6 +20,7 @@ status: "m5-r1-graph-reconnected"
 
 ## 当前关键报告
 
+- [[REPORTS/integration/2026-08-17-m6-a-taobao-product-change-engine|M6-A 淘宝商品变化引擎]]
 - [[REPORTS/integration/2026-08-15-m5-r1-project-brain-graph-reconnect|M5-R1 统一第二大脑图谱重连与真实闭环收口]]
 - [[REPORTS/integration/2026-08-15-m5-unified-local-application-repository|M5 仓库、运行数据、第二大脑与总路线统一]]
 - [[REPORTS/extension/2026-08-15-m4-c3br2-taobao-page-readiness-reconnect|M4-C.3BR2 淘宝页面 readiness reconnect]]

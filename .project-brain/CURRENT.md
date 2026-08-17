@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m5-r1-graph-reconnected"
+status: "m6-a-change-engine-implemented"
 ---
 
 # 当前事实
@@ -30,15 +30,50 @@ status: "m5-r1-graph-reconnected"
 
 - SQLite 源路径：`D:\work\012-system\data\012-system.db`。
 - SQLite 目标路径：`D:\work\012\system\data\012-system.db`。
-- Alembic revision：`20260815_0003`。
+- Alembic revision：`20260817_0004`。
 - 商品记录：`4`。
-- 快照记录：`14`。
+- 快照记录：`18`。
 - 图片记录：`153`。
 - 本机图片文件：`153`。
 - 已确认真实商品 ID：`1055488863462`、`810424495799`、`1071228420344`、`985295301531`。
 - 测试商品 `1000123`：未出现在目标数据库。
 
+## KNOWN: M6-A 淘宝商品变化引擎（2026-08-17）
+
+- KNOWN: M6-A 在统一仓库 `D:\work\012` 的 `system/` 内新增淘宝商品变化监控能力，报告为 [[REPORTS/integration/2026-08-17-m6-a-taobao-product-change-engine|M6-A 淘宝商品变化引擎]]。
+- KNOWN: `product_monitoring_targets` 用于记录商品监控状态、基线快照、已比较快照和图片观察基线；第一次加入监控只建立基线，不回放旧快照制造事件。
+- KNOWN: `product_change_events` 用于记录快照变化和图片新增变化，事件通过 fingerprint 幂等，避免同一 snapshot pair、同一字段或重复图片生成重复事件。
+- KNOWN: 本轮新增 API：`POST/PATCH/GET /api/v1/products/{product_id}/monitoring`、`GET /api/v1/products/{product_id}/changes`、`GET /api/v1/changes`。
+- KNOWN: 快照比较已支持当前价、原价、优惠、销量、标题、参数新增/删除/修改、评论状态/可见数量变化；图片上传只可靠支持 `IMAGE_ADDED`。
+- KNOWN: 库存、上下架和图片删除不在当前合同可靠字段内，记录为 `NOT_AVAILABLE_IN_CURRENT_CONTRACT`，不得伪造变化。
+- KNOWN: 本机真实数据迁移前备份路径为 `D:\work\012\system\data\backups\m5-m6-a-pre-change-engine-20260817-103615`。
+- KNOWN: M6-A 迁移后真实 SQLite 计数保持：商品 `4`、快照 `18`、图片 `153`，新增监控目标表和变化事件表初始未制造假变化。
+- KNOWN: 已用真实本机商品数据/API 验证加入监控基线：商品 `2` 最新快照 `21` 成为基线，变化事件为 `0`；相同 canonical payload 再保存命中幂等快照且仍为 `0` 变化。
+- KNOWN: UI 已接入真实变化 API：Dashboard 今日变化、商品详情变化记录、变化中心均来自本机 API，不使用 demo 变化数据。
+- KNOWN: M6-A 自动化验证完成：插件 Node 测试 `300/300 PASS`，后端变化测试 `27 PASS`，系统后端 pytest `58 PASS`，前端 Vitest `31 PASS`，前端 lint/build/audit 通过，UI 截图验证通过。
+- KNOWN: `M6_A_MONITORING_TARGET_MODEL = PASS`。
+- KNOWN: `M6_A_BASELINE_NO_EVENT = PASS`。
+- KNOWN: `M6_A_SNAPSHOT_DIFF_ENGINE = PASS`。
+- KNOWN: `M6_A_PRICE_CHANGE = PASS`。
+- KNOWN: `M6_A_PROMOTION_CHANGE = PASS`。
+- KNOWN: `M6_A_SALES_CHANGE = PASS`。
+- KNOWN: `M6_A_PARAMETER_CHANGE = PASS`。
+- KNOWN: `M6_A_REVIEW_STATE_CHANGE = PASS`。
+- KNOWN: `M6_A_IMAGE_ADDED_CHANGE = PASS`。
+- KNOWN: `M6_A_CHANGE_EVENT_IDEMPOTENCY = PASS`。
+- KNOWN: `M6_A_REAL_CHANGE_API = PASS`。
+- KNOWN: `M6_A_PRODUCT_TIMELINE = PASS`。
+- KNOWN: `M6_A_REAL_CHANGE_CENTER = PASS`。
+- KNOWN: `M6_A_EXISTING_DATA_PRESERVATION = PASS`。
+- KNOWN: `M6_A_REAL_TAOBAO_BASELINE_RETEST = PASS_REAL_LOCAL_DATA_API`。
+- KNOWN: `M6_A_REAL_TAOBAO_CHANGE_RETEST = NOT_RUN`。
+- KNOWN: `TAURI_APP = NOT_IMPLEMENTED`。
+- KNOWN: `AUTO_COLLECTION = NOT_IMPLEMENTED`。
+- KNOWN: `CLOUD_SYNC = NOT_IMPLEMENTED`。
+- KNOWN: `TMALL_JD = NOT_IMPLEMENTED`。
+
 ## UNKNOWN
 
 - 旧 `D:\work\012-system` 的归档或删除方式尚未获得授权。
 - Tauri、本机数据目录迁移到用户数据目录、云同步、租户模型和商业化方案尚未进入实现。
+- 真实淘宝商品发生页面变化后的再次保存尚未复验，`M6_A_REAL_TAOBAO_CHANGE_RETEST = NOT_RUN`。

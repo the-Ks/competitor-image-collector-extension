@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import { defaultDemoUser } from '../src/auth/DemoAuthContext';
+import type { BackendProductChangeEvent } from '../src/api/products';
 
 const cssText = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\r\n/g, '\n');
 const appSource = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8');
@@ -39,6 +40,19 @@ const apiSnapshot = {
   reviews: { state: 'PRESENT_WITH_ITEMS', summary_display: '共 10 条匿名评价', visible_contents: ['ANON_REVIEW_BODY_ALPHA'] },
 };
 
+const apiMonitoring = {
+  product_id: 1,
+  status: 'ACTIVE',
+  target_id: 8,
+  baseline_snapshot_id: 1,
+  last_compared_snapshot_id: 1,
+  image_baseline_max_id: 10,
+  started_at: '2026-08-14T01:04:00+08:00',
+  paused_at: null,
+  updated_at: '2026-08-14T01:04:00+08:00',
+  last_error_code: null,
+};
+
 const apiProduct = {
   id: 1,
   platform: 'TAOBAO',
@@ -50,7 +64,33 @@ const apiProduct = {
   cover_image_url: '/api/v1/products/1/images/10/content',
   image_count: 2,
   image_categories: { main: 1, sku: 1, detail: 0, other: 0 },
+  monitoring: apiMonitoring,
   latest_snapshot: apiSnapshot,
+};
+
+const apiChange: BackendProductChangeEvent = {
+  id: 20,
+  product_id: 1,
+  source: 'SNAPSHOT',
+  previous_snapshot_id: 1,
+  current_snapshot_id: 2,
+  change_type: 'CURRENT_PRICE_CHANGED',
+  field_path: 'product.current_price_display',
+  old_value: '¥99.00',
+  new_value: '¥95.00',
+  reliable_numeric_delta: '-4',
+  numeric_delta_kind: 'CNY',
+  detected_at: '2026-08-14T02:04:00+08:00',
+  comparison_batch: 'snapshot:1:2',
+  product: {
+    id: 1,
+    platform: 'TAOBAO',
+    external_product_id: apiProduct.external_product_id,
+    canonical_url: apiProduct.canonical_url,
+    title: apiSnapshot.title,
+    store: apiSnapshot.store,
+    cover_image_url: apiProduct.cover_image_url,
+  },
 };
 
 function cssRule(selector: string) {
@@ -75,14 +115,20 @@ function jsonResponse(payload: unknown, status = 200) {
   } as Response;
 }
 
-function mockProductApi(items: Array<typeof apiProduct> = [apiProduct], imageItems: unknown[] = []) {
+function mockProductApi(items: Array<typeof apiProduct> = [apiProduct], imageItems: unknown[] = [], changeItems: BackendProductChangeEvent[] = []) {
   const fetchSpy = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
+    if (url.includes('/api/v1/changes')) {
+      return jsonResponse({ items: changeItems, page: 1, page_size: 100, total: changeItems.length, change_types: [] });
+    }
     if (url.includes('/api/v1/products/1/snapshots')) {
       return jsonResponse({ product_id: 1, items: [apiSnapshot], total: 1 });
     }
     if (url.includes('/api/v1/products/1/images')) {
       return jsonResponse({ product_id: 1, items: imageItems, total: imageItems.length, categories: { main: 1, sku: 1, detail: 0, other: 0 } });
+    }
+    if (url.includes('/api/v1/products/1/changes')) {
+      return jsonResponse({ items: changeItems, page: 1, page_size: 100, total: changeItems.length, change_types: [] });
     }
     if (url.includes('/api/v1/products/1')) {
       return jsonResponse(items[0]);
@@ -196,7 +242,7 @@ describe('M4 C3A production shell and mock removal', () => {
     renderAt('/');
 
     expect(await screen.findByText('本机商品读取失败')).toBeInTheDocument();
-    expect(screen.getByText(/本机 API 请求失败/)).toBeInTheDocument();
+    expect(screen.getAllByText(/本机 API 请求失败/).length).toBeGreaterThan(0);
   });
 
   it('keeps stores and store detail as waiting states without mock rows', () => {
@@ -210,9 +256,10 @@ describe('M4 C3A production shell and mock removal', () => {
     expect(screen.getByText(/不展示模拟店铺商品/)).toBeInTheDocument();
   });
 
-  it('keeps changes, tasks, and notifications as empty states without fake business data', () => {
+  it('keeps changes, tasks, and notifications as empty states without fake business data', async () => {
+    mockProductApi([]);
     renderAt('/changes');
-    expect(screen.getByText('暂无真实变化')).toBeInTheDocument();
+    expect(await screen.findByText('暂无真实变化')).toBeInTheDocument();
     expect(screen.queryByText(/价格趋势|库存趋势|主图版本发生变化/)).not.toBeInTheDocument();
 
     renderAt('/tasks');
@@ -222,6 +269,17 @@ describe('M4 C3A production shell and mock removal', () => {
     renderAt('/notifications');
     expect(screen.getByText('暂无通知')).toBeInTheDocument();
     expect(document.body.textContent).not.toContain('未读数量');
+  });
+
+  it('renders real change center events from the backend API and links to product detail', async () => {
+    mockProductApi([apiProduct], [], [apiChange]);
+    renderAt('/changes');
+
+    expect(await screen.findByText('当前价变化')).toBeInTheDocument();
+    expect(screen.getByText('¥99.00 → ¥95.00')).toBeInTheDocument();
+    expect(screen.getByText('ANON_LOCAL_RECEIVER_SAMPLE 商品标题')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /ANON_LOCAL_RECEIVER_SAMPLE 商品标题/ })).toHaveAttribute('href', '/products/1');
+    expect(screen.queryByText(/价格趋势|库存趋势|主图版本发生变化/)).not.toBeInTheDocument();
   });
 
   it('keeps add dialogs available but disabled until real interfaces arrive', async () => {

@@ -2,7 +2,7 @@
 type: project-brain-report-index
 project: "012"
 scope: "integration"
-status: "m5-r1-graph-reconnected"
+status: "m6-a-change-engine-implemented"
 ---
 
 # 集成报告索引
@@ -16,5 +16,6 @@ status: "m5-r1-graph-reconnected"
 
 ## 集成报告
 
+- [[REPORTS/integration/2026-08-17-m6-a-taobao-product-change-engine|2026-08-17-m6-a-taobao-product-change-engine]]
 - [[REPORTS/integration/2026-08-15-m5-r1-project-brain-graph-reconnect|2026-08-15-m5-r1-project-brain-graph-reconnect]]
 - [[REPORTS/integration/2026-08-15-m5-unified-local-application-repository|2026-08-15-m5-unified-local-application-repository]]

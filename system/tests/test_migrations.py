@@ -23,4 +23,11 @@ def test_alembic_can_upgrade_empty_database_to_head(monkeypatch, tmp_path):
             )
         }
 
-    assert tables == {"alembic_version", "products", "product_snapshots", "product_images"}
+    assert tables == {
+        "alembic_version",
+        "products",
+        "product_snapshots",
+        "product_images",
+        "product_monitoring_targets",
+        "product_change_events",
+    }

@@ -1,3 +1,3 @@
-from app.models.product import Product, ProductImage, ProductSnapshot
+from app.models.product import Product, ProductChangeEvent, ProductImage, ProductMonitoringTarget, ProductSnapshot
 
-__all__ = ["Product", "ProductImage", "ProductSnapshot"]
+__all__ = ["Product", "ProductChangeEvent", "ProductImage", "ProductMonitoringTarget", "ProductSnapshot"]

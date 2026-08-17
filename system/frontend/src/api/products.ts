@@ -27,6 +27,21 @@ export type BackendProductSnapshot = {
   reviews: BackendReviewFields;
 };
 
+export type BackendMonitoringStatus = 'NOT_MONITORED' | 'ACTIVE' | 'PAUSED';
+
+export type BackendProductMonitoring = {
+  product_id: number;
+  status: BackendMonitoringStatus;
+  target_id: number | null;
+  baseline_snapshot_id: number | null;
+  last_compared_snapshot_id: number | null;
+  image_baseline_max_id: number | null;
+  started_at: string | null;
+  paused_at: string | null;
+  updated_at: string | null;
+  last_error_code: string | null;
+};
+
 export type BackendProduct = {
   id: number;
   platform: 'TAOBAO';
@@ -38,6 +53,7 @@ export type BackendProduct = {
   cover_image_url: string | null;
   image_count: number;
   image_categories: Record<'main' | 'sku' | 'detail' | 'other', number>;
+  monitoring: BackendProductMonitoring;
   latest_snapshot: BackendProductSnapshot | null;
 };
 
@@ -60,6 +76,43 @@ export type BackendProductImage = {
   updated_at: string;
 };
 
+export type BackendChangeType =
+  | 'CURRENT_PRICE_CHANGED'
+  | 'ORIGINAL_PRICE_CHANGED'
+  | 'PROMOTION_CHANGED'
+  | 'SALES_CHANGED'
+  | 'TITLE_CHANGED'
+  | 'PARAMETER_ADDED'
+  | 'PARAMETER_REMOVED'
+  | 'PARAMETER_CHANGED'
+  | 'REVIEW_STATE_CHANGED'
+  | 'IMAGE_ADDED';
+
+export type BackendProductChangeEvent = {
+  id: number;
+  product_id: number;
+  source: 'SNAPSHOT' | 'IMAGE_UPLOAD';
+  previous_snapshot_id: number | null;
+  current_snapshot_id: number | null;
+  change_type: BackendChangeType;
+  field_path: string;
+  old_value: string | null;
+  new_value: string | null;
+  reliable_numeric_delta: string | null;
+  numeric_delta_kind: string | null;
+  detected_at: string;
+  comparison_batch: string;
+  product: {
+    id: number;
+    platform: string;
+    external_product_id: string;
+    canonical_url: string;
+    title: string | null;
+    store: string | null;
+    cover_image_url: string | null;
+  };
+};
+
 export type BackendProductListResponse = {
   items: BackendProduct[];
   page: number;
@@ -80,13 +133,32 @@ export type BackendProductImagesResponse = {
   categories: Record<BackendProductImageCategory, number>;
 };
 
-async function requestJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+export type BackendProductChangesResponse = {
+  items: BackendProductChangeEvent[];
+  page: number;
+  page_size: number;
+  total: number;
+  change_types: BackendChangeType[];
+};
+
+type RequestOptions = {
+  signal?: AbortSignal;
+  method?: 'GET' | 'POST' | 'PATCH';
+  body?: unknown;
+};
+
+async function requestJson<T>(path: string, options: RequestOptions = {}): Promise<T> {
   if (typeof fetch !== 'function') {
     throw new Error('当前环境不支持本机 API 请求');
   }
   const response = await fetch(path, {
-    headers: { Accept: 'application/json' },
-    signal,
+    method: options.method ?? 'GET',
+    headers: {
+      Accept: 'application/json',
+      ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    signal: options.signal,
   });
   if (!response.ok) {
     throw new Error(`本机 API 请求失败：${response.status}`);
@@ -95,17 +167,43 @@ async function requestJson<T>(path: string, signal?: AbortSignal): Promise<T> {
 }
 
 export function listBackendProducts(signal?: AbortSignal) {
-  return requestJson<BackendProductListResponse>('/api/v1/products?platform=TAOBAO&page=1&page_size=100', signal);
+  return requestJson<BackendProductListResponse>('/api/v1/products?platform=TAOBAO&page=1&page_size=100', { signal });
 }
 
 export function getBackendProduct(productId: number, signal?: AbortSignal) {
-  return requestJson<BackendProduct>(`/api/v1/products/${productId}`, signal);
+  return requestJson<BackendProduct>(`/api/v1/products/${productId}`, { signal });
 }
 
 export function listBackendProductSnapshots(productId: number, signal?: AbortSignal) {
-  return requestJson<BackendProductSnapshotsResponse>(`/api/v1/products/${productId}/snapshots`, signal);
+  return requestJson<BackendProductSnapshotsResponse>(`/api/v1/products/${productId}/snapshots`, { signal });
 }
 
 export function listBackendProductImages(productId: number, signal?: AbortSignal) {
-  return requestJson<BackendProductImagesResponse>(`/api/v1/products/${productId}/images`, signal);
+  return requestJson<BackendProductImagesResponse>(`/api/v1/products/${productId}/images`, { signal });
+}
+
+export function createBackendProductMonitoring(productId: number, signal?: AbortSignal) {
+  return requestJson<BackendProductMonitoring>(`/api/v1/products/${productId}/monitoring`, { method: 'POST', signal });
+}
+
+export function updateBackendProductMonitoring(productId: number, status: 'ACTIVE' | 'PAUSED', signal?: AbortSignal) {
+  return requestJson<BackendProductMonitoring>(`/api/v1/products/${productId}/monitoring`, {
+    method: 'PATCH',
+    body: { status },
+    signal,
+  });
+}
+
+export function listBackendChanges(params: { changeType?: string; timeRange?: string; page?: number; pageSize?: number; signal?: AbortSignal } = {}) {
+  const search = new URLSearchParams({
+    page: String(params.page ?? 1),
+    page_size: String(params.pageSize ?? 100),
+    time_range: params.timeRange ?? 'all',
+  });
+  if (params.changeType) search.set('change_type', params.changeType);
+  return requestJson<BackendProductChangesResponse>(`/api/v1/changes?${search.toString()}`, { signal: params.signal });
+}
+
+export function listBackendProductChanges(productId: number, signal?: AbortSignal) {
+  return requestJson<BackendProductChangesResponse>(`/api/v1/products/${productId}/changes?page=1&page_size=100&time_range=all`, { signal });
 }

@@ -1,10 +1,30 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { listBackendProducts, type BackendProduct } from '../api/products';
+import {
+  listBackendChanges,
+  listBackendProducts,
+  type BackendChangeType,
+  type BackendProduct,
+  type BackendProductChangeEvent,
+} from '../api/products';
 import { DataTable, type DataColumn } from '../components/DataTable';
 import { EmptyState } from '../components/EmptyState';
 import { FlowSection } from '../components/FlowSection';
 import { KpiCard } from '../components/KpiCard';
+import { StatusBadge } from '../components/StatusBadge';
+
+const changeLabels: Record<BackendChangeType, string> = {
+  CURRENT_PRICE_CHANGED: '当前价变化',
+  ORIGINAL_PRICE_CHANGED: '原价变化',
+  PROMOTION_CHANGED: '优惠变化',
+  SALES_CHANGED: '销量变化',
+  TITLE_CHANGED: '标题变化',
+  PARAMETER_ADDED: '参数新增',
+  PARAMETER_REMOVED: '参数删除',
+  PARAMETER_CHANGED: '参数变化',
+  REVIEW_STATE_CHANGED: '评价状态变化',
+  IMAGE_ADDED: '新增图片',
+};
 
 type LoadState = 'loading' | 'success' | 'error';
 
@@ -18,6 +38,13 @@ function formatDateTime(value: string | undefined) {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+function eventValue(event: BackendProductChangeEvent) {
+  if (event.change_type === 'IMAGE_ADDED') return event.new_value ?? '新增图片';
+  const oldValue = event.old_value ?? '页面未显示';
+  const newValue = event.new_value ?? '页面未显示';
+  return `${oldValue} → ${newValue}`;
 }
 
 const productColumns: DataColumn<BackendProduct>[] = [
@@ -39,8 +66,12 @@ const productColumns: DataColumn<BackendProduct>[] = [
 
 export function DashboardPage() {
   const [loadState, setLoadState] = useState<LoadState>('loading');
+  const [changeLoadState, setChangeLoadState] = useState<LoadState>('loading');
   const [products, setProducts] = useState<BackendProduct[]>([]);
+  const [changes, setChanges] = useState<BackendProductChangeEvent[]>([]);
+  const [todayChangeTotal, setTodayChangeTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [changeError, setChangeError] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -58,16 +89,33 @@ export function DashboardPage() {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    listBackendChanges({ timeRange: 'today', page: 1, pageSize: 5, signal: controller.signal })
+      .then((response) => {
+        setChanges(response.items);
+        setTodayChangeTotal(response.total);
+        setChangeLoadState('success');
+      })
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return;
+        setChanges([]);
+        setTodayChangeTotal(0);
+        setChangeLoadState('error');
+        setChangeError(reason instanceof Error ? reason.message : '变化 API 请求失败');
+      });
+    return () => controller.abort();
+  }, []);
+
   const summary = useMemo(() => {
     const snapshots = products.reduce((sum, product) => sum + product.snapshot_count, 0);
     const images = products.reduce((sum, product) => sum + product.image_count, 0);
-    const stores = new Set(products.map((product) => product.latest_snapshot?.store).filter(Boolean)).size;
     return {
       products: products.length,
       snapshots,
       images,
-      stores,
       latest: products[0]?.last_seen_at,
+      monitored: products.filter((product) => product.monitoring.status === 'ACTIVE').length,
     };
   }, [products]);
 
@@ -79,7 +127,8 @@ export function DashboardPage() {
             <KpiCard label="本机商品" value={String(summary.products)} delta="来自 /api/v1/products" tone="blue" />
             <KpiCard label="商品快照" value={String(summary.snapshots)} delta="不可变快照记录" tone="green" />
             <KpiCard label="本地图片" value={String(summary.images)} delta="商品级图片库" tone="purple" />
-            <KpiCard label="涉及店铺" value={String(summary.stores)} delta="由最新快照可见字段统计" tone="gray" />
+            <KpiCard label="今日变化" value={String(todayChangeTotal)} delta="来自 /api/v1/changes" tone="orange" />
+            <KpiCard label="监控中商品" value={String(summary.monitored)} delta="ACTIVE 监控目标" tone="gray" />
           </FlowSection>
 
           <FlowSection id="dashboard-store-dynamic" title="商场动态" summary="等待真实店铺数据接入" index={1}>
@@ -88,13 +137,41 @@ export function DashboardPage() {
         </div>
 
         <aside className="context-layout-aside" aria-label="数据总览辅助信息">
-          <FlowSection id="dashboard-priority" title="今日焦点变化" summary="等待差异分析接入" index={2}>
-            <EmptyState title="暂无真实变化" description="差异分析尚未实现，当前不展示硬编码价格、库存、图片或上下架变化。" />
+          <FlowSection id="dashboard-priority" title="今日焦点变化" summary={`${todayChangeTotal} 条真实事件`} index={2}>
+            {changeLoadState === 'loading' ? <EmptyState title="正在读取真实变化" description="正在请求今日变化 API。" /> : null}
+            {changeLoadState === 'error' ? <EmptyState title="今日变化读取失败" description={changeError ?? '变化 API 暂不可用。'} /> : null}
+            {changeLoadState === 'success' && changes.length === 0 ? (
+              <EmptyState title="暂无真实变化" description="当前没有今日变化事件；不展示硬编码价格、库存、图片或上下架变化。" />
+            ) : null}
+            {changeLoadState === 'success' && changes.length > 0 ? (
+              <div className="priority-change-list">
+                {changes.map((event) => (
+                  <Link className="priority-change-item product-accent-surface" to={`/products/${event.product_id}`} key={event.id}>
+                    <div className="product-image-fallback" aria-label="变化商品封面">
+                      {event.product.cover_image_url ? (
+                        <img src={event.product.cover_image_url} alt={`${event.product.title ?? '淘宝商品'} 封面`} />
+                      ) : (
+                        <span>淘宝</span>
+                      )}
+                    </div>
+                    <div>
+                      <strong className="safe-wrap-text">{event.product.title ?? `淘宝商品 ${event.product.external_product_id}`}</strong>
+                      <span className="safe-wrap-text">{event.product.store ?? '店铺未显示'}</span>
+                      <em className="safe-wrap-text">{eventValue(event)}</em>
+                    </div>
+                    <div className="priority-change-actions">
+                      <StatusBadge tone="blue">{changeLabels[event.change_type]}</StatusBadge>
+                      <small>{formatDateTime(event.detected_at)}</small>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            ) : null}
           </FlowSection>
           <FlowSection id="dashboard-attention" title="需要关注" summary="本机模式状态" index={3}>
             <div className="context-list">
               <span>本机商品接收：已启用</span>
-              <span>插件图片上传：等待 M4-C.3B 实现</span>
+              <span>插件图片上传：已启用</span>
               <span>通知与任务：等待真实接口接入</span>
             </div>
           </FlowSection>

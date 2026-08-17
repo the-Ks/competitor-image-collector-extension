@@ -70,6 +70,37 @@ const images = [
   },
 ] as const;
 
+const monitoring = {
+  product_id: 1,
+  status: 'NOT_MONITORED',
+  target_id: null,
+  baseline_snapshot_id: null,
+  last_compared_snapshot_id: null,
+  image_baseline_max_id: null,
+  started_at: null,
+  paused_at: null,
+  updated_at: null,
+  last_error_code: null,
+};
+
+const activeMonitoring = {
+  ...monitoring,
+  status: 'ACTIVE',
+  target_id: 8,
+  baseline_snapshot_id: 1,
+  last_compared_snapshot_id: 1,
+  image_baseline_max_id: 11,
+  started_at: '2026-08-14T01:04:00+08:00',
+  updated_at: '2026-08-14T01:04:00+08:00',
+};
+
+const pausedMonitoring = {
+  ...activeMonitoring,
+  status: 'PAUSED',
+  paused_at: '2026-08-14T01:05:00+08:00',
+  updated_at: '2026-08-14T01:05:00+08:00',
+};
+
 const product = {
   id: 1,
   platform: 'TAOBAO',
@@ -81,7 +112,33 @@ const product = {
   cover_image_url: images[0].content_url,
   image_count: 2,
   image_categories: { main: 1, sku: 1, detail: 0, other: 0 },
+  monitoring,
   latest_snapshot: snapshot,
+};
+
+const priceChange = {
+  id: 20,
+  product_id: 1,
+  source: 'SNAPSHOT',
+  previous_snapshot_id: 1,
+  current_snapshot_id: 2,
+  change_type: 'CURRENT_PRICE_CHANGED',
+  field_path: 'product.current_price_display',
+  old_value: '¥99.00',
+  new_value: '¥95.00',
+  reliable_numeric_delta: '-4',
+  numeric_delta_kind: 'CNY',
+  detected_at: '2026-08-14T02:04:00+08:00',
+  comparison_batch: 'snapshot:1:2',
+  product: {
+    id: 1,
+    platform: 'TAOBAO',
+    external_product_id: product.external_product_id,
+    canonical_url: product.canonical_url,
+    title: snapshot.title,
+    store: snapshot.store,
+    cover_image_url: images[0].content_url,
+  },
 };
 
 function renderAt(route: string) {
@@ -100,10 +157,17 @@ function response(payload: unknown, status = 200) {
   } as Response;
 }
 
-function mockFetchWithProduct(overrides: Partial<typeof snapshot> = {}, imageItems: unknown[] = [...images]) {
+function mockFetchWithProduct(overrides: Partial<typeof snapshot> = {}, imageItems: unknown[] = [...images], changeItems: unknown[] = []) {
   const latest = { ...snapshot, ...overrides };
-  const currentProduct = { ...product, image_count: imageItems.length, cover_image_url: imageItems.length > 0 ? images[0].content_url : null, latest_snapshot: latest };
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+  let currentMonitoring = product.monitoring;
+  const currentProduct = () => ({
+    ...product,
+    monitoring: currentMonitoring,
+    image_count: imageItems.length,
+    cover_image_url: imageItems.length > 0 ? images[0].content_url : null,
+    latest_snapshot: latest,
+  });
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.includes('/api/v1/products/1/snapshots')) {
       return response({ product_id: 1, items: [latest], total: 1 });
@@ -111,11 +175,23 @@ function mockFetchWithProduct(overrides: Partial<typeof snapshot> = {}, imageIte
     if (url.includes('/api/v1/products/1/images')) {
       return response({ product_id: 1, items: imageItems, total: imageItems.length, categories: { main: imageItems.length > 0 ? 1 : 0, sku: imageItems.length > 1 ? 1 : 0, detail: 0, other: 0 } });
     }
+    if (url.includes('/api/v1/products/1/changes')) {
+      return response({ items: changeItems, page: 1, page_size: 100, total: changeItems.length, change_types: [] });
+    }
+    if (url.includes('/api/v1/products/1/monitoring')) {
+      if (init?.method === 'POST') {
+        currentMonitoring = activeMonitoring;
+        return response(activeMonitoring);
+      }
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
+      currentMonitoring = body.status === 'PAUSED' ? pausedMonitoring : activeMonitoring;
+      return response(currentMonitoring);
+    }
     if (url.includes('/api/v1/products/1')) {
-      return response(currentProduct);
+      return response(currentProduct());
     }
     if (url.includes('/api/v1/products')) {
-      return response({ items: [currentProduct], page: 1, page_size: 100, total: 1 });
+      return response({ items: [currentProduct()], page: 1, page_size: 100, total: 1 });
     }
     return response({}, 404);
   }));
@@ -187,6 +263,19 @@ describe('local backend product display', () => {
     fireEvent.error(cover);
     expect(screen.getAllByText('淘宝').length).toBeGreaterThan(0);
     expect(document.querySelector('.product-image-fallback')).toBeInTheDocument();
+  });
+
+  it('supports join, pause, and resume monitoring from product cards', async () => {
+    const user = userEvent.setup();
+    mockFetchWithProduct();
+    renderAt('/products');
+
+    await user.click(await screen.findByRole('button', { name: '加入监控' }));
+    expect(await screen.findByText('监控中')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '暂停监控' }));
+    expect(await screen.findByText('已暂停')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '恢复监控' }));
+    expect(await screen.findByText('监控中')).toBeInTheDocument();
   });
 
   it('opens internal detail from the product card link with mouse, Enter, and Space', async () => {
@@ -280,6 +369,16 @@ describe('local backend product display', () => {
     expect(document.querySelector('img[src="x"]')).toBeNull();
     expect(productPageSource).not.toContain('dangerouslySetInnerHTML');
     expect(productsApiSource).not.toMatch(/img\.alicdn\.com|taobao\.com\/img|jd\.com\/img|tmall\.com\/img/);
+  });
+
+  it('renders real product change events on the product detail timeline', async () => {
+    mockFetchWithProduct({}, [...images], [priceChange]);
+    renderAt('/products/1');
+
+    expect((await screen.findAllByText('变化记录')).length).toBeGreaterThan(0);
+    expect(screen.getByText('当前价变化')).toBeInTheDocument();
+    expect(screen.getByText('¥99.00 → ¥95.00')).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('canonical_payload');
   });
 
   it('shows the exact product image empty state when no images exist', async () => {

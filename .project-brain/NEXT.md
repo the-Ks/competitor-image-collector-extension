@@ -1,30 +1,30 @@
 ---
 type: project-brain-next
 project: "012"
-status: "waiting-for-old-012-system-archive-authorization"
+status: "waiting-for-single-real-taobao-change-retest"
 ---
 
 # 下一步
 
 ```text
-NEXT = WAITING_FOR_OLD_012_SYSTEM_ARCHIVE_AUTHORIZATION
+NEXT = WAITING_FOR_SINGLE_REAL_TAOBAO_CHANGE_RETEST
 ```
 
 ## 当前下一步
 
-- KNOWN: 用户已完成统一目录真实 Chrome 闭环复验，`UNIFIED_REPOSITORY_REAL_CHROME_RETEST = PASS`。
-- KNOWN: M5 统一本机闭环已关闭，`M5_UNIFIED_LOCAL_LOOP = CLOSED`。
-- KNOWN: M5-R1 图谱重连完成后，不直接进入 Tauri；需要先等待用户决定旧 `D:\work\012-system` 的归档策略。
+- KNOWN: M6-A 已实现淘宝商品变化引擎，系统可加入/暂停/恢复监控，并在同一商品产生新快照时生成真实变化事件。
+- KNOWN: 已用真实本机数据验证“加入监控即基线、相同快照不生成变化”。
+- KNOWN: 真实商品发生页面变化后的再次保存尚未复验，`M6_A_REAL_TAOBAO_CHANGE_RETEST = NOT_RUN`。
 
-后续候选阶段仍是：
+用户下一步只需在真实淘宝商品发生变化后再次保存同一商品，验证商品详情变化记录和变化中心是否产生真实事件：
 
 ```text
-NEXT = M5_LOCAL_DESKTOP_APPLICATION_FOUNDATION
+NEXT = WAITING_FOR_SINGLE_REAL_TAOBAO_CHANGE_RETEST
 ```
 
 ## 当前不得执行
 
-- 不进入 M5_LOCAL_DESKTOP_APPLICATION_FOUNDATION，除非用户明确授权。
-- 不实现 Tauri、云同步、MySQL、多租户、SaaS、自动同步或其他平台扩展。
+- 不进入 Tauri、本机桌面 App、云同步、MySQL、多租户、SaaS、自动采集或其他平台扩展，除非用户另行明确授权。
+- 不自动访问真实电商网站，不实现账号池、验证码绕过或平台风控绕过。
 - 不删除旧 `D:\work\012-system`。
 - 不 push、PR、merge main 或修改 remote。

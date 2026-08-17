@@ -31,6 +31,16 @@ class Product(Base):
         cascade="all, delete-orphan",
         order_by="ProductImage.sort_order, ProductImage.created_at, ProductImage.id",
     )
+    monitoring_target: Mapped["ProductMonitoringTarget | None"] = relationship(
+        back_populates="product",
+        cascade="all, delete-orphan",
+        uselist=False,
+    )
+    change_events: Mapped[list["ProductChangeEvent"]] = relationship(
+        back_populates="product",
+        cascade="all, delete-orphan",
+        order_by="desc(ProductChangeEvent.detected_at), desc(ProductChangeEvent.id)",
+    )
 
 
 class ProductSnapshot(Base):
@@ -89,6 +99,78 @@ class ProductImage(Base):
 
     product: Mapped[Product] = relationship(back_populates="images")
     first_snapshot: Mapped[ProductSnapshot | None] = relationship()
+
+
+class ProductMonitoringTarget(Base):
+    __tablename__ = "product_monitoring_targets"
+    __table_args__ = (
+        UniqueConstraint("product_id", name="uq_product_monitoring_targets_product_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    baseline_snapshot_id: Mapped[int | None] = mapped_column(
+        ForeignKey("product_snapshots.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    last_compared_snapshot_id: Mapped[int | None] = mapped_column(
+        ForeignKey("product_snapshots.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    image_baseline_max_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_error_code: Mapped[str | None] = mapped_column(String(80), nullable=True)
+
+    product: Mapped[Product] = relationship(back_populates="monitoring_target")
+    baseline_snapshot: Mapped[ProductSnapshot | None] = relationship(
+        foreign_keys=[baseline_snapshot_id],
+    )
+    last_compared_snapshot: Mapped[ProductSnapshot | None] = relationship(
+        foreign_keys=[last_compared_snapshot_id],
+    )
+
+
+class ProductChangeEvent(Base):
+    __tablename__ = "product_change_events"
+    __table_args__ = (
+        UniqueConstraint("fingerprint", name="uq_product_change_events_fingerprint"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    source: Mapped[str] = mapped_column(String(24), nullable=False, index=True)
+    previous_snapshot_id: Mapped[int | None] = mapped_column(
+        ForeignKey("product_snapshots.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    current_snapshot_id: Mapped[int | None] = mapped_column(
+        ForeignKey("product_snapshots.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    change_type: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    field_path: Mapped[str] = mapped_column(String(160), nullable=False)
+    old_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    new_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reliable_numeric_delta: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    numeric_delta_kind: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    detected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    comparison_batch: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    fingerprint: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+
+    product: Mapped[Product] = relationship(back_populates="change_events")
+    previous_snapshot: Mapped[ProductSnapshot | None] = relationship(
+        foreign_keys=[previous_snapshot_id],
+    )
+    current_snapshot: Mapped[ProductSnapshot | None] = relationship(
+        foreign_keys=[current_snapshot_id],
+    )
 
 
 @event.listens_for(ProductSnapshot, "before_update")

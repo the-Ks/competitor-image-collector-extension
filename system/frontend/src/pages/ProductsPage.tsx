@@ -1,8 +1,17 @@
 import { Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { listBackendProducts, type BackendProduct } from '../api/products';
+import {
+  createBackendProductMonitoring,
+  listBackendProducts,
+  updateBackendProductMonitoring,
+  type BackendMonitoringStatus,
+  type BackendProduct,
+  type BackendProductMonitoring,
+} from '../api/products';
 import { EmptyState } from '../components/EmptyState';
+import { StatusBadge } from '../components/StatusBadge';
+import type { Tone } from '../types/ui';
 import {
   FALLBACK_PRODUCT_LIGHT_THEME,
   extractLightThemeFromImage,
@@ -14,6 +23,18 @@ type LoadState = 'loading' | 'success' | 'error';
 
 function platformLabel(platform: BackendProduct['platform']) {
   return platform === 'TAOBAO' ? '淘宝' : platform;
+}
+
+function monitoringLabel(status: BackendMonitoringStatus) {
+  if (status === 'ACTIVE') return '监控中';
+  if (status === 'PAUSED') return '已暂停';
+  return '未监控';
+}
+
+function monitoringTone(status: BackendMonitoringStatus): Tone {
+  if (status === 'ACTIVE') return 'green';
+  if (status === 'PAUSED') return 'orange';
+  return 'gray';
 }
 
 function formatDateTime(value: string) {
@@ -67,13 +88,24 @@ function searchableText(product: BackendProduct) {
     latest?.store,
     latest?.current_price_text,
     latest?.original_price_text,
+    product.monitoring.status,
   ].filter(Boolean).join(' ');
 }
 
-function ProductCard({ product, detailPath }: { product: BackendProduct; detailPath: string }) {
+function ProductCard({
+  product,
+  detailPath,
+  onMonitoringChange,
+}: {
+  product: BackendProduct;
+  detailPath: string;
+  onMonitoringChange: (productId: number, monitoring: BackendProductMonitoring) => void;
+}) {
   const navigate = useNavigate();
   const latest = product.latest_snapshot;
   const title = latest?.title ?? `淘宝商品 ${product.external_product_id}`;
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [themeState, setThemeState] = useState<{ coverUrl: string | null; theme: ProductLightTheme }>({
     coverUrl: product.cover_image_url,
     theme: FALLBACK_PRODUCT_LIGHT_THEME,
@@ -82,6 +114,27 @@ function ProductCard({ product, detailPath }: { product: BackendProduct; detailP
   const handleThemeReady = (nextTheme: ProductLightTheme) => {
     setThemeState({ coverUrl: product.cover_image_url, theme: nextTheme });
   };
+
+  const handleMonitoringAction = async () => {
+    setBusy(true);
+    setActionError(null);
+    try {
+      const monitoring = product.monitoring.status === 'NOT_MONITORED'
+        ? await createBackendProductMonitoring(product.id)
+        : await updateBackendProductMonitoring(product.id, product.monitoring.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE');
+      onMonitoringChange(product.id, monitoring);
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : '监控状态更新失败');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const actionLabel = product.monitoring.status === 'ACTIVE'
+    ? '暂停监控'
+    : product.monitoring.status === 'PAUSED'
+      ? '恢复监控'
+      : '加入监控';
 
   return (
     <article
@@ -104,6 +157,7 @@ function ProductCard({ product, detailPath }: { product: BackendProduct; detailP
         <div className="product-card-copy">
           <div className="product-card-tags">
             <span className="platform-tag product-theme-tag">{platformLabel(product.platform)}</span>
+            <StatusBadge tone={monitoringTone(product.monitoring.status)}>{monitoringLabel(product.monitoring.status)}</StatusBadge>
             <span className="product-image-count">{product.image_count > 0 ? `${product.image_count} 张本机图片` : '暂无本机图片'}</span>
           </div>
           <h3 className="safe-wrap-text">{title}</h3>
@@ -143,6 +197,12 @@ function ProductCard({ product, detailPath }: { product: BackendProduct; detailP
           淘宝原页 ↗
         </a>
       </div>
+      <div className="product-monitor-actions">
+        <button type="button" className="secondary-button" onClick={handleMonitoringAction} disabled={busy || !latest}>
+          {busy ? '处理中…' : actionLabel}
+        </button>
+        {actionError ? <span className="form-error safe-wrap-text">{actionError}</span> : null}
+      </div>
     </article>
   );
 }
@@ -172,6 +232,12 @@ export function ProductsPage() {
       });
     return () => controller.abort();
   }, []);
+
+  const updateMonitoring = (productId: number, monitoring: BackendProductMonitoring) => {
+    setProducts((current) => current.map((product) => (
+      product.id === productId ? { ...product, monitoring } : product
+    )));
+  };
 
   const updateParams = (updates: Record<string, string | null>) => {
     const next = new URLSearchParams(searchParams);
@@ -204,6 +270,7 @@ export function ProductsPage() {
     : '请调整搜索关键词，或等待新的本机快照接收。';
   const totalSnapshots = products.reduce((sum, product) => sum + product.snapshot_count, 0);
   const totalImages = products.reduce((sum, product) => sum + product.image_count, 0);
+  const monitoredCount = products.filter((product) => product.monitoring.status === 'ACTIVE').length;
   const uniqueStores = new Set(products.map((product) => product.latest_snapshot?.store).filter(Boolean)).size;
   const latestReceived = products[0]?.last_seen_at;
 
@@ -246,6 +313,7 @@ export function ProductsPage() {
                     key={product.id}
                     product={product}
                     detailPath={`/products/${product.id}${location.search}`}
+                    onMonitoringChange={updateMonitoring}
                   />
                 ))}
               </div>
@@ -259,6 +327,10 @@ export function ProductsPage() {
               <article>
                 <span>已保存商品</span>
                 <strong>{products.length}</strong>
+              </article>
+              <article>
+                <span>监控中商品</span>
+                <strong>{monitoredCount}</strong>
               </article>
               <article>
                 <span>当前筛选结果</span>

@@ -1,0 +1,188 @@
+{
+  "schema": "project-012-m6-a-ui-verification.v1",
+  "generated_at": "2026-08-17T03:18:35.102Z",
+  "base_url": "http://127.0.0.1:18013",
+  "routes": [
+    {
+      "route": "/",
+      "name": "dashboard",
+      "width": 1440,
+      "height": 1100,
+      "screenshot": "m6-a-dashboard-1440.png",
+      "metrics": {
+        "path": "/",
+        "scrollWidth": 1425,
+        "clientWidth": 1425,
+        "hasHorizontalOverflow": false,
+        "heading": "数据总览",
+        "monitoringText": true,
+        "noRealChangesText": true,
+        "realChangeCenterText": true,
+        "productTimelineText": false,
+        "productDetailText": false,
+        "rawPayloadLeak": false
+      }
+    },
+    {
+      "route": "/products/2",
+      "name": "product-detail",
+      "width": 1440,
+      "height": 1100,
+      "screenshot": "m6-a-product-detail-1440.png",
+      "metrics": {
+        "path": "/products/2",
+        "scrollWidth": 1425,
+        "clientWidth": 1425,
+        "hasHorizontalOverflow": false,
+        "heading": "商品详情",
+        "monitoringText": true,
+        "noRealChangesText": true,
+        "realChangeCenterText": true,
+        "productTimelineText": true,
+        "productDetailText": true,
+        "rawPayloadLeak": false
+      }
+    },
+    {
+      "route": "/changes",
+      "name": "changes",
+      "width": 1440,
+      "height": 1100,
+      "screenshot": "m6-a-changes-1440.png",
+      "metrics": {
+        "path": "/changes",
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "hasHorizontalOverflow": false,
+        "heading": "变化中心",
+        "monitoringText": true,
+        "noRealChangesText": true,
+        "realChangeCenterText": true,
+        "productTimelineText": false,
+        "productDetailText": false,
+        "rawPayloadLeak": false
+      }
+    },
+    {
+      "route": "/",
+      "name": "dashboard",
+      "width": 1024,
+      "height": 1100,
+      "screenshot": "m6-a-dashboard-1024.png",
+      "metrics": {
+        "path": "/",
+        "scrollWidth": 1009,
+        "clientWidth": 1009,
+        "hasHorizontalOverflow": false,
+        "heading": "数据总览",
+        "monitoringText": true,
+        "noRealChangesText": true,
+        "realChangeCenterText": true,
+        "productTimelineText": false,
+        "productDetailText": false,
+        "rawPayloadLeak": false
+      }
+    },
+    {
+      "route": "/products/2",
+      "name": "product-detail",
+      "width": 1024,
+      "height": 1100,
+      "screenshot": "m6-a-product-detail-1024.png",
+      "metrics": {
+        "path": "/products/2",
+        "scrollWidth": 1009,
+        "clientWidth": 1009,
+        "hasHorizontalOverflow": false,
+        "heading": "商品详情",
+        "monitoringText": true,
+        "noRealChangesText": true,
+        "realChangeCenterText": true,
+        "productTimelineText": true,
+        "productDetailText": true,
+        "rawPayloadLeak": false
+      }
+    },
+    {
+      "route": "/changes",
+      "name": "changes",
+      "width": 1024,
+      "height": 1100,
+      "screenshot": "m6-a-changes-1024.png",
+      "metrics": {
+        "path": "/changes",
+        "scrollWidth": 1024,
+        "clientWidth": 1024,
+        "hasHorizontalOverflow": false,
+        "heading": "变化中心",
+        "monitoringText": true,
+        "noRealChangesText": true,
+        "realChangeCenterText": true,
+        "productTimelineText": false,
+        "productDetailText": false,
+        "rawPayloadLeak": false
+      }
+    },
+    {
+      "route": "/",
+      "name": "dashboard",
+      "width": 390,
+      "height": 1100,
+      "screenshot": "m6-a-dashboard-390.png",
+      "metrics": {
+        "path": "/",
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "hasHorizontalOverflow": false,
+        "heading": "数据总览",
+        "monitoringText": true,
+        "noRealChangesText": true,
+        "realChangeCenterText": false,
+        "productTimelineText": false,
+        "productDetailText": false,
+        "rawPayloadLeak": false
+      }
+    },
+    {
+      "route": "/products/2",
+      "name": "product-detail",
+      "width": 390,
+      "height": 1100,
+      "screenshot": "m6-a-product-detail-390.png",
+      "metrics": {
+        "path": "/products/2",
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "hasHorizontalOverflow": false,
+        "heading": "商品详情",
+        "monitoringText": true,
+        "noRealChangesText": true,
+        "realChangeCenterText": false,
+        "productTimelineText": true,
+        "productDetailText": true,
+        "rawPayloadLeak": false
+      }
+    },
+    {
+      "route": "/changes",
+      "name": "changes",
+      "width": 390,
+      "height": 1100,
+      "screenshot": "m6-a-changes-390.png",
+      "metrics": {
+        "path": "/changes",
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "hasHorizontalOverflow": false,
+        "heading": "变化中心",
+        "monitoringText": true,
+        "noRealChangesText": true,
+        "realChangeCenterText": true,
+        "productTimelineText": false,
+        "productDetailText": false,
+        "rawPayloadLeak": false
+      }
+    }
+  ],
+  "pass": true
+}

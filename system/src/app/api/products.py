@@ -7,6 +7,14 @@ from sqlalchemy.orm import Session
 
 from app.db.deps import get_session
 from app.models.product import Product, ProductImage, ProductSnapshot
+from app.schemas.monitoring import MonitoringStatusPatch
+from app.services.product_changes import (
+    create_monitoring_target,
+    get_monitoring_target,
+    list_change_events,
+    monitoring_to_dict,
+    set_monitoring_status,
+)
 from app.services.product_images import (
     image_summary,
     image_to_public_dict,
@@ -42,6 +50,7 @@ def snapshot_count(session: Session, product_id: int) -> int:
 def product_to_dict(session: Session, product: Product, include_latest: bool = True) -> dict[str, object]:
     latest = latest_snapshot_for_product(session, product.id) if include_latest else None
     images = image_summary(session, product.id)
+    monitoring = get_monitoring_target(session, product.id)
     return {
         "id": product.id,
         "platform": product.platform,
@@ -53,6 +62,7 @@ def product_to_dict(session: Session, product: Product, include_latest: bool = T
         "cover_image_url": cover_image_url(session, product.id),
         "image_count": images["total"],
         "image_categories": images["categories"],
+        "monitoring": monitoring_to_dict(monitoring, product.id),
         "latest_snapshot": snapshot_to_safe_dict(latest) if latest else None,
     }
 
@@ -131,3 +141,47 @@ def list_product_snapshots(product_id: int, session: Session = Depends(get_sessi
         "items": [snapshot_to_safe_dict(snapshot) for snapshot in snapshots],
         "total": len(snapshots),
     }
+
+
+@router.post("/{product_id}/monitoring")
+def create_product_monitoring(product_id: int, session: Session = Depends(get_session)) -> dict[str, object]:
+    product = get_product_or_404(session, product_id)
+    target = create_monitoring_target(session, product)
+    return monitoring_to_dict(target, product.id)
+
+
+@router.patch("/{product_id}/monitoring")
+def update_product_monitoring(
+    product_id: int,
+    payload: MonitoringStatusPatch,
+    session: Session = Depends(get_session),
+) -> dict[str, object]:
+    product = get_product_or_404(session, product_id)
+    target = set_monitoring_status(session, product, payload.status)
+    return monitoring_to_dict(target, product.id)
+
+
+@router.get("/{product_id}/monitoring")
+def get_product_monitoring(product_id: int, session: Session = Depends(get_session)) -> dict[str, object]:
+    product = get_product_or_404(session, product_id)
+    return monitoring_to_dict(get_monitoring_target(session, product.id), product.id)
+
+
+@router.get("/{product_id}/changes")
+def get_product_changes(
+    product_id: int,
+    session: Session = Depends(get_session),
+    change_type: str | None = Query(default=None),
+    time_range: str = Query(default="all"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=100),
+) -> dict[str, object]:
+    product = get_product_or_404(session, product_id)
+    return list_change_events(
+        session,
+        product_id=product.id,
+        change_type=change_type,
+        time_range=time_range,
+        page=page,
+        page_size=page_size,
+    )

@@ -15,7 +15,7 @@ if str(SRC) not in sys.path:
 
 from app.core.config import Settings  # noqa: E402
 from app.db.base import Base  # noqa: E402
-from app.models import Product, ProductImage, ProductSnapshot  # noqa: E402,F401
+from app.models import Product, ProductChangeEvent, ProductImage, ProductMonitoringTarget, ProductSnapshot  # noqa: E402,F401
 
 config = context.config
 

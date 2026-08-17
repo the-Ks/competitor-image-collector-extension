@@ -1,12 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
+  createBackendProductMonitoring,
   getBackendProduct,
+  listBackendProductChanges,
   listBackendProductImages,
   listBackendProductSnapshots,
+  updateBackendProductMonitoring,
+  type BackendChangeType,
+  type BackendMonitoringStatus,
   type BackendProduct,
+  type BackendProductChangeEvent,
   type BackendProductImage,
   type BackendProductImageCategory,
+  type BackendProductMonitoring,
   type BackendProductSnapshot,
 } from '../api/products';
 import { EmptyState } from '../components/EmptyState';
@@ -32,6 +39,19 @@ const categoryLabels: Record<BackendProductImageCategory, string> = {
 
 const categoryOrder: BackendProductImageCategory[] = ['main', 'sku', 'detail', 'other'];
 
+const changeLabels: Record<BackendChangeType, string> = {
+  CURRENT_PRICE_CHANGED: '当前价变化',
+  ORIGINAL_PRICE_CHANGED: '原价变化',
+  PROMOTION_CHANGED: '优惠变化',
+  SALES_CHANGED: '销量变化',
+  TITLE_CHANGED: '标题变化',
+  PARAMETER_ADDED: '参数新增',
+  PARAMETER_REMOVED: '参数删除',
+  PARAMETER_CHANGED: '参数变化',
+  REVIEW_STATE_CHANGED: '评价状态变化',
+  IMAGE_ADDED: '新增图片',
+};
+
 function formatDateTime(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
@@ -54,6 +74,25 @@ function reviewTone(state: BackendProductSnapshot['reviews']['state']): Tone {
   if (state === 'PRESENT_EMPTY') return 'blue';
   if (state === 'AMBIGUOUS') return 'orange';
   return 'gray';
+}
+
+function monitoringLabel(status: BackendMonitoringStatus) {
+  if (status === 'ACTIVE') return '监控中';
+  if (status === 'PAUSED') return '已暂停';
+  return '未监控';
+}
+
+function monitoringTone(status: BackendMonitoringStatus): Tone {
+  if (status === 'ACTIVE') return 'green';
+  if (status === 'PAUSED') return 'orange';
+  return 'gray';
+}
+
+function eventValue(event: BackendProductChangeEvent) {
+  if (event.change_type === 'IMAGE_ADDED') return event.new_value ?? '新增图片';
+  const oldValue = event.old_value ?? '页面未显示';
+  const newValue = event.new_value ?? '页面未显示';
+  return `${oldValue} → ${newValue}`;
 }
 
 function ProductImageThumb({
@@ -98,7 +137,10 @@ export function ProductDetailPage() {
   const [product, setProduct] = useState<BackendProduct | null>(null);
   const [history, setHistory] = useState<BackendProductSnapshot[]>([]);
   const [images, setImages] = useState<BackendProductImage[]>([]);
+  const [changes, setChanges] = useState<BackendProductChangeEvent[]>([]);
   const [preview, setPreview] = useState<BackendProductImage | null>(null);
+  const [monitoringBusy, setMonitoringBusy] = useState(false);
+  const [monitoringError, setMonitoringError] = useState<string | null>(null);
   const [heroThemeState, setHeroThemeState] = useState<{ coverUrl: string | null; theme: ProductLightTheme }>({
     coverUrl: null,
     theme: FALLBACK_PRODUCT_LIGHT_THEME,
@@ -113,11 +155,13 @@ export function ProductDetailPage() {
       getBackendProduct(numericId, controller.signal),
       listBackendProductSnapshots(numericId, controller.signal),
       listBackendProductImages(numericId, controller.signal),
+      listBackendProductChanges(numericId, controller.signal),
     ])
-      .then(([productResponse, historyResponse, imageResponse]) => {
+      .then(([productResponse, historyResponse, imageResponse, changeResponse]) => {
         setProduct(productResponse);
         setHistory(historyResponse.items);
         setImages(imageResponse.items);
+        setChanges(changeResponse.items);
         setLoadState('success');
       })
       .catch((reason: unknown) => {
@@ -125,6 +169,7 @@ export function ProductDetailPage() {
         setProduct(null);
         setHistory([]);
         setImages([]);
+        setChanges([]);
         setLoadState('error');
         setError(reason instanceof Error ? reason.message : '本机 API 请求失败');
       });
@@ -138,6 +183,22 @@ export function ProductDetailPage() {
     }
     return groups;
   }, [images]);
+
+  const updateMonitoring = async () => {
+    if (!product) return;
+    setMonitoringBusy(true);
+    setMonitoringError(null);
+    try {
+      const monitoring: BackendProductMonitoring = product.monitoring.status === 'NOT_MONITORED'
+        ? await createBackendProductMonitoring(product.id)
+        : await updateBackendProductMonitoring(product.id, product.monitoring.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE');
+      setProduct({ ...product, monitoring });
+    } catch (reason) {
+      setMonitoringError(reason instanceof Error ? reason.message : '监控状态更新失败');
+    } finally {
+      setMonitoringBusy(false);
+    }
+  };
 
   if (!productId) {
     return <EmptyState title="未找到商品" description="当前地址缺少商品 ID。" actionLabel="返回监控商品" actionTo="/products" />;
@@ -166,6 +227,11 @@ export function ProductDetailPage() {
   const handleHeroThemeReady = (nextTheme: ProductLightTheme) => {
     setHeroThemeState({ coverUrl: coverThemeKey, theme: nextTheme });
   };
+  const monitoringActionLabel = product.monitoring.status === 'ACTIVE'
+    ? '暂停监控'
+    : product.monitoring.status === 'PAUSED'
+      ? '恢复监控'
+      : '加入监控';
 
   return (
     <div className="page-stack flow-sections" data-testid="content-flow-sections">
@@ -185,6 +251,7 @@ export function ProductDetailPage() {
               <div className="row-actions">
                 <span className="platform-tag">淘宝</span>
                 <StatusBadge tone="blue">本机接收</StatusBadge>
+                <StatusBadge tone={monitoringTone(product.monitoring.status)}>{monitoringLabel(product.monitoring.status)}</StatusBadge>
                 <StatusBadge tone="gray">{latest.schema_version}</StatusBadge>
               </div>
               <h2 className="safe-wrap-text">{latest.title}</h2>
@@ -195,6 +262,13 @@ export function ProductDetailPage() {
                 <span>快照数：{product.snapshot_count}</span>
                 <span>本地图片：{product.image_count}</span>
                 <span>最后接收：{formatDateTime(product.last_seen_at)}</span>
+              </div>
+              <div className="product-monitor-actions detail-monitor-actions">
+                <button type="button" className="primary-button" onClick={updateMonitoring} disabled={monitoringBusy}>
+                  {monitoringBusy ? '处理中…' : monitoringActionLabel}
+                </button>
+                <span className="safe-wrap-text">当前状态：{monitoringLabel(product.monitoring.status)}</span>
+                {monitoringError ? <span className="form-error safe-wrap-text">{monitoringError}</span> : null}
               </div>
             </div>
           </FlowSection>
@@ -227,7 +301,30 @@ export function ProductDetailPage() {
             )}
           </FlowSection>
 
-          <FlowSection id="product-detail-images" title="商品图片库" summary={`${images.length} 张`} index={2}>
+          <FlowSection id="product-detail-changes" title="变化记录" summary={`${changes.length} 条`} index={2}>
+            <div className="panel-header">
+              <div>
+                <h2>变化记录</h2>
+                <p>只展示本机变化事件，不展示 raw payload、DOM、XPath 或本机绝对路径。</p>
+              </div>
+              <span className="pagination-look">{changes.length} 条真实事件</span>
+            </div>
+            {changes.length === 0 ? (
+              <EmptyState title="暂无真实变化" description="首次加入监控只建立基线；相同快照和重复图片不会生成变化事件。" />
+            ) : (
+              <div className="event-timeline change-event-list">
+                {changes.map((event) => (
+                  <article key={event.id}>
+                    <strong>{changeLabels[event.change_type]}</strong>
+                    <span className="safe-wrap-text">{eventValue(event)}</span>
+                    <small>{formatDateTime(event.detected_at)} · {event.source}</small>
+                  </article>
+                ))}
+              </div>
+            )}
+          </FlowSection>
+
+          <FlowSection id="product-detail-images" title="商品图片库" summary={`${images.length} 张`} index={3}>
             <div className="panel-header">
               <div>
                 <h2>商品图片库</h2>
@@ -267,7 +364,7 @@ export function ProductDetailPage() {
             )}
           </FlowSection>
 
-          <FlowSection id="product-detail-parameters" title="参数" summary={`${latest.parameters.length} 条`} index={3}>
+          <FlowSection id="product-detail-parameters" title="参数" summary={`${latest.parameters.length} 条`} index={4}>
             <h2>商品参数</h2>
             {latest.parameters.length > 0 ? (
               <div className="parameter-list">
@@ -285,7 +382,7 @@ export function ProductDetailPage() {
         </div>
 
         <aside className="context-layout-aside" aria-label="商品详情辅助信息">
-          <FlowSection id="product-detail-reviews" title="评价" summary={latest.reviews.state} index={4}>
+          <FlowSection id="product-detail-reviews" title="评价" summary={latest.reviews.state} index={5}>
             <div className="panel-header">
               <div>
                 <h2>评价状态与可见评论</h2>
@@ -308,7 +405,7 @@ export function ProductDetailPage() {
             )}
           </FlowSection>
 
-          <FlowSection id="product-detail-history" title="快照历史" summary={`${history.length} 条`} index={5}>
+          <FlowSection id="product-detail-history" title="快照历史" summary={`${history.length} 条`} index={6}>
             <h2>快照历史</h2>
             <div className="timeline">
               {history.map((snapshot) => (
