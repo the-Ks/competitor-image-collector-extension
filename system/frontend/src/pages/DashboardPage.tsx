@@ -31,7 +31,7 @@ const changeLabels: Record<BackendChangeType, string> = {
 type LoadState = 'loading' | 'success' | 'error';
 
 function eventValue(event: BackendProductChangeEvent) {
-  if (event.change_type === 'IMAGE_ADDED') return event.new_value ?? '新增图片';
+  if (event.change_type === 'IMAGE_ADDED') return '新增图片';
   if (event.change_type === 'CONTEXT_CHANGED') return '商品展示上下文发生变化，未判断涨跌';
   if (event.change_type === 'VISIBLE_TEXT_CHANGED') return '页面展示发生变化，但上下文不足，未判断涨跌';
   const oldValue = event.old_value ?? '页面未显示';

@@ -1,0 +1,37 @@
+{
+  "stage": "M6-UI-R1R",
+  "source": "REAL_LOCAL_BROWSER",
+  "base_url": "http://127.0.0.1:18013",
+  "product_route": "/products/2",
+  "viewports": [1920, 1440, 1024, 390],
+  "checks": {
+    "page_overflow_free": true,
+    "sidebar_overflow_free": true,
+    "canvas_count": 0,
+    "console_error_count": 0,
+    "external_image_request_count": 0,
+    "image_change_event_count": 1,
+    "thumbnail_count": 1,
+    "category_and_time_visible": true,
+    "internal_path_visible_in_body_text": false,
+    "thumbnail_source": "validated local /api/v1/products/{product_id}/images/{image_id}/content",
+    "lightbox_open": true,
+    "lightbox_close_button_focused": true,
+    "lightbox_closed_with_escape": true
+  },
+  "change_center": {
+    "thumbnail_count": 1,
+    "internal_path_visible_in_body_text": false,
+    "page_overflow_free": true,
+    "console_error_count": 0,
+    "external_image_request_count": 0
+  },
+  "screenshots": [
+    "system/docs/previews/m6-ui-r1r-image-change-preview.png",
+    "system/docs/previews/m6-ui-r1r-image-change-lightbox.png"
+  ],
+  "notes": [
+    "使用现有本机商品 ID 2 的真实数据；不记录原始文件路径、source_url 或完整内部响应。",
+    "验证通过后关闭浏览器；未访问外部电商网站。"
+  ]
+}

@@ -6,6 +6,7 @@ import {
   type BackendProductChangeEvent,
 } from '../api/products';
 import { EmptyState } from '../components/EmptyState';
+import { ImageChangePreview } from '../components/ImageChangePreview';
 import { StatusBadge } from '../components/StatusBadge';
 import { formatLocalDateTime } from '../utils/dateTime';
 
@@ -38,7 +39,7 @@ const timeOptions = [
 ];
 
 function eventValue(event: BackendProductChangeEvent) {
-  if (event.change_type === 'IMAGE_ADDED') return event.new_value ?? '新增图片';
+  if (event.change_type === 'IMAGE_ADDED') return '新增图片';
   if (event.change_type === 'CONTEXT_CHANGED') return '商品展示上下文发生变化，未判断涨跌';
   if (event.change_type === 'VISIBLE_TEXT_CHANGED') {
     return '页面展示发生变化，但上下文不足，未判断涨跌';
@@ -126,7 +127,7 @@ export function ChangesPage() {
                     <td>{formatLocalDateTime(event.detected_at)}</td>
                     <td><Link className="table-link safe-wrap-text" to={`/products/${event.product_id}`}>{event.product.title ?? `淘宝商品 ${event.product.external_product_id}`}</Link><span className="table-subtext safe-wrap-text">{event.product.store ?? '店铺未显示'}</span></td>
                     <td><StatusBadge tone="blue">{changeLabels[event.change_type]}</StatusBadge></td>
-                    <td className="safe-wrap-text">{eventValue(event)}</td>
+                    <td className="safe-wrap-text">{event.change_type === 'IMAGE_ADDED' ? <div className="change-table-image"><ImageChangePreview event={event} productId={event.product_id} /><span>新增图片</span></div> : eventValue(event)}</td>
                     <td><StatusBadge tone={event.source === 'IMAGE_UPLOAD' ? 'purple' : 'green'}>{event.source}</StatusBadge></td>
                     <td><span className="status-text">已记录</span></td>
                   </tr>

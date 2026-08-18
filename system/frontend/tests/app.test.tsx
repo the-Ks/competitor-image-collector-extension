@@ -108,6 +108,19 @@ const apiVisibleTextChange: BackendProductChangeEvent = {
   numeric_delta_kind: null,
 };
 
+const apiImageChange: BackendProductChangeEvent = {
+  ...apiChange,
+  id: 22,
+  source: 'IMAGE_UPLOAD',
+  change_type: 'IMAGE_ADDED',
+  field_path: 'images.detail',
+  old_value: null,
+  new_value: '/api/v1/products/1/images/12/content',
+  reliable_numeric_delta: null,
+  numeric_delta_kind: null,
+  comparison_batch: 'image:12',
+};
+
 function cssRule(selector: string) {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return cssText.match(new RegExp(`${escaped}\\s*\\{([\\s\\S]*?)\\}`))?.[1] ?? '';
@@ -303,6 +316,17 @@ describe('M4 C3A production shell and mock removal', () => {
     expect(screen.getByText('ANON_LOCAL_RECEIVER_SAMPLE 商品标题')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /ANON_LOCAL_RECEIVER_SAMPLE 商品标题/ })).toHaveAttribute('href', '/products/1');
     expect(screen.queryByText(/价格趋势|库存趋势|主图版本发生变化/)).not.toBeInTheDocument();
+  });
+
+  it('renders image-added change center events as local thumbnails without exposing the content path', async () => {
+    mockProductApi([apiProduct], [], [apiImageChange]);
+    renderAt('/changes');
+
+    const imagePreview = await screen.findByRole('img', { name: '新增图片缩略图' });
+    expect(imagePreview.querySelector('img')).toHaveAttribute('src', apiImageChange.new_value);
+    expect(document.querySelector('.change-table-image')).toHaveTextContent('新增图片');
+    expect(screen.queryByText(apiImageChange.new_value as string)).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toContain(apiImageChange.new_value as string);
   });
 
   it('renders unknown-context changes without presenting them as price movement', async () => {

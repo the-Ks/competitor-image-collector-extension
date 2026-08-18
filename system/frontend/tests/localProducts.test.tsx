@@ -74,6 +74,31 @@ const images = [
   },
 ] as const;
 
+const imageAddedImage = {
+  id: 12,
+  product_id: 1,
+  category: 'detail',
+  sort_order: 1,
+  source_url: null,
+  sha256: 'c'.repeat(64),
+  mime_type: 'image/jpeg',
+  file_size: 8192,
+  width: 1200,
+  height: 900,
+  first_snapshot_id: 2,
+  content_url: '/api/v1/products/1/images/12/content',
+  created_at: '2026-08-14T02:04:00+08:00',
+  updated_at: '2026-08-14T02:04:00+08:00',
+} as const;
+
+const imageAddedImageSecond = {
+  ...imageAddedImage,
+  id: 13,
+  sort_order: 2,
+  content_url: '/api/v1/products/1/images/13/content',
+  sha256: 'd'.repeat(64),
+} as const;
+
 const monitoring = {
   product_id: 1,
   status: 'NOT_MONITORED',
@@ -145,6 +170,38 @@ const priceChange = {
     cover_image_url: images[0].content_url,
   },
 };
+
+const imageAddedChange = {
+  id: 21,
+  product_id: 1,
+  source: 'IMAGE_UPLOAD',
+  previous_snapshot_id: null,
+  current_snapshot_id: 2,
+  change_type: 'IMAGE_ADDED',
+  field_path: 'images.detail',
+  old_value: null,
+  new_value: imageAddedImage.content_url,
+  reliable_numeric_delta: null,
+  numeric_delta_kind: null,
+  detected_at: '2026-08-14T02:04:00+08:00',
+  comparison_batch: 'image:12',
+  product: {
+    id: 1,
+    platform: 'TAOBAO',
+    external_product_id: product.external_product_id,
+    canonical_url: product.canonical_url,
+    title: snapshot.title,
+    store: snapshot.store,
+    cover_image_url: images[0].content_url,
+  },
+} as const;
+
+const imageAddedChangeSecond = {
+  ...imageAddedChange,
+  id: 23,
+  new_value: imageAddedImageSecond.content_url,
+  comparison_batch: 'image:13',
+} as const;
 
 function renderAt(route: string) {
   return render(
@@ -399,6 +456,62 @@ describe('local backend product display', () => {
     expect(screen.getByText('当前价变化')).toBeInTheDocument();
     expect(screen.getByText('¥99.00 → ¥95.00')).toBeInTheDocument();
     expect(document.body.textContent).not.toContain('canonical_payload');
+  });
+
+  it('renders added image events as safe thumbnails and reuses the existing preview', async () => {
+    const user = userEvent.setup();
+    mockFetchWithProduct({}, [...images, imageAddedImage], [imageAddedChange]);
+    renderAt('/products/1');
+
+    await screen.findByText(/当前可见商品字段/);
+    await user.click(screen.getByRole('tab', { name: '变化' }));
+
+    const previewButton = await screen.findByRole('button', { name: '预览新增图片' });
+    expect(previewButton.querySelector('img')).toHaveAttribute('src', imageAddedImage.content_url);
+    expect(screen.getByText(/详情图 ·/)).toBeInTheDocument();
+    expect(screen.queryByText(imageAddedImage.content_url)).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('/api/v1/products/1/images/12/content');
+
+    await user.click(previewButton);
+    expect(screen.getByRole('dialog', { name: '商品图片预览' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '关闭对话框' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: '商品图片预览' })).not.toBeInTheDocument();
+  });
+
+  it('shows a stable unavailable placeholder for invalid or failed image changes', async () => {
+    const user = userEvent.setup();
+    const invalidImageChange = { ...imageAddedChange, id: 22, new_value: 'https://example.com/not-allowed.jpg' };
+    mockFetchWithProduct({}, [...images, imageAddedImage], [invalidImageChange]);
+    const invalidRender = renderAt('/products/1');
+
+    await screen.findByText(/当前可见商品字段/);
+    await user.click(screen.getByRole('tab', { name: '变化' }));
+    expect(screen.getByRole('img', { name: '图片暂不可用' })).toBeInTheDocument();
+    expect(screen.queryByText('https://example.com/not-allowed.jpg')).not.toBeInTheDocument();
+    invalidRender.unmount();
+
+    mockFetchWithProduct({}, [...images, imageAddedImage], [imageAddedChange]);
+    const rerender = renderAt('/products/1');
+    await screen.findByText(/当前可见商品字段/);
+    await user.click(screen.getByRole('tab', { name: '变化' }));
+    const image = (await screen.findByRole('button', { name: '预览新增图片' })).querySelector('img');
+    expect(image).not.toBeNull();
+    fireEvent.error(image as HTMLImageElement);
+    expect(screen.getByRole('img', { name: '图片暂不可用' })).toBeInTheDocument();
+    rerender.unmount();
+  });
+
+  it('keeps multiple added image events in a compact preview list', async () => {
+    const user = userEvent.setup();
+    mockFetchWithProduct({}, [...images, imageAddedImage, imageAddedImageSecond], [imageAddedChange, imageAddedChangeSecond]);
+    renderAt('/products/1');
+
+    await screen.findByText(/当前可见商品字段/);
+    await user.click(screen.getByRole('tab', { name: '变化' }));
+    expect(document.querySelectorAll('.image-change-event')).toHaveLength(2);
+    expect(document.querySelectorAll('.image-change-preview')).toHaveLength(2);
+    expect(screen.getAllByText(/详情图 ·/)).toHaveLength(2);
   });
 
   it('copies and opens the latest successful full source URL while keeping receipt refresh behavior bounded', async () => {

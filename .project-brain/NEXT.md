@@ -1,13 +1,13 @@
 ---
 type: project-brain-next
 project: "012"
-status: "waiting-for-user-next-stage-decision"
+status: "m6-b-local-monitoring-task-scheduling"
 ---
 
 # 下一步
 
 ```text
-NEXT = WAITING_FOR_USER_NEXT_STAGE_DECISION
+NEXT = M6-B_LOCAL_MONITORING_TASK_SCHEDULING
 ```
 
 ## 当前下一步
@@ -21,11 +21,13 @@ NEXT = WAITING_FOR_USER_NEXT_STAGE_DECISION
 - KNOWN: `M6_AR2_LAST_SUCCESSFUL_PAGE_URL = EXACT_BROWSER_URL`，`M6_AR2_INCOMPLETE_PAGE_OVERWRITE = BLOCKED`，`M6_AR2_REAL_CHROME_RETEST = PASS`。
 - KNOWN: M6-A.R2R 已将默认导入范围固定为 `MAIN + DETAIL`，`SKU`、`OTHER` 默认不选中；重复图片和部分失败处理保持通过。
 - UNKNOWN: `M6_AR2R_DEFAULT_SCOPE_REAL_RETEST = NOT_RUN`；仅待一次真实 UI 下拉框确认。
+- KNOWN: M6-UI-R1R 已在商品详情变化和变化中心以本机安全缩略图展示 `IMAGE_ADDED`，复用已有图片预览 Modal，并对无效图片提供“图片暂不可用”回退；自动化和本机浏览器验证通过。
+- KNOWN: `M6_UI_R1R_REAL_UI_RETEST = PASS`，`M6_UI_R1R_EXTERNAL_IMAGE_REQUESTS = 0`。
 
-M6-UI-R1 已完成本机系统前端的桌面平铺式工作台改造和真实浏览器验证。`M6_AR2R_DEFAULT_SCOPE_REAL_RETEST` 仍是独立的 UNKNOWN 待复验事实；后续不自动扩大范围，由用户决定是否继续下一阶段或先完成该项扩展复验。
+M6-UI-R1R 已完成本机系统前端新增图片变化可视化和真实浏览器验证。`M6_AR2R_DEFAULT_SCOPE_REAL_RETEST` 仍是独立的 UNKNOWN 待复验事实；本轮不自动扩大范围，下一阶段仅保留 M6-B 本机监控任务调度，未开始实施。
 
 ```text
-NEXT = WAITING_FOR_USER_NEXT_STAGE_DECISION
+NEXT = M6-B_LOCAL_MONITORING_TASK_SCHEDULING
 ```
 
 ## 当前不得执行

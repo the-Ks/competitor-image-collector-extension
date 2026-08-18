@@ -1,7 +1,7 @@
 ---
 type: project-brain-roadmap
 project: "012"
-status: "m6-ui-r1-desktop-flat-workspace"
+status: "m6-ui-r1r-image-change-preview"
 ---
 
 # 总路线
@@ -82,6 +82,8 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 - M6-UI-R1 已完成本机系统前端桌面平铺式工作台：固定侧边栏、纯色应用背景、连续主工作区、桌面商品宽行、详情标签页和移动端卡片回退。
 - M6-UI-R1 已移除生产 Silk Canvas 与专用 Three/R3F 依赖；商品主图取色只保留为细侧边强调，不染整行背景。
 - M6-UI-R1 已通过本机真实浏览器的多路由、多视口验证；无页面横向溢出、无 Canvas、无 console error，长来源链接保持单行视觉省略和完整复制/打开能力。
+- M6-UI-R1R 已将 `IMAGE_ADDED` 变化事件改为安全本机缩略图展示，详情页和变化中心复用同一图片预览组件与既有 Lightbox；分类、时间和非图片变化信息保持可见。
+- M6-UI-R1R 已对无效图片路径提供稳定“图片暂不可用”回退；本机浏览器验证无外部图片请求，缩略图、Escape 关闭和焦点恢复均通过。
 
 待实现或待复验：
 
@@ -100,7 +102,10 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 
 ```text
 M6_UI_R1_REAL_UI_RETEST = PASS
-NEXT = WAITING_FOR_USER_NEXT_STAGE_DECISION
+M6_UI_R1R_IMAGE_CHANGE_THUMBNAIL = PASS
+M6_UI_R1R_EXISTING_LIGHTBOX_REUSE = PASS
+M6_UI_R1R_REAL_UI_RETEST = PASS
+NEXT = M6-B_LOCAL_MONITORING_TASK_SCHEDULING
 ```
 
 定时采集必须依赖用户本机可见浏览器和已授权页面，不实现账号池、云端模拟登录或绕过平台风控。

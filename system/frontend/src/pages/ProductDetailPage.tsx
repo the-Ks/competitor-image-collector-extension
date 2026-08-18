@@ -17,6 +17,7 @@ import {
   type BackendProductSnapshot,
 } from '../api/products';
 import { EmptyState } from '../components/EmptyState';
+import { ImageChangePreview } from '../components/ImageChangePreview';
 import { Modal } from '../components/Modal';
 import { StatusBadge } from '../components/StatusBadge';
 import type { Tone } from '../types/ui';
@@ -81,7 +82,7 @@ function monitoringTone(status: BackendMonitoringStatus): Tone {
 }
 
 function eventValue(event: BackendProductChangeEvent) {
-  if (event.change_type === 'IMAGE_ADDED') return event.new_value ?? '新增图片';
+  if (event.change_type === 'IMAGE_ADDED') return '新增图片';
   if (event.change_type === 'CONTEXT_CHANGED') return '商品展示上下文发生变化，未判断涨跌';
   if (event.change_type === 'VISIBLE_TEXT_CHANGED') {
     return '页面展示发生变化，但上下文不足，未判断涨跌';
@@ -466,7 +467,13 @@ export function ProductDetailPage() {
         {activeTab === 'changes' ? (
           <section id="product-detail-changes" className="detail-workspace-section">
             <div className="panel-header"><div><h2>变化记录</h2><p>只展示本机变化事件，不展示 raw payload、DOM、XPath 或本机绝对路径。</p></div><span className="pagination-look">{changes.length} 条真实事件</span></div>
-            {changes.length === 0 ? <EmptyState title="暂无真实变化" description="首次加入监控只建立基线；相同快照和重复图片不会生成变化事件。" /> : <div className="event-timeline change-event-list">{changes.map((event) => <article key={event.id}><strong>{changeLabels[event.change_type]}</strong><span className="safe-wrap-text">{eventValue(event)}</span><small>{formatLocalDateTime(event.detected_at)} · {event.source}</small></article>)}</div>}
+            {changes.length === 0 ? <EmptyState title="暂无真实变化" description="首次加入监控只建立基线；相同快照和重复图片不会生成变化事件。" /> : <div className="event-timeline change-event-list">{changes.map((event) => {
+              if (event.change_type === 'IMAGE_ADDED') {
+                const image = images.find((candidate) => candidate.product_id === product.id && candidate.content_url === event.new_value) ?? null;
+                return <article key={event.id} className="image-change-event"><div className="image-change-event-content"><ImageChangePreview event={event} productId={product.id} image={image} onPreview={image ? () => setPreview(image) : undefined} /><div className="image-change-event-copy"><strong>新增图片</strong><span>{image ? categoryLabels[image.category] : '图片'} · {formatLocalDateTime(event.detected_at)}</span></div></div></article>;
+              }
+              return <article key={event.id}><strong>{changeLabels[event.change_type]}</strong><span className="safe-wrap-text">{eventValue(event)}</span><small>{formatLocalDateTime(event.detected_at)} · {event.source}</small></article>;
+            })}</div>}
           </section>
         ) : null}
       </section>

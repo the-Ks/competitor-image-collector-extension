@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-ui-r1-desktop-flat-workspace"
+status: "m6-ui-r1r-image-change-preview"
 ---
 
 # 当前事实
@@ -162,6 +162,24 @@ status: "m6-ui-r1-desktop-flat-workspace"
 - KNOWN: `M6_UI_R1_MOBILE_CARD_FALLBACK = PASS`。
 - KNOWN: `M6_UI_R1_HORIZONTAL_OVERFLOW = PASS`。
 - KNOWN: `M6_UI_R1_REAL_UI_RETEST = PASS`。
+
+## KNOWN: M6-UI-R1R 新增图片变化可视化（2026-08-18）
+
+- KNOWN: 本轮只修改 `system/frontend` 图片变化展示、现有 Modal 焦点处理、前端匿名测试和 `system/docs/previews/` 证据；未修改图片上传、去重、后端变化事件、数据库、插件或 Manifest。
+- KNOWN: 商品详情“变化”标签中的 `IMAGE_ADDED` 事件复用已有变化事件和当前商品图片列表，以严格本机 `/api/v1/products/{product_id}/images/{image_id}/content` 路径渲染缩略图；内部 content path 不作为普通文本展示。
+- KNOWN: 变化中心 `/changes` 复用同一 `ImageChangePreview`，非图片变化保持原有文字展示；分类和新增时间仍保留在商品详情事件行。
+- KNOWN: 缩略图点击复用已有商品图片预览 Modal；Modal 打开时聚焦关闭按钮，Escape 关闭并恢复原焦点。
+- KNOWN: 无效、外部或失败图片路径 fail-closed 为稳定的“图片暂不可用”，不会无限重试或产生外部图片请求；多张新增图片以紧凑列表展示。
+- KNOWN: `M6_UI_R1R_IMAGE_CHANGE_THUMBNAIL = PASS`。
+- KNOWN: `M6_UI_R1R_INTERNAL_PATH_HIDDEN = PASS`。
+- KNOWN: `M6_UI_R1R_EXISTING_LIGHTBOX_REUSE = PASS`。
+- KNOWN: `M6_UI_R1R_IMAGE_ERROR_FALLBACK = PASS`。
+- KNOWN: `M6_UI_R1R_NON_IMAGE_CHANGE_REGRESSION = PASS`。
+- KNOWN: `M6_UI_R1R_EXTERNAL_IMAGE_REQUESTS = 0`。
+- KNOWN: 本机真实浏览器验证使用商品 ID `2` 的已有本机数据，覆盖详情页、变化中心和 `1920/1440/1024/390` 视口；页面无横向溢出、console error 为 0，缩略图、分类/时间和 Lightbox 关闭焦点均通过。
+- KNOWN: 结构化验证与截图位于 `system/docs/previews/m6-ui-r1r-verification.json`、`m6-ui-r1r-image-change-preview.png` 和 `m6-ui-r1r-image-change-lightbox.png`。
+- KNOWN: `M6_UI_R1R_REAL_UI_RETEST = PASS`。
+- KNOWN: 本轮未进入 M6-B；下一阶段保持 `M6-B_LOCAL_MONITORING_TASK_SCHEDULING`，仍需用户决定是否开始。
 
 ## UNKNOWN
 

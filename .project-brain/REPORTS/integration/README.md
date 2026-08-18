@@ -2,7 +2,7 @@
 type: project-brain-report-index
 project: "012"
 scope: "integration"
-status: "m6-ui-r1-desktop-flat-workspace"
+status: "m6-ui-r1r-image-change-preview"
 ---
 
 # 集成报告索引
@@ -16,6 +16,7 @@ status: "m6-ui-r1-desktop-flat-workspace"
 
 ## 集成报告
 
+- [[REPORTS/integration/2026-08-18-m6-ui-r1r-image-change-preview|2026-08-18-m6-ui-r1r-image-change-preview]]
 - [[REPORTS/integration/2026-08-18-m6-ui-r1-desktop-flat-workspace|2026-08-18-m6-ui-r1-desktop-flat-workspace]]
 - [[REPORTS/integration/2026-08-17-m6-ar1-taobao-url-time-snapshot-consistency|2026-08-17-m6-ar1-taobao-url-time-snapshot-consistency]]
 - [[REPORTS/integration/2026-08-17-m6-ar2-full-source-url-and-incomplete-page-guard|2026-08-17-m6-ar2-full-source-url-and-incomplete-page-guard]]
