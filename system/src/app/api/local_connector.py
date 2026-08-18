@@ -17,6 +17,7 @@ from app.schemas.collection_tasks import (
 )
 from app.schemas.taobao_visible_product import TaobaoVisibleProductPayload
 from app.services.collection_tasks import (
+    bind_collection_tasks_to_product,
     claim_collection_task,
     complete_collection_task,
     fail_collection_task,
@@ -104,6 +105,7 @@ async def receive_taobao_product(
 
     received_at = datetime.now(timezone.utc)
     product, snapshot, created = store_taobao_product_snapshot(session, payload, received_at=received_at)
+    bound_task_ids = bind_collection_tasks_to_product(session, product)
     change_result = process_snapshot_change(session, product.id, snapshot.id) if created else {"status": "skipped", "reason": "existing_snapshot"}
     return {
         "status": "accepted",
@@ -113,6 +115,7 @@ async def receive_taobao_product(
         "received_at": utc_iso(received_at),
         "schema_version": payload.schema_version,
         "change_detection": change_result,
+        "bound_task_count": len(bound_task_ids),
     }
 
 

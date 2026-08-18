@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-ui-r2-shanghai-guanlan-brand"
+status: "m6-b2-plugin-manual-link-task-execution"
 ---
 
 # 当前事实
@@ -29,7 +29,7 @@ status: "m6-ui-r2-shanghai-guanlan-brand"
 ## KNOWN: 当前本机数据快照
 
 - SQLite 运行数据路径：`D:\work\012\system\data\012-system.db`。
-- Alembic revision：`20260818_0008`。
+- Alembic revision：`20260818_0009`。
 - 商品记录：`5`。
 - 快照记录：`22`。
 - 图片记录：`163`。
@@ -223,6 +223,22 @@ status: "m6-ui-r2-shanghai-guanlan-brand"
 - KNOWN: `M6_UI_R2_BRAND_IDENTITY = PASS`、`M6_UI_R2_LOGO_LOCAL_ASSET = PASS`、`M6_UI_R2_TECHNICAL_COPY_CLEANUP = PASS`、`M6_UI_R2_PRODUCT_HISTORY_COPY = PASS`、`M6_UI_R2_RECENT_ADJUSTMENTS_COPY = PASS`、`M6_UI_R2_REAL_UI_RETEST = PASS`。
 - KNOWN: `M6_UI_R2_AUTOMATED_VALIDATION = PASS`。
 - INFERRED: 客户侧品牌和展示文案已具备进入下一阶段的前置条件，但不改变 M6-B.2 尚待用户决定的执行边界。
+
+## KNOWN: M6-B.2 淘宝商品链接手动监控闭环（2026-08-18）
+
+- KNOWN: 本轮从 `codex/m6-ui-r2-shanghai-guanlan-brand` 的 `7c90533574de7b30bed75a6af4f1f5ef47661ad9` 创建 `codex/m6-b2-plugin-manual-link-task-execution`；未修改旧 `D:\work\012-system`，未修改 remote。
+- KNOWN: 系统“添加监控商品”现接受单个完整 HTTPS `item.taobao.com/item.htm` 链接，按淘宝商品 ID 去重，同时原样保存用户提交的 raw URL；未知商品只创建无内部商品记录的 PENDING 任务，不伪造标题、价格、店铺或图片。
+- KNOWN: 已有商品链接复用商品并恢复 ACTIVE 监控；同商品 PENDING/LEASED 活动任务通过现有 dedupe key 返回已有任务，不创建重复任务。
+- KNOWN: `collection_tasks.product_id` 已扩为可空，并新增 `target_external_product_id`；0009 Alembic 迁移前已完成本机数据备份，迁移后商品 `5`、快照 `22`、图片 `163`、变化事件 `1`、监控目标 `2`、任务 `2` 均保持不减少，revision 为 `20260818_0009`。
+- KNOWN: 首次成功淘宝商品接收后，未绑定任务按外部商品 ID 绑定真实 Product 和监控目标；商品保存失败不会完成任务。
+- KNOWN: 插件只在用户明确点击“执行监控任务”时检查本机 health、claim 一个任务、打开任务中保存的完整 raw URL、复用用户已有淘宝登录状态读取可见商品数据，再先保存商品、后上传 MAIN+DETAIL 图片并 complete；不关闭用户已有标签页。
+- KNOWN: 插件任务执行保留独立 task/tab/product identity、有限页面 readiness 重试、stale fail-closed、内存 lease token、单任务 in-flight 锁和既有图片并发/重复图/失败重试语义；SKU/OTHER 不进入默认任务范围。
+- KNOWN: 商品保存成功后即使部分图片失败也 complete 任务并保留成功图片及可重试警告；图片 `created=false` 按 existing/success 计数，不计入失败。
+- KNOWN: 客户 UI 增加“执行监控任务”入口、可用的淘宝链接添加弹窗和安全任务状态展示；未暴露 lease token、payload、DOM、XPath、Cookie、Token、Storage、Profile 或内部诊断。
+- KNOWN: M6-B.2 自动化验证：插件 Node 测试 `311/311 PASS`，后端 pytest `85 passed`，前端 Vitest `42/42 PASS`，frontend lint/build/audit、compileall、Alembic、Manifest 和第二大脑图谱检查通过。
+- KNOWN: 迁移前备份路径为 `D:\work\012\system\data\backups\m5-m6-b2-before-manual-link-task-migration-20260818-154555`，包含 `164` 个文件、`36104207` 字节。
+- UNKNOWN: `M6_B2_REAL_TAOBAO_LINK_TASK_RETEST = NOT_RUN`；尚未由用户在真实 Chrome 手动点击执行任务并确认商品、MAIN+DETAIL 图片和任务完成闭环。
+- NOT_IMPLEMENTED: 自动同步、定时/后台轮询、批量链接、店铺监控、通知推送、M6-B.3 首发稳定性收口、天猫/JD 执行、云端同步和发布打包。
 
 ## UNKNOWN
 

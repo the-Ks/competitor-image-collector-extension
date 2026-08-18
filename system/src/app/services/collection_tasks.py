@@ -5,6 +5,7 @@ import json
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 from fastapi import HTTPException
 from sqlalchemy import func, select, update
@@ -18,6 +19,7 @@ from app.schemas.collection_tasks import (
     CollectionTaskClaimRequest,
     CollectionTaskCompleteRequest,
     CollectionTaskCreateRequest,
+    CollectionTaskLinkCreateRequest,
     CollectionTaskFailRequest,
     TASK_CLAIM_EXECUTOR,
     TASK_CLAIM_SCHEMA,
@@ -25,7 +27,7 @@ from app.schemas.collection_tasks import (
     TASK_PLATFORM_TAOBAO,
     TASK_TYPE_TAOBAO_SNAPSHOT,
 )
-from app.services.product_changes import MONITORING_ACTIVE
+from app.services.product_changes import MONITORING_ACTIVE, create_monitoring_target, set_monitoring_status
 from app.services.taobao_snapshots import decode_json, encode_json
 
 TASK_STATUS_PENDING = "PENDING"
@@ -46,6 +48,7 @@ ACTIVE_TASK_STATUSES = (TASK_STATUS_PENDING, TASK_STATUS_LEASED)
 RETRYABLE_TASK_STATUSES = (TASK_STATUS_RETRYABLE_FAILED, TASK_STATUS_BLOCKED)
 LEASE_DURATION = timedelta(minutes=20)
 DEFAULT_MAX_ATTEMPTS = 3
+MAX_TASK_TARGET_URL_LENGTH = 2048
 
 
 def utc_now() -> datetime:
@@ -71,10 +74,10 @@ def schedule_bucket(value: datetime) -> str:
     return normalized.replace(second=0, microsecond=0).isoformat()
 
 
-def active_dedupe_key(task_type: str, platform: str, product_id: int, scope: str, scheduled_for: datetime) -> str:
+def active_dedupe_key(task_type: str, platform: str, product_id: int | str, scope: str, scheduled_for: datetime) -> str:
     document = {
         "platform": platform,
-        "product_id": product_id,
+        "product_id": str(product_id),
         "scope": json.loads(scope),
         "scheduled_time_bucket": schedule_bucket(scheduled_for),
         "task_type": task_type,
@@ -91,10 +94,10 @@ def release_dedupe_key(task: CollectionTask, now: datetime) -> None:
 
 def task_product_summary(task: CollectionTask) -> dict[str, Any]:
     product = task.product
-    latest = product.snapshots[0] if product.snapshots else None
+    latest = product.snapshots[0] if product and product.snapshots else None
     return {
-        "id": product.id,
-        "external_product_id": product.external_product_id,
+        "id": product.id if product else None,
+        "external_product_id": product.external_product_id if product else task.target_external_product_id,
         "title": latest.title if latest else None,
         "store": latest.store if latest else None,
     }
@@ -106,8 +109,9 @@ def task_to_dict(task: CollectionTask, *, include_lease_token: bool = False) -> 
         "id": task.id,
         "task_type": task.task_type,
         "platform": task.platform,
-        "product_id": task.product.external_product_id,
+        "product_id": task.product.external_product_id if task.product else task.target_external_product_id,
         "product_internal_id": task.product_id,
+        "target_product_id": task.target_external_product_id,
         "product": task_product_summary(task),
         "monitoring_target_id": task.monitoring_target_id,
         "target_url": task.target_url,
@@ -136,59 +140,63 @@ def get_collection_task(session: Session, task_id: int) -> CollectionTask:
     return task
 
 
-def create_collection_task(
+def validate_taobao_task_url(raw_url: str) -> str:
+    if not isinstance(raw_url, str) or not raw_url or len(raw_url) > MAX_TASK_TARGET_URL_LENGTH:
+        raise HTTPException(status_code=422, detail={"code": "invalid_taobao_target_url", "message": "请输入完整的淘宝商品链接"})
+    if raw_url != raw_url.strip() or any(char.isspace() for char in raw_url):
+        raise HTTPException(status_code=422, detail={"code": "invalid_taobao_target_url", "message": "请输入不带空格的完整淘宝商品链接"})
+    parsed = urlparse(raw_url)
+    if parsed.scheme != "https" or parsed.hostname != "item.taobao.com" or parsed.path.lower() != "/item.htm":
+        raise HTTPException(status_code=422, detail={"code": "invalid_taobao_target_url", "message": "仅支持完整 HTTPS 淘宝商品链接"})
+    values = parse_qs(parsed.query, keep_blank_values=True).get("id", [])
+    if len(values) != 1 or not values[0].isdigit() or not 5 <= len(values[0]) <= 80:
+        raise HTTPException(status_code=422, detail={"code": "invalid_taobao_target_url", "message": "淘宝商品链接缺少有效商品 ID"})
+    return raw_url
+
+
+def taobao_product_id_from_task_url(raw_url: str) -> str:
+    validate_taobao_task_url(raw_url)
+    return parse_qs(urlparse(raw_url).query, keep_blank_values=True)["id"][0]
+
+
+def _active_monitoring_target(session: Session, product: Product) -> ProductMonitoringTarget:
+    target = session.scalar(select(ProductMonitoringTarget).where(ProductMonitoringTarget.product_id == product.id))
+    if target is None:
+        return create_monitoring_target(session, product)
+    if target.status != MONITORING_ACTIVE:
+        return set_monitoring_status(session, product, MONITORING_ACTIVE)
+    return target
+
+
+def _create_collection_task(
     session: Session,
-    product: Product,
+    *,
+    product: Product | None,
+    target_external_product_id: str,
+    target_url: str,
     payload: CollectionTaskCreateRequest,
+    monitoring_target: ProductMonitoringTarget | None,
 ) -> tuple[CollectionTask, bool]:
-    if product.platform != TASK_PLATFORM_TAOBAO:
-        raise HTTPException(status_code=422, detail={"code": "unsupported_platform"})
-    if not product.last_successful_page_url:
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "code": "missing_last_successful_page_url",
-                "message": "缺少完整采集链接，请先通过插件成功保存一次商品",
-            },
-        )
-
-    monitoring_target = session.scalar(
-        select(ProductMonitoringTarget).where(ProductMonitoringTarget.product_id == product.id)
-    )
-    if monitoring_target is None or monitoring_target.status != MONITORING_ACTIVE:
-        raise HTTPException(
-            status_code=409,
-            detail={"code": "monitoring_required", "message": "请先加入监控后再创建采集任务"},
-        )
-
     now = utc_now()
     scheduled_for = normalize_schedule(payload.scheduled_for, now)
     available_at = scheduled_for if scheduled_for > now else now
     scope_json = encode_json(supported_scope(payload.collection_scope))
-    dedupe_key = active_dedupe_key(
-        payload.task_type,
-        TASK_PLATFORM_TAOBAO,
-        product.id,
-        scope_json,
-        scheduled_for,
-    )
+    dedupe_key = active_dedupe_key(payload.task_type, TASK_PLATFORM_TAOBAO, target_external_product_id, scope_json, scheduled_for)
     existing = session.scalar(
-        select(CollectionTask)
-        .where(
+        select(CollectionTask).where(
             CollectionTask.dedupe_key == dedupe_key,
             CollectionTask.status.in_(ACTIVE_TASK_STATUSES),
-        )
-        .limit(1)
+        ).limit(1)
     )
     if existing is not None:
         return existing, False
-
     task = CollectionTask(
         task_type=payload.task_type,
         platform=TASK_PLATFORM_TAOBAO,
-        product_id=product.id,
-        monitoring_target_id=monitoring_target.id,
-        target_url=product.last_successful_page_url,
+        product_id=product.id if product else None,
+        target_external_product_id=target_external_product_id,
+        monitoring_target_id=monitoring_target.id if monitoring_target else None,
+        target_url=target_url,
         collection_scope=scope_json,
         status=TASK_STATUS_PENDING,
         scheduled_for=scheduled_for,
@@ -222,6 +230,103 @@ def create_collection_task(
         return existing, False
     session.refresh(task)
     return task, True
+
+
+def create_collection_task(
+    session: Session,
+    product: Product,
+    payload: CollectionTaskCreateRequest,
+) -> tuple[CollectionTask, bool]:
+    if product.platform != TASK_PLATFORM_TAOBAO:
+        raise HTTPException(status_code=422, detail={"code": "unsupported_platform"})
+    if not product.last_successful_page_url:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "missing_last_successful_page_url",
+                "message": "缺少完整采集链接，请先通过插件成功保存一次商品",
+            },
+        )
+
+    monitoring_target = session.scalar(
+        select(ProductMonitoringTarget).where(ProductMonitoringTarget.product_id == product.id)
+    )
+    if monitoring_target is None or monitoring_target.status != MONITORING_ACTIVE:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "monitoring_required", "message": "请先加入监控后再创建采集任务"},
+        )
+
+    return _create_collection_task(
+        session,
+        product=product,
+        target_external_product_id=product.external_product_id,
+        target_url=product.last_successful_page_url,
+        payload=payload,
+        monitoring_target=monitoring_target,
+    )
+
+
+def create_collection_task_from_url(
+    session: Session,
+    payload: CollectionTaskLinkCreateRequest,
+) -> tuple[CollectionTask, bool]:
+    raw_url = validate_taobao_task_url(payload.target_url)
+    external_product_id = taobao_product_id_from_task_url(raw_url)
+    product = session.scalar(
+        select(Product).where(
+            Product.platform == TASK_PLATFORM_TAOBAO,
+            Product.external_product_id == external_product_id,
+        )
+    )
+    monitoring_target = _active_monitoring_target(session, product) if product else None
+    existing = session.scalar(
+        select(CollectionTask)
+        .where(
+            CollectionTask.platform == TASK_PLATFORM_TAOBAO,
+            CollectionTask.target_external_product_id == external_product_id,
+            CollectionTask.status.in_(ACTIVE_TASK_STATUSES),
+        )
+        .order_by(CollectionTask.created_at.asc(), CollectionTask.id.asc())
+        .limit(1)
+    )
+    if existing is not None:
+        return existing, False
+    create_payload = CollectionTaskCreateRequest(
+        task_type=payload.task_type,
+        scheduled_for=payload.scheduled_for,
+        collection_scope=payload.collection_scope,
+    )
+    return _create_collection_task(
+        session,
+        product=product,
+        target_external_product_id=external_product_id,
+        target_url=raw_url,
+        payload=create_payload,
+        monitoring_target=monitoring_target,
+    )
+
+
+def bind_collection_tasks_to_product(session: Session, product: Product) -> list[int]:
+    tasks = session.scalars(
+        select(CollectionTask).where(
+            CollectionTask.platform == TASK_PLATFORM_TAOBAO,
+            CollectionTask.target_external_product_id == product.external_product_id,
+            CollectionTask.product_id.is_(None),
+            CollectionTask.status.in_(ACTIVE_TASK_STATUSES),
+        )
+    ).all()
+    if not tasks:
+        return []
+    monitoring_target = _active_monitoring_target(session, product)
+    bound_ids: list[int] = []
+    for task in tasks:
+        task.product_id = product.id
+        task.monitoring_target_id = monitoring_target.id
+        task.updated_at = utc_now()
+        bound_ids.append(task.id)
+    session.commit()
+    return bound_ids
 
 
 def recover_expired_leases(session: Session, now: datetime) -> None:
@@ -307,12 +412,28 @@ def complete_collection_task(
     if task.status == TASK_STATUS_SUCCEEDED:
         return task, True
     ensure_leased_by_token(task, payload.lease_token)
-    if payload.result.product_id != task.product.external_product_id:
+    expected_product_id = task.target_external_product_id or (task.product.external_product_id if task.product else None)
+    if payload.result.product_id != expected_product_id:
         raise HTTPException(status_code=409, detail={"code": "task_product_mismatch"})
     if payload.result.snapshot_id is not None:
         snapshot = session.get(ProductSnapshot, payload.result.snapshot_id)
-        if snapshot is None or snapshot.product_id != task.product_id:
+        if snapshot is None or (task.product_id is not None and snapshot.product_id != task.product_id):
             raise HTTPException(status_code=409, detail={"code": "task_snapshot_mismatch"})
+        if task.product_id is None:
+            product = session.scalar(
+                select(Product).where(
+                    Product.id == snapshot.product_id,
+                    Product.platform == TASK_PLATFORM_TAOBAO,
+                    Product.external_product_id == expected_product_id,
+                )
+            )
+            if product is None:
+                raise HTTPException(status_code=409, detail={"code": "task_product_not_bound"})
+            task.product_id = product.id
+            target = session.scalar(select(ProductMonitoringTarget).where(ProductMonitoringTarget.product_id == product.id))
+            task.monitoring_target_id = target.id if target else task.monitoring_target_id
+    elif task.product_id is None:
+        raise HTTPException(status_code=409, detail={"code": "task_product_not_bound"})
 
     now = utc_now()
     task.status = TASK_STATUS_SUCCEEDED
@@ -359,7 +480,10 @@ def retry_collection_task(session: Session, task_id: int) -> CollectionTask:
     if task.status not in RETRYABLE_TASK_STATUSES:
         raise HTTPException(status_code=409, detail={"code": "task_not_retryable"})
     was_blocked = task.status == TASK_STATUS_BLOCKED
-    active_key = active_dedupe_key(task.task_type, task.platform, task.product_id, task.collection_scope, task.scheduled_for)
+    product_key = task.target_external_product_id or task.product_id
+    if product_key is None:
+        raise HTTPException(status_code=409, detail={"code": "task_product_not_bound"})
+    active_key = active_dedupe_key(task.task_type, task.platform, product_key, task.collection_scope, task.scheduled_for)
     conflict = session.scalar(
         select(CollectionTask).where(
             CollectionTask.id != task.id,

@@ -1,13 +1,13 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m6-ui-r2-shanghai-guanlan-brand"
+status: "m6-b2-plugin-manual-link-task-execution"
 ---
 
 # 下一步
 
 ```text
-NEXT = M6_B2_PLUGIN_MANUAL_TASK_EXECUTION
+  NEXT = WAITING_FOR_SINGLE_REAL_TAOBAO_LINK_TASK_RETEST
 ```
 
 ## 当前下一步
@@ -27,7 +27,10 @@ NEXT = M6_B2_PLUGIN_MANUAL_TASK_EXECUTION
 - KNOWN: `M6_B1_LOCAL_TASK_QUEUE = PASS`、`M6_B1_MANUAL_TASK_CREATION = PASS`、`M6_B1_TASK_DEDUPLICATION = PASS`、`M6_B1_ATOMIC_TASK_CLAIM = PASS`。
 - KNOWN: `M6_B1_LEASE_EXPIRY = PASS`、`M6_B1_COMPLETE_IDEMPOTENCY = PASS`、`M6_B1_FAILURE_CLASSIFICATION = PASS`、`M6_B1_REAL_TASK_UI = PASS`、`M6_B1_REAL_LOCAL_API_RETEST = PASS`。
 - KNOWN: 真实本机验证证据位于 `system/docs/previews/m6-b1-task-list.png`、`m6-b1-product-create-task.png` 和对应 JSON 记录；临时验证服务已停止。
-- NOT_IMPLEMENTED: `PLUGIN_TASK_CLAIM_EXECUTION`、`AUTO_TAB_OPEN`、`DAILY_SCHEDULER`、`MISSED_TASK_CATCHUP`、`STORE_MONITORING_EXECUTION`。
+- KNOWN: M6-B.2 已实现插件手动领取一个淘宝任务、打开完整 raw URL、读取可见商品数据、保存商品后上传 MAIN+DETAIL 图片并回传 complete/fail；仅用户点击触发，未增加后台轮询或自动调度。
+- KNOWN: `M6_B2_MANUAL_LOCAL_TASK_QUEUE = PASS`、`M6_B2_FULL_URL_PRESERVATION = PASS`、`M6_B2_NEW_PRODUCT_UNBOUND_TASK = PASS`、`M6_B2_EXISTING_PRODUCT_DEDUPE = PASS`。
+- KNOWN: `M6_B2_PLUGIN_MANUAL_EXECUTION = PASS`、`M6_B2_PRODUCT_FIRST_IMAGE_SECOND = PASS`、`M6_B2_PARTIAL_IMAGE_FAILURE = PASS`、`M6_B2_FAILURE_CLOSED = PASS`、`M6_B2_AUTOMATED_VALIDATION = PASS`。
+- UNKNOWN: `M6_B2_REAL_TAOBAO_LINK_TASK_RETEST = NOT_RUN`；真实 Chrome 尚未执行一次完整的系统添加链接→插件点击→商品与图片保存→任务完成复验。
 
 ## M6-UI-R2 客户界面收口
 
@@ -38,12 +41,12 @@ NEXT = M6_B2_PLUGIN_MANUAL_TASK_EXECUTION
 - KNOWN: 统一 `scripts\test-all.ps1` 通过：插件 308/308 PASS、后端 81 passed、前端 42/42 PASS，compileall、Alembic、Manifest 和第二大脑图谱检查通过。
 - KNOWN: M6-UI-R2 未修改插件、FastAPI、Pydantic、数据库、迁移、Manifest、本机端口、M6-B.1 任务语义或真实业务数据。
 
-M6-UI-R2 已完成，本轮不自动进入新业务实现；既定下一步仍为插件手动领取任务并在用户可见淘宝页面完成一次回传。
+M6-UI-R2 已完成；M6-B.2 的插件手动领取和执行链路已实现，真实 Chrome 复验完成前不进入 M6-B.3。
 
-M6-B.1 已完成本机任务队列与领取合同，但不执行插件采集。下一阶段为插件手动领取任务并在用户可见淘宝页面完成一次回传；`M6_AR2R_DEFAULT_SCOPE_REAL_RETEST` 仍是独立的 UNKNOWN 事实，不在本轮补做。
+M6-B.1 的本机任务队列与领取合同已由 M6-B.2 接上手动插件执行；`M6_AR2R_DEFAULT_SCOPE_REAL_RETEST` 仍是独立的 UNKNOWN 事实，不在本轮补做。
 
 ```text
-NEXT = M6_B2_PLUGIN_MANUAL_TASK_EXECUTION
+  NEXT = WAITING_FOR_SINGLE_REAL_TAOBAO_LINK_TASK_RETEST
 ```
 
 ## 当前不得执行
@@ -52,4 +55,4 @@ NEXT = M6_B2_PLUGIN_MANUAL_TASK_EXECUTION
 - 不自动访问真实电商网站，不实现账号池、验证码绕过或平台风控绕过。
 - 不删除旧 `D:\work\012-system`。
 - 不 push、PR、merge main 或修改 remote。
-- 不在 M6-B.2 完成前实现定时调度、自动补偿、店铺级监控、自动告警或其他平台执行。
+- 不在真实淘宝链接任务复验完成前进入 M6-B.3；不实现定时调度、自动补偿、店铺级监控、自动告警或其他平台执行。

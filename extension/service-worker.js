@@ -64,8 +64,11 @@
   const VISIBLE_PRODUCT_DATA_MESSAGE_TYPE = productDataCalibration.VISIBLE_PRODUCT_REQUEST_MESSAGE_TYPE;
   const LOCAL_SYSTEM_SAVE_MESSAGE_TYPE = "PROJECT_012_SAVE_TAOBAO_PRODUCT_TO_LOCAL_SYSTEM";
   const LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE = "PROJECT_012_SAVE_TAOBAO_PRODUCT_AND_IMAGES_TO_LOCAL_SYSTEM";
+  const MANUAL_COLLECTION_TASK_MESSAGE_TYPE = "PROJECT_012_EXECUTE_MANUAL_TAOBAO_COLLECTION_TASK";
   const LOCAL_SYSTEM_IMAGE_UPLOAD_PROGRESS_MESSAGE_TYPE = "PROJECT_012_TAOBAO_PRODUCT_IMAGE_UPLOAD_PROGRESS";
   const LOCAL_SYSTEM_TAOBAO_PRODUCTS_URL = "http://127.0.0.1:18012/api/v1/local-connector/taobao/products";
+  const LOCAL_SYSTEM_TAOBAO_TASK_CLAIM_URL = "http://127.0.0.1:18012/api/v1/local-connector/tasks/claim";
+  const LOCAL_SYSTEM_TAOBAO_TASK_COMPLETE_URL = "http://127.0.0.1:18012/api/v1/local-connector/tasks";
   const LOCAL_SYSTEM_REQUEST_TIMEOUT_MS = 5000;
   const LOCAL_SYSTEM_MAX_PAYLOAD_BYTES = 64 * 1024;
   const LOCAL_SYSTEM_IMAGE_UPLOAD_TIMEOUT_MS = 15000;
@@ -77,8 +80,10 @@
   const OPTIONAL_HOST_PERMISSIONS = platformApi.AUTOSCAN_OPTIONAL_HOST_PERMISSIONS;
   const JD_OPTIONAL_HOST_PERMISSIONS = platformApi.JD_CALIBRATION_OPTIONAL_HOST_PERMISSIONS;
   const GRANT_TIMEOUT_MS = 5 * 60 * 1000;
+  const MANUAL_TASK_TAB_READY_TIMEOUT_MS = 30000;
   let authorizedScanContext = null;
   const pendingHostPermissionRequests = new Map();
+  let manualTaskExecutionInFlight = null;
 
   function invokeChromeMethod(method, args, runtime) {
     return new Promise((resolve, reject) => {
@@ -865,6 +870,68 @@
     return unescape(encodeURIComponent(value)).length;
   }
 
+  function createManualTaskError(code, userMessage, diagnostic) {
+    const error = new Error(userMessage);
+    error.code = code;
+    error.userMessage = userMessage;
+    error.diagnosticMessage = diagnostic || "";
+    return error;
+  }
+
+  async function requestLocalSystemTaskJson(url, init = {}, options = {}) {
+    const fetchFn = options.fetchFn || (typeof fetch === "function" ? fetch : null);
+    if (typeof fetchFn !== "function") {
+      throw createManualTaskError("LOCAL_SYSTEM_UNAVAILABLE", "本机系统未启动，请先启动 012-system", "fetch_unavailable");
+    }
+    const timeoutMs = Number.isInteger(options.timeoutMs) ? options.timeoutMs : LOCAL_SYSTEM_REQUEST_TIMEOUT_MS;
+    const AbortControllerCtor = options.AbortControllerCtor || (typeof AbortController !== "undefined" ? AbortController : null);
+    const controller = AbortControllerCtor ? new AbortControllerCtor() : null;
+    let timeoutId = null;
+    if (controller && timeoutMs > 0 && typeof setTimeout === "function") {
+      timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    }
+    let response;
+    try {
+      response = await fetchFn(url, {
+        ...init,
+        credentials: "omit",
+        signal: controller?.signal
+      });
+    } catch (error) {
+      const aborted = error?.name === "AbortError" || controller?.signal?.aborted === true;
+      throw createManualTaskError(
+        aborted ? "LOCAL_SYSTEM_TIMEOUT" : "LOCAL_SYSTEM_UNAVAILABLE",
+        aborted ? "本机系统响应超时，请确认 012-system 已启动。" : "本机系统未启动，请先启动 012-system",
+        error instanceof Error ? error.message : String(error || "")
+      );
+    } finally {
+      if (timeoutId !== null && typeof clearTimeout === "function") {
+        clearTimeout(timeoutId);
+      }
+    }
+    if (!response || response.ok !== true) {
+      throw createManualTaskError(
+        "LOCAL_SYSTEM_HTTP_ERROR",
+        "本机系统暂时无法处理监控任务，请稍后重试。",
+        "http_status:" + String(response?.status || "unknown")
+      );
+    }
+    let payload;
+    try {
+      payload = await response.json();
+    } catch (error) {
+      throw createManualTaskError(
+        "LOCAL_SYSTEM_INVALID_RESPONSE",
+        "本机系统返回格式无效，请稍后重试。",
+        error instanceof Error ? error.message : String(error || "")
+      );
+    }
+    if (!payload || typeof payload !== "object") {
+      throw createManualTaskError("LOCAL_SYSTEM_INVALID_RESPONSE", "本机系统返回格式无效，请稍后重试。", "invalid_json_object");
+    }
+    return payload;
+  }
+
   async function collectCurrentVisibleProductDataTab(chromeApi, options = {}) {
     const target = await resolveAuthorizedScanTarget(chromeApi, options.now);
     const tab = target.tab;
@@ -1524,6 +1591,308 @@
     };
   }
 
+  function getManualTaskProductId(url) {
+    try {
+      const parsed = new URL(String(url || ""));
+      if (parsed.protocol !== "https:" || parsed.hostname.toLowerCase() !== "item.taobao.com" || parsed.pathname.toLowerCase() !== "/item.htm") {
+        return "";
+      }
+       const values = parsed.searchParams.getAll("id");
+       if (values.length !== 1 || !/^\d{5,80}$/.test(values[0])) {
+         return "";
+       }
+       return values[0];
+    } catch (_error) {
+      return "";
+    }
+  }
+
+  function normalizeManualTask(task) {
+    if (!task || typeof task !== "object" || !Number.isInteger(task.id) || typeof task.lease_token !== "string") {
+      throw createManualTaskError("LOCAL_SYSTEM_INVALID_RESPONSE", "本机系统返回的监控任务无效，请稍后重试。", "invalid_task_shape");
+    }
+    const targetUrl = typeof task.target_url === "string" ? task.target_url : "";
+    const productId = String(task.target_product_id || task.product_id || task.product?.external_product_id || "");
+    const urlProductId = getManualTaskProductId(targetUrl);
+    if (!urlProductId || !productId || urlProductId !== productId || task.platform !== "TAOBAO" || task.task_type !== "TAOBAO_PRODUCT_SNAPSHOT") {
+      throw createManualTaskError("UNSUPPORTED_PAGE", "监控任务链接无效，未打开商品页面。", "task_target_validation_failed");
+    }
+    const scope = task.collection_scope;
+    if (!scope || scope.product_data !== true || !Array.isArray(scope.image_categories) || scope.image_categories.length !== 2 || !scope.image_categories.includes("MAIN") || !scope.image_categories.includes("DETAIL")) {
+      throw createManualTaskError("UNSUPPORTED_PAGE", "监控任务采集范围不可用，未执行。", "task_scope_validation_failed");
+    }
+    return {
+      id: task.id,
+      leaseToken: task.lease_token,
+      targetUrl,
+      productId,
+      task
+    };
+  }
+
+  async function claimManualCollectionTask(chromeApi, options = {}) {
+    const health = await requestLocalSystemTaskJson(
+      LOCAL_SYSTEM_TAOBAO_PRODUCTS_URL.replace("/taobao/products", "/health"),
+      { method: "GET" },
+      options
+    );
+    if (health.status !== "ok") {
+      throw createManualTaskError("LOCAL_SYSTEM_UNAVAILABLE", "本机系统未启动，请先启动 012-system", "invalid_health_response");
+    }
+    const payload = await requestLocalSystemTaskJson(
+      LOCAL_SYSTEM_TAOBAO_TASK_CLAIM_URL,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          schema: "local-collection-task-claim.v1",
+          executor: "PROJECT_012_EXTENSION",
+          platforms: ["TAOBAO"],
+          task_types: ["TAOBAO_PRODUCT_SNAPSHOT"]
+        })
+      },
+      options
+    );
+    if (payload.task === null) {
+      return { ok: false, code: "NO_PENDING_TASK", userMessage: "暂无待执行任务" };
+    }
+    return { ok: true, task: normalizeManualTask(payload.task) };
+  }
+
+  async function failManualCollectionTask(task, error, options = {}) {
+    if (!task || !Number.isInteger(task.id) || typeof task.leaseToken !== "string") {
+      return null;
+    }
+    const codeMap = {
+      PRODUCT_DATA_PERMISSION_MISSING: "PERMISSION_DENIED",
+      ACTIVE_TAB_ACCESS_MISSING: "PERMISSION_DENIED",
+      PERMISSION_DENIED: "PERMISSION_DENIED",
+      PAGE_NOT_READY: "PAGE_NOT_READY",
+      INCOMPLETE_PAGE: "INCOMPLETE_PAGE",
+      TAOBAO_VISIBLE_EXPORT_NOT_READY: "PAGE_NOT_READY",
+      TAOBAO_VISIBLE_EXPORT_INCOMPLETE: "INCOMPLETE_PAGE",
+      LOGIN_REQUIRED: "LOGIN_REQUIRED",
+      RISK_CONTROL: "RISK_CONTROL",
+      TASK_TIMEOUT: "TASK_TIMEOUT",
+      LOCAL_SYSTEM_UNAVAILABLE: "SYSTEM_UNAVAILABLE",
+      LOCAL_SYSTEM_TIMEOUT: "TASK_TIMEOUT",
+      LOCAL_SYSTEM_HTTP_ERROR: "SYSTEM_UNAVAILABLE",
+      STALE_SCAN_RESULT: "STALE_TARGET",
+      STALE_TARGET: "STALE_TARGET",
+      UNSUPPORTED_PAGE: "UNSUPPORTED_PAGE",
+      PRODUCT_SAVE_FAILED: "PRODUCT_SAVE_FAILED",
+      UNKNOWN_FAILURE: "UNKNOWN_FAILURE"
+    };
+    const errorCode = codeMap[error?.code] || (Object.prototype.hasOwnProperty.call(codeMap, error?.code) ? codeMap[error.code] : "UNKNOWN_FAILURE");
+    const message = error?.userMessage || "监控任务执行失败，可重新执行。";
+    try {
+      await requestLocalSystemTaskJson(
+        LOCAL_SYSTEM_TAOBAO_TASK_COMPLETE_URL + "/" + encodeURIComponent(String(task.id)) + "/fail",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            lease_token: task.leaseToken,
+            error_code: errorCode,
+            retryable: true,
+            message: message.slice(0, 240)
+          })
+        },
+        options
+      );
+    } catch (_releaseError) {
+      // The lease is bounded on the system side; do not expose release diagnostics to users.
+    }
+    return { code: errorCode, userMessage: message };
+  }
+
+  async function completeManualCollectionTask(task, result, options = {}) {
+    const payload = await requestLocalSystemTaskJson(
+      LOCAL_SYSTEM_TAOBAO_TASK_COMPLETE_URL + "/" + encodeURIComponent(String(task.id)) + "/complete",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lease_token: task.leaseToken, result })
+      },
+      options
+    );
+    if (payload.status !== "SUCCEEDED" || !payload.task) {
+      throw createManualTaskError("LOCAL_SYSTEM_INVALID_RESPONSE", "本机系统未确认监控任务完成。", "invalid_task_completion_response");
+    }
+    return payload;
+  }
+
+  async function waitForManualTaskTabReady(chromeApi, tab, options = {}) {
+    if (!tab || !Number.isInteger(tab.id)) {
+      throw createManualTaskError("PAGE_NOT_READY", "监控页面尚未打开，请重试。", "created_tab_missing_id");
+    }
+    const timeoutMs = Number.isInteger(options.tabReadyTimeoutMs) ? options.tabReadyTimeoutMs : MANUAL_TASK_TAB_READY_TIMEOUT_MS;
+    if (tab.status === "complete" && tab.url) {
+      return tab;
+    }
+    if (!chromeApi?.tabs?.onUpdated?.addListener) {
+      if (tab.url) return tab;
+      throw createManualTaskError("PAGE_NOT_READY", "监控页面尚未准备完成，请稍后重试。", "tab_update_listener_unavailable");
+    }
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const cleanup = () => {
+        if (chromeApi.tabs.onUpdated?.removeListener) chromeApi.tabs.onUpdated.removeListener(onUpdated);
+        if (chromeApi.tabs.onRemoved?.removeListener) chromeApi.tabs.onRemoved.removeListener(onRemoved);
+        if (timer !== null) clearTimeout(timer);
+      };
+      const finish = (callback, value) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        callback(value);
+      };
+      const onUpdated = (tabId, changeInfo, updatedTab) => {
+        if (tabId === tab.id && changeInfo?.status === "complete") {
+          finish(resolve, updatedTab || { ...tab, ...changeInfo, status: "complete" });
+        }
+      };
+      const onRemoved = (tabId) => {
+        if (tabId === tab.id) {
+          finish(reject, createManualTaskError("STALE_TARGET", "监控页面已关闭，任务未完成。", "task_tab_removed"));
+        }
+      };
+      const timer = setTimeout(() => finish(reject, createManualTaskError("TASK_TIMEOUT", "监控页面加载超时，请重试。", "task_tab_ready_timeout")), timeoutMs);
+      chromeApi.tabs.onUpdated.addListener(onUpdated);
+      chromeApi.tabs.onRemoved?.addListener?.(onRemoved);
+    });
+  }
+
+  async function assertManualTaskTabStillCurrent(chromeApi, tabId, targetUrl, productId) {
+    if (!chromeApi?.tabs?.get) return true;
+    let tab;
+    try {
+      tab = await invokeChromeMethod(chromeApi.tabs.get.bind(chromeApi.tabs), [tabId], chromeApi.runtime);
+    } catch (error) {
+      throw createManualTaskError("STALE_TARGET", "监控页面已切换，任务未覆盖当前商品。", error);
+    }
+    const liveProductId = getManualTaskProductId(tab?.url || "");
+    if (!tab || tab.id !== tabId || !liveProductId || liveProductId !== productId || getPageIdentity(tab.url) !== getPageIdentity(targetUrl)) {
+      throw createManualTaskError("STALE_TARGET", "监控页面已切换，任务未覆盖当前商品。", "task_page_identity_changed");
+    }
+    return true;
+  }
+
+  function taskImageCandidates(collection) {
+    return (Array.isArray(collection?.candidates) ? collection.candidates : []).filter((candidate) => {
+      const category = String(candidate?.category || candidate?.productImageCategory || candidate?.uploadCategory || "").toUpperCase();
+      return category === "MAIN" || category === "DETAIL";
+    });
+  }
+
+  async function uploadManualTaskImages(chromeApi, task, tabId, candidates, options = {}) {
+    const normalized = normalizeImageUploadQueue(candidates);
+    const results = normalized.failures.slice();
+    if (normalized.queue.length === 0) return summarizeImageUploadResults(results);
+    try {
+      await ensureTaobaoImageCdnPermission(chromeApi);
+    } catch (error) {
+      normalized.queue.forEach((item) => results.push(buildImageUploadFailure(item, "IMAGE_UPLOAD_PERMISSION_DENIED", "未获得淘宝图片访问权限，图片未上传。", item.sort_order - 1)));
+      return summarizeImageUploadResults(results);
+    }
+    let nextIndex = 0;
+    const concurrency = Math.max(1, Math.min(LOCAL_SYSTEM_IMAGE_UPLOAD_CONCURRENCY, normalized.queue.length));
+    const worker = async () => {
+      while (nextIndex < normalized.queue.length) {
+        const item = normalized.queue[nextIndex++];
+        try {
+          await assertManualTaskTabStillCurrent(chromeApi, tabId, task.targetUrl, task.productId);
+          const binary = await fetchImageBinaryForUpload(item, options);
+          await assertManualTaskTabStillCurrent(chromeApi, tabId, task.targetUrl, task.productId);
+          results.push(await postTaobaoProductImageToLocalSystem(task.productId, item, binary, options));
+        } catch (error) {
+          results.push(buildImageUploadFailure(item, error?.code || "IMAGE_UPLOAD_FAILED", error?.userMessage || "图片上传失败。", item.sort_order - 1));
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: concurrency }, worker));
+    return summarizeImageUploadResults(results);
+  }
+
+  function toManualTaskFailure(error) {
+    const code = error?.code || "UNKNOWN_FAILURE";
+    if (/LOGIN|登录/i.test(code + " " + (error?.message || ""))) return { code: "LOGIN_REQUIRED", userMessage: "需要登录淘宝后再执行监控任务" };
+    if (/RISK|CAPTCHA|验证码|风控/i.test(code + " " + (error?.message || ""))) return { code: "RISK_CONTROL", userMessage: "页面需要处理验证后再执行监控任务" };
+    if (/INCOMPLETE|UNREADABLE|NOT_READY|PRICE|TITLE/i.test(code)) return { code: "INCOMPLETE_PAGE", userMessage: "页面信息不完整，未覆盖已有商品数据" };
+    if (code === "STALE_TARGET") return { code, userMessage: "监控页面已切换，未覆盖当前商品" };
+    return { code, userMessage: error?.userMessage || "执行失败，可重试" };
+  }
+
+  function executeManualCollectionTask(chromeApi, options = {}) {
+    if (manualTaskExecutionInFlight) return manualTaskExecutionInFlight;
+    manualTaskExecutionInFlight = (async () => {
+      let task = null;
+      let openedTab = null;
+      try {
+        const claim = await claimManualCollectionTask(chromeApi, options);
+        if (!claim.ok) return claim;
+        task = claim.task;
+        openedTab = await invokeChromeMethod(
+          chromeApi.tabs.create.bind(chromeApi.tabs),
+          [{ url: task.targetUrl, active: true }],
+          chromeApi.runtime
+        );
+        openedTab = await waitForManualTaskTabReady(chromeApi, openedTab, options);
+        await assertManualTaskTabStillCurrent(chromeApi, openedTab.id, task.targetUrl, task.productId);
+        const collection = await scanBridge.scanTab(chromeApi, openedTab, {
+          bridgeRetryDelaysMs: [0, 250, 500, 1000],
+          sleep: options.sleep
+        });
+        await assertManualTaskTabStillCurrent(chromeApi, openedTab.id, task.targetUrl, task.productId);
+        const report = await productDataCalibration.collectVisibleProductDataTab(chromeApi, openedTab, {
+          visibleProductReadRetryDelaysMs: [0, 250, 500, 1000],
+          bridgeRetryDelaysMs: [0, 250, 500, 1000],
+          sleep: options.sleep,
+          isCurrent: () => assertManualTaskTabStillCurrent(chromeApi, openedTab.id, task.targetUrl, task.productId)
+        });
+        if (!report || report.product_id !== task.productId) {
+          throw createManualTaskError("INCOMPLETE_PAGE", "页面信息不完整，未覆盖已有商品数据。", "task_product_id_mismatch");
+        }
+        const savedReport = { ...report, product_url: task.targetUrl };
+        const localSystem = await postTaobaoVisibleProductToLocalSystem(savedReport, options);
+        await assertManualTaskTabStillCurrent(chromeApi, openedTab.id, task.targetUrl, task.productId);
+        const imageUpload = await uploadManualTaskImages(chromeApi, task, openedTab.id, taskImageCandidates(collection), options);
+        await completeManualCollectionTask(
+          task,
+          {
+            product_id: task.productId,
+            snapshot_id: localSystem.snapshot_id,
+            images: {
+              succeeded: imageUpload.successCount,
+              failed: imageUpload.failedCount,
+              existing: imageUpload.existingCount
+            }
+          },
+          options
+        );
+        return {
+          ok: true,
+          status: imageUpload.failedCount > 0 ? "PARTIAL_IMAGE_FAILURE" : "SUCCEEDED",
+          userMessage: imageUpload.failedCount > 0 ? "商品已保存，部分图片失败，可在商品页重试" : "监控任务已完成",
+          images: {
+            succeeded: imageUpload.successCount,
+            failed: imageUpload.failedCount,
+            existing: imageUpload.existingCount
+          }
+        };
+      } catch (error) {
+        const failure = toManualTaskFailure(error);
+        if (task) await failManualCollectionTask(task, failure, options);
+        return { ok: false, code: failure.code, userMessage: failure.userMessage };
+      } finally {
+        openedTab = null;
+      }
+    })().finally(() => {
+      manualTaskExecutionInFlight = null;
+    });
+    return manualTaskExecutionInFlight;
+  }
+
   function buildProductDataCalibrationReportFilename(now = new Date()) {
     return productDataCalibration.buildCalibrationReportFilename(now);
   }
@@ -1945,7 +2314,8 @@
         VISIBLE_PRODUCT_DATA_MESSAGE_TYPE,
         PRODUCT_DATA_EXPORT_MESSAGE_TYPE,
         LOCAL_SYSTEM_SAVE_MESSAGE_TYPE,
-        LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE
+        LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE,
+        MANUAL_COLLECTION_TASK_MESSAGE_TYPE
       ];
       if (!message || !knownMessageTypes.includes(message.type)) {
         return false;
@@ -2016,6 +2386,13 @@
           (error) => productDataCalibration.toErrorResponse(error)
         );
       }
+      if (message.type === MANUAL_COLLECTION_TASK_MESSAGE_TYPE) {
+        return respondAsyncOnce(
+          sendResponse,
+          executeManualCollectionTask(chromeApi),
+          (error) => ({ ok: false, code: error?.code || "UNKNOWN_FAILURE", userMessage: error?.userMessage || "执行失败，可重试" })
+        );
+      }
       if (message.type === ANNOTATION_EXPORT_MESSAGE_TYPE) {
         downloadAnnotationReport(message, chromeApi)
           .then(sendResponse)
@@ -2040,8 +2417,11 @@
     PRODUCT_DATA_EXPORT_MESSAGE_TYPE,
     LOCAL_SYSTEM_SAVE_MESSAGE_TYPE,
     LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE,
+    MANUAL_COLLECTION_TASK_MESSAGE_TYPE,
     LOCAL_SYSTEM_IMAGE_UPLOAD_PROGRESS_MESSAGE_TYPE,
     LOCAL_SYSTEM_TAOBAO_PRODUCTS_URL,
+    LOCAL_SYSTEM_TAOBAO_TASK_CLAIM_URL,
+    LOCAL_SYSTEM_TAOBAO_TASK_COMPLETE_URL,
     LOCAL_SYSTEM_REQUEST_TIMEOUT_MS,
     LOCAL_SYSTEM_MAX_PAYLOAD_BYTES,
     LOCAL_SYSTEM_IMAGE_UPLOAD_TIMEOUT_MS,
@@ -2095,6 +2475,14 @@
     resolveAuthorizedScanTarget,
     resolveAuthorizedTab,
     saveCurrentTaobaoProductAndImagesToLocalSystem,
+    claimManualCollectionTask,
+    completeManualCollectionTask,
+    executeManualCollectionTask,
+    failManualCollectionTask,
+    getManualTaskProductId,
+    normalizeManualTask,
+    uploadManualTaskImages,
+    waitForManualTaskTabReady,
     saveCurrentVisibleProductToLocalSystem,
     scanAuthorizedTab,
     validateLocalSystemSaveResponse,

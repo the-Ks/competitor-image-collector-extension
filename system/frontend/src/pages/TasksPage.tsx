@@ -19,8 +19,8 @@ const statusLabels: Record<BackendCollectionTaskStatus, string> = {
   PENDING: '待执行',
   LEASED: '执行中',
   SUCCEEDED: '已完成',
-  RETRYABLE_FAILED: '失败/阻塞',
-  BLOCKED: '失败/阻塞',
+  RETRYABLE_FAILED: '执行失败，可重试',
+  BLOCKED: '执行失败，可重试',
   CANCELLED: '已取消',
 };
 
@@ -37,8 +37,20 @@ const groupDefinitions: Array<{ key: string; label: string; statuses: BackendCol
   { key: 'pending', label: '待执行', statuses: ['PENDING'] },
   { key: 'leased', label: '执行中', statuses: ['LEASED'] },
   { key: 'succeeded', label: '已完成', statuses: ['SUCCEEDED'] },
-  { key: 'failed', label: '失败/阻塞', statuses: ['RETRYABLE_FAILED', 'BLOCKED'] },
+  { key: 'failed', label: '执行失败，可重试', statuses: ['RETRYABLE_FAILED', 'BLOCKED'] },
 ];
+
+function hasPartialImageFailure(task: BackendCollectionTask) {
+  return task.status === 'SUCCEEDED' && (task.result?.images.failed ?? 0) > 0;
+}
+
+function taskStatusLabel(task: BackendCollectionTask) {
+  return hasPartialImageFailure(task) ? '部分图片失败' : statusLabels[task.status];
+}
+
+function taskStatusTone(task: BackendCollectionTask): Tone {
+  return hasPartialImageFailure(task) ? 'orange' : statusTones[task.status];
+}
 
 function taskTypeLabel(task: BackendCollectionTask) {
   return task.task_type === 'TAOBAO_PRODUCT_SNAPSHOT' ? '淘宝商品检查' : task.task_type;
@@ -65,13 +77,14 @@ function TaskRow({
   busy: boolean;
   onAction: (task: BackendCollectionTask, action: 'cancel' | 'retry') => void;
 }) {
-  const title = task.product.title ?? `淘宝商品 ${task.product_id}`;
+  const title = task.product.title ?? `淘宝商品 ${task.product_id ?? task.target_product_id ?? ''}`;
+  const productLink = task.product_internal_id ? `/products/${task.product_internal_id}` : null;
   return (
     <article className="collection-task-row">
       <div className="collection-task-main">
         <div className="collection-task-title-row">
-          <Link className="table-link safe-wrap-text" to={`/products/${task.product_internal_id}`}>{title}</Link>
-          <StatusBadge tone={statusTones[task.status]}>{statusLabels[task.status]}</StatusBadge>
+          {productLink ? <Link className="table-link safe-wrap-text" to={productLink}>{title}</Link> : <span className="table-link safe-wrap-text">{title}</span>}
+          <StatusBadge tone={taskStatusTone(task)}>{taskStatusLabel(task)}</StatusBadge>
         </div>
         <div className="collection-task-meta">
           <span>{taskTypeLabel(task)}</span>
@@ -79,15 +92,15 @@ function TaskRow({
           <span>尝试 {task.attempt_count}/{task.max_attempts}</span>
         </div>
         <span className="collection-task-target-url" title={task.target_url}>{task.target_url}</span>
-        {task.last_error_message ? <span className="collection-task-error safe-wrap-text">{task.last_error_code ? `${task.last_error_code}：` : ''}{task.last_error_message}</span> : null}
+        {task.last_error_message ? <span className="collection-task-error safe-wrap-text">{task.last_error_message}</span> : null}
       </div>
       <dl className="collection-task-facts">
         <div><dt>计划时间</dt><dd>{formatLocalDateTime(task.scheduled_for)}</dd></div>
         <div><dt>创建时间</dt><dd>{formatLocalDateTime(task.created_at)}</dd></div>
-        <div><dt>状态</dt><dd>{statusLabels[task.status]}</dd></div>
+        <div><dt>状态</dt><dd>{taskStatusLabel(task)}</dd></div>
       </dl>
       <div className="collection-task-actions">
-        <Link className="secondary-button" to={`/products/${task.product_internal_id}`}>查看商品</Link>
+        {productLink ? <Link className="secondary-button" to={productLink}>查看商品</Link> : <span className="secondary-button" aria-disabled="true">待首次采集</span>}
         {taskCanCancel(task) ? <button type="button" className="secondary-button" onClick={() => onAction(task, 'cancel')} disabled={busy}>取消</button> : null}
         {taskCanRetry(task) ? <button type="button" className="primary-button" onClick={() => onAction(task, 'retry')} disabled={busy}>重新入队</button> : null}
       </div>

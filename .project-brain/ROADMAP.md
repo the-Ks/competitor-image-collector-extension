@@ -1,7 +1,7 @@
 ---
 type: project-brain-roadmap
 project: "012"
-status: "m6-ui-r2-shanghai-guanlan-brand"
+status: "m6-b2-plugin-manual-link-task-execution"
 ---
 
 # 总路线
@@ -92,6 +92,10 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 - M6-UI-R2 已清理客户界面的旧品牌、Mock/后台表述和 API、SQLite、合同、schema、DOM、XPath、hash、IMAGE_UPLOAD 等开发文案；商品详情统一为“历史/近期调整”，图片变化预览与任务页保持可用。
 - M6-UI-R2 仅修改 `system/frontend`、前端测试、品牌资产、UI 证据和根第二大脑；未修改插件、后端、数据库、合同、Manifest、M6-B.1 任务语义或本机数据。
 - M6-UI-R2 插件 308/308、后端 81 passed、前端 42/42，lint、build、audit、compileall、Alembic、Manifest、第二大脑图谱和 28 项真实本机浏览器多路由多视口检查均通过；验证记录和截图位于 `system/docs/previews/`。
+- M6-B.2 已接通“系统添加完整淘宝链接 → 创建/去重任务 → 插件用户点击领取 → 打开原始 raw URL → 保存商品 → 上传 MAIN+DETAIL 图片 → complete/fail”的单任务手动闭环；未知商品在首次采集前不伪造商品记录。
+- M6-B.2 已通过本地链接校验、原始 URL 保存、已有商品复用、未绑定任务首次接收绑定、任务 claim/lease/complete/fail、图片重复与部分失败隔离的自动化验证。
+- M6-B.2 迁移前备份为 `D:\work\012\system\data\backups\m5-m6-b2-before-manual-link-task-migration-20260818-154555`；迁移后业务计数保持 `products=5`、`snapshots=22`、`images=163`、`change_events=1`、`monitoring_targets=2`、`tasks=2`，revision 为 `20260818_0009`。
+- M6-B.2 仍只允许用户明确点击执行，不实现后台轮询、定时、批量链接、店铺监控、通知、天猫/JD 执行、云端同步或 M6-B.3 首发稳定性收口。
 
 待实现或待复验：
 
@@ -105,7 +109,8 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 - M6-A.R 真实淘宝同一上下文与切换上下文复验。
 - M6-A.R1 真实淘宝短/长 URL、页面 readiness、时间和状态快照复验。
 - M6-A.R2R 真实淘宝默认下拉框 `MAIN + DETAIL` 单次 UI 复验。
-- M6-B.2 插件手动领取任务、打开完整来源页面、执行一次可见采集并回传 complete/fail 结果。
+- M6-B.3 首发稳定性、失败恢复与客户验收。
+- M6-B.2 真实淘宝商品链接任务闭环复验。
 
 当前 UI 收口状态：
 
@@ -119,8 +124,11 @@ M6_B1_REAL_LOCAL_API_RETEST = PASS
 M6_UI_R2_BRAND_IDENTITY = PASS
 M6_UI_R2_REAL_UI_RETEST = PASS
 M6_UI_R2_AUTOMATED_VALIDATION = PASS
-PLUGIN_TASK_CLAIM_EXECUTION = NOT_IMPLEMENTED
-NEXT = M6_B2_PLUGIN_MANUAL_TASK_EXECUTION
+M6_B2_MANUAL_LOCAL_TASK_QUEUE = PASS
+M6_B2_PLUGIN_MANUAL_EXECUTION = PASS
+M6_B2_AUTOMATED_VALIDATION = PASS
+M6_B2_REAL_TAOBAO_LINK_TASK_RETEST = NOT_RUN
+NEXT = WAITING_FOR_SINGLE_REAL_TAOBAO_LINK_TASK_RETEST
 ```
 
 定时采集必须依赖用户本机可见浏览器和已授权页面，不实现账号池、云端模拟登录或绕过平台风控。

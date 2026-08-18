@@ -1,7 +1,7 @@
 ---
 type: project-brain-frozen
 project: "012"
-status: "m6-ui-r2-shanghai-guanlan-brand-frozen-boundaries"
+status: "m6-b2-plugin-manual-link-task-execution-frozen-boundaries"
 ---
 
 # 冻结边界
@@ -50,6 +50,12 @@ status: "m6-ui-r2-shanghai-guanlan-brand-frozen-boundaries"
 - M6-B.1 活动任务按稳定 dedupe key 幂等；claim 必须使用 `local-collection-task-claim.v1`、`PROJECT_012_EXTENSION` 和原子状态更新，租约 token 只在 claim 响应返回，普通列表/详情不得返回。
 - M6-B.1 任务状态冻结为 `PENDING`、`LEASED`、`SUCCEEDED`、`RETRYABLE_FAILED`、`BLOCKED`、`CANCELLED`；租约过期可回收到 PENDING，complete 重复提交幂等，失败必须按可重试/阻塞分类。
 - M6-B.1 任务和 UI 不得保存或展示 Cookie、Token、Authorization、Storage、Profile、DOM、HTML、XPath、动态 class 或浏览器指纹；任务结果只保留安全摘要和快照关联。
+- M6-B.2 链接入口只接受一个完整 HTTPS `item.taobao.com/item.htm` URL；用户提交的 raw URL 原样保存，商品身份只使用数字商品 ID，raw URL 不进入商品语义状态或变化事件身份。
+- M6-B.2 未知商品只能先创建没有内部 `product_id` 的 PENDING 任务；首次成功可见商品接收后才绑定真实商品、监控目标和快照，禁止伪造商品字段。
+- M6-B.2 插件任务只能由用户明确点击触发；一次只 claim 一个任务，使用现有 20 分钟 lease、complete/fail/retry 语义，lease token 只在插件内存中存在。
+- M6-B.2 任务执行使用任务保存的完整 raw URL，复用用户已有淘宝登录态和既有精确 optional host permission；页面不完整、登录/验证、切换、超时或保存失败必须 fail-closed，不覆盖旧成功数据。
+- M6-B.2 商品数据保存成功后才允许 complete；图片默认且唯一任务范围为 `MAIN + DETAIL`，SKU/OTHER 不进入任务上传；重复图片视为 existing/success，单张失败保持部分成功并可重试。
+- M6-B.2 不新增自动同步、chrome.alarms、后台轮询、批量链接、店铺监控、通知、天猫/JD 执行、云端接口或敏感浏览器数据读取。
 - M6-UI-R2 客户品牌文字冻结为“商海观澜 / 电商情报工作台”；`012` 只可继续出现在仓库、内部模块、接口、数据库、测试和开发文档等非客户品牌语境中。
 - M6-UI-R2 Logo 必须使用用户确认的透明 PNG 原样作为本地构建资产 `system/frontend/src/assets/brand/guanlan-logo.png`；不得改绘、裁切、加效果或改为外部 URL。
 - M6-UI-R2 客户界面不得显示 API 路径、SQLite、raw payload、DOM、XPath、selector contract、schema version、IMAGE_UPLOAD、hash 或内部 content path；开发合同和后端字段继续保留在内部实现中。

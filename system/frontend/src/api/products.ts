@@ -164,9 +164,10 @@ export type BackendCollectionTask = {
   task_type: 'TAOBAO_PRODUCT_SNAPSHOT';
   platform: 'TAOBAO';
   product_id: string;
-  product_internal_id: number;
+  target_product_id: string | null;
+  product_internal_id: number | null;
   product: {
-    id: number;
+    id: number | null;
     external_product_id: string;
     title: string | null;
     store: string | null;
@@ -282,6 +283,14 @@ export function createBackendProductCollectionTask(productId: number, signal?: A
   return requestJson<{ created: boolean; task: BackendCollectionTask }>(`/api/v1/products/${productId}/collection-tasks`, {
     method: 'POST',
     body: {},
+    signal,
+  });
+}
+
+export function createBackendMonitoringLink(targetUrl: string, signal?: AbortSignal) {
+  return requestJson<{ created: boolean; task: BackendCollectionTask }>('/api/v1/products/monitoring-links', {
+    method: 'POST',
+    body: { target_url: targetUrl },
     signal,
   });
 }

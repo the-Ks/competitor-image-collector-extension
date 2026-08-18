@@ -24,6 +24,10 @@ TaskErrorCode = Literal[
     "SYSTEM_UNAVAILABLE",
     "STALE_TARGET",
     "UNSUPPORTED_PAGE",
+    "PERMISSION_DENIED",
+    "TASK_TIMEOUT",
+    "PRODUCT_SAVE_FAILED",
+    "IMAGE_UPLOAD_FAILED",
     "UNKNOWN_FAILURE",
 ]
 
@@ -53,6 +57,29 @@ class CollectionTaskCreateRequest(BaseModel):
     task_type: TaskType = TASK_TYPE_TAOBAO_SNAPSHOT
     scheduled_for: datetime | None = None
     collection_scope: CollectionScope = Field(default_factory=CollectionScope)
+
+    @field_validator("scheduled_for")
+    @classmethod
+    def require_scheduled_timezone(cls, value: datetime | None) -> datetime | None:
+        if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+            raise ValueError("scheduled_for must include a timezone")
+        return value
+
+
+class CollectionTaskLinkCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    target_url: str = Field(min_length=1, max_length=2048)
+    task_type: TaskType = TASK_TYPE_TAOBAO_SNAPSHOT
+    scheduled_for: datetime | None = None
+    collection_scope: CollectionScope = Field(default_factory=CollectionScope)
+
+    @field_validator("target_url")
+    @classmethod
+    def preserve_raw_target_url(cls, value: str) -> str:
+        if not value or value != value.strip() or any(char.isspace() for char in value):
+            raise ValueError("target_url must be a single raw URL without surrounding whitespace")
+        return value
 
     @field_validator("scheduled_for")
     @classmethod

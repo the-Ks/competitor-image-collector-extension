@@ -326,3 +326,89 @@ def test_concurrent_claim_requests_can_only_lease_one_task(tmp_path):
     assert [response.status_code for response in responses] == [200, 200]
     leased = [response.json()["task"] for response in responses if response.json()["task"] is not None]
     assert len(leased) == 1
+
+
+def test_manual_full_link_creates_unbound_task_without_fake_product_and_binds_on_first_capture(tmp_path):
+    target_url = "https://item.taobao.com/item.htm?id=99887766554&skuId=2001#detail"
+    with local_client(tmp_path) as client:
+        created = client.post("/api/v1/products/monitoring-links", json={"target_url": target_url})
+        task = created.json()["task"]
+        claimed = client.post("/api/v1/local-connector/tasks/claim", json=claim_payload()).json()["task"]
+
+        payload = fixture_payload()
+        payload["product_id"] = "99887766554"
+        payload["product_url"] = target_url
+        ingested = client.post("/api/v1/local-connector/taobao/products", json=payload)
+        completed = client.post(
+            f"/api/v1/local-connector/tasks/{task['id']}/complete",
+            json={
+                "lease_token": claimed["lease_token"],
+                "result": {
+                    "product_id": "99887766554",
+                    "snapshot_id": ingested.json()["snapshot_id"],
+                    "images": {"succeeded": 1, "failed": 0, "existing": 0},
+                },
+            },
+        )
+
+    assert created.status_code == 200, created.text
+    assert task["product_id"] == "99887766554"
+    assert task["product_internal_id"] is None
+    assert task["product"]["id"] is None
+    assert task["target_url"] == target_url
+    assert ingested.status_code == 200, ingested.text
+    assert ingested.json()["bound_task_count"] == 1
+    assert completed.status_code == 200, completed.text
+    assert completed.json()["status"] == "SUCCEEDED"
+
+
+def test_manual_link_reuses_product_resumes_monitoring_and_deduplicates_active_task(tmp_path):
+    target_url = "https://item.taobao.com/item.htm?id=12345678901&skuId=9001&abbucket=16#detail"
+    with local_client(tmp_path) as client:
+        ingest = create_product(client)
+        first = client.post("/api/v1/products/monitoring-links", json={"target_url": target_url})
+        second = client.post("/api/v1/products/monitoring-links", json={"target_url": target_url})
+
+    assert first.status_code == 200, first.text
+    assert second.status_code == 200, second.text
+    assert first.json()["created"] is True
+    assert second.json()["created"] is False
+    assert first.json()["task"]["product_internal_id"] == ingest["product_id"]
+    assert first.json()["task"]["target_url"] == target_url
+    assert second.json()["task"]["id"] == first.json()["task"]["id"]
+
+
+def test_manual_link_deduplicates_active_task_across_schedule_buckets(tmp_path):
+    first_url = "https://item.taobao.com/item.htm?id=12345678901&skuId=9001#detail"
+    second_url = "https://item.taobao.com/item.htm?skuId=9001&id=12345678901#detail"
+    with local_client(tmp_path) as client:
+        first = client.post("/api/v1/products/monitoring-links", json={"target_url": first_url})
+        claimed = client.post("/api/v1/local-connector/tasks/claim", json=claim_payload())
+        second = client.post(
+            "/api/v1/products/monitoring-links",
+            json={"target_url": second_url, "scheduled_for": "2030-01-01T10:02:00+08:00"},
+        )
+
+    assert first.status_code == 200, first.text
+    assert claimed.status_code == 200 and claimed.json()["task"] is not None, claimed.text
+    assert second.status_code == 200, second.text
+    assert first.json()["created"] is True
+    assert second.json()["created"] is False
+    assert second.json()["task"]["id"] == first.json()["task"]["id"]
+
+
+def test_manual_link_rejects_short_or_non_taobao_urls_without_creating_tasks(tmp_path):
+    with local_client(tmp_path) as client:
+        short_url = client.post(
+            "/api/v1/products/monitoring-links",
+            json={"target_url": "https://item.taobao.com/item.htm?id=12345678901".replace("item.htm", "item")},
+        )
+        non_taobao = client.post(
+            "/api/v1/products/monitoring-links",
+            json={"target_url": "https://detail.tmall.com/item.htm?id=12345678901"},
+        )
+        tasks = client.get("/api/v1/collection-tasks")
+
+    assert short_url.status_code == 422
+    assert non_taobao.status_code == 422
+    assert tasks.json()["total"] == 0

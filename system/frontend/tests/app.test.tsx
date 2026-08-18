@@ -183,6 +183,9 @@ function mockProductApi(items: Array<typeof apiProduct> = [apiProduct], imageIte
       }
       return jsonResponse({ items: currentTasks, page: 1, page_size: 50, total: currentTasks.length });
     }
+    if (url.includes('/api/v1/products/monitoring-links') && init?.method === 'POST') {
+      return jsonResponse({ created: true, task: apiTask });
+    }
     if (url.includes('/api/v1/products/1/collection-tasks') && init?.method === 'POST') {
       return jsonResponse({ created: true, task: apiTask });
     }
@@ -372,7 +375,7 @@ describe('M4 C3A production shell and mock removal', () => {
     renderAt('/tasks');
 
     expect(await screen.findByText('ANON_LOCAL_RECEIVER_SAMPLE 商品标题')).toBeInTheDocument();
-    expect(screen.getAllByText('失败/阻塞').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('执行失败，可重试').length).toBeGreaterThan(0);
     expect(screen.getByText('淘宝商品检查')).toBeInTheDocument();
     expect(screen.getByText('商品数据 + 主图、详情图')).toBeInTheDocument();
     expect(screen.getByText(/网络暂时不可用/)).toBeInTheDocument();
@@ -428,14 +431,20 @@ describe('M4 C3A production shell and mock removal', () => {
     expect(changeCard?.textContent).not.toMatch(/涨价|降价/);
   });
 
-  it('keeps add dialogs available but disabled until real interfaces arrive', async () => {
+  it('creates a manual Taobao monitoring task from the add dialog', async () => {
     const user = userEvent.setup();
-    mockProductApi([]);
+    const fetchSpy = mockProductApi([]);
     renderAt('/products');
 
     await user.click(screen.getByRole('button', { name: /添加监控商品/ }));
     expect(screen.getByRole('dialog', { name: '添加监控商品' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '功能准备中' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '添加并创建任务' })).toBeEnabled();
+    const targetUrl = 'https://item.taobao.com/item.htm?id=12345678901&skuId=9001#detail';
+    await user.type(screen.getByLabelText('商品链接'), targetUrl);
+    await user.click(screen.getByRole('button', { name: '添加并创建任务' }));
+    expect(await screen.findByRole('heading', { name: '采集任务', level: 1 })).toBeInTheDocument();
+    const request = fetchSpy.mock.calls.find(([input, init]) => String(input).includes('/products/monitoring-links') && init?.method === 'POST');
+    expect(request?.[1]?.body).toBe(JSON.stringify({ target_url: targetUrl }));
   });
 
   it('keeps account fields in memory and logs out to the demo login page', async () => {

@@ -1,0 +1,87 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const test = require("node:test");
+
+const serviceWorker = require("../extension/service-worker.js");
+
+function jsonResponse(payload, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => payload
+  };
+}
+
+function taskPayload(overrides = {}) {
+  return {
+    id: 17,
+    platform: "TAOBAO",
+    task_type: "TAOBAO_PRODUCT_SNAPSHOT",
+    target_product_id: "12345678901",
+    product_id: "12345678901",
+    target_url: "https://item.taobao.com/item.htm?id=12345678901&skuId=9001#detail",
+    collection_scope: { product_data: true, image_categories: ["MAIN", "DETAIL"] },
+    lease_token: "opaque-lease-token-123",
+    ...overrides
+  };
+}
+
+test("manual task target validation preserves the raw full URL and rejects unsupported scope", () => {
+  const normalized = serviceWorker.normalizeManualTask(taskPayload());
+  assert.equal(normalized.targetUrl, taskPayload().target_url);
+  assert.equal(normalized.productId, "12345678901");
+  assert.throws(
+    () => serviceWorker.normalizeManualTask(taskPayload({ target_url: "https://item.taobao.com/item.htm?id=123" })),
+    (error) => error.code === "UNSUPPORTED_PAGE"
+  );
+  assert.throws(
+    () => serviceWorker.normalizeManualTask(taskPayload({ target_url: "https://item.taobao.com/item.htm?id=12345678901&id=12345678901" })),
+    (error) => error.code === "UNSUPPORTED_PAGE"
+  );
+  assert.throws(
+    () => serviceWorker.normalizeManualTask(taskPayload({ collection_scope: { product_data: true, image_categories: ["MAIN", "DETAIL", "SKU"] } })),
+    (error) => error.code === "UNSUPPORTED_PAGE"
+  );
+});
+
+test("claim checks the local system, uses the frozen claim contract, and keeps no task when queue is empty", async () => {
+  const calls = [];
+  const fetchFn = async (url, init) => {
+    calls.push({ url, init });
+    if (url.endsWith("/health")) return jsonResponse({ status: "ok" });
+    return jsonResponse({ task: taskPayload() });
+  };
+  const claimed = await serviceWorker.claimManualCollectionTask({}, { fetchFn });
+  assert.equal(claimed.ok, true);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].url, "http://127.0.0.1:18012/api/v1/local-connector/health");
+  assert.equal(calls[1].url, serviceWorker.LOCAL_SYSTEM_TAOBAO_TASK_CLAIM_URL);
+  assert.equal(calls[1].init.credentials, "omit");
+  assert.deepEqual(JSON.parse(calls[1].init.body), {
+    schema: "local-collection-task-claim.v1",
+    executor: "PROJECT_012_EXTENSION",
+    platforms: ["TAOBAO"],
+    task_types: ["TAOBAO_PRODUCT_SNAPSHOT"]
+  });
+
+  const empty = await serviceWorker.claimManualCollectionTask({}, {
+    fetchFn: async (url) => url.endsWith("/health") ? jsonResponse({ status: "ok" }) : jsonResponse({ task: null })
+  });
+  assert.deepEqual(empty, { ok: false, code: "NO_PENDING_TASK", userMessage: "暂无待执行任务" });
+});
+
+test("manual task execution is fail-closed when Chrome cannot open the task tab", async () => {
+  const calls = [];
+  const fetchFn = async (url, init) => {
+    calls.push({ url, init });
+    if (url.endsWith("/health")) return jsonResponse({ status: "ok" });
+    if (url.endsWith("/claim")) return jsonResponse({ task: taskPayload() });
+    return jsonResponse({ status: "RETRYABLE_FAILED", task: {} });
+  };
+  const response = await serviceWorker.executeManualCollectionTask({}, { fetchFn });
+  assert.equal(response.ok, false);
+  assert.equal(response.code, "UNKNOWN_FAILURE");
+  assert.equal(response.userMessage, "执行失败，可重试");
+  assert.equal(calls.filter((call) => call.url.endsWith("/fail")).length, 1);
+});

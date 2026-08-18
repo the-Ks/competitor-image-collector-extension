@@ -161,7 +161,8 @@ class CollectionTask(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     task_type: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     platform: Mapped[str] = mapped_column(String(24), nullable=False, index=True)
-    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    product_id: Mapped[int | None] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), nullable=True, index=True)
+    target_external_product_id: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
     monitoring_target_id: Mapped[int | None] = mapped_column(
         ForeignKey("product_monitoring_targets.id", ondelete="SET NULL"),
         nullable=True,
@@ -189,7 +190,7 @@ class CollectionTask(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
-    product: Mapped[Product] = relationship(back_populates="collection_tasks")
+    product: Mapped[Product | None] = relationship(back_populates="collection_tasks")
     monitoring_target: Mapped[ProductMonitoringTarget | None] = relationship(back_populates="collection_tasks")
     result_snapshot: Mapped[ProductSnapshot | None] = relationship()
 

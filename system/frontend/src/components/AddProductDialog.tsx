@@ -1,71 +1,92 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Modal } from './Modal';
+import { createBackendMonitoringLink, type BackendCollectionTask } from '../api/products';
 
 type AddProductDialogProps = {
   open: boolean;
   onClose: () => void;
+  onCreated?: (task: BackendCollectionTask) => void;
 };
 
-function detectPlatform(value: string) {
-  const lower = value.toLowerCase();
-  if (lower.includes('taobao')) return '淘宝';
-  if (lower.includes('tmall')) return '天猫';
-  if (lower.includes('jd')) return '京东';
-  return value.trim().length > 0 ? '当前平台不支持' : '待识别';
+function validateTaobaoProductUrl(value: string) {
+  if (!value || value.length > 2048 || value !== value.trim() || /\s/.test(value)) {
+    return '请输入完整的 HTTPS 淘宝商品链接';
+  }
+  try {
+    const parsed = new URL(value);
+    const id = parsed.searchParams.getAll('id');
+    if (parsed.protocol !== 'https:' || parsed.hostname !== 'item.taobao.com' || parsed.pathname.toLowerCase() !== '/item.htm') {
+      return '仅支持完整的 HTTPS 淘宝商品链接';
+    }
+    if (id.length !== 1 || !/^\d{5,80}$/.test(id[0])) {
+      return '链接中没有有效的淘宝商品 ID';
+    }
+  } catch {
+    return '请输入完整的 HTTPS 淘宝商品链接';
+  }
+  return null;
 }
 
-export function AddProductDialog({ open, onClose }: AddProductDialogProps) {
+export function AddProductDialog({ open, onClose, onCreated }: AddProductDialogProps) {
   const [url, setUrl] = useState('');
-  const platform = useMemo(() => detectPlatform(url), [url]);
-  const isUrlLike = /^https?:\/\/\S+\.\S+/.test(url.trim());
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const closeDialog = () => {
+    setUrl('');
+    setError(null);
+    setMessage(null);
+    setBusy(false);
+    onClose();
+  };
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const validationError = validateTaobaoProductUrl(url);
+    if (validationError) {
+      setError(validationError);
+      setMessage(null);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const response = await createBackendMonitoringLink(url);
+      setMessage(response.created ? '已加入监控，等待插件执行' : '该商品已有待执行任务');
+      onCreated?.(response.task);
+      setUrl('');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : '添加监控商品失败，请稍后重试');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
-    <Modal open={open} title="添加监控商品" onClose={onClose}>
-      <form className="dialog-form" aria-label="添加监控商品表单">
-        <p className="form-note">商品监控设置正在准备中，当前仅可查看监控选项。</p>
+    <Modal open={open} title="添加监控商品" onClose={closeDialog}>
+      <form className="dialog-form" aria-label="添加监控商品表单" onSubmit={handleSubmit}>
+        <p className="form-note">每次添加一个完整淘宝商品链接，插件会在你点击执行后打开页面采集。</p>
         <label>
           商品链接
-          <input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="粘贴商品链接" />
+          <input
+            value={url}
+            onChange={(event) => { setUrl(event.target.value); setError(null); setMessage(null); }}
+            placeholder="https://item.taobao.com/item.htm?id=…"
+            aria-describedby="monitoring-link-help"
+            disabled={busy}
+          />
         </label>
-        <div className="form-grid">
-          <label>
-            识别平台
-            <input value={isUrlLike ? platform : '请输入完整链接'} readOnly />
-          </label>
-          <label>
-            采集频率
-            <select defaultValue="每天一次">
-              <option>每天一次</option>
-              <option>每天两次</option>
-              <option>每 6 小时一次</option>
-            </select>
-          </label>
-        </div>
-        <fieldset>
-          <legend>监控字段</legend>
-          <div className="checkbox-grid">
-            {['价格', '优惠', '库存', '主图', '详情图'].map((field) => (
-              <label key={field}>
-                <input type="checkbox" defaultChecked={field === '价格'} />
-                {field}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <label>
-          通知规则
-          <select defaultValue="变化后进入通知中心">
-            <option>变化后进入通知中心</option>
-            <option>仅异常时提示</option>
-            <option>暂不提醒</option>
-          </select>
-        </label>
+        <p id="monitoring-link-help" className="form-note">仅支持 HTTPS、item.taobao.com/item.htm，并保留你粘贴的完整链接。</p>
+        {error ? <p className="form-error" role="alert">{error}</p> : null}
+        {message ? <p className="form-success" role="status">{message}</p> : null}
         <div className="dialog-actions">
-          <button type="button" className="secondary-button" onClick={onClose}>
+          <button type="button" className="secondary-button" onClick={closeDialog}>
             关闭
           </button>
-          <button type="button" className="primary-button" disabled>
-            功能准备中
+          <button type="submit" className="primary-button" disabled={busy}>
+            {busy ? '正在添加…' : '添加并创建任务'}
           </button>
         </div>
       </form>

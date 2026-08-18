@@ -64,6 +64,8 @@ def test_alembic_can_upgrade_empty_database_to_head(monkeypatch, tmp_path):
     assert "lease_expires_at" in task_columns
     assert "dedupe_key" in task_columns
     assert "result_snapshot_id" in task_columns
+    assert "target_external_product_id" in task_columns
+    assert task_columns["product_id"][3] == 0
 
 
 def test_context_migration_preserves_existing_products_snapshots_and_images(monkeypatch, tmp_path):

@@ -1,7 +1,7 @@
 ---
 type: project-brain-decisions
 project: "012"
-status: "m6-ui-r2-shanghai-guanlan-brand-decisions"
+status: "m6-b2-plugin-manual-link-task-execution-decisions"
 ---
 
 # 统一决策
@@ -82,3 +82,8 @@ status: "m6-ui-r2-shanghai-guanlan-brand-decisions"
 54. M6-UI-R2 隐藏客户不可理解的 API、SQLite、合同、schema、DOM、XPath、hash、IMAGE_UPLOAD、内部路径和 raw payload 文案，但不删除后端字段、接口、数据库、历史数据或内部测试合同。
 55. M6-UI-R2 商品详情标签采用“概览、参数、图片、历史、近期调整”，变化中心统一称“近期调整”；历史和调整页面保留客户可理解的价格、时间、商品、图片和业务内容。
 56. M6-UI-R2 只修改 `system/frontend`、前端测试、品牌资产、UI 验证证据和根第二大脑；不修改插件采集、Manifest、商品/图片合同、FastAPI、Pydantic、数据库、Alembic、M6-B.1 任务语义或本机业务数据，M6-B.2 仍由下一阶段决定。
+57. M6-B.2 先实现单个完整淘宝链接的手动监控闭环；链接校验只允许 HTTPS `item.taobao.com/item.htm` 和数字商品 ID，raw URL 原样保存，商品身份仍只由商品 ID 决定。
+58. M6-B.2 对未知商品采用“任务先行、商品后建”：任务可以没有内部商品 ID，但首次成功接收真实 `taobao-visible-product.v1` 后才绑定 Product、监控目标和快照，禁止伪造业务数据。
+59. M6-B.2 复用 M6-B.1 的任务队列、活动 dedupe、原子 claim、lease、complete、fail、retry 和幂等语义；插件一次只执行一个任务，lease token 不持久化。
+60. M6-B.2 只有用户点击“执行监控任务”才启动；执行顺序固定为完整 raw URL 新开标签页、可见商品数据保存、MAIN+DETAIL 图片上传、任务完成。商品失败不得 complete，图片部分失败不回滚已保存商品。
+61. M6-B.2 不改变 selector、商品数据合同、图片 multipart 合同、Manifest 权限和本机端口；不实现自动同步、定时/后台轮询、批量链接、店铺监控、通知、云端或其他平台执行。

@@ -1035,6 +1035,9 @@ void main() {
       localSystemImageUploadFailures: [],
       localSystemImageUploadSummary: null,
       productImageImportMode: PRODUCT_IMAGE_IMPORT_MODE.MAIN_DETAIL,
+      manualTaskExecutionInFlight: false,
+      manualTaskMessage: "",
+      manualTaskMessageType: "",
       annotationMode: false,
       jdCalibration: {
         pageStatus: null,
@@ -1965,6 +1968,9 @@ void main() {
       .product-data-local-system-note.is-success { color: var(--studio-success); }
       .product-data-local-system-note.is-error { color: var(--studio-error); }
       .product-data-local-save:not(:disabled) { border-color: rgba(84, 209, 139, .38); }
+      .product-data-task-note { flex-basis: 100%; }
+      .product-data-task-note.is-success { color: var(--studio-success); }
+      .product-data-task-note.is-error { color: var(--studio-error); }
       .check-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin: 14px 0; padding: 9px 10px; border: 1px solid var(--studio-border); border-radius: 10px; color: var(--studio-muted); background: var(--studio-surface); font-size: 11px; font-weight: 700; cursor: pointer; }
       .check-field:hover, .check-field:focus-within { border-color: var(--studio-accent); color: var(--studio-ink); }
       .check-field span { min-width: 0; flex: 1; overflow: visible; white-space: normal; }
@@ -2330,6 +2336,10 @@ void main() {
     ui.saveProductToLocalSystem.type = "button";
     ui.saveProductToLocalSystem.className = "product-data-export product-data-local-save";
     ui.saveProductToLocalSystem.setAttribute("aria-label", "保存当前淘宝商品数据到本机系统");
+    ui.executeMonitoringTask = element("button", "执行监控任务");
+    ui.executeMonitoringTask.type = "button";
+    ui.executeMonitoringTask.className = "product-data-export product-data-task-execute";
+    ui.executeMonitoringTask.setAttribute("aria-label", "执行淘宝商品监控任务");
     ui.productImageImportModeLabel = element("label");
     ui.productImageImportModeLabel.className = "product-image-import-field";
     ui.productImageImportModeText = element("span", "图片导入范围");
@@ -2353,6 +2363,8 @@ void main() {
     ui.productDataExportNote.className = "product-data-export-note";
     ui.productDataLocalSystemNote = element("p", "商品数据读取完成后可保存到本机系统");
     ui.productDataLocalSystemNote.className = "product-data-export-note product-data-local-system-note";
+    ui.manualTaskNote = element("p", "点击后执行一条待处理的淘宝商品任务");
+    ui.manualTaskNote.className = "product-data-export-note product-data-task-note";
 
     ui.save = element("button", "保存选中图片（0）");
     ui.save.className = "accent";
@@ -4031,7 +4043,7 @@ void main() {
       const actions = element("div");
       actions.className = "product-data-actions";
       ui.advancedActionsBody.appendChild(ui.exportProductCalibration);
-      actions.append(ui.productImageImportModeLabel, ui.exportProductData, ui.saveProductToLocalSystem, ui.retryFailedProductImages, ui.productDataExportNote, ui.productDataLocalSystemNote);
+       actions.append(ui.productImageImportModeLabel, ui.exportProductData, ui.saveProductToLocalSystem, ui.retryFailedProductImages, ui.executeMonitoringTask, ui.productDataExportNote, ui.productDataLocalSystemNote, ui.manualTaskNote);
       ui.productDataPanel.appendChild(actions);
     }
 
@@ -4052,6 +4064,15 @@ void main() {
       ui.exportProductData.disabled = state.busy || !exportable;
       ui.saveProductToLocalSystem.disabled = state.localSystemSaveInFlight || !localSaveReady;
       ui.saveProductToLocalSystem.textContent = getLocalSystemSaveButtonText(selectedImageCount, imageUploadEnabled);
+      ui.executeMonitoringTask.disabled = state.manualTaskExecutionInFlight || typeof options.manualCollectionTaskProvider !== "function";
+      ui.executeMonitoringTask.textContent = state.manualTaskExecutionInFlight ? "执行中…" : "执行监控任务";
+      ui.manualTaskNote.textContent = state.manualTaskMessage || "点击后执行一条待处理的淘宝商品任务";
+      ui.manualTaskNote.className = [
+        "product-data-export-note",
+        "product-data-task-note",
+        state.manualTaskMessageType === "success" && "is-success",
+        state.manualTaskMessageType === "error" && "is-error"
+      ].filter(Boolean).join(" ");
       ui.retryFailedProductImages.hidden = !imageUploadEnabled || state.localSystemImageUploadFailures.length === 0;
       ui.retryFailedProductImages.disabled = state.localSystemSaveInFlight || !localSaveReady || state.localSystemImageUploadFailures.length === 0;
       ui.exportProductCalibration.disabled = state.busy || !options.productDataCalibrationProvider || !options.productDataCalibrationExportProvider;
@@ -5087,6 +5108,44 @@ void main() {
       }
     }
 
+    async function executeMonitoringTask() {
+      if (state.manualTaskExecutionInFlight) {
+        return { ok: false, code: "MANUAL_TASK_IN_FLIGHT" };
+      }
+      if (typeof options.manualCollectionTaskProvider !== "function") {
+        state.manualTaskMessage = "当前扩展上下文不支持执行监控任务";
+        state.manualTaskMessageType = "error";
+        render();
+        return null;
+      }
+      state.manualTaskExecutionInFlight = true;
+      state.manualTaskMessage = "正在执行监控任务…";
+      state.manualTaskMessageType = "";
+      updateStatus(state.manualTaskMessage);
+      render();
+      try {
+        const response = await options.manualCollectionTaskProvider();
+        if (response?.ok === true) {
+          state.manualTaskMessage = response.userMessage || "监控任务已完成";
+          state.manualTaskMessageType = response.status === "PARTIAL_IMAGE_FAILURE" ? "error" : "success";
+          updateStatus(state.manualTaskMessage, state.manualTaskMessageType === "error" ? "warning" : "success");
+          return response;
+        }
+        state.manualTaskMessage = response?.userMessage || "执行失败，可重试";
+        state.manualTaskMessageType = "error";
+        updateStatus(state.manualTaskMessage, "error");
+        return response || null;
+      } catch (error) {
+        state.manualTaskMessage = error?.userMessage || error?.message || "执行失败，可重试";
+        state.manualTaskMessageType = "error";
+        updateStatus(state.manualTaskMessage, "error");
+        return null;
+      } finally {
+        state.manualTaskExecutionInFlight = false;
+        render();
+      }
+    }
+
     async function saveProductDataToLocalSystem(retryFailedImages = false) {
       stopNoticeTimer();
       if (state.localSystemSaveInFlight) {
@@ -5370,6 +5429,7 @@ void main() {
     });
     ui.saveProductToLocalSystem.addEventListener("click", () => { playButtonPop(ui.saveProductToLocalSystem); saveProductDataToLocalSystem(); });
     ui.retryFailedProductImages.addEventListener("click", () => { playButtonPop(ui.retryFailedProductImages); saveProductDataToLocalSystem(true); });
+    ui.executeMonitoringTask.addEventListener("click", () => { playButtonPop(ui.executeMonitoringTask); executeMonitoringTask(); });
     ui.filterToggle.addEventListener("click", () => {
       playButtonPop(ui.filterToggle);
       const nextOpen = !state.filterDrawerOpen;
@@ -5412,6 +5472,7 @@ void main() {
       exportJdCalibrationReport,
       exportProductData,
       saveProductDataToLocalSystem,
+      executeMonitoringTask,
       applyProductImageUploadProgress,
       getSilkMetrics: () => ui.silkController?.getMetrics?.() || null,
       requestAutoscanPermission,

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AddProductDialog } from '../components/AddProductDialog';
 import { AddStoreDialog } from '../components/AddStoreDialog';
 import { Sidebar } from './Sidebar';
@@ -10,6 +11,7 @@ type AppShellProps = {
 };
 
 export function AppShell({ children }: AppShellProps) {
+  const navigate = useNavigate();
   const [productDialogOpen, setProductDialogOpen] = useState(false);
   const [storeDialogOpen, setStoreDialogOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -51,7 +53,14 @@ export function AppShell({ children }: AppShellProps) {
           </main>
         </div>
       </div>
-      <AddProductDialog open={productDialogOpen} onClose={() => setProductDialogOpen(false)} />
+      <AddProductDialog
+        open={productDialogOpen}
+        onClose={() => setProductDialogOpen(false)}
+        onCreated={() => {
+          setProductDialogOpen(false);
+          navigate('/tasks');
+        }}
+      />
       <AddStoreDialog open={storeDialogOpen} onClose={() => setStoreDialogOpen(false)} />
     </div>
   );

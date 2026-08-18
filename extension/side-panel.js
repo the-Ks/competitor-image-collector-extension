@@ -16,6 +16,7 @@
   const VISIBLE_PRODUCT_DATA_MESSAGE_TYPE = "PROJECT_012_REQUEST_TAOBAO_VISIBLE_PRODUCT_EXPORT";
   const LOCAL_SYSTEM_SAVE_MESSAGE_TYPE = "PROJECT_012_SAVE_TAOBAO_PRODUCT_TO_LOCAL_SYSTEM";
   const LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE = "PROJECT_012_SAVE_TAOBAO_PRODUCT_AND_IMAGES_TO_LOCAL_SYSTEM";
+  const MANUAL_COLLECTION_TASK_MESSAGE_TYPE = "PROJECT_012_EXECUTE_MANUAL_TAOBAO_COLLECTION_TASK";
   const LOCAL_SYSTEM_IMAGE_UPLOAD_PROGRESS_MESSAGE_TYPE = "PROJECT_012_TAOBAO_PRODUCT_IMAGE_UPLOAD_PROGRESS";
   const TAOBAO_IMAGE_CDN_PERMISSION = "https://*.alicdn.com/*";
   const TAOBAO_IMAGE_UPLOAD_ALLOWED_HOST_SUFFIX = ".alicdn.com";
@@ -264,6 +265,32 @@
       response?.error || "保存商品与图片失败。",
       response?.diagnostic || response?.violations
     );
+  }
+
+  async function executeManualCollectionTask(chromeApi = state.chromeApi) {
+    const requestedOrigins = ["*://*.taobao.com/*"];
+    try {
+      const permissionState = await getAutoscanPermissionState(chromeApi, requestedOrigins);
+      if (!permissionState.granted) {
+        const permission = await requestAutoscanPermission(
+          { pageUrl: "https://item.taobao.com/item.htm?id=00000", reason: "manual-rescan" },
+          chromeApi
+        );
+        if (!permission?.granted) {
+          return { ok: false, code: "PERMISSION_DENIED", userMessage: "未获得淘宝页面访问权限" };
+        }
+      }
+      const response = await sendRuntimeMessage({ type: MANUAL_COLLECTION_TASK_MESSAGE_TYPE }, chromeApi);
+      return response && typeof response === "object"
+        ? response
+        : { ok: false, code: "MANUAL_TASK_RESPONSE_INVALID", userMessage: "执行失败，可重试" };
+    } catch (error) {
+      return {
+        ok: false,
+        code: error?.code || "MANUAL_TASK_FAILED",
+        userMessage: error?.userMessage || error?.message || "执行失败，可重试"
+      };
+    }
   }
 
   function isAllowedTaobaoImageUploadHost(hostname) {
@@ -545,6 +572,7 @@
       productDataLocalSystemSaveProvider: () => saveTaobaoProductToLocalSystem(chromeApi),
       productDataLocalSystemImageSaveProvider: (request) => saveTaobaoProductAndImagesToLocalSystem(request, chromeApi),
       productImageCdnPermissionProvider: (request) => requestTaobaoImageCdnPermissionForUpload(request, chromeApi),
+      manualCollectionTaskProvider: () => executeManualCollectionTask(chromeApi),
       scanProvider: () => requestAuthorizedScan(chromeApi)
     });
     state.instance.mount(rootElement);
@@ -564,6 +592,7 @@
     PRODUCT_DATA_EXPORT_MESSAGE_TYPE,
     LOCAL_SYSTEM_SAVE_MESSAGE_TYPE,
     LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE,
+    MANUAL_COLLECTION_TASK_MESSAGE_TYPE,
     LOCAL_SYSTEM_IMAGE_UPLOAD_PROGRESS_MESSAGE_TYPE,
     TAOBAO_IMAGE_CDN_PERMISSION,
     VISIBLE_PRODUCT_DATA_MESSAGE_TYPE,
@@ -581,6 +610,7 @@
     registerImageUploadProgressListener,
     requestAuthorizedScan,
     requestAutoscanPermission,
+    executeManualCollectionTask,
     requestJdCalibration,
     requestJdCalibrationPermission,
     exportJdCalibrationReport,
