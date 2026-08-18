@@ -19,9 +19,8 @@ const tasksSource = readFileSync(resolve(process.cwd(), 'src/pages/TasksPage.tsx
 const notificationsSource = readFileSync(resolve(process.cwd(), 'src/pages/NotificationsPage.tsx'), 'utf8');
 const productDetailSource = readFileSync(resolve(process.cwd(), 'src/pages/ProductDetailPage.tsx'), 'utf8');
 const productsApiSource = readFileSync(resolve(process.cwd(), 'src/api/products.ts'), 'utf8');
+const packageSource = readFileSync(resolve(process.cwd(), 'package.json'), 'utf8');
 const dateTimeSource = readFileSync(resolve(process.cwd(), 'src/utils/dateTime.ts'), 'utf8');
-const silkSource = readFileSync(resolve(process.cwd(), 'src/components/Silk.tsx'), 'utf8');
-const silkBackgroundSource = readFileSync(resolve(process.cwd(), 'src/components/SilkBackground.tsx'), 'utf8');
 
 const apiSnapshot = {
   id: 1,
@@ -179,27 +178,25 @@ describe('M4 C3A production shell and mock removal', () => {
     expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('/api/v1/products?platform=TAOBAO'), expect.any(Object));
   });
 
-  it('keeps route-aware Silk background, persistent sidebar, and normal flow sections', async () => {
+  it('keeps a persistent sidebar, continuous workspace sections, and no Silk canvas', async () => {
     mockProductApi([]);
     renderAt('/');
 
-    expect(screen.getByTestId('silk-background')).toHaveAttribute('data-mode', 'app');
-    expect(screen.getByTestId('silk-background')).toHaveAttribute('data-speed', '0.18');
+    expect(screen.queryByTestId('silk-background')).not.toBeInTheDocument();
+    expect(document.querySelector('canvas')).not.toBeInTheDocument();
     expect(screen.getByLabelText('后台常驻菜单')).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: '主导航' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: '已浏览模块导航' })).not.toBeInTheDocument();
     expect(document.querySelectorAll('[data-stack-item="true"]')).toHaveLength(0);
     await screen.findByText('暂无本机商品');
     const flow = screen.getByTestId('content-flow-sections');
-    const ids = Array.from(flow.querySelectorAll('.flow-section')).map((section) => section.id);
+    const ids = Array.from(flow.querySelectorAll('.workspace-section')).map((section) => section.id);
     expect(ids).toEqual([
       'dashboard-overview',
-      'dashboard-store-dynamic',
       'dashboard-priority',
       'dashboard-attention',
       'dashboard-collectors',
       'dashboard-latest',
-      'dashboard-store-events',
     ]);
   });
 
@@ -215,29 +212,30 @@ describe('M4 C3A production shell and mock removal', () => {
   it('uses app color, wide layout, gallery, and no-scroll-stack CSS contracts', () => {
     expect(cssText).toContain('--primary: #4F6BED');
     expect(cssText).toContain('--secondary: #7557D9');
-    expect(cssText).toContain('--bg: #F5F7FF');
+    expect(cssText).toContain('--app-bg: #F3F6FB');
+    expect(cssText).toContain('--surface: #FFFFFF');
     expect(cssText).not.toContain('#000000');
     expect(cssText).not.toContain('100vw');
     expect(cssRule('body')).toContain('overflow-x: clip');
     expect(cssRule('.app-shell')).toContain('grid-template-columns: var(--sidebar-width) minmax(0, 1fr)');
     expect(cssRule('.app-main')).toContain('width: min(100%, var(--app-max-width))');
-    expect(cssText).toContain('--app-max-width: 1680px');
+    expect(cssText).toContain('--app-max-width: 1800px');
     expect(cssText).not.toContain('.scroll-stack');
+    expect(cssText).not.toContain('.silk-background');
     expect(cssText).toContain('.product-gallery-grid');
+    expect(cssText).toContain('.product-row');
+    expect(cssText).toContain('.product-detail-tabs');
+    expect(cssText).toContain('.source-url-value');
     expect(cssText).toContain('aspect-ratio: 1 / 1');
     expect(cssText).toContain('overflow: hidden');
     expect(cssText).toContain('object-fit: cover');
   });
 
-  it('keeps Silk slow, reduced-motion aware, and mounted outside route branches', () => {
-    expect(appSource).toContain('<RoutedSilkBackground />');
-    expect(appSource.indexOf('<RoutedSilkBackground />')).toBeLessThan(appSource.indexOf('<Routes>'));
-    expect(silkBackgroundSource).toContain('speed: 0.35');
-    expect(silkBackgroundSource).toContain('speed: 0.18');
-    expect(silkBackgroundSource).toContain('rotation: 0');
-    expect(silkBackgroundSource).toContain('prefers-reduced-motion: reduce');
-    expect(silkBackgroundSource).toContain('visibilitychange');
-    expect(silkSource).toContain("frameloop={paused ? 'demand' : 'always'}");
+  it('removes the Silk runtime and its rendering dependencies', () => {
+    expect(appSource).not.toContain('Silk');
+    expect(cssText).not.toContain('silk-background');
+    expect(packageSource).not.toContain('@react-three/fiber');
+    expect(packageSource).not.toContain('"three"');
   });
 
   it('normalizes legacy naive API timestamps as UTC and formats them in browser local time', () => {
@@ -370,7 +368,7 @@ describe('M4 C3A production shell and mock removal', () => {
       configurable: true,
       writable: true,
       value: vi.fn().mockImplementation((query: string) => ({
-        matches: query === '(max-width: 760px)',
+        matches: query === '(max-width: 767px)',
         media: query,
         onchange: null,
         addEventListener: vi.fn(),

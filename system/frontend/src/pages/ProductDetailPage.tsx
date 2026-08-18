@@ -17,7 +17,6 @@ import {
   type BackendProductSnapshot,
 } from '../api/products';
 import { EmptyState } from '../components/EmptyState';
-import { FlowSection } from '../components/FlowSection';
 import { Modal } from '../components/Modal';
 import { StatusBadge } from '../components/StatusBadge';
 import type { Tone } from '../types/ui';
@@ -30,6 +29,7 @@ import {
 } from '../utils/productAccent';
 
 type LoadState = 'loading' | 'success' | 'error';
+type ProductDetailTab = 'overview' | 'parameters' | 'images' | 'snapshots' | 'changes';
 
 const categoryLabels: Record<BackendProductImageCategory, string> = {
   main: '主图',
@@ -139,6 +139,7 @@ export function ProductDetailPage() {
   const [monitoringError, setMonitoringError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const [activeTab, setActiveTab] = useState<ProductDetailTab>('overview');
   const refreshGeneration = useRef(0);
   const refreshInFlight = useRef<Promise<void> | null>(null);
   const refreshController = useRef<AbortController | null>(null);
@@ -319,213 +320,156 @@ export function ProductDetailPage() {
       : '加入监控';
 
   return (
-    <div className="page-stack flow-sections" data-testid="content-flow-sections">
-      <div className="context-layout product-detail-context-layout">
-        <div className="context-layout-main">
-          <FlowSection
-            id="product-detail-overview"
-            title="商品概览"
-            summary={latest.store ?? '淘宝商品'}
-            index={0}
-            className="product-detail-hero-section product-theme-surface"
-            contentClassName="product-hero ecommerce-hero"
-            style={productLightThemeStyle(heroTheme)}
+    <div className="page-stack product-detail-page" data-testid="product-detail-page">
+      <section className="product-summary-panel product-detail-hero-section product-theme-surface" style={productLightThemeStyle(heroTheme)}>
+        <div className="product-summary-cover">
+          <ProductImageThumb image={cover} label="淘宝商品主图" large onClick={() => cover && setPreview(cover)} onThemeReady={handleHeroThemeReady} />
+        </div>
+        <div className="product-summary-main">
+          <div className="row-actions">
+            <span className="platform-tag">淘宝</span>
+            <StatusBadge tone="blue">本机接收</StatusBadge>
+            <StatusBadge tone={monitoringTone(product.monitoring.status)}>{monitoringLabel(product.monitoring.status)}</StatusBadge>
+            <StatusBadge tone="gray">{latest.schema_version}</StatusBadge>
+          </div>
+          <h2 className="safe-wrap-text">{latest.title}</h2>
+          <p className="product-summary-store">店铺：{latest.store ?? '未显示'}</p>
+          <div className="product-source-url-row">
+            <span className="domain-link source-url-value" title={sourcePageUrl}>{sourcePageUrl}</span>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={copySourcePageUrl}
+              aria-label={copyState === 'copied' ? '已复制' : copyState === 'failed' ? '复制失败' : '复制链接'}
+            >
+              {copyState === 'copied' ? '已复制' : copyState === 'failed' ? '复制失败' : '复制链接'}
+            </button>
+            <a className="secondary-button product-source-url-open" href={sourcePageUrl} target="_blank" rel="noopener noreferrer" aria-label="打开链接">打开链接</a>
+            {sourcePageUrlIsFallback ? <span className="muted-text">历史回退链接</span> : null}
+          </div>
+          <div className="product-summary-prices" aria-label="商品价格">
+            <article className="current-price-block"><span>当前价</span><strong className="safe-wrap-text">{latest.current_price_text}</strong></article>
+            <article className="original-price-block"><span>原价</span><strong className="safe-wrap-text">{latest.original_price_text ?? '未显示'}</strong></article>
+          </div>
+          <div className="detail-meta">
+            <span>商品 ID：{product.external_product_id}</span>
+            <span>快照数：{product.snapshot_count}</span>
+            <span>本地图片：{product.image_count}</span>
+            <span>最近接收：{formatLocalDateTime(product.last_seen_at)}</span>
+            <span>当前状态形成于：{formatLocalDateTime(latest.status_formed_at ?? latest.server_received_at)}</span>
+          </div>
+          <div className="product-monitor-actions detail-monitor-actions">
+            <button type="button" className="primary-button" onClick={updateMonitoring} disabled={monitoringBusy}>
+              {monitoringBusy ? '处理中…' : monitoringActionLabel}
+            </button>
+            <button type="button" className="secondary-button" onClick={() => void refreshData('manual')} disabled={refreshing}>
+              {refreshing ? '刷新中…' : '刷新数据'}
+            </button>
+            <span className="safe-wrap-text">当前状态：{monitoringLabel(product.monitoring.status)}</span>
+            {monitoringError ? <span className="form-error safe-wrap-text">{monitoringError}</span> : null}
+          </div>
+        </div>
+      </section>
+
+      <nav className="product-detail-tabs" role="tablist" aria-label="商品详情标签">
+        {([
+          ['overview', '概览'],
+          ['parameters', '参数'],
+          ['images', '图片'],
+          ['snapshots', '快照'],
+          ['changes', '变化'],
+        ] as const).map(([tab, label]) => (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab}
+            className={activeTab === tab ? 'active' : ''}
+            onClick={() => setActiveTab(tab)}
           >
-            <ProductImageThumb image={cover} label="淘宝商品主图" large onClick={() => cover && setPreview(cover)} onThemeReady={handleHeroThemeReady} />
-            <div>
-              <div className="row-actions">
-                <span className="platform-tag">淘宝</span>
-                <StatusBadge tone="blue">本机接收</StatusBadge>
-                <StatusBadge tone={monitoringTone(product.monitoring.status)}>{monitoringLabel(product.monitoring.status)}</StatusBadge>
-                <StatusBadge tone="gray">{latest.schema_version}</StatusBadge>
-              </div>
-              <h2 className="safe-wrap-text">{latest.title}</h2>
-              <div className="row-actions product-source-url-row">
-                <p className="domain-link safe-wrap-text" title={sourcePageUrl}>{sourcePageUrl}</p>
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={copySourcePageUrl}
-                  aria-label={copyState === 'copied' ? '已复制' : copyState === 'failed' ? '复制失败' : '复制链接'}
-                >
-                  {copyState === 'copied' ? '已复制' : copyState === 'failed' ? '复制失败' : '复制链接'}
-                </button>
-                <a
-                  className="secondary-button product-source-url-open"
-                  href={sourcePageUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="打开链接"
-                >打开链接</a>
-                {sourcePageUrlIsFallback ? <span className="muted-text">历史回退链接</span> : null}
-              </div>
-              <div className="detail-meta">
-                <span>商品 ID：{product.external_product_id}</span>
-                <span>店铺：{latest.store ?? '未显示'}</span>
-                <span>快照数：{product.snapshot_count}</span>
-                <span>本地图片：{product.image_count}</span>
-                <span>最近接收：{formatLocalDateTime(product.last_seen_at)}</span>
-                <span>当前状态形成于：{formatLocalDateTime(latest.status_formed_at ?? latest.server_received_at)}</span>
-              </div>
-              <div className="product-monitor-actions detail-monitor-actions">
-                <button type="button" className="primary-button" onClick={updateMonitoring} disabled={monitoringBusy}>
-                  {monitoringBusy ? '处理中…' : monitoringActionLabel}
-                </button>
-                <button type="button" className="secondary-button" onClick={() => void refreshData('manual')} disabled={refreshing}>
-                  {refreshing ? '刷新中…' : '刷新数据'}
-                </button>
-                <span className="safe-wrap-text">当前状态：{monitoringLabel(product.monitoring.status)}</span>
-                {monitoringError ? <span className="form-error safe-wrap-text">{monitoringError}</span> : null}
-              </div>
-            </div>
-          </FlowSection>
+            {label}
+          </button>
+        ))}
+      </nav>
 
-          <FlowSection id="product-detail-current-fields" title="当前可见字段" summary="价格、销量、库存、优惠" index={1}>
-            <div className="panel-header">
-              <div>
-                <h2>当前可见商品字段</h2>
-                <p>字段按插件可见商品合同原样展示，不进行价格换算、销量推断或库存推断。</p>
+      <section className="workspace-section product-detail-tab-panel" role="tabpanel" aria-label={`${activeTab} 内容`}>
+        {activeTab === 'overview' ? (
+          <div className="product-detail-overview">
+            <section id="product-detail-current-fields" className="detail-workspace-section">
+              <div className="panel-header">
+                <div>
+                  <h2>当前可见商品字段</h2>
+                  <p>字段按插件可见商品合同原样展示，不进行价格换算、销量推断或库存推断。</p>
+                </div>
+                <span className="pagination-look">页面采集 {formatLocalDateTime(latest.source_captured_at)}</span>
               </div>
-              <span className="pagination-look">页面采集 {formatLocalDateTime(latest.source_captured_at)}</span>
-            </div>
-            <div className="metric-summary-grid">
-              <article><span>当前价</span><strong className="safe-wrap-text">{latest.current_price_text}</strong></article>
-              <article><span>原价</span><strong className="safe-wrap-text">{latest.original_price_text ?? '未显示'}</strong></article>
-              <article><span>平台展示销量</span><strong className="safe-wrap-text">{latest.sales_text ?? '未显示'}</strong></article>
-              <article><span>库存展示</span><strong className="safe-wrap-text">{latest.inventory_text ?? '未显示'}</strong></article>
-            </div>
-            {latest.promotion_texts.length > 0 ? (
-              <div className="event-timeline">
-                {latest.promotion_texts.map((text) => (
-                  <article key={text}>
-                    <strong>优惠展示文本</strong>
-                    <span className="safe-wrap-text">{text}</span>
-                  </article>
-                ))}
+              <div className="metric-summary-grid">
+                <article><span>当前价</span><strong className="safe-wrap-text current-price-text">{latest.current_price_text}</strong></article>
+                <article><span>原价</span><strong className="safe-wrap-text">{latest.original_price_text ?? '未显示'}</strong></article>
+                <article><span>平台展示销量</span><strong className="safe-wrap-text">{latest.sales_text ?? '未显示'}</strong></article>
+                <article><span>库存展示</span><strong className="safe-wrap-text">{latest.inventory_text ?? '未显示'}</strong></article>
               </div>
-            ) : (
-              <EmptyState title="暂无优惠文本" description="当前最新快照没有可见优惠文本。" />
-            )}
-          </FlowSection>
+              {latest.promotion_texts.length > 0 ? (
+                <div className="event-timeline">
+                  {latest.promotion_texts.map((text) => <article key={text}><strong>优惠展示文本</strong><span className="safe-wrap-text">{text}</span></article>)}
+                </div>
+              ) : <EmptyState title="暂无优惠文本" description="当前最新快照没有可见优惠文本。" />}
+            </section>
 
-          <FlowSection id="product-detail-changes" title="变化记录" summary={`${changes.length} 条`} index={2}>
-            <div className="panel-header">
-              <div>
-                <h2>变化记录</h2>
-                <p>只展示本机变化事件，不展示 raw payload、DOM、XPath 或本机绝对路径。</p>
+            <section id="product-detail-reviews" className="detail-workspace-section">
+              <div className="panel-header">
+                <div>
+                  <h2>评价状态与可见评论</h2>
+                  <p>只显示插件合同允许的匿名可见评论文本，不保存头像、昵称、用户标识或 DOM 证据。</p>
+                </div>
+                <StatusBadge tone={reviewTone(latest.reviews.state)}>{latest.reviews.state}</StatusBadge>
               </div>
-              <span className="pagination-look">{changes.length} 条真实事件</span>
-            </div>
-            {changes.length === 0 ? (
-              <EmptyState title="暂无真实变化" description="首次加入监控只建立基线；相同快照和重复图片不会生成变化事件。" />
-            ) : (
-              <div className="event-timeline change-event-list">
-                {changes.map((event) => (
-                  <article key={event.id}>
-                    <strong>{changeLabels[event.change_type]}</strong>
-                    <span className="safe-wrap-text">{eventValue(event)}</span>
-                    <small>{formatLocalDateTime(event.detected_at)} · {event.source}</small>
-                  </article>
-                ))}
-              </div>
-            )}
-          </FlowSection>
+              <p className="form-note safe-wrap-text">评价摘要：{latest.reviews.summary_display ?? '未显示'}</p>
+              {latest.reviews.visible_contents.length > 0 ? (
+                <div className="event-timeline">
+                  {latest.reviews.visible_contents.map((comment) => <article key={comment}><strong>可见评论</strong><span className="safe-wrap-text">{comment}</span></article>)}
+                </div>
+              ) : <EmptyState title="暂无可见评论" description="当前快照没有可展示的可见评论内容。" />}
+            </section>
+          </div>
+        ) : null}
 
-          <FlowSection id="product-detail-images" title="商品图片库" summary={`${images.length} 张`} index={3}>
-            <div className="panel-header">
-              <div>
-                <h2>商品图片库</h2>
-                <p>图片来自本机保存文件，不直接依赖淘宝远程外链。</p>
-              </div>
-              <span className="pagination-look">共 {images.length} 张</span>
-            </div>
-            {images.length === 0 ? (
-              <EmptyState title="暂无商品图片" description="暂无商品图片，请在插件中选择图片并保存到本机系统" />
-            ) : (
+        {activeTab === 'parameters' ? (
+          <section id="product-detail-parameters" className="detail-workspace-section">
+            <div className="panel-header"><div><h2>商品参数</h2><p>参数按页面语义和快照顺序展示，不进行二次交换。</p></div><span className="pagination-look">{latest.parameters.length} 条</span></div>
+            {latest.parameters.length > 0 ? <div className="parameter-list">{latest.parameters.map((parameter) => <article key={`${parameter.name}-${parameter.value}`}><strong className="safe-wrap-text">{parameter.name}</strong><span className="safe-wrap-text">{parameter.value}</span></article>)}</div> : <EmptyState title="暂无参数" description="当前最新快照没有可见参数。" />}
+          </section>
+        ) : null}
+
+        {activeTab === 'images' ? (
+          <section id="product-detail-images" className="detail-workspace-section">
+            <div className="panel-header"><div><h2>商品图片库</h2><p>图片来自本机保存文件，不直接依赖淘宝远程外链。</p></div><span className="pagination-look">共 {images.length} 张</span></div>
+            {images.length === 0 ? <EmptyState title="暂无商品图片" description="暂无商品图片，请在插件中选择图片并保存到本机系统" /> : (
               <div className="product-gallery-groups">
                 {categoryOrder.map((category) => {
                   const items = groupedImages.get(category) ?? [];
                   if (items.length === 0) return null;
-                  return (
-                    <section key={category} className="product-gallery-group">
-                      <div className="gallery-group-heading">
-                        <h3>{categoryLabels[category]}</h3>
-                        <span>{items.length} 张</span>
-                      </div>
-                      <div className="product-gallery-grid">
-                        {items.map((image) => (
-                          <article key={image.id} className="product-gallery-card">
-                            <ProductImageThumb image={image} label={`${categoryLabels[category]} #${image.sort_order}`} onClick={() => setPreview(image)} />
-                            <div>
-                              <strong>{image.mime_type.replace('image/', '').toUpperCase()} · {formatBytes(image.file_size)}</strong>
-                              <span>hash {image.sha256.slice(0, 12)}</span>
-                              <span>{image.width && image.height ? `${image.width}x${image.height}` : '尺寸未记录'}</span>
-                            </div>
-                          </article>
-                        ))}
-                      </div>
-                    </section>
-                  );
+                  return <section key={category} className="product-gallery-group"><div className="gallery-group-heading"><h3>{categoryLabels[category]}</h3><span>{items.length} 张</span></div><div className="product-gallery-grid">{items.map((image) => <article key={image.id} className="product-gallery-card"><ProductImageThumb image={image} label={`${categoryLabels[category]} #${image.sort_order}`} onClick={() => setPreview(image)} /><div><strong>{image.mime_type.replace('image/', '').toUpperCase()} · {formatBytes(image.file_size)}</strong><span>hash {image.sha256.slice(0, 12)}</span><span>{image.width && image.height ? `${image.width}x${image.height}` : '尺寸未记录'}</span></div></article>)}</div></section>;
                 })}
               </div>
             )}
-          </FlowSection>
+          </section>
+        ) : null}
 
-          <FlowSection id="product-detail-parameters" title="参数" summary={`${latest.parameters.length} 条`} index={4}>
-            <h2>商品参数</h2>
-            {latest.parameters.length > 0 ? (
-              <div className="parameter-list">
-                {latest.parameters.map((parameter) => (
-                  <article key={`${parameter.name}-${parameter.value}`}>
-                    <strong className="safe-wrap-text">{parameter.name}</strong>
-                    <span className="safe-wrap-text">{parameter.value}</span>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <EmptyState title="暂无参数" description="当前最新快照没有可见参数。" />
-            )}
-          </FlowSection>
-        </div>
+        {activeTab === 'snapshots' ? (
+          <section id="product-detail-history" className="detail-workspace-section">
+            <div className="panel-header"><div><h2>状态版本历史</h2><p>只展示本机保存的状态版本和接收时间。</p></div><span className="pagination-look">{history.length} 条</span></div>
+            <div className="timeline">{history.map((snapshot, index) => <article key={`${snapshot.semantic_sha256 ?? snapshot.id}-${index}`}><strong className="safe-wrap-text">状态版本 {history.length - index} · {snapshot.current_price_text}</strong><span className="safe-wrap-text">状态形成于 {formatLocalDateTime(snapshot.status_formed_at ?? snapshot.server_received_at)} · 最近接收 {formatLocalDateTime(snapshot.last_received_at ?? snapshot.server_received_at)}</span><small className="safe-wrap-text">页面采集 {formatLocalDateTime(snapshot.source_captured_at)}</small></article>)}</div>
+          </section>
+        ) : null}
 
-        <aside className="context-layout-aside" aria-label="商品详情辅助信息">
-          <FlowSection id="product-detail-reviews" title="评价" summary={latest.reviews.state} index={5}>
-            <div className="panel-header">
-              <div>
-                <h2>评价状态与可见评论</h2>
-                <p>只显示插件合同允许的匿名可见评论文本，不保存头像、昵称、用户标识或 DOM 证据。</p>
-              </div>
-              <StatusBadge tone={reviewTone(latest.reviews.state)}>{latest.reviews.state}</StatusBadge>
-            </div>
-            <p className="form-note safe-wrap-text">评价摘要：{latest.reviews.summary_display ?? '未显示'}</p>
-            {latest.reviews.visible_contents.length > 0 ? (
-              <div className="event-timeline">
-                {latest.reviews.visible_contents.map((comment) => (
-                  <article key={comment}>
-                    <strong>可见评论</strong>
-                    <span className="safe-wrap-text">{comment}</span>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <EmptyState title="暂无可见评论" description="当前快照没有可展示的可见评论内容。" />
-            )}
-          </FlowSection>
-
-          <FlowSection id="product-detail-history" title="状态版本历史" summary={`${history.length} 条`} index={6}>
-            <h2>状态版本历史</h2>
-            <div className="timeline">
-              {history.map((snapshot, index) => (
-                <article key={`${snapshot.semantic_sha256 ?? snapshot.id}-${index}`}>
-                  <strong className="safe-wrap-text">状态版本 {history.length - index} · {snapshot.current_price_text}</strong>
-                  <span className="safe-wrap-text">状态形成于 {formatLocalDateTime(snapshot.status_formed_at ?? snapshot.server_received_at)} · 最近接收 {formatLocalDateTime(snapshot.last_received_at ?? snapshot.server_received_at)}</span>
-                  <small className="safe-wrap-text">页面采集 {formatLocalDateTime(snapshot.source_captured_at)}</small>
-                </article>
-              ))}
-            </div>
-          </FlowSection>
-        </aside>
-      </div>
+        {activeTab === 'changes' ? (
+          <section id="product-detail-changes" className="detail-workspace-section">
+            <div className="panel-header"><div><h2>变化记录</h2><p>只展示本机变化事件，不展示 raw payload、DOM、XPath 或本机绝对路径。</p></div><span className="pagination-look">{changes.length} 条真实事件</span></div>
+            {changes.length === 0 ? <EmptyState title="暂无真实变化" description="首次加入监控只建立基线；相同快照和重复图片不会生成变化事件。" /> : <div className="event-timeline change-event-list">{changes.map((event) => <article key={event.id}><strong>{changeLabels[event.change_type]}</strong><span className="safe-wrap-text">{eventValue(event)}</span><small>{formatLocalDateTime(event.detected_at)} · {event.source}</small></article>)}</div>}
+          </section>
+        ) : null}
+      </section>
 
       <Modal open={preview !== null} title="商品图片预览" onClose={() => setPreview(null)}>
         {preview ? (

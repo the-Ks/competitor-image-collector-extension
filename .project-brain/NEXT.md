@@ -1,13 +1,13 @@
 ---
 type: project-brain-next
 project: "012"
-status: "waiting-for-single-default-scope-ui-retest"
+status: "waiting-for-user-next-stage-decision"
 ---
 
 # 下一步
 
 ```text
-NEXT = WAITING_FOR_SINGLE_DEFAULT_SCOPE_UI_RETEST
+NEXT = WAITING_FOR_USER_NEXT_STAGE_DECISION
 ```
 
 ## 当前下一步
@@ -22,10 +22,10 @@ NEXT = WAITING_FOR_SINGLE_DEFAULT_SCOPE_UI_RETEST
 - KNOWN: M6-A.R2R 已将默认导入范围固定为 `MAIN + DETAIL`，`SKU`、`OTHER` 默认不选中；重复图片和部分失败处理保持通过。
 - UNKNOWN: `M6_AR2R_DEFAULT_SCOPE_REAL_RETEST = NOT_RUN`；仅待一次真实 UI 下拉框确认。
 
-用户下一步只需重新加载扩展，打开一个完整淘宝商品页，确认图片导入范围下拉框默认显示“主图 + 详情图”。该项通过后再进入 `M6-UI-R1_DESKTOP_FLAT_WORKSPACE`；不需要再次上传 85 张图片。
+M6-UI-R1 已完成本机系统前端的桌面平铺式工作台改造和真实浏览器验证。`M6_AR2R_DEFAULT_SCOPE_REAL_RETEST` 仍是独立的 UNKNOWN 待复验事实；后续不自动扩大范围，由用户决定是否继续下一阶段或先完成该项扩展复验。
 
 ```text
-NEXT = WAITING_FOR_SINGLE_DEFAULT_SCOPE_UI_RETEST
+NEXT = WAITING_FOR_USER_NEXT_STAGE_DECISION
 ```
 
 ## 当前不得执行

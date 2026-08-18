@@ -1,0 +1,83 @@
+{
+  "stage": "M6-UI-R1",
+  "source": "REAL_LOCAL_BROWSER",
+  "base_url": "http://127.0.0.1:18013",
+  "routes": [
+    "/login",
+    "/",
+    "/products",
+    "/products/{local-product-id}",
+    "/stores",
+    "/changes",
+    "/tasks",
+    "/settings",
+    "/account"
+  ],
+  "viewports": [1920, 1440, 1024, 390],
+  "verified_route_matrix": {
+    "1440": [
+      "/",
+      "/stores",
+      "/products",
+      "/products/{local-product-id}",
+      "/changes",
+      "/tasks",
+      "/notifications",
+      "/settings",
+      "/account"
+    ],
+    "390": [
+      "/",
+      "/stores",
+      "/products",
+      "/changes",
+      "/tasks",
+      "/notifications",
+      "/settings",
+      "/account"
+    ]
+  },
+  "page_overflow_free": {
+    "1920": true,
+    "1440": true,
+    "1024": true,
+    "390": true
+  },
+  "sidebar_overflow_free": {
+    "1920": true,
+    "1440": true,
+    "1024": true,
+    "390": true
+  },
+  "canvas_count": 0,
+  "backdrop_filter": "none",
+  "console_error_count": 0,
+  "product_desktop_row_count": 5,
+  "product_detail_tab_count": 5,
+  "source_url_display": {
+    "white_space": "nowrap",
+    "overflow": "hidden",
+    "text_overflow": "ellipsis",
+    "min_width": "0px",
+    "single_line": true,
+    "copy_and_open_use_full_value": true
+  },
+  "screenshots": [
+    "m6-ui-r1-login-desktop.png",
+    "m6-ui-r1-login-mobile.png",
+    "m6-ui-r1-dashboard-desktop.png",
+    "m6-ui-r1-products-desktop.png",
+    "m6-ui-r1-products-mobile.png",
+    "m6-ui-r1-product-detail-overview.png",
+    "m6-ui-r1-product-detail-long-url.png",
+    "m6-ui-r1-product-detail-images.png",
+    "m6-ui-r1-product-detail-snapshots.png",
+    "m6-ui-r1-product-detail-changes.png",
+    "m6-ui-r1-changes-desktop.png"
+  ],
+  "notes": [
+    "演示登录为当前标签页内存态；每个路由通过真实登录和导航验证。",
+    "未记录真实商品的原始长 URL；截图仅作为本机 UI 证据。",
+    "未修改插件、后端、数据库、Manifest、Vite proxy 或本机业务数据。"
+  ]
+}

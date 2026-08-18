@@ -260,7 +260,7 @@ describe('local backend product display', () => {
     expect(screen.getByText('快照 1 条')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '淘宝原页 ↗' })).toHaveAttribute('href', product.canonical_url);
     expect(screen.getByRole('link', { name: /进入系统商品页/ })).toHaveAttribute('href', '/products/1');
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(document.querySelectorAll('.product-row')).toHaveLength(1);
     expect(screen.queryByText('查看详情')).not.toBeInTheDocument();
     expect(screen.queryByText('打开商品')).not.toBeInTheDocument();
     expect(screen.queryByText(product.canonical_url)).not.toBeInTheDocument();
@@ -363,6 +363,7 @@ describe('local backend product display', () => {
     fireEvent.load(screen.getByRole('img', { name: '淘宝商品主图' }));
     await waitFor(() => expect(hero.style.getPropertyValue('--product-theme-bg')).toBe(detailTheme.background));
     expect(screen.getAllByText((content) => content.includes('<img src=x onerror=alert(1)> ANON very long')).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('tab', { name: '图片' }));
     expect(screen.getAllByText('商品图片库').length).toBeGreaterThan(0);
     expect(screen.getByText('主图')).toBeInTheDocument();
     expect(screen.getByText('SKU')).toBeInTheDocument();
@@ -372,10 +373,14 @@ describe('local backend product display', () => {
     expect(screen.getByRole('dialog', { name: '商品图片预览' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', { name: '商品图片预览' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: '概览' }));
     expect(screen.getByText('ANON 满100减10')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: '参数' }));
     expect(screen.getByText('ANON_PARAM_MATERIAL')).toBeInTheDocument();
     expect(screen.getByText('ANON_VALUE_COTTON')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: '概览' }));
     expect(screen.getByText('ANON_REVIEW_BODY_ALPHA')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: '快照' }));
     expect(screen.getByText(/状态版本 1 ·/)).toBeInTheDocument();
     expect(screen.queryByText(/#1 ·/)).not.toBeInTheDocument();
     expect(document.querySelector('img[src="x"]')).toBeNull();
@@ -384,9 +389,12 @@ describe('local backend product display', () => {
   });
 
   it('renders real product change events on the product detail timeline', async () => {
+    const user = userEvent.setup();
     mockFetchWithProduct({}, [...images], [priceChange]);
     renderAt('/products/1');
 
+    await screen.findByText(/当前可见商品字段/);
+    await user.click(screen.getByRole('tab', { name: '变化' }));
     expect((await screen.findAllByText('变化记录')).length).toBeGreaterThan(0);
     expect(screen.getByText('当前价变化')).toBeInTheDocument();
     expect(screen.getByText('¥99.00 → ¥95.00')).toBeInTheDocument();
@@ -433,6 +441,9 @@ describe('local backend product display', () => {
     mockFetchWithProduct({}, []);
     renderAt('/products/1');
 
+    const user = userEvent.setup();
+    await screen.findByText(/当前可见商品字段/);
+    await user.click(screen.getByRole('tab', { name: '图片' }));
     expect(await screen.findByText('暂无商品图片')).toBeInTheDocument();
     expect(screen.getByText('暂无商品图片，请在插件中选择图片并保存到本机系统')).toBeInTheDocument();
   });

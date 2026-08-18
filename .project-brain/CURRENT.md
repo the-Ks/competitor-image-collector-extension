@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-ar2r-main-detail-default-scope"
+status: "m6-ui-r1-desktop-flat-workspace"
 ---
 
 # 当前事实
@@ -140,6 +140,28 @@ status: "m6-ar2r-main-detail-default-scope"
 - KNOWN: `M6_AR2R_PARTIAL_FAILURE_REGRESSION = PASS`。
 - UNKNOWN: `M6_AR2R_DEFAULT_SCOPE_REAL_RETEST = NOT_RUN`；尚未让用户重新加载扩展并确认下拉框默认显示“主图 + 详情图”。
 - INFERRED: 默认范围通过独立 `MAIN_DETAIL` 模式表达，既有 `ALL_PRODUCT` 作为明确的全量选择保留。
+
+## KNOWN: M6-UI-R1 桌面平铺式工作台改造（2026-08-18）
+
+- KNOWN: 本轮只修改统一仓库 `system/frontend` 与 UI 验证证据，没有修改 `extension/`、FastAPI、数据库、Alembic、Manifest、Vite proxy 或本机业务数据。
+- KNOWN: 生产页面已移除 Silk Canvas、Silk 组件及其专用 Three/R3F 依赖；页面改为稳定的纯色浅蓝应用背景、实色面板和低对比度分隔线，不使用 `backdrop-filter`。
+- KNOWN: Dashboard、商品、店铺、变化、任务、通知、设置和账户页面改为连续主工作区；未接入的店铺动态/店铺变化空模块已移除，不再用空占位填充页面。
+- KNOWN: 桌面商品列表改为单列宽行，保留整行鼠标/键盘进入详情、独立淘宝外链、监控操作和主图细强调线；1440 视口真实本机数据展示 5 行宽列表。
+- KNOWN: 商品详情改为摘要区加“概览/参数/图片/快照/变化”五个标签页；完整来源链接视觉上单行省略，复制和打开仍使用完整原始值。
+- KNOWN: 真实本机浏览器验证覆盖 `/login`、`/`、`/products`、商品详情、`/stores`、`/changes`、`/tasks`、`/notifications`、`/settings`、`/account`，视口为 1920、1440、1024、390；页面和侧边栏均无横向溢出，Canvas 为 0，console error 为 0。
+- KNOWN: M6-UI-R1 截图和结构化记录位于 `system/docs/previews/`，报告为 [[REPORTS/integration/2026-08-18-m6-ui-r1-desktop-flat-workspace|M6-UI-R1 桌面平铺式工作台改造]]。
+- KNOWN: `M6_UI_R1_DESKTOP_FLAT_WORKSPACE = PASS`。
+- KNOWN: `M6_UI_R1_SOLID_APP_BACKGROUND = PASS`。
+- KNOWN: `M6_UI_R1_SILK_REMOVAL = PASS`。
+- KNOWN: `M6_UI_R1_CONTINUOUS_CONTENT_LAYOUT = PASS`。
+- KNOWN: `M6_UI_R1_DESKTOP_PRODUCT_ROWS = PASS`。
+- KNOWN: `M6_UI_R1_PRODUCT_DETAIL_TABS = PASS`。
+- KNOWN: `M6_UI_R1_SOURCE_URL_SINGLE_LINE = PASS`。
+- KNOWN: `M6_UI_R1_SOURCE_URL_FULL_COPY_OPEN = PASS`。
+- KNOWN: `M6_UI_R1_MAIN_IMAGE_ACCENT_ONLY = PASS`。
+- KNOWN: `M6_UI_R1_MOBILE_CARD_FALLBACK = PASS`。
+- KNOWN: `M6_UI_R1_HORIZONTAL_OVERFLOW = PASS`。
+- KNOWN: `M6_UI_R1_REAL_UI_RETEST = PASS`。
 
 ## UNKNOWN
 

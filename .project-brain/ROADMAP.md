@@ -1,7 +1,7 @@
 ---
 type: project-brain-roadmap
 project: "012"
-status: "m6-ar2r-main-detail-default-scope"
+status: "m6-ui-r1-desktop-flat-workspace"
 ---
 
 # 总路线
@@ -79,6 +79,9 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 - M6-A.R2 已完成完整成功淘宝 raw URL 独立持久化、URL-only 语义去重、简化页面 fail-closed 保护、默认全商品图片导入和详情复制/打开 raw URL。
 - M6-A.R2 已完成本地备份、0007 nullable TEXT 迁移、数据计数保持和自动化回归；用户真实 Chrome 已确认完整 raw URL、简化页保护、多商品保存、部分失败隔离和时间/时区显示通过。
 - M6-A.R2R 已将图片默认导入范围调整为 `MAIN + DETAIL`，保留全量、主图、SKU、手动和不导入等显式模式；自动化回归通过，默认下拉框真实 UI 复验仍待执行。
+- M6-UI-R1 已完成本机系统前端桌面平铺式工作台：固定侧边栏、纯色应用背景、连续主工作区、桌面商品宽行、详情标签页和移动端卡片回退。
+- M6-UI-R1 已移除生产 Silk Canvas 与专用 Three/R3F 依赖；商品主图取色只保留为细侧边强调，不染整行背景。
+- M6-UI-R1 已通过本机真实浏览器的多路由、多视口验证；无页面横向溢出、无 Canvas、无 console error，长来源链接保持单行视觉省略和完整复制/打开能力。
 
 待实现或待复验：
 
@@ -93,10 +96,11 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 - M6-A.R1 真实淘宝短/长 URL、页面 readiness、时间和状态快照复验。
 - M6-A.R2R 真实淘宝默认下拉框 `MAIN + DETAIL` 单次 UI 复验。
 
-通过该项后进入：
+当前 UI 收口状态：
 
 ```text
-M6-UI-R1_DESKTOP_FLAT_WORKSPACE
+M6_UI_R1_REAL_UI_RETEST = PASS
+NEXT = WAITING_FOR_USER_NEXT_STAGE_DECISION
 ```
 
 定时采集必须依赖用户本机可见浏览器和已授权页面，不实现账号池、云端模拟登录或绕过平台风控。

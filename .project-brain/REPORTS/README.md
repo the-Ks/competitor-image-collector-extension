@@ -1,7 +1,7 @@
 ---
 type: project-brain-reports-index
 project: "012"
-status: "m6-ar2r-main-detail-default-scope"
+status: "m6-ui-r1-desktop-flat-workspace"
 ---
 
 # 报告总索引
@@ -20,6 +20,7 @@ status: "m6-ar2r-main-detail-default-scope"
 
 ## 当前关键报告
 
+- [[REPORTS/integration/2026-08-18-m6-ui-r1-desktop-flat-workspace|M6-UI-R1 桌面平铺式工作台改造]]
 - [[REPORTS/integration/2026-08-17-m6-ar1-taobao-url-time-snapshot-consistency|M6-A.R1 淘宝 URL、时间与快照一致性修复]]
 - [[REPORTS/integration/2026-08-17-m6-ar2-full-source-url-and-incomplete-page-guard|M6-A.R2 完整来源链接与简化页面保护]]
 - [[REPORTS/integration/2026-08-18-m6-ar2r-main-detail-default-scope|M6-A.R2R 图片默认范围调整与真实复验收口]]

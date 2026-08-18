@@ -99,104 +99,48 @@ export function ChangesPage() {
   }, [changes, search]);
 
   return (
-    <section className="page-stack">
-      <div className="context-layout changes-context-layout">
-        <div className="context-layout-main">
-          <section className="module-intro">
-            <h2>变化中心</h2>
-            <p>只展示本机 SQLite 中的真实变化事件；没有真实事件时保持空状态。</p>
-          </section>
+    <section className="page-stack changes-page">
+      <section className="workspace-section module-intro">
+        <div><span className="section-eyebrow">监控记录</span><h2>变化中心</h2><p>只展示本机 SQLite 中的真实变化事件；没有真实事件时保持空状态。</p></div>
+        <span className="pagination-look">{loadState === 'success' ? `${total} 条真实变化` : '读取中'}</span>
+      </section>
 
-          <section className="panel change-toolbar filter-grid" aria-label="变化筛选">
-            <label>
-              搜索商品
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="标题、店铺或商品 ID"
-              />
-            </label>
-            <label>
-              变化类型
-              <select
-                value={changeType}
-                onChange={(event) => {
-                  setLoadState('loading');
-                  setError(null);
-                  setChangeType(event.target.value as '' | BackendChangeType);
-                }}
-              >
-                {typeOptions.map((item) => <option key={item.value || 'all'} value={item.value}>{item.label}</option>)}
-              </select>
-            </label>
-            <label>
-              时间范围
-              <select
-                value={timeRange}
-                onChange={(event) => {
-                  setLoadState('loading');
-                  setError(null);
-                  setTimeRange(event.target.value);
-                }}
-              >
-                {timeOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-              </select>
-            </label>
-          </section>
+      <section className="workspace-section change-toolbar filter-grid" aria-label="变化筛选">
+        <label>搜索商品<input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="标题、店铺或商品 ID" /></label>
+        <label>变化类型<select value={changeType} onChange={(event) => { setLoadState('loading'); setError(null); setChangeType(event.target.value as '' | BackendChangeType); }}>{typeOptions.map((item) => <option key={item.value || 'all'} value={item.value}>{item.label}</option>)}</select></label>
+        <label>时间范围<select value={timeRange} onChange={(event) => { setLoadState('loading'); setError(null); setTimeRange(event.target.value); }}>{timeOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+      </section>
 
-          <section className="panel">
-            {loadState === 'loading' ? (
-              <EmptyState title="正在读取真实变化" description="正在请求 /api/v1/changes。" />
-            ) : null}
-            {loadState === 'error' ? (
-              <EmptyState title="变化数据读取失败" description={error ?? '请确认本机服务正在运行。'} />
-            ) : null}
-            {loadState === 'success' && total === 0 ? (
-              <EmptyState title="暂无真实变化" description="首次加入监控只建立基线；相同快照、重复图片和未监控商品不会生成变化事件。" />
-            ) : null}
-            {loadState === 'success' && total > 0 && visibleChanges.length === 0 ? (
-              <EmptyState title="当前筛选无结果" description="请调整商品搜索、变化类型或时间范围。" />
-            ) : null}
-            {loadState === 'success' && visibleChanges.length > 0 ? (
-              <div className="change-list" id="real-change-list">
+      <section className="workspace-section change-results-section">
+        {loadState === 'loading' ? <EmptyState title="正在读取真实变化" description="正在请求 /api/v1/changes。" /> : null}
+        {loadState === 'error' ? <EmptyState title="变化数据读取失败" description={error ?? '请确认本机服务正在运行。'} /> : null}
+        {loadState === 'success' && total === 0 ? <EmptyState title="暂无真实变化" description="首次加入监控只建立基线；相同快照、重复图片和未监控商品不会生成变化事件。" /> : null}
+        {loadState === 'success' && total > 0 && visibleChanges.length === 0 ? <EmptyState title="当前筛选无结果" description="请调整商品搜索、变化类型或时间范围。" /> : null}
+        {loadState === 'success' && visibleChanges.length > 0 ? (
+          <div className="table-wrap change-table-wrap" id="real-change-list">
+            <table className="data-table changes-table">
+              <thead><tr><th>时间</th><th>商品 / 店铺</th><th>变化类型</th><th>变化内容</th><th>来源</th><th>状态</th></tr></thead>
+              <tbody>
                 {visibleChanges.map((event) => (
-                  <article className="change-card" key={event.id}>
-                    <Link className="change-card-main" to={`/products/${event.product_id}`}>
-                      <div className="product-image-fallback" aria-label="商品封面">
-                        {event.product.cover_image_url ? (
-                          <img src={event.product.cover_image_url} alt={`${event.product.title ?? '淘宝商品'} 封面`} />
-                        ) : (
-                          <span>淘宝</span>
-                        )}
-                      </div>
-                      <div className="change-main-copy">
-                        <strong className="safe-wrap-text">{event.product.title ?? `淘宝商品 ${event.product.external_product_id}`}</strong>
-                        <span className="safe-wrap-text">{event.product.store ?? '店铺未显示'}</span>
-                        <em className="safe-wrap-text">{eventValue(event)}</em>
-                        <small>{formatLocalDateTime(event.detected_at)}</small>
-                      </div>
-                      <div className="change-status-stack">
-                        <StatusBadge tone="blue">{changeLabels[event.change_type]}</StatusBadge>
-                        <StatusBadge tone={event.source === 'IMAGE_UPLOAD' ? 'purple' : 'green'}>{event.source}</StatusBadge>
-                      </div>
-                    </Link>
-                  </article>
+                  <tr className="change-card change-row" key={event.id}>
+                    <td>{formatLocalDateTime(event.detected_at)}</td>
+                    <td><Link className="table-link safe-wrap-text" to={`/products/${event.product_id}`}>{event.product.title ?? `淘宝商品 ${event.product.external_product_id}`}</Link><span className="table-subtext safe-wrap-text">{event.product.store ?? '店铺未显示'}</span></td>
+                    <td><StatusBadge tone="blue">{changeLabels[event.change_type]}</StatusBadge></td>
+                    <td className="safe-wrap-text">{eventValue(event)}</td>
+                    <td><StatusBadge tone={event.source === 'IMAGE_UPLOAD' ? 'purple' : 'green'}>{event.source}</StatusBadge></td>
+                    <td><span className="status-text">已记录</span></td>
+                  </tr>
                 ))}
-              </div>
-            ) : null}
-          </section>
-        </div>
-        <aside className="context-layout-aside" aria-label="变化中心辅助信息">
-          <section className="panel context-panel">
-            <h2>真实数据状态</h2>
-            <div className="context-list">
-              <span>当前结果：{loadState === 'success' ? `${total} 条真实变化` : '读取中'}</span>
-              <span>来源：/api/v1/changes</span>
-              <span>库存、上下架：当前合同未提供，暂不展示</span>
-            </div>
-          </section>
-        </aside>
-      </div>
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="workspace-section changes-data-note" aria-label="变化中心数据说明">
+        <span>来源：/api/v1/changes</span>
+        <span>库存、上下架：当前合同未提供，暂不展示</span>
+      </section>
     </section>
   );
 }

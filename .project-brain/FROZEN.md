@@ -1,7 +1,7 @@
 ---
 type: project-brain-frozen
 project: "012"
-status: "m6-ar2r-main-detail-default-scope-frozen-boundaries"
+status: "m6-ui-r1-desktop-flat-workspace-frozen-boundaries"
 ---
 
 # 冻结边界
@@ -39,6 +39,10 @@ status: "m6-ar2r-main-detail-default-scope-frozen-boundaries"
 - M6-A.R2 不改变时间或时区逻辑；0007 迁移只允许新增 nullable TEXT 来源链接列，迁移前必须完成本机数据备份并核对业务表计数。
 - 插件不得上传 Cookie、Token、Storage、Profile、完整 DOM、XPath、完整动态 class 或浏览器指纹。
 - 淘宝真实闭环已经通过的行为不得在后续阶段无授权改写。
+- M6-UI-R1 只允许调整 `system/frontend` 的表现层结构、样式、前端测试和 UI 证据；不得改变插件、FastAPI、数据库、Alembic、商品/图片合同、Manifest、本机端口或真实业务数据。
+- M6-UI-R1 生产页面使用稳定的纯色应用背景和实色面板；不得恢复 Silk Canvas、Three/R3F 动画、`backdrop-filter`、大面积半透明层、主页面厚重阴影或堆叠/吸附式 ScrollStack。
+- M6-UI-R1 桌面商品列表使用单列宽行，移动端才回退为卡片；页面级 `scrollWidth` 必须不超过 `clientWidth`，长来源链接视觉上单行省略但复制/打开仍使用完整原始值。
+- M6-UI-R1 主图取色只能用于细侧边线、状态点、小标签或轻微 hover 强调，不得染整行、整页或造成文字对比度风险。
 - 拼多多不属于当前网页采集范围。
 
 ## 本机数据冻结原则

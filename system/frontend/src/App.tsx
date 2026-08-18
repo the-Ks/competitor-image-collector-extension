@@ -1,7 +1,6 @@
-import { Route, Routes, useLocation } from 'react-router-dom';
-import { DemoAuthProvider, useDemoAuth, type DemoUser } from './auth/DemoAuthContext';
+import { Route, Routes } from 'react-router-dom';
+import { DemoAuthProvider, type DemoUser } from './auth/DemoAuthContext';
 import { RequireDemoAuth } from './auth/RequireDemoAuth';
-import { SilkBackground } from './components/SilkBackground';
 import { AppShell } from './layouts/AppShell';
 import { AccountPage } from './pages/AccountPage';
 import { ChangesPage } from './pages/ChangesPage';
@@ -20,18 +19,9 @@ type AppProps = {
   initialUser?: DemoUser | null;
 };
 
-function RoutedSilkBackground() {
-  const location = useLocation();
-  const { user } = useDemoAuth();
-  const mode = location.pathname === '/login' || !user ? 'login' : 'app';
-
-  return <SilkBackground mode={mode} />;
-}
-
 export default function App({ initialUser = null }: AppProps = {}) {
   return (
     <DemoAuthProvider initialUser={initialUser}>
-      <RoutedSilkBackground />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route

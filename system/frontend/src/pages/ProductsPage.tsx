@@ -128,19 +128,19 @@ function ProductCard({
 
   return (
     <article
-      className="product-card product-theme-surface"
+      className="product-card product-row product-theme-surface"
       style={productLightThemeStyle(theme)}
-    >
-      <Link
-        className="product-card-hit-area"
-        to={detailPath}
-        aria-label={`进入系统商品页：${title}`}
-        onKeyDown={(event) => {
-          if (event.key !== ' ') return;
+      role="group"
+      tabIndex={0}
+      aria-label={`本机商品行：${title}`}
+      onClick={() => navigate(detailPath)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           navigate(detailPath);
-        }}
-      />
+        }
+      }}
+    >
       <div className="product-card-band" aria-hidden="true" />
       <div className="product-card-main">
         <ProductCover url={product.cover_image_url} label={title} onThemeReady={handleThemeReady} />
@@ -152,6 +152,7 @@ function ProductCard({
           </div>
           <h3 className="safe-wrap-text">{title}</h3>
           <p className="safe-wrap-text">店铺：{latest?.store ?? '未显示店铺'}</p>
+          <p className="product-row-id">商品 ID：{product.external_product_id}</p>
         </div>
       </div>
 
@@ -176,6 +177,9 @@ function ProductCard({
 
       <div className="product-card-footer">
         <span>快照 {product.snapshot_count} 条</span>
+        <Link className="product-row-detail-link" to={detailPath} onClick={(event) => event.stopPropagation()}>
+          进入系统商品页
+        </Link>
         <a
           className="taobao-source-link"
           href={product.canonical_url}
@@ -188,7 +192,7 @@ function ProductCard({
         </a>
       </div>
       <div className="product-monitor-actions">
-        <button type="button" className="secondary-button" onClick={handleMonitoringAction} disabled={busy || !latest}>
+        <button type="button" className="secondary-button" onClick={(event) => { event.stopPropagation(); void handleMonitoringAction(); }} disabled={busy || !latest}>
           {busy ? '处理中…' : actionLabel}
         </button>
         {actionError ? <span className="form-error safe-wrap-text">{actionError}</span> : null}
@@ -266,89 +270,58 @@ export function ProductsPage() {
 
   return (
     <section className="page-stack">
-      <div className="context-layout products-context-layout">
-        <div className="context-layout-main">
-          <section className="panel compact-toolbar-panel">
-            <div className="toolbar-row compact-toolbar product-toolbar">
-              <label className="inline-search icon-search">
-                <Search size={16} aria-hidden="true" />
-                <span className="sr-only">搜索商品名称、店铺或商品 ID</span>
-                <input value={keyword} onChange={(event) => updateParams({ q: event.target.value })} placeholder="搜索商品名称、店铺或商品 ID" />
-              </label>
-              <label className="compact-select sort-select">
-                <span>排序：</span>
-                <select value={sort} onChange={(event) => updateParams({ sort: event.target.value })} aria-label="本机商品排序">
-                  <option>最后接收</option>
-                  <option>商品标题</option>
-                  <option>快照数量</option>
-                </select>
-              </label>
-            </div>
-          </section>
-          <section className="panel">
-            <div className="panel-header">
-              <div>
-                <h2>本机接收商品</h2>
-                <p>仅展示 `/api/v1/local-connector/taobao/products` 已接收并保存的淘宝可见商品快照。</p>
-              </div>
-              <span className="pagination-look">第 1 页 / 共 1 页</span>
-            </div>
-            {loadState === 'loading' ? <EmptyState title="正在读取本机接收数据" description="正在请求当前系统 API，不连接淘宝或外部网络。" /> : null}
-            {loadState === 'error' ? <EmptyState title="本机商品读取失败" description={error ?? '请确认后端本机服务正在 127.0.0.1:18012 运行。'} /> : null}
-            {loadState === 'success' && filtered.length === 0 ? <EmptyState title={emptyTitle} description={emptyDescription} /> : null}
-            {loadState === 'success' && filtered.length > 0 ? (
-              <div className="product-card-list" aria-label="本机商品列表">
-                {filtered.map((product) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    detailPath={`/products/${product.id}${location.search}`}
-                    onMonitoringChange={updateMonitoring}
-                  />
-                ))}
-              </div>
-            ) : null}
-          </section>
+      <section className="workspace-section product-list-toolbar">
+        <div className="toolbar-row compact-toolbar product-toolbar">
+          <label className="inline-search icon-search">
+            <Search size={16} aria-hidden="true" />
+            <span className="sr-only">搜索商品名称、店铺或商品 ID</span>
+            <input value={keyword} onChange={(event) => updateParams({ q: event.target.value })} placeholder="搜索商品名称、店铺或商品 ID" />
+          </label>
+          <label className="compact-select sort-select">
+            <span>排序：</span>
+            <select value={sort} onChange={(event) => updateParams({ sort: event.target.value })} aria-label="本机商品排序">
+              <option>最后接收</option>
+              <option>商品标题</option>
+              <option>快照数量</option>
+            </select>
+          </label>
         </div>
-        <aside className="context-layout-aside" aria-label="监控商品辅助信息">
-          <section className="panel context-panel">
-            <h2>本机接收摘要</h2>
-            <div className="context-stat-list">
-              <article>
-                <span>已保存商品</span>
-                <strong>{products.length}</strong>
-              </article>
-              <article>
-                <span>监控中商品</span>
-                <strong>{monitoredCount}</strong>
-              </article>
-              <article>
-                <span>当前筛选结果</span>
-                <strong>{filtered.length}</strong>
-              </article>
-              <article>
-                <span>快照总数</span>
-                <strong>{totalSnapshots}</strong>
-              </article>
-              <article>
-                <span>本地图片</span>
-                <strong>{totalImages}</strong>
-              </article>
-              <article>
-                <span>涉及店铺</span>
-                <strong>{uniqueStores}</strong>
-              </article>
-            </div>
-          </section>
-          <section className="panel context-panel">
-            <h2>最近接收</h2>
-            <div className="context-list">
-              <span>{latestReceived ? formatLocalDateTime(latestReceived, '暂无本机快照') : '暂无本机快照'}</span>
-              <span>只读取当前系统 API，不连接淘宝或外部网络。</span>
-            </div>
-          </section>
-        </aside>
-      </div>
+      </section>
+
+      <section className="product-overview-strip" aria-label="本机商品摘要">
+        <article><span>已保存商品</span><strong>{products.length}</strong></article>
+        <article><span>监控中商品</span><strong>{monitoredCount}</strong></article>
+        <article><span>当前筛选结果</span><strong>{filtered.length}</strong></article>
+        <article><span>快照总数</span><strong>{totalSnapshots}</strong></article>
+        <article><span>本地图片</span><strong>{totalImages}</strong></article>
+        <article><span>涉及店铺</span><strong>{uniqueStores}</strong></article>
+        <p className="product-overview-latest">最近接收：{latestReceived ? formatLocalDateTime(latestReceived, '暂无本机快照') : '暂无本机快照'}</p>
+      </section>
+
+      <section className="workspace-section product-list-section">
+        <div className="panel-header">
+          <div>
+            <h2>本机接收商品</h2>
+            <p>仅展示 `/api/v1/local-connector/taobao/products` 已接收并保存的淘宝可见商品快照。</p>
+          </div>
+          <span className="pagination-look">第 1 页 / 共 1 页</span>
+        </div>
+        {loadState === 'loading' ? <EmptyState title="正在读取本机接收数据" description="正在请求当前系统 API，不连接淘宝或外部网络。" /> : null}
+        {loadState === 'error' ? <EmptyState title="本机商品读取失败" description={error ?? '请确认后端本机服务正在 127.0.0.1:18012 运行。'} /> : null}
+        {loadState === 'success' && filtered.length === 0 ? <EmptyState title={emptyTitle} description={emptyDescription} /> : null}
+        {loadState === 'success' && filtered.length > 0 ? (
+          <div className="product-card-list product-row-list" aria-label="本机商品列表">
+            {filtered.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                detailPath={`/products/${product.id}${location.search}`}
+                onMonitoringChange={updateMonitoring}
+              />
+            ))}
+          </div>
+        ) : null}
+      </section>
     </section>
   );
 }

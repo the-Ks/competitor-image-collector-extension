@@ -1,7 +1,7 @@
 ---
 type: project-brain-scope
 project: "012"
-status: "m6-ar2r-main-detail-default-scope"
+status: "m6-ui-r1-desktop-flat-workspace"
 ---
 
 # 当前范围
@@ -23,6 +23,8 @@ status: "m6-ar2r-main-detail-default-scope"
 - M6-A.R1 已增加淘宝 canonical URL identity、页面 readiness 有界重试、统一 UTC/本地时间显示、详情刷新/稳定链接复制和语义状态快照去重；既有 raw 接收行保留。
 - M6-A.R2 已增加完整成功页 raw URL 独立保存、简化页面 fail-closed、同商品 URL 变体去重和详情 raw URL 复制/打开；canonical identity 与语义 hash 规则不变。
 - M6-A.R2R 已将图片导入默认范围固定为 `MAIN + DETAIL`；`SKU`、`OTHER` 不默认选中，其他既有显式范围继续可选。
+- M6-UI-R1 已完成 `system/frontend` 的桌面平铺式工作台改造：固定侧边栏、纯色背景、连续内容区、桌面商品宽行、商品详情标签页和移动端卡片回退。
+- M6-UI-R1 不改变插件、后端、数据库、商品合同、Manifest、本机 API 或业务数据；Silk 生产 Canvas 已移除。
 
 ## KNOWN：当前不属于已实现范围
 

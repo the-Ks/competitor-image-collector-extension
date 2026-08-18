@@ -1,7 +1,7 @@
 ---
 type: project-brain-decisions
 project: "012"
-status: "m6-ar2r-main-detail-default-scope-decisions"
+status: "m6-ui-r1-desktop-flat-workspace-decisions"
 ---
 
 # 统一决策
@@ -66,3 +66,9 @@ status: "m6-ar2r-main-detail-default-scope-decisions"
 38. M6-A.R2R 将插件图片导入默认范围设为 `MAIN + DETAIL`；`SKU`、`OTHER` 只在用户显式选择对应范围时进入上传队列。
 39. M6-A.R2R 通过独立 `MAIN_DETAIL` 模式保留 `ALL_PRODUCT` 全量图片能力；新商品/新页面扫描初始化恢复默认，扫描中的迟到结果不得重置用户主动选择。
 40. M6-A.R2R 延续既有部分失败隔离：商品保存不因单张图片失败回滚，重复图片 `created=false` 视为已存在成功，失败图片由现有重试入口处理。
+41. M6-UI-R1 只改统一仓库 `system/frontend` 表现层，不修改插件、FastAPI、数据库、Alembic、商品合同、Manifest、Vite proxy、本机端口或本机业务数据。
+42. M6-UI-R1 采用固定实色侧边栏、纯色浅蓝应用背景、连续主工作区和轻量分隔线；主页面不使用 Silk、玻璃拟态、大面积渐变或厚重阴影。
+43. M6-UI-R1 桌面商品列表使用单列宽行，主图取色只作为细侧边强调；小于 768px 时才回退为纵向卡片，行内淘宝外链和监控按钮不触发行导航。
+44. M6-UI-R1 商品详情采用摘要加五个标签页；完整来源链接视觉上保持单行省略，复制/打开操作始终读取完整 raw URL，不修改数据库值。
+45. M6-UI-R1 Dashboard 只保留真实业务支持的概览、今日变化、系统状态、采集端状态和最新接收；未接入的店铺动态/店铺变化空模块移除。
+46. M6-UI-R1 真实 UI 验证覆盖 1920、1440、1024、390 视口及核心路由；自动化和本机浏览器验证通过后，下一步等待用户决定，不自动进入新业务阶段。

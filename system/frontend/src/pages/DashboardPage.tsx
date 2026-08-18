@@ -9,7 +9,6 @@ import {
 } from '../api/products';
 import { DataTable, type DataColumn } from '../components/DataTable';
 import { EmptyState } from '../components/EmptyState';
-import { FlowSection } from '../components/FlowSection';
 import { KpiCard } from '../components/KpiCard';
 import { StatusBadge } from '../components/StatusBadge';
 import { formatLocalDateTime } from '../utils/dateTime';
@@ -113,81 +112,54 @@ export function DashboardPage() {
   }, [products]);
 
   return (
-    <div className="page-stack flow-sections dashboard-layout" data-testid="content-flow-sections">
-      <div className="context-layout dashboard-context-layout">
-        <div className="context-layout-main">
-          <FlowSection id="dashboard-overview" title="概览" summary="本机接收与存储状态" index={0} contentClassName="kpi-grid">
-            <KpiCard label="本机商品" value={String(summary.products)} delta="来自 /api/v1/products" tone="blue" />
-            <KpiCard label="商品快照" value={String(summary.snapshots)} delta="不可变快照记录" tone="green" />
-            <KpiCard label="本地图片" value={String(summary.images)} delta="商品级图片库" tone="purple" />
-            <KpiCard label="今日变化" value={String(todayChangeTotal)} delta="来自 /api/v1/changes" tone="orange" />
-            <KpiCard label="监控中商品" value={String(summary.monitored)} delta="ACTIVE 监控目标" tone="gray" />
-          </FlowSection>
-
-          <FlowSection id="dashboard-store-dynamic" title="商场动态" summary="等待真实店铺数据接入" index={1}>
-            <EmptyState title="暂无店铺监控数据" description="店铺目录、扫描状态和店铺变化接口尚未实现；当前不展示假店铺、假扫描或假统计。" />
-          </FlowSection>
+    <div className="page-stack dashboard-layout" data-testid="content-flow-sections">
+      <section id="dashboard-overview" className="workspace-section dashboard-overview-section">
+        <div className="workspace-section-heading"><div><span className="section-eyebrow">工作台概览</span><h2>概览</h2><p>本机接收与存储状态</p></div><span className="pagination-look">数据来自本机 API</span></div>
+        <div className="kpi-grid">
+          <KpiCard label="本机商品" value={String(summary.products)} delta="来自 /api/v1/products" tone="blue" />
+          <KpiCard label="商品快照" value={String(summary.snapshots)} delta="不可变快照记录" tone="green" />
+          <KpiCard label="本地图片" value={String(summary.images)} delta="商品级图片库" tone="purple" />
+          <KpiCard label="今日变化" value={String(todayChangeTotal)} delta="来自 /api/v1/changes" tone="orange" />
+          <KpiCard label="监控中商品" value={String(summary.monitored)} delta="ACTIVE 监控目标" tone="gray" />
         </div>
+      </section>
 
-        <aside className="context-layout-aside" aria-label="数据总览辅助信息">
-          <FlowSection id="dashboard-priority" title="今日焦点变化" summary={`${todayChangeTotal} 条真实事件`} index={2}>
-            {changeLoadState === 'loading' ? <EmptyState title="正在读取真实变化" description="正在请求今日变化 API。" /> : null}
-            {changeLoadState === 'error' ? <EmptyState title="今日变化读取失败" description={changeError ?? '变化 API 暂不可用。'} /> : null}
-            {changeLoadState === 'success' && changes.length === 0 ? (
-              <EmptyState title="暂无真实变化" description="当前没有今日变化事件；不展示硬编码价格、库存、图片或上下架变化。" />
-            ) : null}
-            {changeLoadState === 'success' && changes.length > 0 ? (
-              <div className="priority-change-list">
-                {changes.map((event) => (
-                  <Link className="priority-change-item product-accent-surface" to={`/products/${event.product_id}`} key={event.id}>
-                    <div className="product-image-fallback" aria-label="变化商品封面">
-                      {event.product.cover_image_url ? (
-                        <img src={event.product.cover_image_url} alt={`${event.product.title ?? '淘宝商品'} 封面`} />
-                      ) : (
-                        <span>淘宝</span>
-                      )}
-                    </div>
-                    <div>
-                      <strong className="safe-wrap-text">{event.product.title ?? `淘宝商品 ${event.product.external_product_id}`}</strong>
-                      <span className="safe-wrap-text">{event.product.store ?? '店铺未显示'}</span>
-                      <em className="safe-wrap-text">{eventValue(event)}</em>
-                    </div>
-                    <div className="priority-change-actions">
-                      <StatusBadge tone="blue">{changeLabels[event.change_type]}</StatusBadge>
-                      <small>{formatLocalDateTime(event.detected_at)}</small>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            ) : null}
-          </FlowSection>
-          <FlowSection id="dashboard-attention" title="需要关注" summary="本机模式状态" index={3}>
-            <div className="context-list">
-              <span>本机商品接收：已启用</span>
-              <span>插件图片上传：已启用</span>
-              <span>通知与任务：等待真实接口接入</span>
-            </div>
-          </FlowSection>
-          <FlowSection id="dashboard-collectors" title="采集端状态" summary="等待插件心跳接入" index={4}>
-            <EmptyState title="暂无采集端状态" description="本轮不实现插件在线状态、任务领取或自动同步，因此不展示虚假的在线数量。" />
-          </FlowSection>
-        </aside>
-      </div>
+      <section id="dashboard-priority" className="workspace-section">
+        <div className="workspace-section-heading"><div><span className="section-eyebrow">今日变化</span><h2>今日焦点变化</h2><p>{todayChangeTotal} 条真实事件</p></div><Link className="text-link" to="/changes">查看全部变化</Link></div>
+        {changeLoadState === 'loading' ? <EmptyState title="正在读取真实变化" description="正在请求今日变化 API。" /> : null}
+        {changeLoadState === 'error' ? <EmptyState title="今日变化读取失败" description={changeError ?? '变化 API 暂不可用。'} /> : null}
+        {changeLoadState === 'success' && changes.length === 0 ? <EmptyState title="暂无真实变化" description="当前没有今日变化事件；不展示硬编码价格、库存、图片或上下架变化。" /> : null}
+        {changeLoadState === 'success' && changes.length > 0 ? (
+          <div className="priority-change-list">
+            {changes.map((event) => (
+              <Link className="priority-change-item product-accent-surface" to={`/products/${event.product_id}`} key={event.id}>
+                <div className="product-image-fallback" aria-label="变化商品封面">{event.product.cover_image_url ? <img src={event.product.cover_image_url} alt={`${event.product.title ?? '淘宝商品'} 封面`} /> : <span>淘宝</span>}</div>
+                <div><strong className="safe-wrap-text">{event.product.title ?? `淘宝商品 ${event.product.external_product_id}`}</strong><span className="safe-wrap-text">{event.product.store ?? '店铺未显示'}</span><em className="safe-wrap-text">{eventValue(event)}</em></div>
+                <div className="priority-change-actions"><StatusBadge tone="blue">{changeLabels[event.change_type]}</StatusBadge><small>{formatLocalDateTime(event.detected_at)}</small></div>
+              </Link>
+            ))}
+          </div>
+        ) : null}
+      </section>
 
-      <FlowSection id="dashboard-latest" title="最新接收商品" summary={formatLocalDateTime(summary.latest)} index={5}>
+      <section id="dashboard-attention" className="workspace-section">
+        <div className="workspace-section-heading"><div><span className="section-eyebrow">系统状态</span><h2>需要关注</h2><p>本机模式状态</p></div></div>
+        <div className="context-list dashboard-status-list"><span>本机商品接收：已启用</span><span>插件图片上传：已启用</span><span>通知与任务：等待真实接口接入</span></div>
+      </section>
+
+      <section id="dashboard-collectors" className="workspace-section">
+        <div className="workspace-section-heading"><div><span className="section-eyebrow">采集端</span><h2>采集端状态</h2><p>等待插件心跳接入</p></div></div>
+        <EmptyState title="暂无采集端状态" description="本轮不实现插件在线状态、任务领取或自动同步，因此不展示虚假的在线数量。" />
+      </section>
+
+      <section id="dashboard-latest" className="workspace-section">
+        <div className="workspace-section-heading"><div><span className="section-eyebrow">最近接收</span><h2>最新接收商品</h2><p>{formatLocalDateTime(summary.latest)}</p></div><Link className="text-link" to="/products">打开商品列表</Link></div>
         {loadState === 'loading' ? <EmptyState title="正在读取本机商品" description="正在请求当前系统 API。" /> : null}
         {loadState === 'error' ? <EmptyState title="本机商品读取失败" description={error ?? '请确认本机服务正在运行。'} /> : null}
-        {loadState === 'success' && products.length === 0 ? (
-          <EmptyState title="暂无本机商品" description="当前数据库没有可展示的商品快照。" />
-        ) : null}
-        {loadState === 'success' && products.length > 0 ? (
-          <DataTable columns={productColumns} rows={products.slice(0, 8)} rowKey={(row) => String(row.id)} emptyText="暂无本机商品" />
-        ) : null}
-      </FlowSection>
+        {loadState === 'success' && products.length === 0 ? <EmptyState title="暂无本机商品" description="当前数据库没有可展示的商品快照。" /> : null}
+        {loadState === 'success' && products.length > 0 ? <DataTable columns={productColumns} rows={products.slice(0, 8)} rowKey={(row) => String(row.id)} emptyText="暂无本机商品" /> : null}
+      </section>
 
-      <FlowSection id="dashboard-store-events" title="最新店铺变化" summary="等待真实店铺合同" index={6}>
-        <EmptyState title="暂无店铺变化" description="店铺变化合同尚未冻结，当前不展示模拟上下架、缺货或补货事件。" />
-      </FlowSection>
     </div>
   );
 }

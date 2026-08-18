@@ -17,7 +17,7 @@ export function AppShell({ children }: AppShellProps) {
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const query = window.matchMedia('(max-width: 760px)');
+    const query = window.matchMedia('(max-width: 767px)');
     const sync = () => {
       setMobileMenuMode(query.matches);
       if (!query.matches) setMobileMenuOpen(false);
