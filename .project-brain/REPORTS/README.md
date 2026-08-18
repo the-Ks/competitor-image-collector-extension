@@ -1,7 +1,7 @@
 ---
 type: project-brain-reports-index
 project: "012"
-status: "m6-ar2-full-source-url-and-incomplete-page-guard"
+status: "m6-ar2r-main-detail-default-scope"
 ---
 
 # 报告总索引
@@ -22,6 +22,7 @@ status: "m6-ar2-full-source-url-and-incomplete-page-guard"
 
 - [[REPORTS/integration/2026-08-17-m6-ar1-taobao-url-time-snapshot-consistency|M6-A.R1 淘宝 URL、时间与快照一致性修复]]
 - [[REPORTS/integration/2026-08-17-m6-ar2-full-source-url-and-incomplete-page-guard|M6-A.R2 完整来源链接与简化页面保护]]
+- [[REPORTS/integration/2026-08-18-m6-ar2r-main-detail-default-scope|M6-A.R2R 图片默认范围调整与真实复验收口]]
 - [[REPORTS/integration/2026-08-17-m6-ar-snapshot-context-comparability|M6-A.R 淘宝快照上下文可比性修复]]
 
 - [[REPORTS/integration/2026-08-17-m6-a-taobao-product-change-engine|M6-A 淘宝商品变化引擎]]

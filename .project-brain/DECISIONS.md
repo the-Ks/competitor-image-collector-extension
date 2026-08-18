@@ -1,7 +1,7 @@
 ---
 type: project-brain-decisions
 project: "012"
-status: "m6-ar2-full-source-url-and-incomplete-page-decisions"
+status: "m6-ar2r-main-detail-default-scope-decisions"
 ---
 
 # 统一决策
@@ -63,3 +63,6 @@ status: "m6-ar2-full-source-url-and-incomplete-page-decisions"
 35. 同一淘宝商品仅发生 URL query/hash 变化时，更新最近成功 raw URL和接收时间，但不新增业务状态快照或变化事件；页面读取/保存期间的精确 raw URL变化视为 stale，拒绝迟到结果。
 36. 图片导入默认使用 `ALL_PRODUCT_IMAGES`，显式 MAIN_ONLY、MAIN_SKU、MANUAL、NONE 等模式继续由用户选择；详情页复制和打开均使用最近成功 raw URL，旧记录回退 canonical 并明确标记。
 37. M6-A.R2 不改变时间/时区逻辑，不进入 M6-B、自动采集或其他平台阶段；0007 迁移只新增 nullable TEXT 列且必须在备份后执行。
+38. M6-A.R2R 将插件图片导入默认范围设为 `MAIN + DETAIL`；`SKU`、`OTHER` 只在用户显式选择对应范围时进入上传队列。
+39. M6-A.R2R 通过独立 `MAIN_DETAIL` 模式保留 `ALL_PRODUCT` 全量图片能力；新商品/新页面扫描初始化恢复默认，扫描中的迟到结果不得重置用户主动选择。
+40. M6-A.R2R 延续既有部分失败隔离：商品保存不因单张图片失败回滚，重复图片 `created=false` 视为已存在成功，失败图片由现有重试入口处理。

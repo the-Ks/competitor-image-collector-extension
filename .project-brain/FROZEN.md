@@ -1,7 +1,7 @@
 ---
 type: project-brain-frozen
 project: "012"
-status: "m6-ar2-full-source-url-and-incomplete-page-frozen-boundaries"
+status: "m6-ar2r-main-detail-default-scope-frozen-boundaries"
 ---
 
 # 冻结边界
@@ -33,7 +33,8 @@ status: "m6-ar2-full-source-url-and-incomplete-page-frozen-boundaries"
 - 商品详情可见时允许约 5 秒本机 API 刷新；hidden 时停止，focus/visible 和手动刷新可立即读取；不得新增 WebSocket、SSE、持久化缓存或全页 MutationObserver。
 - `products.last_successful_page_url` 只保存完整成功淘宝页面的精确浏览器 URL；canonical product identity 仍只使用淘宝商品 ID，raw URL 不得进入 semantic hash、变化事件身份或上下文/价格比较。
 - 缺少可靠参数或评价状态的淘宝简化页必须在插件导出和本机接收端 fail-closed，不得覆盖历史成功 raw URL；同商品 URL-only 变化只更新最近成功来源与接收时间，不新增语义快照或变化事件。
-- 默认图片导入范围冻结为 `ALL_PRODUCT_IMAGES`（MAIN、SKU、DETAIL、OTHER）；用户显式选择的导入模式优先级不变。
+- 默认图片导入范围冻结为 `MAIN_AND_DETAIL`（MAIN、DETAIL）；`SKU` 与 `OTHER` 默认不选中。用户显式选择的 `MAIN_ONLY`、`MAIN_SKU`、`ALL_PRODUCT`、`MANUAL`、`NONE` 等导入模式继续有效。
+- `created=false` 的重复图片必须按 `existing/success` 处理，不得计入失败；只有单张请求失败、超时、无效内容或不支持格式才进入失败队列，现有失败图片重试入口保持有效。
 - 系统详情优先复制/打开 `last_successful_page_url`，旧数据回退 canonical 时必须明确标记历史回退；外部新标签页使用 `noopener noreferrer`。
 - M6-A.R2 不改变时间或时区逻辑；0007 迁移只允许新增 nullable TEXT 来源链接列，迁移前必须完成本机数据备份并核对业务表计数。
 - 插件不得上传 Cookie、Token、Storage、Profile、完整 DOM、XPath、完整动态 class 或浏览器指纹。

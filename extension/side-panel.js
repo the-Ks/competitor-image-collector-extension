@@ -254,7 +254,7 @@
       type: LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE,
       clientRequestId: request.clientRequestId,
       candidates: Array.isArray(request.candidates) ? request.candidates : [],
-      imageImportMode: request.imageImportMode || "ALL_PRODUCT"
+      imageImportMode: request.imageImportMode || "MAIN_DETAIL"
     }, chromeApi);
     if (response && response.ok === true && response.report) {
       return response;

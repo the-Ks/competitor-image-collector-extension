@@ -33,6 +33,7 @@
   });
   const CATEGORY_ORDER = [CATEGORY.MAIN, CATEGORY.DETAIL, CATEGORY.OTHER];
   const PRODUCT_IMAGE_IMPORT_MODE = Object.freeze({
+    MAIN_DETAIL: "MAIN_DETAIL",
     MAIN_ONLY: "MAIN_ONLY",
     MAIN_SKU: "MAIN_SKU",
     ALL_PRODUCT: "ALL_PRODUCT",
@@ -40,9 +41,10 @@
     NONE: "NONE"
   });
   const PRODUCT_IMAGE_IMPORT_MODE_LABELS = Object.freeze({
+    [PRODUCT_IMAGE_IMPORT_MODE.MAIN_DETAIL]: "主图 + 详情图（默认）",
     [PRODUCT_IMAGE_IMPORT_MODE.MAIN_ONLY]: "仅主图",
     [PRODUCT_IMAGE_IMPORT_MODE.MAIN_SKU]: "主图 + SKU 图",
-    [PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT]: "全部商品图片（默认）",
+    [PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT]: "全部商品图片",
     [PRODUCT_IMAGE_IMPORT_MODE.MANUAL]: "手动选择",
     [PRODUCT_IMAGE_IMPORT_MODE.NONE]: "不导入图片"
   });
@@ -1032,7 +1034,7 @@ void main() {
       localSystemImageProgress: null,
       localSystemImageUploadFailures: [],
       localSystemImageUploadSummary: null,
-      productImageImportMode: PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT,
+      productImageImportMode: PRODUCT_IMAGE_IMPORT_MODE.MAIN_DETAIL,
       annotationMode: false,
       jdCalibration: {
         pageStatus: null,
@@ -1170,7 +1172,7 @@ void main() {
   function normalizeProductImageImportMode(value) {
     return Object.values(PRODUCT_IMAGE_IMPORT_MODE).includes(value)
       ? value
-      : PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT;
+      : PRODUCT_IMAGE_IMPORT_MODE.MAIN_DETAIL;
   }
 
   function isReliableProductImageCandidate(candidate) {
@@ -1224,7 +1226,13 @@ void main() {
     const candidates = Array.isArray(state?.candidates) ? state.candidates : [];
     const reliable = candidates.filter(isReliableProductImageCandidate);
     let selected = [];
-    if (mode === PRODUCT_IMAGE_IMPORT_MODE.MAIN_ONLY) {
+    if (mode === PRODUCT_IMAGE_IMPORT_MODE.MAIN_DETAIL) {
+      selected = reliable.filter((candidate) => {
+        const category = candidate.category || CATEGORY.OTHER;
+        return !isSkuImageCandidate(candidate) &&
+          (category === CATEGORY.MAIN || category === CATEGORY.DETAIL);
+      });
+    } else if (mode === PRODUCT_IMAGE_IMPORT_MODE.MAIN_ONLY) {
       selected = reliable.filter((candidate) => (candidate.category || CATEGORY.OTHER) === CATEGORY.MAIN);
     } else if (mode === PRODUCT_IMAGE_IMPORT_MODE.MAIN_SKU) {
       selected = reliable.filter((candidate) => (candidate.category || CATEGORY.OTHER) === CATEGORY.MAIN || isSkuImageCandidate(candidate));
@@ -2332,7 +2340,7 @@ void main() {
       item.value = value;
       ui.productImageImportMode.appendChild(item);
     });
-    ui.productImageImportMode.value = PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT;
+    ui.productImageImportMode.value = PRODUCT_IMAGE_IMPORT_MODE.MAIN_DETAIL;
     ui.productImageImportModeLabel.append(ui.productImageImportModeText, ui.productImageImportMode);
     ui.retryFailedProductImages = element("button", "重试失败图片");
     ui.retryFailedProductImages.type = "button";
@@ -4647,6 +4655,7 @@ void main() {
       state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.READING;
       state.pageReadinessDiagnostic = null;
       resetLocalSystemSaveState();
+      state.productImageImportMode = PRODUCT_IMAGE_IMPORT_MODE.MAIN_DETAIL;
       const context = {
         pageTitle: documentRef.title || "",
         pageUrl: getPageUrl(),
@@ -5292,6 +5301,7 @@ void main() {
       state.visibleProductStatus = VISIBLE_PRODUCT_READ_STATUS.IDLE;
       state.pageReadinessDiagnostic = null;
       resetLocalSystemSaveState();
+      state.productImageImportMode = PRODUCT_IMAGE_IMPORT_MODE.MAIN_DETAIL;
       resetJdCalibrationState(state);
       state.filters = {
         category: "ALL",

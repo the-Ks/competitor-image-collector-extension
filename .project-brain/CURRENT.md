@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-ar2-full-source-url-and-incomplete-page-guard"
+status: "m6-ar2r-main-detail-default-scope"
 ---
 
 # 当前事实
@@ -124,7 +124,22 @@ status: "m6-ar2-full-source-url-and-incomplete-page-guard"
 - KNOWN: 迁移前备份路径为 `D:\work\012\system\data\backups\m5-m6-ar2-pre-full-source-url-and-incomplete-page-guard-20260817-171705`；计数为 `products=4`、`product_snapshots=20`、`product_images=153`、`product_change_events=0`、`product_monitoring_targets=1`。
 - KNOWN: 0007 迁移只新增 nullable TEXT 列 `products.last_successful_page_url`；迁移后上述计数未减少，旧记录该列保持 NULL，Alembic revision 为 `20260817_0007`。
 - KNOWN: `M6_AR2_CHANGE_ENGINE_REGRESSION = PASS`、`M6_AR2_DATA_PRESERVATION = PASS`；插件、系统、前端自动化和迁移验证均通过。
-- UNKNOWN: `M6_AR2_REAL_CHROME_RETEST = NOT_RUN`；尚未在真实 Chrome 复验完整 raw URL 保存、简化页保护、URL-only 去重和默认全商品图片导入。
+- KNOWN: 用户真实 Chrome 复验确认完整 raw URL、简化页 fail-closed、多商品保存、部分图片失败隔离和时间/时区显示均通过；`M6_AR2_REAL_CHROME_RETEST = PASS`。
+
+## KNOWN: M6-A.R2R 图片默认范围调整与真实复验收口（2026-08-18）
+
+- KNOWN: 默认图片导入范围从全部商品图片收紧为 `MAIN + DETAIL`，新增显式 `MAIN_DETAIL` 模式；`SKU` 与 `OTHER` 默认不选中。
+- KNOWN: 用户仍可选择仅主图、主图 + SKU 图、全部商品图片、手动选择和不导入图片；商品切换或新的扫描初始化恢复 `MAIN_DETAIL`，同一次扫描中的迟到结果不会覆盖用户主动修改。
+- KNOWN: 既有图片发现、分类、去重、上传并发、失败重试和 multipart 合同未修改。
+- KNOWN: 服务端 `created=false` 在插件侧按 `existing` 计入成功，不计入失败；单张图片失败保持商品保存和已成功图片，并保留“重试失败图片”。
+- KNOWN: `M6_AR2_REAL_CHROME_RETEST = PASS`。
+- KNOWN: `M6_AR2R_DEFAULT_IMAGE_SCOPE = MAIN_AND_DETAIL`。
+- KNOWN: `M6_AR2R_SKU_DEFAULT_SELECTED = false`。
+- KNOWN: `M6_AR2R_OTHER_DEFAULT_SELECTED = false`。
+- KNOWN: `M6_AR2R_DUPLICATE_IMAGE_HANDLING = PASS`。
+- KNOWN: `M6_AR2R_PARTIAL_FAILURE_REGRESSION = PASS`。
+- UNKNOWN: `M6_AR2R_DEFAULT_SCOPE_REAL_RETEST = NOT_RUN`；尚未让用户重新加载扩展并确认下拉框默认显示“主图 + 详情图”。
+- INFERRED: 默认范围通过独立 `MAIN_DETAIL` 模式表达，既有 `ALL_PRODUCT` 作为明确的全量选择保留。
 
 ## UNKNOWN
 
@@ -133,4 +148,4 @@ status: "m6-ar2-full-source-url-and-incomplete-page-guard"
 - 真实淘宝商品发生页面变化后的再次保存尚未复验，`M6_A_REAL_TAOBAO_CHANGE_RETEST = NOT_RUN`。
 - M6-A.R 尚未在真实淘宝页面完成同一上下文、切换规格和未知上下文的真实复验。
 - M6-A.R1 尚未在真实 Chrome 完成 URL 变体、page readiness、时间和语义快照合并复验。
-- M6-A.R2 尚未在真实 Chrome 完成完整来源 URL、简化页 fail-closed、URL-only 去重、详情链接和默认全商品图片复验。
+- M6-A.R2R 尚未在真实 Chrome 完成默认下拉框显示 `MAIN + DETAIL` 的单次 UI 复验。

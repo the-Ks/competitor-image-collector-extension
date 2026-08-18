@@ -3600,6 +3600,7 @@ test("M4-C.3B explicit image import modes keep reliable scope and manual selecti
     "https://img.alicdn.com/imgextra/i1/main-a.png"
   ]);
   assert.deepEqual(sidebar.buildProductImageUploadQueue(state, sidebar.PRODUCT_IMAGE_IMPORT_MODE.MAIN_SKU).map((item) => item.category), ["main", "sku"]);
+  assert.deepEqual(sidebar.buildProductImageUploadQueue(state, sidebar.PRODUCT_IMAGE_IMPORT_MODE.MAIN_DETAIL).map((item) => item.category), ["main", "detail"]);
   assert.deepEqual(sidebar.buildProductImageUploadQueue(state, sidebar.PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT).map((item) => item.category), ["main", "detail", "sku", "other"]);
   assert.deepEqual(sidebar.buildProductImageUploadQueue(state, sidebar.PRODUCT_IMAGE_IMPORT_MODE.MANUAL).map((item) => item.category), ["main", "other"]);
   assert.equal(selected.size, 2);
@@ -3610,13 +3611,50 @@ test("M4-C.3B explicit image import modes keep reliable scope and manual selecti
   ), []);
 });
 
-test("M6-A.R2 image import mode defaults to all product images", () => {
+test("M6-A.R2R image import mode defaults to main and detail only", () => {
   const { documentRef, rootElement } = createSidebarFixtureDocument();
   const instance = sidebar.createSidebar(documentRef, {}, { nativeSidePanel: true });
   instance.mount(rootElement);
 
+  assert.equal(instance.state.productImageImportMode, sidebar.PRODUCT_IMAGE_IMPORT_MODE.MAIN_DETAIL);
+  assert.equal(sidebar.PRODUCT_IMAGE_IMPORT_MODE_LABELS[sidebar.PRODUCT_IMAGE_IMPORT_MODE.MAIN_DETAIL], "主图 + 详情图（默认）");
+  const queue = sidebar.buildProductImageUploadQueue({
+    candidates: taobaoImageUploadCandidates(),
+    selected: new Set(),
+    productImageImportMode: instance.state.productImageImportMode
+  });
+  assert.deepEqual(queue.map((item) => item.category), ["main", "detail"]);
+  assert.equal(queue.some((item) => item.category === "sku"), false);
+  assert.equal(queue.some((item) => item.category === "other"), false);
+});
+
+test("M6-A.R2R new product scans restore the default without resetting an active manual choice", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const firstImage = deferred();
+  let scanCalls = 0;
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    nativeSidePanel: true,
+    scanProvider: async () => {
+      scanCalls += 1;
+      if (scanCalls === 1) {
+        return firstImage.promise;
+      }
+      return imageScanCollection(documentRef.baseURI);
+    }
+  });
+  instance.mount(rootElement);
+
+  const pendingScan = instance.scan();
+  await flushAsyncTurns();
+  assert.equal(instance.state.productImageImportMode, sidebar.PRODUCT_IMAGE_IMPORT_MODE.MAIN_DETAIL);
+  instance.state.productImageImportMode = sidebar.PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT;
+  firstImage.resolve(imageScanCollection(documentRef.baseURI));
+  await pendingScan;
   assert.equal(instance.state.productImageImportMode, sidebar.PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT);
-  assert.equal(sidebar.PRODUCT_IMAGE_IMPORT_MODE_LABELS[sidebar.PRODUCT_IMAGE_IMPORT_MODE.ALL_PRODUCT], "全部商品图片（默认）");
+
+  documentRef.baseURI = "https://item.taobao.com/item.htm?id=2000456";
+  await instance.scan();
+  assert.equal(instance.state.productImageImportMode, sidebar.PRODUCT_IMAGE_IMPORT_MODE.MAIN_DETAIL);
 });
 
 test("M4-C.3B Side Panel sends image save requests and forwards progress to the current sidebar instance", async () => {
@@ -3661,6 +3699,12 @@ test("M4-C.3B Side Panel sends image save requests and forwards progress to the 
   }]);
   assert.equal(progressMessages.length, 1);
   assert.equal(progressMessages[0].completed, 1);
+
+  await sidePanel.saveTaobaoProductAndImagesToLocalSystem({
+    clientRequestId: "req-default",
+    candidates: []
+  }, chromeApi);
+  assert.equal(messages[1].imageImportMode, sidebar.PRODUCT_IMAGE_IMPORT_MODE.MAIN_DETAIL);
 });
 
 test("M4-C.3B product-data UI shows selected image counts, upload progress and failed-image retry", async () => {
