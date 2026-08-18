@@ -62,6 +62,7 @@ def test_openapi_contains_m0_routes(tmp_path):
     assert "/api/v1/capabilities" in paths
     assert "/api/v1/local-connector/health" in paths
     assert "/api/v1/local-connector/taobao/products" in paths
+    assert "/api/v1/local-connector/tasks/schedule-daily" in paths
     assert "/api/v1/local-connector/tasks/claim" in paths
     assert "/api/v1/local-connector/tasks/{task_id}/complete" in paths
     assert "/api/v1/local-connector/tasks/{task_id}/fail" in paths

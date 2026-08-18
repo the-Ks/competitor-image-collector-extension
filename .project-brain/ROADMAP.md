@@ -1,7 +1,7 @@
 ---
 type: project-brain-roadmap
 project: "012"
-status: "m6-b2-plugin-manual-link-task-execution"
+status: "m6-b2-daily-local-monitoring-automation"
 ---
 
 # 总路线
@@ -95,12 +95,14 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 - M6-B.2 已接通“系统添加完整淘宝链接 → 创建/去重任务 → 插件用户点击领取 → 打开原始 raw URL → 保存商品 → 上传 MAIN+DETAIL 图片 → complete/fail”的单任务手动闭环；未知商品在首次采集前不伪造商品记录。
 - M6-B.2 已通过本地链接校验、原始 URL 保存、已有商品复用、未绑定任务首次接收绑定、任务 claim/lease/complete/fail、图片重复与部分失败隔离的自动化验证。
 - M6-B.2 迁移前备份为 `D:\work\012\system\data\backups\m5-m6-b2-before-manual-link-task-migration-20260818-154555`；迁移后业务计数保持 `products=5`、`snapshots=22`、`images=163`、`change_events=1`、`monitoring_targets=2`、`tasks=2`，revision 为 `20260818_0009`。
-- M6-B.2 仍只允许用户明确点击执行，不实现后台轮询、定时、批量链接、店铺监控、通知、天猫/JD 执行、云端同步或 M6-B.3 首发稳定性收口。
+- M6-B.2 手动执行闭环已完成；用户已确认首发版应支持多个淘宝商品，每个 ACTIVE 商品按本地自然日每天自动采集一次，继续复用当前淘宝登录状态。
+- M6-B.2 已补每日自然日自动触发、插件自动领取和多商品独立执行；Chrome `alarms` 每 15 分钟仅作本地唤醒，系统端按自然日幂等建任务，不新增无点击页面导入，不改变现有插件导入入口。
+- M6-B.2 手动“执行监控任务”继续保留为立即采集/排障入口；M6-B.3 仅处理失败重试、登录失效、页面异常和任务状态收口。
 
 待实现或待复验：
 
 - 商品监控列表。
-- 每日或用户触发的自动商品快照。
+- 多商品按本地自然日每日一次的自动商品快照真实验收。
 - 缺货与补货。
 - 商品上下架状态。
 - 通知与人工确认。
@@ -110,7 +112,7 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 - M6-A.R1 真实淘宝短/长 URL、页面 readiness、时间和状态快照复验。
 - M6-A.R2R 真实淘宝默认下拉框 `MAIN + DETAIL` 单次 UI 复验。
 - M6-B.3 首发稳定性、失败恢复与客户验收。
-- M6-B.2 真实淘宝商品链接任务闭环复验。
+- M6-B.2 多商品每日自动任务真实验收。
 
 当前 UI 收口状态：
 
@@ -128,7 +130,15 @@ M6_B2_MANUAL_LOCAL_TASK_QUEUE = PASS
 M6_B2_PLUGIN_MANUAL_EXECUTION = PASS
 M6_B2_AUTOMATED_VALIDATION = PASS
 M6_B2_REAL_TAOBAO_LINK_TASK_RETEST = NOT_RUN
-NEXT = WAITING_FOR_SINGLE_REAL_TAOBAO_LINK_TASK_RETEST
+M6_B2_MULTI_PRODUCT_SCOPE = PASS
+M6_B2_LOCAL_CALENDAR_DAY_SCHEDULER = PASS
+M6_B2_DAILY_IDEMPOTENCY = PASS
+M6_B2_AUTOMATIC_PLUGIN_DISPATCH = PASS
+M6_B2_LOGIN_STATE_REUSE_BOUNDARY = PASS
+M6_B2_FAILURE_ISOLATION = PASS
+M6_B2_DAILY_LOCAL_AUTOMATION = PASS_AUTOMATED
+M6_B2_REAL_MULTI_PRODUCT_DAILY_RETEST = NOT_RUN
+NEXT = WAITING_FOR_MULTI_PRODUCT_REAL_DAILY_RETEST
 ```
 
 定时采集必须依赖用户本机可见浏览器和已授权页面，不实现账号池、云端模拟登录或绕过平台风控。

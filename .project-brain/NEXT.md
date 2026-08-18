@@ -1,16 +1,28 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m6-b2-plugin-manual-link-task-execution"
+status: "m6-b2-daily-local-monitoring-automation"
 ---
 
 # 下一步
 
 ```text
-  NEXT = WAITING_FOR_SINGLE_REAL_TAOBAO_LINK_TASK_RETEST
+  NEXT = WAITING_FOR_MULTI_PRODUCT_REAL_DAILY_RETEST
 ```
 
 ## 当前下一步
+
+## M6-B.2 首发版范围已确认
+
+- KNOWN: 首发版支持多个淘宝商品，不是单商品；商品来源只有两种：系统手动添加完整链接，或客户在淘宝商品页通过现有插件入口点击“保存到本机系统”导入。
+- KNOWN: 两种来源进入同一套商品存储、监控目标、每日任务、快照、历史和近期调整链路。
+- KNOWN: 每个 ACTIVE 商品按客户本机本地自然日每天自动采集一次；采集时复用客户当前淘宝登录状态和既有精确权限，不读取或保存登录凭据。
+- KNOWN: 手动“执行监控任务”继续保留为立即采集/排障入口，不等同于插件打开页面后无点击自动导入。
+- INFERRED: 自动化应复用现有 M6-B.2 claim/lease/complete/fail 和 M6-A 变化引擎，按商品独立执行、幂等去重，避免一个商品失败阻塞其他商品。
+- KNOWN: 每 15 分钟 Chrome 本地 alarm 只做唤醒；系统端以本机本地自然日的 UTC 边界查询 ACTIVE 商品并创建每日任务，重复唤醒不会重复创建。
+- KNOWN: 插件自动领取任务后逐个打开保存的完整淘宝链接，复用用户已登录的 Chrome 配置；不读取 Cookie/Token/Storage/Profile，不在自动路径请求页面权限。
+- KNOWN: 自动化实现与自动化验证已完成：插件 `314/314 PASS`，后端调度/API 聚焦测试 `26 passed`；尚缺真实 Chrome 的多商品每日验收。
+- UNKNOWN: `M6_B2_REAL_MULTI_PRODUCT_DAILY_RETEST = NOT_RUN`。
 
 - KNOWN: M6-A 已实现淘宝商品变化引擎，系统可加入/暂停/恢复监控，并在同一商品产生新快照时生成真实变化事件。
 - KNOWN: 已用真实本机数据验证“加入监控即基线、相同快照不生成变化”。
@@ -27,7 +39,7 @@ status: "m6-b2-plugin-manual-link-task-execution"
 - KNOWN: `M6_B1_LOCAL_TASK_QUEUE = PASS`、`M6_B1_MANUAL_TASK_CREATION = PASS`、`M6_B1_TASK_DEDUPLICATION = PASS`、`M6_B1_ATOMIC_TASK_CLAIM = PASS`。
 - KNOWN: `M6_B1_LEASE_EXPIRY = PASS`、`M6_B1_COMPLETE_IDEMPOTENCY = PASS`、`M6_B1_FAILURE_CLASSIFICATION = PASS`、`M6_B1_REAL_TASK_UI = PASS`、`M6_B1_REAL_LOCAL_API_RETEST = PASS`。
 - KNOWN: 真实本机验证证据位于 `system/docs/previews/m6-b1-task-list.png`、`m6-b1-product-create-task.png` 和对应 JSON 记录；临时验证服务已停止。
-- KNOWN: M6-B.2 已实现插件手动领取一个淘宝任务、打开完整 raw URL、读取可见商品数据、保存商品后上传 MAIN+DETAIL 图片并回传 complete/fail；仅用户点击触发，未增加后台轮询或自动调度。
+- KNOWN: M6-B.2 已实现插件手动领取一个淘宝任务、打开完整 raw URL、读取可见商品数据、保存商品后上传 MAIN+DETAIL 图片并回传 complete/fail；该手动入口保留，后续只补每日自动触发。
 - KNOWN: `M6_B2_MANUAL_LOCAL_TASK_QUEUE = PASS`、`M6_B2_FULL_URL_PRESERVATION = PASS`、`M6_B2_NEW_PRODUCT_UNBOUND_TASK = PASS`、`M6_B2_EXISTING_PRODUCT_DEDUPE = PASS`。
 - KNOWN: `M6_B2_PLUGIN_MANUAL_EXECUTION = PASS`、`M6_B2_PRODUCT_FIRST_IMAGE_SECOND = PASS`、`M6_B2_PARTIAL_IMAGE_FAILURE = PASS`、`M6_B2_FAILURE_CLOSED = PASS`、`M6_B2_AUTOMATED_VALIDATION = PASS`。
 - UNKNOWN: `M6_B2_REAL_TAOBAO_LINK_TASK_RETEST = NOT_RUN`；真实 Chrome 尚未执行一次完整的系统添加链接→插件点击→商品与图片保存→任务完成复验。
@@ -41,12 +53,12 @@ status: "m6-b2-plugin-manual-link-task-execution"
 - KNOWN: 统一 `scripts\test-all.ps1` 通过：插件 308/308 PASS、后端 81 passed、前端 42/42 PASS，compileall、Alembic、Manifest 和第二大脑图谱检查通过。
 - KNOWN: M6-UI-R2 未修改插件、FastAPI、Pydantic、数据库、迁移、Manifest、本机端口、M6-B.1 任务语义或真实业务数据。
 
-M6-UI-R2 已完成；M6-B.2 的插件手动领取和执行链路已实现，真实 Chrome 复验完成前不进入 M6-B.3。
+M6-UI-R2 已完成；M6-B.2 手动领取和执行链路已实现，当前先补首发版多商品每日自动监控，再进入 M6-B.3 稳定性收口。
 
 M6-B.1 的本机任务队列与领取合同已由 M6-B.2 接上手动插件执行；`M6_AR2R_DEFAULT_SCOPE_REAL_RETEST` 仍是独立的 UNKNOWN 事实，不在本轮补做。
 
 ```text
-  NEXT = WAITING_FOR_SINGLE_REAL_TAOBAO_LINK_TASK_RETEST
+  NEXT = WAITING_FOR_MULTI_PRODUCT_REAL_DAILY_RETEST
 ```
 
 ## 当前不得执行
@@ -55,4 +67,4 @@ M6-B.1 的本机任务队列与领取合同已由 M6-B.2 接上手动插件执�
 - 不自动访问真实电商网站，不实现账号池、验证码绕过或平台风控绕过。
 - 不删除旧 `D:\work\012-system`。
 - 不 push、PR、merge main 或修改 remote。
-- 不在真实淘宝链接任务复验完成前进入 M6-B.3；不实现定时调度、自动补偿、店铺级监控、自动告警或其他平台执行。
+- 不在多商品每日自动任务真实复验完成前进入 M6-B.3；不实现自动补偿、店铺级监控、自动告警或其他平台执行。

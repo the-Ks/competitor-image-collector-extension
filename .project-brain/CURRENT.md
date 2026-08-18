@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-b2-plugin-manual-link-task-execution"
+status: "m6-b2-daily-local-monitoring-automation"
 ---
 
 # 当前事实
@@ -238,7 +238,23 @@ status: "m6-b2-plugin-manual-link-task-execution"
 - KNOWN: M6-B.2 自动化验证：插件 Node 测试 `311/311 PASS`，后端 pytest `85 passed`，前端 Vitest `42/42 PASS`，frontend lint/build/audit、compileall、Alembic、Manifest 和第二大脑图谱检查通过。
 - KNOWN: 迁移前备份路径为 `D:\work\012\system\data\backups\m5-m6-b2-before-manual-link-task-migration-20260818-154555`，包含 `164` 个文件、`36104207` 字节。
 - UNKNOWN: `M6_B2_REAL_TAOBAO_LINK_TASK_RETEST = NOT_RUN`；尚未由用户在真实 Chrome 手动点击执行任务并确认商品、MAIN+DETAIL 图片和任务完成闭环。
-- NOT_IMPLEMENTED: 自动同步、定时/后台轮询、批量链接、店铺监控、通知推送、M6-B.3 首发稳定性收口、天猫/JD 执行、云端同步和发布打包。
+- KNOWN: M6-B.2 首发版每日自动化已实现：Chrome `alarms` 每 15 分钟只负责本地唤醒，系统端按客户本机本地自然日为每个 ACTIVE 淘宝商品幂等创建一条任务；插件随后自动 claim 并逐个执行，商品之间互不阻塞。
+- KNOWN: 自动路径只打开任务保存的完整淘宝 raw URL，复用当前 Chrome 用户配置中的已有淘宝登录态和精确页面权限；未授权时任务 fail-closed，不在后台弹权限窗口。
+- KNOWN: 商品数据保存成功后继续先保存快照、再上传 MAIN+DETAIL 图片并 complete；既有部分图片失败、重复图片和失败回传语义未改动。此次未新增数据库列或迁移，因此无需新的数据备份。
+- KNOWN: M6-B.2 自动化验证：插件 `314/314 PASS`，每日调度/本地日幂等/自动 claim 与故障释放聚焦测试通过，后端调度/API 聚焦测试 `26 passed`。
+- UNKNOWN: `M6_B2_REAL_MULTI_PRODUCT_DAILY_RETEST = NOT_RUN`；尚未由用户在真实 Chrome 中让多个 ACTIVE 淘宝商品跨一次本地自然日自动执行并确认历史、近期调整和图片结果。
+- NOT_IMPLEMENTED: 批量链接、店铺监控、通知推送、M6-B.3 首发稳定性收口、天猫/JD 执行、云端同步和发布打包。
+
+## KNOWN: M6-B.2 首发版多商品每日自动监控路线已确认（2026-08-18）
+
+- KNOWN: 首发版面向多个淘宝商品；客户可以从系统手动添加完整商品链接，也可以在淘宝商品页通过现有插件“保存到本机系统”入口导入，两个来源统一进入同一套商品、监控目标、任务、快照和变化链路。
+- KNOWN: 首发版的自动化口径为每个 ACTIVE 淘宝监控商品按客户本机本地自然日每天执行一次，不是单商品、不要求打开页面后无点击自动导入，也不做店铺级监控。
+- KNOWN: 采集继续复用客户当前浏览器中的淘宝登录状态和既有精确页面权限；不得读取、保存或传输 Cookie、Token、Storage、Profile，不自动登录或绕过验证/风控。
+- KNOWN: 现有手动“执行监控任务”保留为立即采集和故障排查入口；本轮只在现有 M6-B.2 任务队列上补每日自动触发和领取执行。
+- INFERRED: 每个监控商品的每日任务必须独立幂等，单商品失败不得阻塞其他商品；成功采集继续先保存商品数据、再保存 MAIN+DETAIL 图片，并由既有快照/变化引擎生成历史和近期调整。
+- KNOWN: 每 15 分钟 Chrome 本地 alarm 只负责唤醒，系统端按本地自然日幂等建立任务，插件自动逐个领取执行；自动化测试已通过，未改变两条既有商品导入入口。
+- UNKNOWN: `M6_B2_REAL_MULTI_PRODUCT_DAILY_RETEST = NOT_RUN`；店铺监控、AI 图生图、通知、云端、天猫/JD 和其他扩展继续后置。
+- NEXT = WAITING_FOR_MULTI_PRODUCT_REAL_DAILY_RETEST
 
 ## UNKNOWN
 

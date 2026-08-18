@@ -4239,7 +4239,7 @@ test("M4-C.3B image CDN permission denial fails images closed after product save
 });
 test("M4-C.2 Manifest adds only the loopback permission needed for local save", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "extension", "manifest.json"), "utf8"));
-  assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "downloads", "sidePanel"]);
+  assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "downloads", "sidePanel", "alarms"]);
   assert.deepEqual(manifest.host_permissions, ["http://127.0.0.1/*"]);
   assert.deepEqual(manifest.optional_host_permissions, ["*://*.taobao.com/*", "*://*.tmall.com/*", "https://item.jd.com/*", "https://*.alicdn.com/*"]);
   assert.equal(JSON.stringify(manifest).includes("http://localhost/"), false);

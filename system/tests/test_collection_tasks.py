@@ -1,6 +1,6 @@
 import json
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -10,6 +10,7 @@ from app.core.config import Settings
 from app.db.base import Base
 from app.main import create_app
 from app.models.product import CollectionTask, Product
+from app.services.collection_tasks import schedule_daily_collection_tasks
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "taobao_visible_product_v1.json"
 
@@ -38,6 +39,13 @@ def create_product(client: TestClient, payload: dict | None = None) -> dict:
     monitoring = client.post(f"/api/v1/products/{product_id}/monitoring")
     assert monitoring.status_code == 200, monitoring.text
     return response.json()
+
+
+def second_fixture_payload() -> dict:
+    payload = fixture_payload()
+    payload["product_id"] = "98765432101"
+    payload["product_url"] = "https://item.taobao.com/item.htm?id=98765432101&skuId=2"
+    return payload
 
 
 def test_manual_task_creation_copies_full_source_url_and_default_scope(tmp_path):
@@ -96,6 +104,43 @@ def test_active_task_creation_is_idempotent_and_keeps_the_original_target_url(tm
     assert second.json()["created"] is False
     assert second.json()["task"]["id"] == first.json()["task"]["id"]
     assert second.json()["task"]["target_url"] == fixture_payload()["product_url"]
+
+
+def test_daily_schedule_covers_each_active_product_once_per_local_day(tmp_path):
+    with local_client(tmp_path) as client:
+        first = create_product(client)
+        second = create_product(client, second_fixture_payload())
+        scheduled = client.post("/api/v1/local-connector/tasks/schedule-daily")
+        repeated = client.post("/api/v1/local-connector/tasks/schedule-daily")
+        paused = client.patch(f"/api/v1/products/{second['product_id']}/monitoring", json={"status": "PAUSED"})
+        with client.app.state.session_factory() as session:
+            next_day = schedule_daily_collection_tasks(session, local_date=date(2026, 8, 19))
+
+    assert scheduled.status_code == 200, scheduled.text
+    assert scheduled.json()["target_count"] == 2
+    assert scheduled.json()["created_count"] == 2
+    assert repeated.status_code == 200
+    assert repeated.json()["created_count"] == 0
+    assert repeated.json()["existing_count"] == 2
+    assert paused.status_code == 200
+    assert next_day["run_date"] == "2026-08-19"
+    assert next_day["target_count"] == 1
+    assert next_day["created_count"] == 1
+    assert next_day["tasks"][0].target_external_product_id == fixture_payload()["product_id"]
+
+
+def test_daily_schedule_reuses_same_day_manual_task_instead_of_creating_duplicate(tmp_path):
+    with local_client(tmp_path) as client:
+        ingest = create_product(client)
+        manual = client.post(f"/api/v1/products/{ingest['product_id']}/collection-tasks", json={})
+        with client.app.state.session_factory() as session:
+            scheduled = schedule_daily_collection_tasks(session)
+        tasks = client.get("/api/v1/collection-tasks")
+
+    assert manual.status_code == 200
+    assert scheduled["created_count"] == 0
+    assert scheduled["existing_count"] == 1
+    assert tasks.json()["total"] == 1
 
 
 def test_task_scope_is_fail_closed_to_product_data_and_main_detail_images(tmp_path):

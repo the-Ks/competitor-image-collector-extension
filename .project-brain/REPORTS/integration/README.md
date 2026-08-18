@@ -2,7 +2,7 @@
 type: project-brain-report-index
 project: "012"
 scope: "integration"
-status: "m6-b2-plugin-manual-link-task-execution"
+status: "m6-b2-daily-local-monitoring-automation"
 ---
 
 # 集成报告索引
@@ -16,6 +16,7 @@ status: "m6-b2-plugin-manual-link-task-execution"
 
 ## 集成报告
 
+- [[REPORTS/integration/2026-08-18-m6-b2-daily-local-monitoring-automation|2026-08-18-m6-b2-daily-local-monitoring-automation]]
 - [[REPORTS/integration/2026-08-18-m6-b2-plugin-manual-link-task-execution|2026-08-18-m6-b2-plugin-manual-link-task-execution]]
 - [[REPORTS/integration/2026-08-18-m6-ui-r2-shanghai-guanlan-brand|2026-08-18-m6-ui-r2-shanghai-guanlan-brand]]
 - [[REPORTS/integration/2026-08-18-m6-b1-local-monitoring-task-queue|2026-08-18-m6-b1-local-monitoring-task-queue]]

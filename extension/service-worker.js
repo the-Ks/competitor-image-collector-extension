@@ -29,6 +29,7 @@
     api.registerSidePanelBehavior(root.chrome);
     api.registerActionClick(root.chrome);
     api.registerTabLifecycleListeners(root.chrome);
+    api.registerAutomaticCollectionListeners(root.chrome);
     api.registerMessageListener(root.chrome);
   }
 })(typeof globalThis !== "undefined" ? globalThis : this, () => {
@@ -68,7 +69,11 @@
   const LOCAL_SYSTEM_IMAGE_UPLOAD_PROGRESS_MESSAGE_TYPE = "PROJECT_012_TAOBAO_PRODUCT_IMAGE_UPLOAD_PROGRESS";
   const LOCAL_SYSTEM_TAOBAO_PRODUCTS_URL = "http://127.0.0.1:18012/api/v1/local-connector/taobao/products";
   const LOCAL_SYSTEM_TAOBAO_TASK_CLAIM_URL = "http://127.0.0.1:18012/api/v1/local-connector/tasks/claim";
+  const LOCAL_SYSTEM_TAOBAO_DAILY_SCHEDULE_URL = "http://127.0.0.1:18012/api/v1/local-connector/tasks/schedule-daily";
   const LOCAL_SYSTEM_TAOBAO_TASK_COMPLETE_URL = "http://127.0.0.1:18012/api/v1/local-connector/tasks";
+  const DAILY_COLLECTION_ALARM_NAME = "project012-daily-taobao-monitoring";
+  const AUTOMATIC_COLLECTION_DISPATCH_INTERVAL_MINUTES = 15;
+  const AUTOMATIC_COLLECTION_MAX_TASKS_PER_RUN = 50;
   const LOCAL_SYSTEM_REQUEST_TIMEOUT_MS = 5000;
   const LOCAL_SYSTEM_MAX_PAYLOAD_BYTES = 64 * 1024;
   const LOCAL_SYSTEM_IMAGE_UPLOAD_TIMEOUT_MS = 15000;
@@ -84,6 +89,7 @@
   let authorizedScanContext = null;
   const pendingHostPermissionRequests = new Map();
   let manualTaskExecutionInFlight = null;
+  let automaticTaskExecutionInFlight = null;
 
   function invokeChromeMethod(method, args, runtime) {
     return new Promise((resolve, reject) => {
@@ -1659,6 +1665,32 @@
     return { ok: true, task: normalizeManualTask(payload.task) };
   }
 
+  async function scheduleDailyCollectionTasks(chromeApi, options = {}) {
+    const payload = await requestLocalSystemTaskJson(
+      LOCAL_SYSTEM_TAOBAO_DAILY_SCHEDULE_URL,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}"
+      },
+      options
+    );
+    if (
+      typeof payload.run_date !== "string" ||
+      !Number.isInteger(payload.target_count) ||
+      !Number.isInteger(payload.created_count) ||
+      !Number.isInteger(payload.existing_count) ||
+      !Array.isArray(payload.tasks)
+    ) {
+      throw createManualTaskError(
+        "LOCAL_SYSTEM_INVALID_RESPONSE",
+        "本机系统返回的每日监控任务格式无效，请稍后重试。",
+        "invalid_daily_schedule_response"
+      );
+    }
+    return payload;
+  }
+
   async function failManualCollectionTask(task, error, options = {}) {
     if (!task || !Number.isInteger(task.id) || typeof task.leaseToken !== "string") {
       return null;
@@ -1823,74 +1855,149 @@
     return { code, userMessage: error?.userMessage || "执行失败，可重试" };
   }
 
-  function executeManualCollectionTask(chromeApi, options = {}) {
-    if (manualTaskExecutionInFlight) return manualTaskExecutionInFlight;
-    manualTaskExecutionInFlight = (async () => {
-      let task = null;
-      let openedTab = null;
-      try {
-        const claim = await claimManualCollectionTask(chromeApi, options);
-        if (!claim.ok) return claim;
-        task = claim.task;
-        openedTab = await invokeChromeMethod(
-          chromeApi.tabs.create.bind(chromeApi.tabs),
-          [{ url: task.targetUrl, active: true }],
-          chromeApi.runtime
+  async function executeClaimedCollectionTask(chromeApi, claimedTask, options = {}) {
+    let openedTab = null;
+    try {
+      if (
+        options.automatic === true &&
+        !(await containsOptionalHostPermission(chromeApi, claimedTask.targetUrl))
+      ) {
+        throw createManualTaskError(
+          "PERMISSION_DENIED",
+          "未获得淘宝页面访问权限，自动监控任务未执行。",
+          "automatic_taobao_permission_missing"
         );
-        openedTab = await waitForManualTaskTabReady(chromeApi, openedTab, options);
-        await assertManualTaskTabStillCurrent(chromeApi, openedTab.id, task.targetUrl, task.productId);
-        const collection = await scanBridge.scanTab(chromeApi, openedTab, {
-          bridgeRetryDelaysMs: [0, 250, 500, 1000],
-          sleep: options.sleep
-        });
-        await assertManualTaskTabStillCurrent(chromeApi, openedTab.id, task.targetUrl, task.productId);
-        const report = await productDataCalibration.collectVisibleProductDataTab(chromeApi, openedTab, {
-          visibleProductReadRetryDelaysMs: [0, 250, 500, 1000],
-          bridgeRetryDelaysMs: [0, 250, 500, 1000],
-          sleep: options.sleep,
-          isCurrent: () => assertManualTaskTabStillCurrent(chromeApi, openedTab.id, task.targetUrl, task.productId)
-        });
-        if (!report || report.product_id !== task.productId) {
-          throw createManualTaskError("INCOMPLETE_PAGE", "页面信息不完整，未覆盖已有商品数据。", "task_product_id_mismatch");
-        }
-        const savedReport = { ...report, product_url: task.targetUrl };
-        const localSystem = await postTaobaoVisibleProductToLocalSystem(savedReport, options);
-        await assertManualTaskTabStillCurrent(chromeApi, openedTab.id, task.targetUrl, task.productId);
-        const imageUpload = await uploadManualTaskImages(chromeApi, task, openedTab.id, taskImageCandidates(collection), options);
-        await completeManualCollectionTask(
-          task,
-          {
-            product_id: task.productId,
-            snapshot_id: localSystem.snapshot_id,
-            images: {
-              succeeded: imageUpload.successCount,
-              failed: imageUpload.failedCount,
-              existing: imageUpload.existingCount
-            }
-          },
-          options
-        );
-        return {
-          ok: true,
-          status: imageUpload.failedCount > 0 ? "PARTIAL_IMAGE_FAILURE" : "SUCCEEDED",
-          userMessage: imageUpload.failedCount > 0 ? "商品已保存，部分图片失败，可在商品页重试" : "监控任务已完成",
+      }
+      openedTab = await invokeChromeMethod(
+        chromeApi.tabs.create.bind(chromeApi.tabs),
+        [{ url: claimedTask.targetUrl, active: true }],
+        chromeApi.runtime
+      );
+      openedTab = await waitForManualTaskTabReady(chromeApi, openedTab, options);
+      await assertManualTaskTabStillCurrent(chromeApi, openedTab.id, claimedTask.targetUrl, claimedTask.productId);
+      const collection = await scanBridge.scanTab(chromeApi, openedTab, {
+        bridgeRetryDelaysMs: [0, 250, 500, 1000],
+        sleep: options.sleep
+      });
+      await assertManualTaskTabStillCurrent(chromeApi, openedTab.id, claimedTask.targetUrl, claimedTask.productId);
+      const report = await productDataCalibration.collectVisibleProductDataTab(chromeApi, openedTab, {
+        visibleProductReadRetryDelaysMs: [0, 250, 500, 1000],
+        bridgeRetryDelaysMs: [0, 250, 500, 1000],
+        sleep: options.sleep,
+        isCurrent: () => assertManualTaskTabStillCurrent(chromeApi, openedTab.id, claimedTask.targetUrl, claimedTask.productId)
+      });
+      if (!report || report.product_id !== claimedTask.productId) {
+        throw createManualTaskError("INCOMPLETE_PAGE", "页面信息不完整，未覆盖已有商品数据。", "task_product_id_mismatch");
+      }
+      const savedReport = { ...report, product_url: claimedTask.targetUrl };
+      const localSystem = await postTaobaoVisibleProductToLocalSystem(savedReport, options);
+      await assertManualTaskTabStillCurrent(chromeApi, openedTab.id, claimedTask.targetUrl, claimedTask.productId);
+      const imageUpload = await uploadManualTaskImages(chromeApi, claimedTask, openedTab.id, taskImageCandidates(collection), options);
+      await completeManualCollectionTask(
+        claimedTask,
+        {
+          product_id: claimedTask.productId,
+          snapshot_id: localSystem.snapshot_id,
           images: {
             succeeded: imageUpload.successCount,
             failed: imageUpload.failedCount,
             existing: imageUpload.existingCount
           }
-        };
+        },
+        options
+      );
+      return {
+        ok: true,
+        status: imageUpload.failedCount > 0 ? "PARTIAL_IMAGE_FAILURE" : "SUCCEEDED",
+        userMessage: imageUpload.failedCount > 0 ? "商品已保存，部分图片失败，可在商品页重试" : "监控任务已完成",
+        images: {
+          succeeded: imageUpload.successCount,
+          failed: imageUpload.failedCount,
+          existing: imageUpload.existingCount
+        }
+      };
+    } catch (error) {
+      const failure = toManualTaskFailure(error);
+      await failManualCollectionTask(claimedTask, failure, options);
+      return { ok: false, code: failure.code, userMessage: failure.userMessage };
+    } finally {
+      openedTab = null;
+    }
+  }
+
+  function executeManualCollectionTask(chromeApi, options = {}) {
+    if (manualTaskExecutionInFlight) return manualTaskExecutionInFlight;
+    if (automaticTaskExecutionInFlight) {
+      return Promise.resolve({ ok: false, code: "TASK_EXECUTION_BUSY", userMessage: "已有监控任务正在执行" });
+    }
+    manualTaskExecutionInFlight = (async () => {
+      try {
+        const claim = await claimManualCollectionTask(chromeApi, options);
+        if (!claim.ok) return claim;
+        return executeClaimedCollectionTask(chromeApi, claim.task, options);
       } catch (error) {
         const failure = toManualTaskFailure(error);
-        if (task) await failManualCollectionTask(task, failure, options);
         return { ok: false, code: failure.code, userMessage: failure.userMessage };
-      } finally {
-        openedTab = null;
       }
     })().finally(() => {
       manualTaskExecutionInFlight = null;
     });
     return manualTaskExecutionInFlight;
+  }
+
+  function executeAutomaticCollectionTasks(chromeApi, options = {}) {
+    if (automaticTaskExecutionInFlight) return automaticTaskExecutionInFlight;
+    if (manualTaskExecutionInFlight) {
+      return Promise.resolve({ ok: false, code: "TASK_EXECUTION_BUSY", userMessage: "已有监控任务正在执行" });
+    }
+    automaticTaskExecutionInFlight = (async () => {
+      let schedule;
+      try {
+        schedule = await scheduleDailyCollectionTasks(chromeApi, options);
+      } catch (error) {
+        const failure = toManualTaskFailure(error);
+        return { ok: false, code: failure.code, userMessage: failure.userMessage };
+      }
+      const summary = {
+        ok: true,
+        status: "NO_TASKS",
+        runDate: schedule.run_date,
+        targetCount: schedule.target_count,
+        createdCount: schedule.created_count,
+        existingCount: schedule.existing_count,
+        processedCount: 0,
+        failedCount: 0
+      };
+      for (let index = 0; index < AUTOMATIC_COLLECTION_MAX_TASKS_PER_RUN; index += 1) {
+        let claim;
+        try {
+          claim = await claimManualCollectionTask(chromeApi, options);
+        } catch (error) {
+          const failure = toManualTaskFailure(error);
+          summary.ok = false;
+          summary.status = "CLAIM_FAILED";
+          summary.code = failure.code;
+          summary.userMessage = failure.userMessage;
+          break;
+        }
+        if (!claim.ok) {
+          break;
+        }
+        const result = await executeClaimedCollectionTask(chromeApi, claim.task, {
+          ...options,
+          automatic: true
+        });
+        summary.processedCount += 1;
+        if (!result.ok) {
+          summary.failedCount += 1;
+        }
+        summary.status = summary.failedCount > 0 ? "PARTIAL_FAILURE" : "COMPLETED";
+      }
+      return summary;
+    })().finally(() => {
+      automaticTaskExecutionInFlight = null;
+    });
+    return automaticTaskExecutionInFlight;
   }
 
   function buildProductDataCalibrationReportFilename(now = new Date()) {
@@ -2297,6 +2404,50 @@
     return registered;
   }
 
+  async function ensureDailyCollectionAlarm(chromeApi) {
+    if (!chromeApi?.alarms || typeof chromeApi.alarms.create !== "function") {
+      return false;
+    }
+    try {
+      const result = chromeApi.alarms.create(
+        DAILY_COLLECTION_ALARM_NAME,
+        { periodInMinutes: AUTOMATIC_COLLECTION_DISPATCH_INTERVAL_MINUTES }
+      );
+      if (result && typeof result.then === "function") {
+        await result;
+      }
+      return true;
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  function registerAutomaticCollectionListeners(chromeApi) {
+    if (!chromeApi?.alarms?.onAlarm?.addListener) {
+      return false;
+    }
+    void ensureDailyCollectionAlarm(chromeApi);
+    chromeApi.alarms.onAlarm.addListener((alarm) => {
+      if (alarm?.name !== DAILY_COLLECTION_ALARM_NAME) {
+        return;
+      }
+      void executeAutomaticCollectionTasks(chromeApi);
+    });
+    if (chromeApi.runtime?.onStartup?.addListener) {
+      chromeApi.runtime.onStartup.addListener(() => {
+        void ensureDailyCollectionAlarm(chromeApi);
+        void executeAutomaticCollectionTasks(chromeApi);
+      });
+    }
+    if (chromeApi.runtime?.onInstalled?.addListener) {
+      chromeApi.runtime.onInstalled.addListener(() => {
+        void ensureDailyCollectionAlarm(chromeApi);
+        void executeAutomaticCollectionTasks(chromeApi);
+      });
+    }
+    return true;
+  }
+
   function registerMessageListener(chromeApi) {
     if (!chromeApi || !chromeApi.runtime || !chromeApi.runtime.onMessage) {
       return false;
@@ -2421,7 +2572,11 @@
     LOCAL_SYSTEM_IMAGE_UPLOAD_PROGRESS_MESSAGE_TYPE,
     LOCAL_SYSTEM_TAOBAO_PRODUCTS_URL,
     LOCAL_SYSTEM_TAOBAO_TASK_CLAIM_URL,
+    LOCAL_SYSTEM_TAOBAO_DAILY_SCHEDULE_URL,
     LOCAL_SYSTEM_TAOBAO_TASK_COMPLETE_URL,
+    DAILY_COLLECTION_ALARM_NAME,
+    AUTOMATIC_COLLECTION_DISPATCH_INTERVAL_MINUTES,
+    AUTOMATIC_COLLECTION_MAX_TASKS_PER_RUN,
     LOCAL_SYSTEM_REQUEST_TIMEOUT_MS,
     LOCAL_SYSTEM_MAX_PAYLOAD_BYTES,
     LOCAL_SYSTEM_IMAGE_UPLOAD_TIMEOUT_MS,
@@ -2467,6 +2622,7 @@
     OPTIONAL_HOST_PERMISSIONS,
     requestOptionalHostPermissionForTab,
     registerActionClick,
+    registerAutomaticCollectionListeners,
     registerSidePanelBehavior,
     registerTabLifecycleListeners,
     rememberActionGrant,
@@ -2476,7 +2632,9 @@
     resolveAuthorizedTab,
     saveCurrentTaobaoProductAndImagesToLocalSystem,
     claimManualCollectionTask,
+    scheduleDailyCollectionTasks,
     completeManualCollectionTask,
+    executeAutomaticCollectionTasks,
     executeManualCollectionTask,
     failManualCollectionTask,
     getManualTaskProductId,
@@ -2487,6 +2645,7 @@
     scanAuthorizedTab,
     validateLocalSystemSaveResponse,
     validateDownloadSource,
-    waitForDownload
+    waitForDownload,
+    ensureDailyCollectionAlarm
   };
 });

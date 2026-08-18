@@ -1,7 +1,7 @@
 ---
 type: project-brain-decisions
 project: "012"
-status: "m6-b2-plugin-manual-link-task-execution-decisions"
+status: "m6-b2-daily-local-monitoring-automation-decisions"
 ---
 
 # 统一决策
@@ -87,3 +87,9 @@ status: "m6-b2-plugin-manual-link-task-execution-decisions"
 59. M6-B.2 复用 M6-B.1 的任务队列、活动 dedupe、原子 claim、lease、complete、fail、retry 和幂等语义；插件一次只执行一个任务，lease token 不持久化。
 60. M6-B.2 只有用户点击“执行监控任务”才启动；执行顺序固定为完整 raw URL 新开标签页、可见商品数据保存、MAIN+DETAIL 图片上传、任务完成。商品失败不得 complete，图片部分失败不回滚已保存商品。
 61. M6-B.2 不改变 selector、商品数据合同、图片 multipart 合同、Manifest 权限和本机端口；不实现自动同步、定时/后台轮询、批量链接、店铺监控、通知、云端或其他平台执行。
+62. 首发版不是单商品，而是支持客户提供的多个淘宝商品；商品来源固定为系统手动添加完整链接，或客户在淘宝页面通过现有插件按钮导入，禁止把“打开页面无点击自动导入”混入首发范围。
+63. 首发版按客户本机本地自然日为每个 ACTIVE 淘宝监控商品每天自动采集一次；采集继续复用客户当前淘宝登录状态和精确页面权限，不读取、保存或传输 Cookie、Token、Storage、Profile。
+64. M6-B.2 手动“执行监控任务”保留为立即采集和排障入口；自动路径只补每日到期任务触发、插件领取和多商品独立执行，继续复用现有任务队列、变化引擎和 MAIN+DETAIL 范围。
+65. 首发版只包含商品级监控、历史和近期调整；店铺监控、AI 图生图、通知、云端同步、天猫/JD 和其他平台扩展后置到首发发布之后。
+66. M6-B.2 每日自动化采用“Chrome 本地 alarm 有界唤醒 + 系统端本地自然日幂等建任务 + 插件逐个 claim 执行”：alarm 周期不等于采集周期，商品级每日一次由系统日边界保证；Chrome 关闭时不伪造采集，重启后由 `onStartup` 补做当日调度。
+67. 自动任务只打开保存的完整淘宝链接，复用客户当前 Chrome 配置的登录状态；自动路径不请求 optional host permission，不读取 Cookie、Token、Storage 或 Profile，缺权限或页面不可用时按现有 fail-closed 任务语义回传。

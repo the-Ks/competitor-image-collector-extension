@@ -1,7 +1,7 @@
 ---
 type: project-brain-reports-index
 project: "012"
-status: "m6-b2-plugin-manual-link-task-execution"
+status: "m6-b2-daily-local-monitoring-automation"
 ---
 
 # 报告总索引
@@ -20,6 +20,7 @@ status: "m6-b2-plugin-manual-link-task-execution"
 
 ## 当前关键报告
 
+- [[REPORTS/integration/2026-08-18-m6-b2-daily-local-monitoring-automation|M6-B.2 首发版多商品每日自动监控]]
 - [[REPORTS/integration/2026-08-18-m6-b2-plugin-manual-link-task-execution|M6-B.2 淘宝商品链接手动监控闭环]]
 - [[REPORTS/integration/2026-08-18-m6-ui-r2-shanghai-guanlan-brand|M6-UI-R2 商海观澜品牌接入与客户界面文案收口]]
 - [[REPORTS/integration/2026-08-18-m6-b1-local-monitoring-task-queue|M6-B.1 本机监控任务队列与插件领取合同]]

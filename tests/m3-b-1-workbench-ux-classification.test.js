@@ -2959,7 +2959,7 @@ test("Popup收到工作台启动确认后关闭，启动失败不关闭", async 
 
 test("新适配器和工作台脚本不扩展 Manifest 权限、不加载远程代码", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "extension", "manifest.json"), "utf8"));
-  assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "downloads", "sidePanel"]);
+  assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "downloads", "sidePanel", "alarms"]);
   assert.equal(manifest.side_panel.default_path, "side-panel.html");
   assert.deepEqual(manifest.host_permissions, ["http://127.0.0.1/*"]);
   assert.equal(manifest.host_permissions.includes("http://localhost/*"), false);
@@ -4012,7 +4012,7 @@ test("scan-bridge 错误码区分受限页、注入失败、二次握手失败�
 
 test("Service Worker 加载 scan-bridge，Manifest 权限不变且 Side Panel 不保留重复扫描实现", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "extension", "manifest.json"), "utf8"));
-  assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "downloads", "sidePanel"]);
+  assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "downloads", "sidePanel", "alarms"]);
   assert.equal(Object.prototype.hasOwnProperty.call(manifest.action, "default_popup"), false);
   assert.deepEqual(manifest.host_permissions, ["http://127.0.0.1/*"]);
   assert.equal(manifest.host_permissions.includes("http://localhost/*"), false);

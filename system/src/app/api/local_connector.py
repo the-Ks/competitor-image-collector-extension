@@ -22,6 +22,7 @@ from app.services.collection_tasks import (
     complete_collection_task,
     fail_collection_task,
     get_collection_task,
+    schedule_daily_collection_tasks,
     task_to_dict,
 )
 from app.services.product_changes import process_image_added_change, process_snapshot_change
@@ -153,6 +154,18 @@ def claim_local_collection_task(
 ) -> dict[str, object]:
     task = claim_collection_task(session, payload)
     return {"task": task_to_dict(task, include_lease_token=True) if task else None}
+
+
+@router.post("/tasks/schedule-daily")
+def schedule_daily_local_collection_tasks(
+    session: Session = Depends(get_session),
+) -> dict[str, object]:
+    result = schedule_daily_collection_tasks(session)
+    tasks = result.pop("tasks")
+    return {
+        **result,
+        "tasks": [task_to_dict(task) for task in tasks],
+    }
 
 
 @router.post("/tasks/{task_id}/complete")

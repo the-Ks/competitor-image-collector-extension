@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
@@ -265,6 +265,72 @@ def create_collection_task(
         payload=payload,
         monitoring_target=monitoring_target,
     )
+
+
+def local_day_bounds(local_date: date | None = None) -> tuple[date, datetime, datetime]:
+    if local_date is None:
+        local_date = datetime.now().astimezone().date()
+    local_start = datetime.combine(local_date, time.min).astimezone()
+    local_end = local_start + timedelta(days=1)
+    start_utc = as_utc(local_start)
+    end_utc = as_utc(local_end)
+    assert start_utc is not None and end_utc is not None
+    return local_date, start_utc, end_utc
+
+
+def schedule_daily_collection_tasks(
+    session: Session,
+    *,
+    local_date: date | None = None,
+) -> dict[str, Any]:
+    run_date, day_start_utc, day_end_utc = local_day_bounds(local_date)
+    products = session.scalars(
+        select(Product)
+        .join(ProductMonitoringTarget, ProductMonitoringTarget.product_id == Product.id)
+        .where(
+            Product.platform == TASK_PLATFORM_TAOBAO,
+            ProductMonitoringTarget.status == MONITORING_ACTIVE,
+            Product.last_successful_page_url.is_not(None),
+        )
+        .order_by(Product.id.asc())
+    ).all()
+    created_tasks: list[CollectionTask] = []
+    existing_count = 0
+    for product in products:
+        existing = session.scalar(
+            select(CollectionTask)
+            .where(
+                CollectionTask.platform == TASK_PLATFORM_TAOBAO,
+                CollectionTask.task_type == TASK_TYPE_TAOBAO_SNAPSHOT,
+                CollectionTask.target_external_product_id == product.external_product_id,
+                CollectionTask.scheduled_for >= day_start_utc,
+                CollectionTask.scheduled_for < day_end_utc,
+            )
+            .order_by(CollectionTask.id.asc())
+            .limit(1)
+        )
+        if existing is not None:
+            existing_count += 1
+            continue
+        task, created = _create_collection_task(
+            session,
+            product=product,
+            target_external_product_id=product.external_product_id,
+            target_url=product.last_successful_page_url,
+            payload=CollectionTaskCreateRequest(scheduled_for=day_start_utc),
+            monitoring_target=product.monitoring_target,
+        )
+        if created:
+            created_tasks.append(task)
+        else:
+            existing_count += 1
+    return {
+        "run_date": run_date.isoformat(),
+        "target_count": len(products),
+        "created_count": len(created_tasks),
+        "existing_count": existing_count,
+        "tasks": created_tasks,
+    }
 
 
 def create_collection_task_from_url(
