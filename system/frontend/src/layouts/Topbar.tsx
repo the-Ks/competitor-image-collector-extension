@@ -2,6 +2,7 @@ import { ArrowLeft, ChevronDown, LogOut, Plus, UserCircle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useDemoAuth } from '../auth/DemoAuthContext';
+import { BrandMark } from '../components/BrandMark';
 import { resolveTitle } from '../navigation';
 
 type TopbarProps = {
@@ -46,6 +47,7 @@ export function Topbar({ onAddProduct, onAddStore }: TopbarProps) {
 
   return (
     <header className="topbar">
+      <BrandMark compact className="topbar-mobile-brand" />
       <div className="topbar-heading">
         {isStoreDetail ? (
           <Link className="topbar-back" to={returnToStores}>
@@ -62,7 +64,7 @@ export function Topbar({ onAddProduct, onAddStore }: TopbarProps) {
         <h1 className="topbar-title">{title}</h1>
       </div>
       <div className="topbar-tools">
-        <span className="collector-pill demo-data-pill" aria-label="本机模式状态">本机模式 · 插件发送待接入</span>
+        <span className="collector-pill demo-data-pill" aria-label="工作台状态">商海观澜工作台</span>
         {location.pathname === '/stores' ? (
           <button type="button" className="primary-button" onClick={onAddStore}>
             <Plus size={17} aria-hidden="true" />
@@ -80,7 +82,7 @@ export function Topbar({ onAddProduct, onAddStore }: TopbarProps) {
             <span className="account-initial" aria-hidden="true">{(user?.name ?? '演').slice(0, 1)}</span>
             <span className="account-trigger-copy">
               <strong>{user?.name ?? '演示用户'}</strong>
-              <small>{user?.organization ?? '012 演示工作台'}</small>
+              <small>{user?.organization ?? '商海观澜'}</small>
             </span>
             <ChevronDown size={16} aria-hidden="true" />
           </button>

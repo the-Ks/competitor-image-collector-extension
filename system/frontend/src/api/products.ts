@@ -212,7 +212,7 @@ type RequestOptions = {
 
 async function requestJson<T>(path: string, options: RequestOptions = {}): Promise<T> {
   if (typeof fetch !== 'function') {
-    throw new Error('当前环境不支持本机 API 请求');
+    throw new Error('当前环境暂不支持读取工作台数据');
   }
   const response = await fetch(path, {
     method: options.method ?? 'GET',
@@ -224,7 +224,7 @@ async function requestJson<T>(path: string, options: RequestOptions = {}): Promi
     signal: options.signal,
   });
   if (!response.ok) {
-    throw new Error(`本机 API 请求失败：${response.status}`);
+    throw new Error(`工作台数据读取失败：${response.status}`);
   }
   return response.json() as Promise<T>;
 }

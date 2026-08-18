@@ -1,7 +1,7 @@
 ---
 type: project-brain-roadmap
 project: "012"
-status: "m6-b1-local-monitoring-task-queue"
+status: "m6-ui-r2-shanghai-guanlan-brand"
 ---
 
 # 总路线
@@ -88,6 +88,10 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 - M6-B.1 已完成原子 claim、20 分钟租约、过期回收、complete/fail 幂等/分类、取消/手动重试以及真实 `/tasks` 任务列表和商品详情“立即检查”入口。
 - M6-B.1 未实现插件自动领取、淘宝标签页打开、页面读取回传、定时调度、漏采补偿、告警或店铺级执行。
 - M6-B.1 自动化验证和临时端口真实本机 API/UI 验证通过；截图和结构化记录位于 `system/docs/previews/`。
+- M6-UI-R2 已完成“商海观澜 / 电商情报工作台”品牌接入，用户确认 Logo 以原始透明 PNG 作为本地构建资产使用。
+- M6-UI-R2 已清理客户界面的旧品牌、Mock/后台表述和 API、SQLite、合同、schema、DOM、XPath、hash、IMAGE_UPLOAD 等开发文案；商品详情统一为“历史/近期调整”，图片变化预览与任务页保持可用。
+- M6-UI-R2 仅修改 `system/frontend`、前端测试、品牌资产、UI 证据和根第二大脑；未修改插件、后端、数据库、合同、Manifest、M6-B.1 任务语义或本机数据。
+- M6-UI-R2 插件 308/308、后端 81 passed、前端 42/42，lint、build、audit、compileall、Alembic、Manifest、第二大脑图谱和 28 项真实本机浏览器多路由多视口检查均通过；验证记录和截图位于 `system/docs/previews/`。
 
 待实现或待复验：
 
@@ -112,6 +116,9 @@ M6_UI_R1R_EXISTING_LIGHTBOX_REUSE = PASS
 M6_UI_R1R_REAL_UI_RETEST = PASS
 M6_B1_LOCAL_TASK_QUEUE = PASS
 M6_B1_REAL_LOCAL_API_RETEST = PASS
+M6_UI_R2_BRAND_IDENTITY = PASS
+M6_UI_R2_REAL_UI_RETEST = PASS
+M6_UI_R2_AUTOMATED_VALIDATION = PASS
 PLUGIN_TASK_CLAIM_EXECUTION = NOT_IMPLEMENTED
 NEXT = M6_B2_PLUGIN_MANUAL_TASK_EXECUTION
 ```

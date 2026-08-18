@@ -1,7 +1,7 @@
 ---
 type: project-brain-decisions
 project: "012"
-status: "m6-b1-local-monitoring-task-queue-decisions"
+status: "m6-ui-r2-shanghai-guanlan-brand-decisions"
 ---
 
 # 统一决策
@@ -77,3 +77,8 @@ status: "m6-b1-local-monitoring-task-queue-decisions"
 49. M6-B.1 通过活动任务 dedupe key 保证手动重复点击幂等；claim 采用条件更新原子领取与有限租约，过期回收，complete 重复提交幂等，fail 按 retryable/block 分类。
 50. M6-B.1 普通任务列表和详情不返回 lease token；任务 UI 只展示安全产品字段、范围、状态、错误摘要和来源链接，不展示内部 selector 或敏感诊断。
 51. M6-B.1 的插件实际领取、打开页面、可见采集、结果回传和失败重试执行留到 M6-B.2；定时调度、自动补偿、告警和店铺监控不因本轮提前实现。
+52. M6-UI-R2 客户侧正式品牌统一为“商海观澜”，副标题统一为“电商情报工作台”；`012` 保留为内部仓库、模块、接口、数据库和开发代号，不作为客户品牌。
+53. M6-UI-R2 使用用户确认的透明 PNG 原样复制到 `system/frontend/src/assets/brand/guanlan-logo.png`，通过共享 `BrandMark` 接入登录页、桌面侧栏、移动端导航和 favicon；禁止外部 Logo 请求。
+54. M6-UI-R2 隐藏客户不可理解的 API、SQLite、合同、schema、DOM、XPath、hash、IMAGE_UPLOAD、内部路径和 raw payload 文案，但不删除后端字段、接口、数据库、历史数据或内部测试合同。
+55. M6-UI-R2 商品详情标签采用“概览、参数、图片、历史、近期调整”，变化中心统一称“近期调整”；历史和调整页面保留客户可理解的价格、时间、商品、图片和业务内容。
+56. M6-UI-R2 只修改 `system/frontend`、前端测试、品牌资产、UI 验证证据和根第二大脑；不修改插件采集、Manifest、商品/图片合同、FastAPI、Pydantic、数据库、Alembic、M6-B.1 任务语义或本机业务数据，M6-B.2 仍由下一阶段决定。

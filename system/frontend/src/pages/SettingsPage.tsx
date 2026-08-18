@@ -1,7 +1,7 @@
 const settingSections = [
   {
-    title: '采集端连接',
-    items: ['显示插件在线状态', '展示最近模拟同步时间', '连接配置等待契约确定'],
+    title: '更新状态',
+    items: ['显示最近商品更新', '展示最近更新时间', '连接状态由工作台维护'],
   },
   {
     title: '默认监控频率',
@@ -20,8 +20,8 @@ const settingSections = [
     items: ['保留策略待定', '历史清理待定', '导出能力待定'],
   },
   {
-    title: '系统信息',
-    items: ['前端演示端口 18013', '后端 M0 端口 18012', 'admin_ui 仍为 false'],
+    title: '工作台说明',
+    items: ['商品与图片资料', '历史记录', '近期调整与任务'],
   },
 ];
 
@@ -29,8 +29,8 @@ export function SettingsPage() {
   return (
     <section className="page-stack settings-page">
       <section className="panel warning-panel">
-        <strong>当前为界面预览，设置不会保存。</strong>
-        <span>本页不接入真实配置保存，也不展示敏感账号材料输入框。</span>
+        <strong>设置功能正在准备中。</strong>
+        <span>当前可先查看工作台支持的监控字段与通知范围。</span>
       </section>
       <div className="settings-grid">
         {settingSections.map((section) => (

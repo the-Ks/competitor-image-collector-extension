@@ -1,7 +1,7 @@
 ---
 type: project-brain-frozen
 project: "012"
-status: "m6-b1-local-monitoring-task-queue-frozen-boundaries"
+status: "m6-ui-r2-shanghai-guanlan-brand-frozen-boundaries"
 ---
 
 # 冻结边界
@@ -50,6 +50,11 @@ status: "m6-b1-local-monitoring-task-queue-frozen-boundaries"
 - M6-B.1 活动任务按稳定 dedupe key 幂等；claim 必须使用 `local-collection-task-claim.v1`、`PROJECT_012_EXTENSION` 和原子状态更新，租约 token 只在 claim 响应返回，普通列表/详情不得返回。
 - M6-B.1 任务状态冻结为 `PENDING`、`LEASED`、`SUCCEEDED`、`RETRYABLE_FAILED`、`BLOCKED`、`CANCELLED`；租约过期可回收到 PENDING，complete 重复提交幂等，失败必须按可重试/阻塞分类。
 - M6-B.1 任务和 UI 不得保存或展示 Cookie、Token、Authorization、Storage、Profile、DOM、HTML、XPath、动态 class 或浏览器指纹；任务结果只保留安全摘要和快照关联。
+- M6-UI-R2 客户品牌文字冻结为“商海观澜 / 电商情报工作台”；`012` 只可继续出现在仓库、内部模块、接口、数据库、测试和开发文档等非客户品牌语境中。
+- M6-UI-R2 Logo 必须使用用户确认的透明 PNG 原样作为本地构建资产 `system/frontend/src/assets/brand/guanlan-logo.png`；不得改绘、裁切、加效果或改为外部 URL。
+- M6-UI-R2 客户界面不得显示 API 路径、SQLite、raw payload、DOM、XPath、selector contract、schema version、IMAGE_UPLOAD、hash 或内部 content path；开发合同和后端字段继续保留在内部实现中。
+- M6-UI-R2 商品详情标签冻结为“概览、参数、图片、历史、近期调整”，变化中心客户标题冻结为“近期调整”；历史、调整和任务内容只能保留客户可理解的业务信息。
+- M6-UI-R2 只允许修改 `system/frontend` 表现层、前端测试、品牌资产和 `system/docs/previews/` 验证证据；不得改变插件、FastAPI、Pydantic、数据库、Alembic、Manifest、本机端口、M6-B.1 任务语义或真实业务数据。
 
 ## 本机数据冻结原则
 

@@ -7,8 +7,8 @@ export function StoreDetailPage() {
     <section className="page-stack store-detail-page">
       <section className="workspace-section">
         <EmptyState
-          title="店铺详情等待真实数据接入"
-          description={`店铺 ${storeId ?? ''} 尚无正式查询接口；本轮不展示模拟店铺商品、扫描趋势或下架结论。`}
+          title="店铺详情正在准备中"
+          description={`店铺 ${storeId ?? ''} 暂无可展示的商品与更新信息。`}
           actionLabel="返回店铺监控"
           actionTo="/stores"
         />

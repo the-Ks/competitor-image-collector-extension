@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { BrandMark } from '../components/BrandMark';
 import { accountNavItem, navItems } from '../navigation';
 
 type SidebarProps = {
@@ -18,13 +19,9 @@ export function Sidebar({ mobile = false, onNavigate, onClose }: SidebarProps) {
   };
 
   return (
-    <aside className={`editorial-sidebar${mobile ? ' mobile-sidebar' : ''}`} aria-label={mobile ? '移动端菜单' : '后台常驻菜单'} onClick={(event) => event.stopPropagation()}>
+    <aside className={`editorial-sidebar${mobile ? ' mobile-sidebar' : ''}`} aria-label={mobile ? '移动端菜单' : '工作台导航'} onClick={(event) => event.stopPropagation()}>
       <div className="sidebar-brand-block">
-        <span className="sidebar-brand-code">012</span>
-        <div>
-          <span className="editorial-kicker">012 System</span>
-          <strong>后台系统</strong>
-        </div>
+        <BrandMark compact />
         {mobile ? (
           <button type="button" className="icon-button sidebar-close" aria-label="关闭菜单" onClick={onClose}>
             <X size={18} aria-hidden="true" />
@@ -67,9 +64,9 @@ export function Sidebar({ mobile = false, onNavigate, onClose }: SidebarProps) {
         </button>
       </nav>
       <div className="sidebar-product-note">
-        <span>Mock-only</span>
-        <strong>012-system</strong>
-        <small>本地演示 · 不连接真实账号</small>
+        <span>工作台状态</span>
+        <strong>商海观澜</strong>
+        <small>聚焦商品、店铺与近期调整</small>
       </div>
     </aside>
   );

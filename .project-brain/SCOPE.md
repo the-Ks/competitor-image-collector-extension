@@ -1,7 +1,7 @@
 ---
 type: project-brain-scope
 project: "012"
-status: "m6-b1-local-monitoring-task-queue"
+status: "m6-ui-r2-shanghai-guanlan-brand"
 ---
 
 # 当前范围
@@ -28,6 +28,10 @@ status: "m6-b1-local-monitoring-task-queue"
 - M6-B.1 已把 `system/` 纳入本机监控任务队列范围：已监控淘宝商品可通过详情页“立即检查”创建一次性任务，`/tasks` 展示真实状态，插件通过版本化本机 claim/complete/fail 合同领取和回传。
 - M6-B.1 的任务范围固定为淘宝商品快照、商品数据和 MAIN/DETAIL 图片；完整来源链接必须来自 `last_successful_page_url`，缺失时不能创建任务。
 - M6-B.1 只实现手动建任务和本机原子租约，不实现插件执行、自动打开标签页、定时调度、后台轮询、漏采补偿或告警。
+- M6-UI-R2 已将客户品牌统一为“商海观澜 / 电商情报工作台”，Logo 原样作为 `system/frontend/src/assets/brand/guanlan-logo.png` 本地构建资产接入。
+- M6-UI-R2 只调整 `system/frontend` 的客户展示、文案、品牌资产、前端测试和验证证据；商品详情使用“概览、参数、图片、历史、近期调整”，变化中心使用“近期调整”。
+- M6-UI-R2 隐藏开发合同、来源和实现信息，但不删除后端字段、API、数据库、迁移、插件合同、任务队列语义或历史数据。
+- M6-UI-R2 已完成 1920/1440/1024/390 视口的核心页面验证；页面级横向溢出、console error 和外部 Logo 请求均为 0。
 
 ## KNOWN：当前不属于已实现范围
 

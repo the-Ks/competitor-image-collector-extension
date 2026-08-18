@@ -41,7 +41,7 @@ const groupDefinitions: Array<{ key: string; label: string; statuses: BackendCol
 ];
 
 function taskTypeLabel(task: BackendCollectionTask) {
-  return task.task_type === 'TAOBAO_PRODUCT_SNAPSHOT' ? '淘宝商品快照' : task.task_type;
+  return task.task_type === 'TAOBAO_PRODUCT_SNAPSHOT' ? '淘宝商品检查' : task.task_type;
 }
 
 function scopeLabel(task: BackendCollectionTask) {
@@ -113,7 +113,7 @@ export function TasksPage() {
         if (signal?.aborted) return;
         setTasks([]);
         setLoadState('error');
-        setError(reason instanceof Error ? reason.message : '本机任务读取失败');
+        setError(reason instanceof Error ? reason.message : '任务读取失败');
       });
   }, []);
 
@@ -163,8 +163,8 @@ export function TasksPage() {
       <section className="workspace-section task-page-toolbar">
         <div className="workspace-section-heading">
           <div>
-            <h2>本机采集任务</h2>
-            <p>任务由系统创建，由后续本机插件领取；当前不会自动打开淘宝或自动执行。</p>
+            <h2>采集任务</h2>
+            <p>查看商品检查任务的排队、执行与结果状态。</p>
           </div>
           <div className="task-toolbar-actions">
             <label className="compact-select">
@@ -186,11 +186,11 @@ export function TasksPage() {
         </div>
       </section>
 
-      {loadState === 'error' ? <section className="workspace-section"><EmptyState title="本机任务读取失败" description={error ?? '请确认本机系统 API 正在运行。'} /></section> : null}
-      {loadState === 'loading' ? <section className="workspace-section"><EmptyState title="正在读取本机任务" description="正在请求本机任务 API。" /></section> : null}
+      {loadState === 'error' ? <section className="workspace-section"><EmptyState title="任务读取失败" description={error ?? '请确认工作台服务正在运行。'} /></section> : null}
+      {loadState === 'loading' ? <section className="workspace-section"><EmptyState title="正在读取任务" description="正在整理检查任务。" /></section> : null}
       {loadState === 'success' && tasks.length === 0 ? <section className="workspace-section"><EmptyState title="暂无采集任务" description="在已监控且有完整淘宝采集链接的商品详情页点击“立即检查”后，任务会出现在这里。" /></section> : null}
       {loadState === 'success' && tasks.length > 0 ? (
-        <section className="workspace-section collection-task-groups" aria-label="本机任务状态">
+        <section className="workspace-section collection-task-groups" aria-label="任务状态">
           {groupDefinitions.map((group) => {
             const groupTasks = visibleTasks.filter((task) => group.statuses.includes(task.status));
             return (

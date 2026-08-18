@@ -132,7 +132,7 @@ function ProductCard({
       style={productLightThemeStyle(theme)}
       role="group"
       tabIndex={0}
-      aria-label={`本机商品行：${title}`}
+      aria-label={`商品行：${title}`}
       onClick={() => navigate(detailPath)}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -148,7 +148,7 @@ function ProductCard({
           <div className="product-card-tags">
             <span className="platform-tag product-theme-tag">{platformLabel(product.platform)}</span>
             <StatusBadge tone={monitoringTone(product.monitoring.status)}>{monitoringLabel(product.monitoring.status)}</StatusBadge>
-            <span className="product-image-count">{product.image_count > 0 ? `${product.image_count} 张本机图片` : '暂无本机图片'}</span>
+            <span className="product-image-count">{product.image_count > 0 ? `${product.image_count} 张图片` : '暂无图片'}</span>
           </div>
           <h3 className="safe-wrap-text">{title}</h3>
           <p className="safe-wrap-text">店铺：{latest?.store ?? '未显示店铺'}</p>
@@ -166,19 +166,19 @@ function ProductCard({
           <dd className="safe-wrap-text">{latest?.original_price_text ?? '未显示'}</dd>
         </div>
         <div>
-          <dt>最后采集</dt>
+          <dt>页面更新时间</dt>
           <dd>{latest ? formatLocalDateTime(latest.source_captured_at, '未显示') : '未显示'}</dd>
         </div>
         <div>
-          <dt>最后接收</dt>
+          <dt>最近更新</dt>
           <dd>{formatLocalDateTime(product.last_seen_at, '未显示')}</dd>
         </div>
       </dl>
 
       <div className="product-card-footer">
-        <span>快照 {product.snapshot_count} 条</span>
+        <span>历史记录 {product.snapshot_count} 条</span>
         <Link className="product-row-detail-link" to={detailPath} onClick={(event) => event.stopPropagation()}>
-          进入系统商品页
+          查看商品详情
         </Link>
         <a
           className="taobao-source-link"
@@ -222,7 +222,7 @@ export function ProductsPage() {
         if (controller.signal.aborted) return;
         setProducts([]);
         setLoadState('error');
-        setError(reason instanceof Error ? reason.message : '本机 API 请求失败');
+        setError(reason instanceof Error ? reason.message : '商品读取失败');
       });
     return () => controller.abort();
   }, []);
@@ -251,17 +251,17 @@ export function ProductsPage() {
       if (sort === '商品标题') {
         return (a.latest_snapshot?.title ?? '').localeCompare(b.latest_snapshot?.title ?? '', 'zh-CN');
       }
-      if (sort === '快照数量') {
+      if (sort === '历史记录数量') {
         return b.snapshot_count - a.snapshot_count;
       }
       return b.last_seen_at.localeCompare(a.last_seen_at);
     });
   }, [keyword, products, sort]);
 
-  const emptyTitle = products.length === 0 ? '尚未收到淘宝商品快照' : '没有符合搜索条件的商品';
+  const emptyTitle = products.length === 0 ? '尚未收到淘宝商品记录' : '没有符合搜索条件的商品';
   const emptyDescription = products.length === 0
-    ? '本页只展示本机接收 API 已保存的匿名或真实可见商品快照；当前数据库为空。'
-    : '请调整搜索关键词，或等待新的本机快照接收。';
+    ? '当前还没有可展示的商品记录。'
+    : '请调整搜索关键词，或等待新的商品更新。';
   const totalSnapshots = products.reduce((sum, product) => sum + product.snapshot_count, 0);
   const totalImages = products.reduce((sum, product) => sum + product.image_count, 0);
   const monitoredCount = products.filter((product) => product.monitoring.status === 'ACTIVE').length;
@@ -279,38 +279,38 @@ export function ProductsPage() {
           </label>
           <label className="compact-select sort-select">
             <span>排序：</span>
-            <select value={sort} onChange={(event) => updateParams({ sort: event.target.value })} aria-label="本机商品排序">
+            <select value={sort} onChange={(event) => updateParams({ sort: event.target.value })} aria-label="商品排序">
               <option>最后接收</option>
               <option>商品标题</option>
-              <option>快照数量</option>
+              <option>历史记录数量</option>
             </select>
           </label>
         </div>
       </section>
 
-      <section className="product-overview-strip" aria-label="本机商品摘要">
+      <section className="product-overview-strip" aria-label="商品摘要">
         <article><span>已保存商品</span><strong>{products.length}</strong></article>
         <article><span>监控中商品</span><strong>{monitoredCount}</strong></article>
         <article><span>当前筛选结果</span><strong>{filtered.length}</strong></article>
-        <article><span>快照总数</span><strong>{totalSnapshots}</strong></article>
-        <article><span>本地图片</span><strong>{totalImages}</strong></article>
+        <article><span>历史记录总数</span><strong>{totalSnapshots}</strong></article>
+        <article><span>图片总数</span><strong>{totalImages}</strong></article>
         <article><span>涉及店铺</span><strong>{uniqueStores}</strong></article>
-        <p className="product-overview-latest">最近接收：{latestReceived ? formatLocalDateTime(latestReceived, '暂无本机快照') : '暂无本机快照'}</p>
+        <p className="product-overview-latest">最近更新：{latestReceived ? formatLocalDateTime(latestReceived, '暂无历史记录') : '暂无历史记录'}</p>
       </section>
 
       <section className="workspace-section product-list-section">
         <div className="panel-header">
           <div>
-            <h2>本机接收商品</h2>
-            <p>仅展示 `/api/v1/local-connector/taobao/products` 已接收并保存的淘宝可见商品快照。</p>
+            <h2>已保存商品</h2>
+            <p>展示已保存的淘宝商品信息与历史记录。</p>
           </div>
           <span className="pagination-look">第 1 页 / 共 1 页</span>
         </div>
-        {loadState === 'loading' ? <EmptyState title="正在读取本机接收数据" description="正在请求当前系统 API，不连接淘宝或外部网络。" /> : null}
-        {loadState === 'error' ? <EmptyState title="本机商品读取失败" description={error ?? '请确认后端本机服务正在 127.0.0.1:18012 运行。'} /> : null}
+        {loadState === 'loading' ? <EmptyState title="正在读取商品数据" description="正在整理已保存的商品信息。" /> : null}
+        {loadState === 'error' ? <EmptyState title="商品读取失败" description={error ?? '请确认工作台服务正在运行。'} /> : null}
         {loadState === 'success' && filtered.length === 0 ? <EmptyState title={emptyTitle} description={emptyDescription} /> : null}
         {loadState === 'success' && filtered.length > 0 ? (
-          <div className="product-card-list product-row-list" aria-label="本机商品列表">
+          <div className="product-card-list product-row-list" aria-label="商品列表">
             {filtered.map((product) => (
               <ProductCard
                 key={product.id}

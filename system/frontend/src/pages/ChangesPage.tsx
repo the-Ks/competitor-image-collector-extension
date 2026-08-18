@@ -102,25 +102,25 @@ export function ChangesPage() {
   return (
     <section className="page-stack changes-page">
       <section className="workspace-section module-intro">
-        <div><span className="section-eyebrow">监控记录</span><h2>变化中心</h2><p>只展示本机 SQLite 中的真实变化事件；没有真实事件时保持空状态。</p></div>
-        <span className="pagination-look">{loadState === 'success' ? `${total} 条真实变化` : '读取中'}</span>
+        <div><span className="section-eyebrow">监控记录</span><h2>近期调整</h2><p>集中查看商品价格、标题、参数与图片的近期调整。</p></div>
+        <span className="pagination-look">{loadState === 'success' ? `${total} 条记录` : '读取中'}</span>
       </section>
 
-      <section className="workspace-section change-toolbar filter-grid" aria-label="变化筛选">
+      <section className="workspace-section change-toolbar filter-grid" aria-label="近期调整筛选">
         <label>搜索商品<input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="标题、店铺或商品 ID" /></label>
-        <label>变化类型<select value={changeType} onChange={(event) => { setLoadState('loading'); setError(null); setChangeType(event.target.value as '' | BackendChangeType); }}>{typeOptions.map((item) => <option key={item.value || 'all'} value={item.value}>{item.label}</option>)}</select></label>
+        <label>调整类型<select value={changeType} onChange={(event) => { setLoadState('loading'); setError(null); setChangeType(event.target.value as '' | BackendChangeType); }}>{typeOptions.map((item) => <option key={item.value || 'all'} value={item.value}>{item.label}</option>)}</select></label>
         <label>时间范围<select value={timeRange} onChange={(event) => { setLoadState('loading'); setError(null); setTimeRange(event.target.value); }}>{timeOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
       </section>
 
       <section className="workspace-section change-results-section">
-        {loadState === 'loading' ? <EmptyState title="正在读取真实变化" description="正在请求 /api/v1/changes。" /> : null}
-        {loadState === 'error' ? <EmptyState title="变化数据读取失败" description={error ?? '请确认本机服务正在运行。'} /> : null}
-        {loadState === 'success' && total === 0 ? <EmptyState title="暂无真实变化" description="首次加入监控只建立基线；相同快照、重复图片和未监控商品不会生成变化事件。" /> : null}
+        {loadState === 'loading' ? <EmptyState title="正在读取近期调整" description="正在整理最近的商品调整。" /> : null}
+        {loadState === 'error' ? <EmptyState title="近期调整读取失败" description={error ?? '请稍后重试。'} /> : null}
+        {loadState === 'success' && total === 0 ? <EmptyState title="暂无调整记录" description="当前还没有商品调整。" /> : null}
         {loadState === 'success' && total > 0 && visibleChanges.length === 0 ? <EmptyState title="当前筛选无结果" description="请调整商品搜索、变化类型或时间范围。" /> : null}
         {loadState === 'success' && visibleChanges.length > 0 ? (
           <div className="table-wrap change-table-wrap" id="real-change-list">
             <table className="data-table changes-table">
-              <thead><tr><th>时间</th><th>商品 / 店铺</th><th>变化类型</th><th>变化内容</th><th>来源</th><th>状态</th></tr></thead>
+              <thead><tr><th>时间</th><th>商品 / 店铺</th><th>调整类型</th><th>调整内容</th><th>状态</th></tr></thead>
               <tbody>
                 {visibleChanges.map((event) => (
                   <tr className="change-card change-row" key={event.id}>
@@ -128,7 +128,6 @@ export function ChangesPage() {
                     <td><Link className="table-link safe-wrap-text" to={`/products/${event.product_id}`}>{event.product.title ?? `淘宝商品 ${event.product.external_product_id}`}</Link><span className="table-subtext safe-wrap-text">{event.product.store ?? '店铺未显示'}</span></td>
                     <td><StatusBadge tone="blue">{changeLabels[event.change_type]}</StatusBadge></td>
                     <td className="safe-wrap-text">{event.change_type === 'IMAGE_ADDED' ? <div className="change-table-image"><ImageChangePreview event={event} productId={event.product_id} /><span>新增图片</span></div> : eventValue(event)}</td>
-                    <td><StatusBadge tone={event.source === 'IMAGE_UPLOAD' ? 'purple' : 'green'}>{event.source}</StatusBadge></td>
                     <td><span className="status-text">已记录</span></td>
                   </tr>
                 ))}
@@ -138,10 +137,6 @@ export function ChangesPage() {
         ) : null}
       </section>
 
-      <section className="workspace-section changes-data-note" aria-label="变化中心数据说明">
-        <span>来源：/api/v1/changes</span>
-        <span>库存、上下架：当前合同未提供，暂不展示</span>
-      </section>
     </section>
   );
 }

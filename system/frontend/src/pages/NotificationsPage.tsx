@@ -6,7 +6,7 @@ export function NotificationsPage() {
       <section className="workspace-section">
         <EmptyState
           title="暂无通知"
-          description="通知发送和消息状态尚未实现；当前不展示硬编码价格、缺货、补货或图片变化通知。"
+          description="价格、库存和图片调整提醒正在准备中。"
         />
       </section>
     </section>

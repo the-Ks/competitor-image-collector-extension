@@ -223,9 +223,13 @@ describe('M4 C3A production shell and mock removal', () => {
 
     expect(screen.getByRole('main', { name: '演示登录页面' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '登录' })).toBeInTheDocument();
+    expect(screen.getByText('商海观澜')).toBeInTheDocument();
+    expect(screen.getByText('电商情报工作台')).toBeInTheDocument();
+    expect(document.querySelector('img.brand-mark-image')).toHaveAttribute('src', expect.stringContaining('guanlan-logo.png'));
+    expect(screen.queryByText(/012后台系统|012系统|后台系统|Mock-only/)).not.toBeInTheDocument();
     expect(screen.getByLabelText('账号')).toHaveValue('demo-user@012.local');
     expect(screen.getByLabelText('密码')).toHaveValue('demo-pass');
-    await user.click(screen.getByRole('button', { name: '进入演示系统' }));
+    await user.click(screen.getByRole('button', { name: '进入工作台' }));
 
     expect(screen.getByRole('heading', { name: '数据总览' })).toBeInTheDocument();
     expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('/api/v1/products?platform=TAOBAO'), expect.any(Object));
@@ -237,11 +241,11 @@ describe('M4 C3A production shell and mock removal', () => {
 
     expect(screen.queryByTestId('silk-background')).not.toBeInTheDocument();
     expect(document.querySelector('canvas')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('后台常驻菜单')).toBeInTheDocument();
+    expect(screen.getByLabelText('工作台导航')).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: '主导航' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: '已浏览模块导航' })).not.toBeInTheDocument();
     expect(document.querySelectorAll('[data-stack-item="true"]')).toHaveLength(0);
-    await screen.findByText('暂无本机商品');
+    await screen.findByText('暂无商品');
     const flow = screen.getByTestId('content-flow-sections');
     const ids = Array.from(flow.querySelectorAll('.workspace-section')).map((section) => section.id);
     expect(ids).toEqual([
@@ -253,13 +257,28 @@ describe('M4 C3A production shell and mock removal', () => {
     ]);
   });
 
-  it('shows local mode status instead of fake plugin online counts', () => {
+  it('shows customer-facing brand status instead of technical mode labels', () => {
     mockProductApi([]);
     renderAt('/');
 
-    expect(screen.getByLabelText('本机模式状态')).toHaveTextContent('本机模式 · 插件发送待接入');
+    expect(screen.getByLabelText('工作台状态')).toHaveTextContent('商海观澜工作台');
+    expect(document.body.textContent).not.toContain('本机模式 · 插件发送待接入');
     expect(topbarSource).not.toContain('插件在线 {');
     expect(topbarSource).not.toContain('demoCollectors');
+  });
+
+  it('keeps customer surfaces free of internal contracts and source labels', async () => {
+    mockProductApi([]);
+    const changes = renderAt('/changes');
+    await screen.findByText('暂无调整记录');
+    expect(document.body.textContent).not.toMatch(/SQLite|\/api\/v1|IMAGE_UPLOAD|raw payload|DOM|XPath|schema_version|hash/);
+    changes.unmount();
+
+    mockProductApi([apiProduct]);
+    const detail = renderAt('/products/1');
+    await screen.findByText(/当前可见商品字段/);
+    expect(document.body.textContent).not.toMatch(/taobao-visible-product\.v1|SQLite|\/api\/v1|IMAGE_UPLOAD|raw payload|DOM|XPath|schema_version|hash/);
+    detail.unmount();
   });
 
   it('uses app color, wide layout, gallery, and no-scroll-stack CSS contracts', () => {
@@ -305,10 +324,10 @@ describe('M4 C3A production shell and mock removal', () => {
     renderAt('/');
 
     expect(await screen.findByText('ANON_LOCAL_RECEIVER_SAMPLE 商品标题')).toBeInTheDocument();
-    expect(screen.getByLabelText('本机商品 1')).toBeInTheDocument();
-    expect(screen.getByLabelText('商品快照 1')).toBeInTheDocument();
-    expect(screen.getByLabelText('本地图片 2')).toBeInTheDocument();
-    expect(screen.getByText('暂无真实变化')).toBeInTheDocument();
+    expect(screen.getByLabelText('商品总数 1')).toBeInTheDocument();
+    expect(screen.getByLabelText('历史记录 1')).toBeInTheDocument();
+    expect(screen.getByLabelText('图片总数 2')).toBeInTheDocument();
+    expect(screen.getByText('暂无调整记录')).toBeInTheDocument();
     expect(document.body.textContent).not.toContain('便携式直播补光灯套餐');
     expect(document.body.textContent).not.toContain('蓝海数码配件旗舰店');
   });
@@ -317,25 +336,25 @@ describe('M4 C3A production shell and mock removal', () => {
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ detail: 'offline' }, 503)));
     renderAt('/');
 
-    expect(await screen.findByText('本机商品读取失败')).toBeInTheDocument();
-    expect(screen.getAllByText(/本机 API 请求失败/).length).toBeGreaterThan(0);
+    expect(await screen.findByText('商品读取失败')).toBeInTheDocument();
+    expect(screen.getAllByText(/工作台数据读取失败/).length).toBeGreaterThan(0);
   });
 
   it('keeps stores and store detail as waiting states without mock rows', () => {
     renderAt('/stores');
     expect(screen.getByText('暂无店铺监控数据')).toBeInTheDocument();
-    expect(screen.getByText(/不展示模拟店铺或假扫描结果/)).toBeInTheDocument();
+    expect(screen.getByText(/店铺信息正在准备中/)).toBeInTheDocument();
     expect(document.body.textContent).not.toContain('蓝海数码配件旗舰店');
 
     renderAt('/stores/demo-store-001');
-    expect(screen.getByText('店铺详情等待真实数据接入')).toBeInTheDocument();
-    expect(screen.getByText(/不展示模拟店铺商品/)).toBeInTheDocument();
+    expect(screen.getByText('店铺详情正在准备中')).toBeInTheDocument();
+    expect(screen.getByText(/暂无可展示的商品与更新信息/)).toBeInTheDocument();
   });
 
   it('keeps changes, tasks, and notifications as empty states without fake business data', async () => {
     mockProductApi([]);
     renderAt('/changes');
-    expect(await screen.findByText('暂无真实变化')).toBeInTheDocument();
+    expect(await screen.findByText('暂无调整记录')).toBeInTheDocument();
     expect(screen.queryByText(/价格趋势|库存趋势|主图版本发生变化/)).not.toBeInTheDocument();
 
     renderAt('/tasks');
@@ -354,7 +373,7 @@ describe('M4 C3A production shell and mock removal', () => {
 
     expect(await screen.findByText('ANON_LOCAL_RECEIVER_SAMPLE 商品标题')).toBeInTheDocument();
     expect(screen.getAllByText('失败/阻塞').length).toBeGreaterThan(0);
-    expect(screen.getByText('淘宝商品快照')).toBeInTheDocument();
+    expect(screen.getByText('淘宝商品检查')).toBeInTheDocument();
     expect(screen.getByText('商品数据 + 主图、详情图')).toBeInTheDocument();
     expect(screen.getByText(/网络暂时不可用/)).toBeInTheDocument();
     expect(document.body.textContent).not.toContain('lease-token');
@@ -372,7 +391,7 @@ describe('M4 C3A production shell and mock removal', () => {
 
     await user.click(screen.getByRole('button', { name: '立即检查' }));
 
-    expect(await screen.findByText('已加入待执行任务，等待插件领取')).toBeInTheDocument();
+    expect(await screen.findByText('已加入检查队列，稍后处理')).toBeInTheDocument();
     expect(fetchSpy.mock.calls.some(([input, init]) => String(input).includes('/collection-tasks') && init?.method === 'POST')).toBe(true);
   });
 
@@ -416,7 +435,7 @@ describe('M4 C3A production shell and mock removal', () => {
 
     await user.click(screen.getByRole('button', { name: /添加监控商品/ }));
     expect(screen.getByRole('dialog', { name: '添加监控商品' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '等待接口接入' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '功能准备中' })).toBeDisabled();
   });
 
   it('keeps account fields in memory and logs out to the demo login page', async () => {
@@ -426,8 +445,8 @@ describe('M4 C3A production shell and mock removal', () => {
     const nameInput = screen.getByLabelText('姓名');
     await user.clear(nameInput);
     await user.type(nameInput, '陈墨');
-    await user.click(screen.getByRole('button', { name: '更新演示字段' }));
-    expect(screen.getByText(/已更新当前内存中的演示账户字段/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '保存信息' }));
+    expect(screen.getByText('个人信息已更新。')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /陈墨/ }));
     await user.click(screen.getByRole('menuitem', { name: '退出演示登录' }));
     expect(screen.getByRole('main', { name: '演示登录页面' })).toBeInTheDocument();

@@ -51,7 +51,7 @@ const productColumns: DataColumn<BackendProduct>[] = [
   },
   { key: 'store', header: '店铺', render: (row) => <span className="safe-wrap-text">{row.latest_snapshot?.store ?? '未显示'}</span> },
   { key: 'price', header: '当前价', render: (row) => row.latest_snapshot?.current_price_text ?? '未显示' },
-  { key: 'snapshots', header: '快照', render: (row) => row.snapshot_count },
+  { key: 'snapshots', header: '历史记录', render: (row) => row.snapshot_count },
   { key: 'images', header: '图片', render: (row) => row.image_count },
   { key: 'received', header: '最后接收', render: (row) => formatLocalDateTime(row.last_seen_at) },
 ];
@@ -76,7 +76,7 @@ export function DashboardPage() {
         if (controller.signal.aborted) return;
         setProducts([]);
         setLoadState('error');
-        setError(reason instanceof Error ? reason.message : '本机 API 请求失败');
+        setError(reason instanceof Error ? reason.message : '商品读取失败');
       });
     return () => controller.abort();
   }, []);
@@ -114,21 +114,21 @@ export function DashboardPage() {
   return (
     <div className="page-stack dashboard-layout" data-testid="content-flow-sections">
       <section id="dashboard-overview" className="workspace-section dashboard-overview-section">
-        <div className="workspace-section-heading"><div><span className="section-eyebrow">工作台概览</span><h2>概览</h2><p>本机接收与存储状态</p></div><span className="pagination-look">数据来自本机 API</span></div>
+        <div className="workspace-section-heading"><div><span className="section-eyebrow">工作台概览</span><h2>概览</h2><p>商品、历史记录与图片状态</p></div><span className="pagination-look">工作台数据</span></div>
         <div className="kpi-grid">
-          <KpiCard label="本机商品" value={String(summary.products)} delta="来自 /api/v1/products" tone="blue" />
-          <KpiCard label="商品快照" value={String(summary.snapshots)} delta="不可变快照记录" tone="green" />
-          <KpiCard label="本地图片" value={String(summary.images)} delta="商品级图片库" tone="purple" />
-          <KpiCard label="今日变化" value={String(todayChangeTotal)} delta="来自 /api/v1/changes" tone="orange" />
-          <KpiCard label="监控中商品" value={String(summary.monitored)} delta="ACTIVE 监控目标" tone="gray" />
+          <KpiCard label="商品总数" value={String(summary.products)} delta="已保存商品" tone="blue" />
+          <KpiCard label="历史记录" value={String(summary.snapshots)} delta="商品历史记录" tone="green" />
+          <KpiCard label="图片总数" value={String(summary.images)} delta="商品图片库" tone="purple" />
+          <KpiCard label="近期调整" value={String(todayChangeTotal)} delta="最近商品调整" tone="orange" />
+          <KpiCard label="监控中商品" value={String(summary.monitored)} delta="正在监控" tone="gray" />
         </div>
       </section>
 
       <section id="dashboard-priority" className="workspace-section">
-        <div className="workspace-section-heading"><div><span className="section-eyebrow">今日变化</span><h2>今日焦点变化</h2><p>{todayChangeTotal} 条真实事件</p></div><Link className="text-link" to="/changes">查看全部变化</Link></div>
-        {changeLoadState === 'loading' ? <EmptyState title="正在读取真实变化" description="正在请求今日变化 API。" /> : null}
-        {changeLoadState === 'error' ? <EmptyState title="今日变化读取失败" description={changeError ?? '变化 API 暂不可用。'} /> : null}
-        {changeLoadState === 'success' && changes.length === 0 ? <EmptyState title="暂无真实变化" description="当前没有今日变化事件；不展示硬编码价格、库存、图片或上下架变化。" /> : null}
+        <div className="workspace-section-heading"><div><span className="section-eyebrow">近期调整</span><h2>今日焦点变化</h2><p>{todayChangeTotal} 条近期调整</p></div><Link className="text-link" to="/changes">查看全部调整</Link></div>
+        {changeLoadState === 'loading' ? <EmptyState title="正在读取近期调整" description="正在整理最近的商品调整。" /> : null}
+        {changeLoadState === 'error' ? <EmptyState title="近期调整读取失败" description={changeError ?? '请稍后重试。'} /> : null}
+        {changeLoadState === 'success' && changes.length === 0 ? <EmptyState title="暂无调整记录" description="当前还没有新的商品调整。" /> : null}
         {changeLoadState === 'success' && changes.length > 0 ? (
           <div className="priority-change-list">
             {changes.map((event) => (
@@ -143,21 +143,21 @@ export function DashboardPage() {
       </section>
 
       <section id="dashboard-attention" className="workspace-section">
-        <div className="workspace-section-heading"><div><span className="section-eyebrow">系统状态</span><h2>需要关注</h2><p>本机模式状态</p></div></div>
-        <div className="context-list dashboard-status-list"><span>本机商品接收：已启用</span><span>插件图片上传：已启用</span><span>通知与任务：等待真实接口接入</span></div>
+        <div className="workspace-section-heading"><div><span className="section-eyebrow">工作台状态</span><h2>需要关注</h2><p>商品与图片更新状态</p></div></div>
+        <div className="context-list dashboard-status-list"><span>商品更新：已启用</span><span>图片资料：已启用</span><span>通知与任务：按需查看</span></div>
       </section>
 
       <section id="dashboard-collectors" className="workspace-section">
-        <div className="workspace-section-heading"><div><span className="section-eyebrow">采集端</span><h2>采集端状态</h2><p>等待插件心跳接入</p></div></div>
-        <EmptyState title="暂无采集端状态" description="本轮不实现插件在线状态、任务领取或自动同步，因此不展示虚假的在线数量。" />
+        <div className="workspace-section-heading"><div><span className="section-eyebrow">采集状态</span><h2>采集状态</h2><p>等待新的商品更新</p></div></div>
+        <EmptyState title="暂无采集状态" description="当前没有可展示的采集状态。" />
       </section>
 
       <section id="dashboard-latest" className="workspace-section">
-        <div className="workspace-section-heading"><div><span className="section-eyebrow">最近接收</span><h2>最新接收商品</h2><p>{formatLocalDateTime(summary.latest)}</p></div><Link className="text-link" to="/products">打开商品列表</Link></div>
-        {loadState === 'loading' ? <EmptyState title="正在读取本机商品" description="正在请求当前系统 API。" /> : null}
-        {loadState === 'error' ? <EmptyState title="本机商品读取失败" description={error ?? '请确认本机服务正在运行。'} /> : null}
-        {loadState === 'success' && products.length === 0 ? <EmptyState title="暂无本机商品" description="当前数据库没有可展示的商品快照。" /> : null}
-        {loadState === 'success' && products.length > 0 ? <DataTable columns={productColumns} rows={products.slice(0, 8)} rowKey={(row) => String(row.id)} emptyText="暂无本机商品" /> : null}
+        <div className="workspace-section-heading"><div><span className="section-eyebrow">最近更新</span><h2>最新商品</h2><p>{formatLocalDateTime(summary.latest)}</p></div><Link className="text-link" to="/products">打开商品列表</Link></div>
+        {loadState === 'loading' ? <EmptyState title="正在读取商品" description="正在整理已保存的商品信息。" /> : null}
+        {loadState === 'error' ? <EmptyState title="商品读取失败" description={error ?? '请确认工作台服务正在运行。'} /> : null}
+        {loadState === 'success' && products.length === 0 ? <EmptyState title="暂无商品" description="当前还没有可展示的商品记录。" /> : null}
+        {loadState === 'success' && products.length > 0 ? <DataTable columns={productColumns} rows={products.slice(0, 8)} rowKey={(row) => String(row.id)} emptyText="暂无商品" /> : null}
       </section>
 
     </div>

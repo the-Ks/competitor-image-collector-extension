@@ -188,7 +188,7 @@ export function ProductDetailPage() {
           setImages([]);
           setChanges([]);
           setLoadState('error');
-          setError(reason instanceof Error ? reason.message : '本机 API 请求失败');
+          setError(reason instanceof Error ? reason.message : '商品详情读取失败');
         }
       })
       .finally(() => {
@@ -298,7 +298,7 @@ export function ProductDetailPage() {
     setCollectionTaskError(null);
     try {
       const response = await createBackendProductCollectionTask(product.id);
-      setCollectionTaskMessage(response.created ? '已加入待执行任务，等待插件领取' : '该商品已有待执行任务');
+      setCollectionTaskMessage(response.created ? '已加入检查队列，稍后处理' : '该商品已经在检查队列中');
     } catch (reason) {
       setCollectionTaskError(reason instanceof Error ? reason.message : '创建采集任务失败');
     } finally {
@@ -311,20 +311,20 @@ export function ProductDetailPage() {
   }
 
   if (invalidProductId) {
-    return <EmptyState title="商品 ID 无效" description="本机接收商品详情使用后端内部数字 ID。" actionLabel="返回监控商品" actionTo="/products" />;
+    return <EmptyState title="商品 ID 无效" description="请从商品列表进入详情。" actionLabel="返回监控商品" actionTo="/products" />;
   }
 
   if (loadState === 'loading') {
-    return <EmptyState title="正在读取本机商品详情" description="正在请求当前系统 API，不连接淘宝或外部网络。" actionLabel="返回监控商品" actionTo="/products" />;
+    return <EmptyState title="正在读取商品详情" description="正在准备当前商品信息。" actionLabel="返回监控商品" actionTo="/products" />;
   }
 
   if (loadState === 'error') {
-    return <EmptyState title="本机商品详情读取失败" description={error ?? '请确认后端本机服务正在运行。'} actionLabel="返回监控商品" actionTo="/products" />;
+    return <EmptyState title="商品详情读取失败" description={error ?? '请确认工作台服务正在运行。'} actionLabel="返回监控商品" actionTo="/products" />;
   }
 
   const latest = product?.latest_snapshot;
   if (!product || !latest) {
-    return <EmptyState title="未找到本机商品快照" description="该商品没有可展示的安全快照字段。" actionLabel="返回监控商品" actionTo="/products" />;
+    return <EmptyState title="未找到商品记录" description="当前商品暂时没有可展示的记录。" actionLabel="返回监控商品" actionTo="/products" />;
   }
 
   const cover = images.find((image) => image.content_url === product.cover_image_url) ?? images.find((image) => image.category === 'main') ?? images[0] ?? null;
@@ -348,9 +348,7 @@ export function ProductDetailPage() {
         <div className="product-summary-main">
           <div className="row-actions">
             <span className="platform-tag">淘宝</span>
-            <StatusBadge tone="blue">本机接收</StatusBadge>
             <StatusBadge tone={monitoringTone(product.monitoring.status)}>{monitoringLabel(product.monitoring.status)}</StatusBadge>
-            <StatusBadge tone="gray">{latest.schema_version}</StatusBadge>
           </div>
           <h2 className="safe-wrap-text">{latest.title}</h2>
           <p className="product-summary-store">店铺：{latest.store ?? '未显示'}</p>
@@ -373,8 +371,8 @@ export function ProductDetailPage() {
           </div>
           <div className="detail-meta">
             <span>商品 ID：{product.external_product_id}</span>
-            <span>快照数：{product.snapshot_count}</span>
-            <span>本地图片：{product.image_count}</span>
+            <span>历史记录数：{product.snapshot_count}</span>
+            <span>图片数：{product.image_count}</span>
             <span>最近接收：{formatLocalDateTime(product.last_seen_at)}</span>
             <span>当前状态形成于：{formatLocalDateTime(latest.status_formed_at ?? latest.server_received_at)}</span>
           </div>
@@ -404,8 +402,8 @@ export function ProductDetailPage() {
           ['overview', '概览'],
           ['parameters', '参数'],
           ['images', '图片'],
-          ['snapshots', '快照'],
-          ['changes', '变化'],
+          ['snapshots', '历史'],
+          ['changes', '近期调整'],
         ] as const).map(([tab, label]) => (
           <button
             key={tab}
@@ -427,9 +425,9 @@ export function ProductDetailPage() {
               <div className="panel-header">
                 <div>
                   <h2>当前可见商品字段</h2>
-                  <p>字段按插件可见商品合同原样展示，不进行价格换算、销量推断或库存推断。</p>
+                  <p>价格、销量、优惠等信息按商品页面展示保留。</p>
                 </div>
-                <span className="pagination-look">页面采集 {formatLocalDateTime(latest.source_captured_at)}</span>
+                <span className="pagination-look">页面更新时间 {formatLocalDateTime(latest.source_captured_at)}</span>
               </div>
               <div className="metric-summary-grid">
                 <article><span>当前价</span><strong className="safe-wrap-text current-price-text">{latest.current_price_text}</strong></article>
@@ -441,14 +439,14 @@ export function ProductDetailPage() {
                 <div className="event-timeline">
                   {latest.promotion_texts.map((text) => <article key={text}><strong>优惠展示文本</strong><span className="safe-wrap-text">{text}</span></article>)}
                 </div>
-              ) : <EmptyState title="暂无优惠文本" description="当前最新快照没有可见优惠文本。" />}
+              ) : <EmptyState title="暂无优惠文本" description="当前商品记录没有可见优惠文本。" />}
             </section>
 
             <section id="product-detail-reviews" className="detail-workspace-section">
               <div className="panel-header">
                 <div>
                   <h2>评价状态与可见评论</h2>
-                  <p>只显示插件合同允许的匿名可见评论文本，不保存头像、昵称、用户标识或 DOM 证据。</p>
+                  <p>仅展示当前商品页面可见的匿名评价内容。</p>
                 </div>
                 <StatusBadge tone={reviewTone(latest.reviews.state)}>{latest.reviews.state}</StatusBadge>
               </div>
@@ -457,27 +455,27 @@ export function ProductDetailPage() {
                 <div className="event-timeline">
                   {latest.reviews.visible_contents.map((comment) => <article key={comment}><strong>可见评论</strong><span className="safe-wrap-text">{comment}</span></article>)}
                 </div>
-              ) : <EmptyState title="暂无可见评论" description="当前快照没有可展示的可见评论内容。" />}
+              ) : <EmptyState title="暂无可见评论" description="当前商品记录没有可展示的可见评论内容。" />}
             </section>
           </div>
         ) : null}
 
         {activeTab === 'parameters' ? (
           <section id="product-detail-parameters" className="detail-workspace-section">
-            <div className="panel-header"><div><h2>商品参数</h2><p>参数按页面语义和快照顺序展示，不进行二次交换。</p></div><span className="pagination-look">{latest.parameters.length} 条</span></div>
-            {latest.parameters.length > 0 ? <div className="parameter-list">{latest.parameters.map((parameter) => <article key={`${parameter.name}-${parameter.value}`}><strong className="safe-wrap-text">{parameter.name}</strong><span className="safe-wrap-text">{parameter.value}</span></article>)}</div> : <EmptyState title="暂无参数" description="当前最新快照没有可见参数。" />}
+            <div className="panel-header"><div><h2>商品参数</h2><p>参数按商品页面顺序展示。</p></div><span className="pagination-look">{latest.parameters.length} 条</span></div>
+            {latest.parameters.length > 0 ? <div className="parameter-list">{latest.parameters.map((parameter) => <article key={`${parameter.name}-${parameter.value}`}><strong className="safe-wrap-text">{parameter.name}</strong><span className="safe-wrap-text">{parameter.value}</span></article>)}</div> : <EmptyState title="暂无参数" description="当前商品记录没有可见参数。" />}
           </section>
         ) : null}
 
         {activeTab === 'images' ? (
           <section id="product-detail-images" className="detail-workspace-section">
-            <div className="panel-header"><div><h2>商品图片库</h2><p>图片来自本机保存文件，不直接依赖淘宝远程外链。</p></div><span className="pagination-look">共 {images.length} 张</span></div>
-            {images.length === 0 ? <EmptyState title="暂无商品图片" description="暂无商品图片，请在插件中选择图片并保存到本机系统" /> : (
+            <div className="panel-header"><div><h2>商品图片库</h2><p>展示已保存的商品图片。</p></div><span className="pagination-look">共 {images.length} 张</span></div>
+            {images.length === 0 ? <EmptyState title="暂无商品图片" description="请在商品页选择图片后保存到工作台。" /> : (
               <div className="product-gallery-groups">
                 {categoryOrder.map((category) => {
                   const items = groupedImages.get(category) ?? [];
                   if (items.length === 0) return null;
-                  return <section key={category} className="product-gallery-group"><div className="gallery-group-heading"><h3>{categoryLabels[category]}</h3><span>{items.length} 张</span></div><div className="product-gallery-grid">{items.map((image) => <article key={image.id} className="product-gallery-card"><ProductImageThumb image={image} label={`${categoryLabels[category]} #${image.sort_order}`} onClick={() => setPreview(image)} /><div><strong>{image.mime_type.replace('image/', '').toUpperCase()} · {formatBytes(image.file_size)}</strong><span>hash {image.sha256.slice(0, 12)}</span><span>{image.width && image.height ? `${image.width}x${image.height}` : '尺寸未记录'}</span></div></article>)}</div></section>;
+                  return <section key={category} className="product-gallery-group"><div className="gallery-group-heading"><h3>{categoryLabels[category]}</h3><span>{items.length} 张</span></div><div className="product-gallery-grid">{items.map((image) => <article key={image.id} className="product-gallery-card"><ProductImageThumb image={image} label={`${categoryLabels[category]} #${image.sort_order}`} onClick={() => setPreview(image)} /><div><strong>{image.mime_type.replace('image/', '').toUpperCase()} · {formatBytes(image.file_size)}</strong><span>{image.width && image.height ? `${image.width}x${image.height}` : '尺寸未记录'}</span></div></article>)}</div></section>;
                 })}
               </div>
             )}
@@ -486,20 +484,20 @@ export function ProductDetailPage() {
 
         {activeTab === 'snapshots' ? (
           <section id="product-detail-history" className="detail-workspace-section">
-            <div className="panel-header"><div><h2>状态版本历史</h2><p>只展示本机保存的状态版本和接收时间。</p></div><span className="pagination-look">{history.length} 条</span></div>
-            <div className="timeline">{history.map((snapshot, index) => <article key={`${snapshot.semantic_sha256 ?? snapshot.id}-${index}`}><strong className="safe-wrap-text">状态版本 {history.length - index} · {snapshot.current_price_text}</strong><span className="safe-wrap-text">状态形成于 {formatLocalDateTime(snapshot.status_formed_at ?? snapshot.server_received_at)} · 最近接收 {formatLocalDateTime(snapshot.last_received_at ?? snapshot.server_received_at)}</span><small className="safe-wrap-text">页面采集 {formatLocalDateTime(snapshot.source_captured_at)}</small></article>)}</div>
+            <div className="panel-header"><div><h2>历史记录</h2><p>保留每次商品记录的价格与形成时间。</p></div><span className="pagination-look">{history.length} 条</span></div>
+            <div className="timeline">{history.map((snapshot, index) => <article key={`${snapshot.semantic_sha256 ?? snapshot.id}-${index}`}><strong className="safe-wrap-text">历史记录 {history.length - index} · {snapshot.current_price_text}</strong><span className="safe-wrap-text">形成于 {formatLocalDateTime(snapshot.status_formed_at ?? snapshot.server_received_at)} · 最近更新 {formatLocalDateTime(snapshot.last_received_at ?? snapshot.server_received_at)}</span><small className="safe-wrap-text">页面时间 {formatLocalDateTime(snapshot.source_captured_at)}</small></article>)}</div>
           </section>
         ) : null}
 
         {activeTab === 'changes' ? (
           <section id="product-detail-changes" className="detail-workspace-section">
-            <div className="panel-header"><div><h2>变化记录</h2><p>只展示本机变化事件，不展示 raw payload、DOM、XPath 或本机绝对路径。</p></div><span className="pagination-look">{changes.length} 条真实事件</span></div>
-            {changes.length === 0 ? <EmptyState title="暂无真实变化" description="首次加入监控只建立基线；相同快照和重复图片不会生成变化事件。" /> : <div className="event-timeline change-event-list">{changes.map((event) => {
+            <div className="panel-header"><div><h2>近期调整</h2><p>记录商品价格、标题、参数与图片等调整。</p></div><span className="pagination-look">{changes.length} 条记录</span></div>
+            {changes.length === 0 ? <EmptyState title="暂无调整记录" description="当前还没有商品调整。" /> : <div className="event-timeline change-event-list">{changes.map((event) => {
               if (event.change_type === 'IMAGE_ADDED') {
                 const image = images.find((candidate) => candidate.product_id === product.id && candidate.content_url === event.new_value) ?? null;
                 return <article key={event.id} className="image-change-event"><div className="image-change-event-content"><ImageChangePreview event={event} productId={product.id} image={image} onPreview={image ? () => setPreview(image) : undefined} /><div className="image-change-event-copy"><strong>新增图片</strong><span>{image ? categoryLabels[image.category] : '图片'} · {formatLocalDateTime(event.detected_at)}</span></div></div></article>;
               }
-              return <article key={event.id}><strong>{changeLabels[event.change_type]}</strong><span className="safe-wrap-text">{eventValue(event)}</span><small>{formatLocalDateTime(event.detected_at)} · {event.source}</small></article>;
+              return <article key={event.id}><strong>{changeLabels[event.change_type]}</strong><span className="safe-wrap-text">{eventValue(event)}</span><small>{formatLocalDateTime(event.detected_at)}</small></article>;
             })}</div>}
           </section>
         ) : null}
@@ -509,7 +507,7 @@ export function ProductDetailPage() {
         {preview ? (
           <div className="product-image-preview">
             <img src={preview.content_url} alt={`${categoryLabels[preview.category]}预览`} />
-            <p>{categoryLabels[preview.category]} · {formatBytes(preview.file_size)} · hash {preview.sha256}</p>
+            <p>{categoryLabels[preview.category]} · {formatBytes(preview.file_size)}</p>
           </div>
         ) : null}
       </Modal>

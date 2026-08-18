@@ -21,11 +21,11 @@ export function AddStoreDialog({ open, onClose }: AddStoreDialogProps) {
 
   return (
     <Modal open={open} title="添加监控店铺" onClose={onClose}>
-      <form className="dialog-form" aria-label="添加监控店铺演示表单">
-        <p className="form-note">店铺扫描能力尚未接入插件，当前不能创建真实监控任务。</p>
+      <form className="dialog-form" aria-label="添加监控店铺表单">
+        <p className="form-note">店铺监控功能正在准备中，当前无法新建店铺监控。</p>
         <label>
           店铺链接
-          <input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://demo.local/store" />
+          <input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="粘贴店铺链接" />
         </label>
         <div className="form-grid">
           <label>
@@ -57,7 +57,7 @@ export function AddStoreDialog({ open, onClose }: AddStoreDialogProps) {
             关闭
           </button>
           <button type="button" className="primary-button" disabled>
-            等待插件能力接入
+            功能准备中
           </button>
         </div>
       </form>

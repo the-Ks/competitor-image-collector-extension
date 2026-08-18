@@ -21,11 +21,11 @@ export function AddProductDialog({ open, onClose }: AddProductDialogProps) {
 
   return (
     <Modal open={open} title="添加监控商品" onClose={onClose}>
-      <form className="dialog-form" aria-label="添加监控商品演示表单">
-        <p className="form-note">真实数据契约和商品接口尚未确定，当前不能创建监控任务。</p>
+      <form className="dialog-form" aria-label="添加监控商品表单">
+        <p className="form-note">商品监控设置正在准备中，当前仅可查看监控选项。</p>
         <label>
           商品链接
-          <input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://demo.local/product" />
+          <input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="粘贴商品链接" />
         </label>
         <div className="form-grid">
           <label>
@@ -65,7 +65,7 @@ export function AddProductDialog({ open, onClose }: AddProductDialogProps) {
             关闭
           </button>
           <button type="button" className="primary-button" disabled>
-            等待接口接入
+            功能准备中
           </button>
         </div>
       </form>

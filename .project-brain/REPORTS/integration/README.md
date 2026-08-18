@@ -2,7 +2,7 @@
 type: project-brain-report-index
 project: "012"
 scope: "integration"
-status: "m6-b1-local-monitoring-task-queue"
+status: "m6-ui-r2-shanghai-guanlan-brand"
 ---
 
 # 集成报告索引
@@ -16,6 +16,7 @@ status: "m6-b1-local-monitoring-task-queue"
 
 ## 集成报告
 
+- [[REPORTS/integration/2026-08-18-m6-ui-r2-shanghai-guanlan-brand|2026-08-18-m6-ui-r2-shanghai-guanlan-brand]]
 - [[REPORTS/integration/2026-08-18-m6-b1-local-monitoring-task-queue|2026-08-18-m6-b1-local-monitoring-task-queue]]
 - [[REPORTS/integration/2026-08-18-m6-ui-r1r-image-change-preview|2026-08-18-m6-ui-r1r-image-change-preview]]
 - [[REPORTS/integration/2026-08-18-m6-ui-r1-desktop-flat-workspace|2026-08-18-m6-ui-r1-desktop-flat-workspace]]

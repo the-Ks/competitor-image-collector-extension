@@ -150,7 +150,67 @@ a {
   gap: 8px;
 }
 
-.login-card-heading strong {
+.brand-mark {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink);
+}
+
+.brand-mark-image {
+  display: block;
+  width: 58px;
+  height: 58px;
+  flex: 0 0 auto;
+  object-fit: contain;
+}
+
+.brand-mark-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.brand-mark-copy strong {
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 950;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.brand-mark-copy span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.brand-mark-compact {
+  gap: 10px;
+  width: 100%;
+}
+
+.brand-mark-compact .brand-mark-image {
+  width: 48px;
+  height: 48px;
+}
+
+.brand-mark-compact .brand-mark-copy strong {
+  font-size: 17px;
+}
+
+.brand-mark-compact .brand-mark-copy span {
+  font-size: 11px;
+}
+
+.login-brand-mark {
+  margin-bottom: 4px;
+}
+
+.login-card-heading > strong {
   color: var(--primary-strong);
   font-size: 15px;
   font-weight: 900;
@@ -302,6 +362,10 @@ a {
 
 .sidebar-brand-block > div {
   min-width: 0;
+}
+
+.sidebar-brand-block > .brand-mark {
+  flex: 1 1 auto;
 }
 
 .sidebar-brand-code {
@@ -489,6 +553,10 @@ a {
 .topbar-heading,
 .topbar-tools {
   min-width: 0;
+}
+
+.topbar-mobile-brand {
+  display: none;
 }
 
 .topbar-heading {
@@ -2724,6 +2792,10 @@ fieldset {
   .topbar {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .topbar-mobile-brand {
+    display: inline-flex;
   }
 
   .topbar-tools {

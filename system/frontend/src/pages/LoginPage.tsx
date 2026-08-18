@@ -2,6 +2,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { defaultDemoUser, useDemoAuth } from '../auth/DemoAuthContext';
+import { BrandMark } from '../components/BrandMark';
 
 type LoginLocationState = {
   returnTo?: string;
@@ -38,11 +39,10 @@ export function LoginPage() {
     <main className="login-screen" aria-label="演示登录页面">
       <section className="login-panel" aria-label="登录面板">
         <div className="login-card-heading">
-          <span className="login-brand-code">012</span>
+          <BrandMark className="login-brand-mark" />
           <span className="login-eyebrow">演示登录</span>
-          <strong>项目 012 后台系统</strong>
           <h2>登录</h2>
-          <p>本机后台演示入口。已预填演示账号，不发送网络请求，不保存浏览器登录态。</p>
+          <p>进入商品、历史记录与近期调整工作台。</p>
         </div>
         <form className="login-form" onSubmit={onSubmit} noValidate>
           <label>
@@ -75,8 +75,8 @@ export function LoginPage() {
             </span>
           </label>
           {passwordError ? <span id="password-error" className="form-error">请输入演示密码。</span> : null}
-          <button type="submit" className="login-submit">进入演示系统</button>
-          <p className="login-boundary">演示会话只存在当前标签页内存中；刷新后可以重新回到登录页。</p>
+          <button type="submit" className="login-submit">进入工作台</button>
+          <p className="login-boundary">当前为演示账户，刷新页面后需要重新登录。</p>
         </form>
       </section>
     </main>

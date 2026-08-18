@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-b1-local-monitoring-task-queue"
+status: "m6-ui-r2-shanghai-guanlan-brand"
 ---
 
 # 当前事实
@@ -206,6 +206,23 @@ status: "m6-b1-local-monitoring-task-queue"
 - NOT_IMPLEMENTED: `PLUGIN_TASK_CLAIM_EXECUTION`。
 - NOT_IMPLEMENTED: `AUTO_TAB_OPEN`、`DAILY_SCHEDULER`、`MISSED_TASK_CATCHUP`、`STORE_MONITORING_EXECUTION`。
 - INFERRED: M6-B.2 应在用户明确决定后实现插件手动领取、打开完整来源页面、读取并回传结果；本轮不实现。
+
+## KNOWN: M6-UI-R2 商海观澜品牌接入与客户界面文案收口（2026-08-18）
+
+- KNOWN: 本轮从 `codex/m6-b1-local-monitoring-task-queue` 的 `1dc278effabdee7165a8f7cf9ca8a95951fb2011` 创建 `codex/m6-ui-r2-shanghai-guanlan-brand`，只修改统一仓库 `system/frontend`、前端测试、品牌资产、UI 验证证据和根第二大脑文档。
+- KNOWN: 客户侧正式品牌为“商海观澜”，副标题为“电商情报工作台”；`012` 仅继续作为仓库、内部模块和开发代号使用。
+- KNOWN: 用户确认的透明 PNG 原样复制到 `system/frontend/src/assets/brand/guanlan-logo.png`；源文件与仓库文件 SHA-256 均为 `42C6B30084987BDD56E715AF6622E2DC6571C2A3F93E750FE38386143ADCDEDA`，未重绘、裁切或添加效果。
+- KNOWN: 登录页、桌面侧栏、移动端品牌区域和 favicon 均通过本地构建资产接入；未增加外部 Logo 请求。
+- KNOWN: 客户界面已移除旧品牌和 Mock/后台表述，隐藏 API、SQLite、合同、schema、DOM、XPath、hash、IMAGE_UPLOAD 等开发诊断文案；后端字段、接口和历史数据未删除。
+- KNOWN: 商品详情标签统一为“概览、参数、图片、历史、近期调整”；历史与近期调整页面保留价格、时间、商品、图片和调整内容，去除 raw payload、来源接口和内部路径说明；`IMAGE_ADDED` 缩略图与既有预览能力保持。
+- KNOWN: M6-B.1 任务页面继续可用，任务领取/租约/完成语义未修改；M6-B.2 仍未实现。
+- KNOWN: 前端 `npm run test:run` 为 3 个测试文件、42/42 PASS；lint、build、`npm audit --omit=dev` 已通过。
+- KNOWN: 统一 `scripts\test-all.ps1` 已通过：插件 308/308 PASS，后端 81 passed，前端 42/42 PASS，compileall、Alembic、Manifest、第二大脑图谱和 git diff 检查通过。
+- KNOWN: 临时本机服务和真实浏览器验证覆盖 `/login`、`/`、`/products`、`/products/7`、`/changes`、`/tasks`、`/stores` 与 1920/1440/1024/390 视口，共 28 项；无页面横向溢出、console error 或外部 Logo 请求。
+- KNOWN: 结构化验证记录为 `system/docs/previews/m6-ui-r2-brand-verification.json`，核心截图位于 `system/docs/previews/m6-ui-r2-*.png`。
+- KNOWN: `M6_UI_R2_BRAND_IDENTITY = PASS`、`M6_UI_R2_LOGO_LOCAL_ASSET = PASS`、`M6_UI_R2_TECHNICAL_COPY_CLEANUP = PASS`、`M6_UI_R2_PRODUCT_HISTORY_COPY = PASS`、`M6_UI_R2_RECENT_ADJUSTMENTS_COPY = PASS`、`M6_UI_R2_REAL_UI_RETEST = PASS`。
+- KNOWN: `M6_UI_R2_AUTOMATED_VALIDATION = PASS`。
+- INFERRED: 客户侧品牌和展示文案已具备进入下一阶段的前置条件，但不改变 M6-B.2 尚待用户决定的执行边界。
 
 ## UNKNOWN
 

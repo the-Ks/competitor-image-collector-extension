@@ -290,19 +290,19 @@ describe('local backend product display', () => {
   it('covers product list loading, empty, error, success, and local cover image states', async () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined)));
     const loading = renderAt('/products');
-    expect(screen.getByText('正在读取本机接收数据')).toBeInTheDocument();
+    expect(screen.getByText('正在读取商品数据')).toBeInTheDocument();
     loading.unmount();
     vi.unstubAllGlobals();
 
     vi.stubGlobal('fetch', vi.fn(async () => response({ items: [], page: 1, page_size: 100, total: 0 })));
     const empty = renderAt('/products');
-    expect(await screen.findByText('尚未收到淘宝商品快照')).toBeInTheDocument();
+    expect(await screen.findByText('尚未收到淘宝商品记录')).toBeInTheDocument();
     empty.unmount();
     vi.unstubAllGlobals();
 
     vi.stubGlobal('fetch', vi.fn(async () => response({ detail: 'offline' }, 503)));
     const failed = renderAt('/products');
-    expect(await screen.findByText('本机商品读取失败')).toBeInTheDocument();
+    expect(await screen.findByText('商品读取失败')).toBeInTheDocument();
     failed.unmount();
     vi.unstubAllGlobals();
 
@@ -313,10 +313,10 @@ describe('local backend product display', () => {
     expect(screen.getByText('店铺：ANON 示例店铺')).toBeInTheDocument();
     expect(screen.getByText('¥99.00')).toBeInTheDocument();
     expect(screen.getByText('¥129.00')).toBeInTheDocument();
-    expect(screen.getByText('2 张本机图片')).toBeInTheDocument();
-    expect(screen.getByText('快照 1 条')).toBeInTheDocument();
+    expect(screen.getByText('2 张图片')).toBeInTheDocument();
+    expect(screen.getByText('历史记录 1 条')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '淘宝原页 ↗' })).toHaveAttribute('href', product.canonical_url);
-    expect(screen.getByRole('link', { name: /进入系统商品页/ })).toHaveAttribute('href', '/products/1');
+    expect(screen.getByRole('link', { name: /查看商品详情/ })).toHaveAttribute('href', '/products/1');
     expect(document.querySelectorAll('.product-row')).toHaveLength(1);
     expect(screen.queryByText('查看详情')).not.toBeInTheDocument();
     expect(screen.queryByText('打开商品')).not.toBeInTheDocument();
@@ -350,13 +350,13 @@ describe('local backend product display', () => {
     const user = userEvent.setup();
     mockFetchWithProduct();
     const clickRender = renderAt('/products?sort=recent');
-    await user.click(await screen.findByRole('link', { name: /进入系统商品页/ }));
+    await user.click(await screen.findByRole('link', { name: /查看商品详情/ }));
     expect(await screen.findByText(/当前可见商品字段/)).toBeInTheDocument();
     clickRender.unmount();
 
     mockFetchWithProduct();
     const enterRender = renderAt('/products');
-    const enterLink = await screen.findByRole('link', { name: /进入系统商品页/ });
+    const enterLink = await screen.findByRole('link', { name: /查看商品详情/ });
     enterLink.focus();
     await user.keyboard('{Enter}');
     expect(await screen.findByText(/当前可见商品字段/)).toBeInTheDocument();
@@ -364,7 +364,7 @@ describe('local backend product display', () => {
 
     mockFetchWithProduct();
     renderAt('/products');
-    const spaceLink = await screen.findByRole('link', { name: /进入系统商品页/ });
+    const spaceLink = await screen.findByRole('link', { name: /查看商品详情/ });
     spaceLink.focus();
     await user.keyboard(' ');
     expect(await screen.findByText(/当前可见商品字段/)).toBeInTheDocument();
@@ -390,7 +390,7 @@ describe('local backend product display', () => {
     renderAt('/products');
 
     const cover = await screen.findByRole('img', { name: 'ANON_LOCAL_RECEIVER_SAMPLE 商品标题 本地主图' });
-    const card = screen.getByRole('link', { name: /进入系统商品页/ }).closest('.product-card') as HTMLElement;
+    const card = screen.getByRole('link', { name: /查看商品详情/ }).closest('.product-card') as HTMLElement;
     const expected = createLightProductTheme('#CA5C28');
     fireEvent.load(cover);
 
@@ -437,8 +437,8 @@ describe('local backend product display', () => {
     expect(screen.getByText('ANON_VALUE_COTTON')).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: '概览' }));
     expect(screen.getByText('ANON_REVIEW_BODY_ALPHA')).toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: '快照' }));
-    expect(screen.getByText(/状态版本 1 ·/)).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: '历史' }));
+    expect(screen.getByText(/历史记录 1 ·/)).toBeInTheDocument();
     expect(screen.queryByText(/#1 ·/)).not.toBeInTheDocument();
     expect(document.querySelector('img[src="x"]')).toBeNull();
     expect(productPageSource).not.toContain('dangerouslySetInnerHTML');
@@ -451,8 +451,8 @@ describe('local backend product display', () => {
     renderAt('/products/1');
 
     await screen.findByText(/当前可见商品字段/);
-    await user.click(screen.getByRole('tab', { name: '变化' }));
-    expect((await screen.findAllByText('变化记录')).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('tab', { name: '近期调整' }));
+    expect((await screen.findAllByText('近期调整')).length).toBeGreaterThan(0);
     expect(screen.getByText('当前价变化')).toBeInTheDocument();
     expect(screen.getByText('¥99.00 → ¥95.00')).toBeInTheDocument();
     expect(document.body.textContent).not.toContain('canonical_payload');
@@ -464,7 +464,7 @@ describe('local backend product display', () => {
     renderAt('/products/1');
 
     await screen.findByText(/当前可见商品字段/);
-    await user.click(screen.getByRole('tab', { name: '变化' }));
+    await user.click(screen.getByRole('tab', { name: '近期调整' }));
 
     const previewButton = await screen.findByRole('button', { name: '预览新增图片' });
     expect(previewButton.querySelector('img')).toHaveAttribute('src', imageAddedImage.content_url);
@@ -486,7 +486,7 @@ describe('local backend product display', () => {
     const invalidRender = renderAt('/products/1');
 
     await screen.findByText(/当前可见商品字段/);
-    await user.click(screen.getByRole('tab', { name: '变化' }));
+    await user.click(screen.getByRole('tab', { name: '近期调整' }));
     expect(screen.getByRole('img', { name: '图片暂不可用' })).toBeInTheDocument();
     expect(screen.queryByText('https://example.com/not-allowed.jpg')).not.toBeInTheDocument();
     invalidRender.unmount();
@@ -494,7 +494,7 @@ describe('local backend product display', () => {
     mockFetchWithProduct({}, [...images, imageAddedImage], [imageAddedChange]);
     const rerender = renderAt('/products/1');
     await screen.findByText(/当前可见商品字段/);
-    await user.click(screen.getByRole('tab', { name: '变化' }));
+    await user.click(screen.getByRole('tab', { name: '近期调整' }));
     const image = (await screen.findByRole('button', { name: '预览新增图片' })).querySelector('img');
     expect(image).not.toBeNull();
     fireEvent.error(image as HTMLImageElement);
@@ -508,7 +508,7 @@ describe('local backend product display', () => {
     renderAt('/products/1');
 
     await screen.findByText(/当前可见商品字段/);
-    await user.click(screen.getByRole('tab', { name: '变化' }));
+    await user.click(screen.getByRole('tab', { name: '近期调整' }));
     expect(document.querySelectorAll('.image-change-event')).toHaveLength(2);
     expect(document.querySelectorAll('.image-change-preview')).toHaveLength(2);
     expect(screen.getAllByText(/详情图 ·/)).toHaveLength(2);
@@ -558,7 +558,7 @@ describe('local backend product display', () => {
     await screen.findByText(/当前可见商品字段/);
     await user.click(screen.getByRole('tab', { name: '图片' }));
     expect(await screen.findByText('暂无商品图片')).toBeInTheDocument();
-    expect(screen.getByText('暂无商品图片，请在插件中选择图片并保存到本机系统')).toBeInTheDocument();
+    expect(screen.getByText('请在商品页选择图片后保存到工作台。')).toBeInTheDocument();
   });
 
   it('does not render demo product trend routes in production product detail', () => {

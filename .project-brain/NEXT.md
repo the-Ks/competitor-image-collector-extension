@@ -1,7 +1,7 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m6-b2-plugin-manual-task-execution"
+status: "m6-ui-r2-shanghai-guanlan-brand"
 ---
 
 # 下一步
@@ -28,6 +28,17 @@ NEXT = M6_B2_PLUGIN_MANUAL_TASK_EXECUTION
 - KNOWN: `M6_B1_LEASE_EXPIRY = PASS`、`M6_B1_COMPLETE_IDEMPOTENCY = PASS`、`M6_B1_FAILURE_CLASSIFICATION = PASS`、`M6_B1_REAL_TASK_UI = PASS`、`M6_B1_REAL_LOCAL_API_RETEST = PASS`。
 - KNOWN: 真实本机验证证据位于 `system/docs/previews/m6-b1-task-list.png`、`m6-b1-product-create-task.png` 和对应 JSON 记录；临时验证服务已停止。
 - NOT_IMPLEMENTED: `PLUGIN_TASK_CLAIM_EXECUTION`、`AUTO_TAB_OPEN`、`DAILY_SCHEDULER`、`MISSED_TASK_CATCHUP`、`STORE_MONITORING_EXECUTION`。
+
+## M6-UI-R2 客户界面收口
+
+- KNOWN: 客户品牌已统一为“商海观澜 / 电商情报工作台”，用户确认的透明 Logo 已作为本地构建资产接入登录页、桌面侧栏、移动端导航和 favicon。
+- KNOWN: 客户界面不再展示 `012后台系统`、`012系统`、`后台系统`、`Mock-only` 或 API、SQLite、合同、schema、DOM、XPath、hash、IMAGE_UPLOAD 等内部技术文案。
+- KNOWN: 商品详情和变化中心已统一使用“历史”“近期调整”等客户可理解文案，图片变化缩略图、预览、商品详情、任务页和商品列表回归通过。
+- KNOWN: 前端自动化 42/42 PASS，lint、build、audit 通过；本机浏览器多路由多视口验证 28 项通过，无页面横向溢出、console error 或外部 Logo 请求。
+- KNOWN: 统一 `scripts\test-all.ps1` 通过：插件 308/308 PASS、后端 81 passed、前端 42/42 PASS，compileall、Alembic、Manifest 和第二大脑图谱检查通过。
+- KNOWN: M6-UI-R2 未修改插件、FastAPI、Pydantic、数据库、迁移、Manifest、本机端口、M6-B.1 任务语义或真实业务数据。
+
+M6-UI-R2 已完成，本轮不自动进入新业务实现；既定下一步仍为插件手动领取任务并在用户可见淘宝页面完成一次回传。
 
 M6-B.1 已完成本机任务队列与领取合同，但不执行插件采集。下一阶段为插件手动领取任务并在用户可见淘宝页面完成一次回传；`M6_AR2R_DEFAULT_SCOPE_REAL_RETEST` 仍是独立的 UNKNOWN 事实，不在本轮补做。
 

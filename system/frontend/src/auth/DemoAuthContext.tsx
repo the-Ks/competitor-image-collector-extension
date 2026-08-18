@@ -17,7 +17,7 @@ type DemoAuthContextValue = {
 
 export const defaultDemoUser: DemoUser = {
   name: '林亦然',
-  organization: '012 演示工作台',
+  organization: '商海观澜',
   role: '运营观察员',
   email: 'demo-user@012.local',
 };

@@ -23,10 +23,10 @@ export function AccountPage() {
         <div>
           <div className="row-actions">
             <Badge tone="gray">演示账户</Badge>
-            <Badge tone="blue">Mock-only</Badge>
+            <Badge tone="blue">工作台成员</Badge>
           </div>
           <h2>{user?.name ?? '演示用户'}</h2>
-          <p>本页不具备真实认证、权限保存、密码修改或服务器会话能力。</p>
+          <p>管理当前工作台中的个人显示信息。</p>
           <div className="detail-meta">
             <span>组织：{user?.organization}</span>
             <span>角色：{user?.role}</span>
@@ -39,8 +39,8 @@ export function AccountPage() {
         <section className="panel account-form-panel">
           <div className="panel-header">
             <div>
-              <h2>演示字段</h2>
-              <p>修改仅用于当前演示，刷新后不会保存。</p>
+              <h2>个人信息</h2>
+              <p>修改仅用于当前工作台会话。</p>
             </div>
           </div>
           <form className="dialog-form" onSubmit={submit}>
@@ -62,22 +62,22 @@ export function AccountPage() {
                 <input value={email} onChange={(event) => setEmail(event.target.value)} />
               </label>
             </div>
-            {saved ? <p className="form-note">已更新当前内存中的演示账户字段；没有写入服务器。</p> : null}
+            {saved ? <p className="form-note">个人信息已更新。</p> : null}
             <div className="dialog-actions">
-              <button type="submit" className="primary-button">更新演示字段</button>
+              <button type="submit" className="primary-button">保存信息</button>
             </div>
           </form>
         </section>
         <section className="panel account-scope-panel">
-          <h2>演示权限范围</h2>
+          <h2>工作台范围</h2>
           <div className="semantic-grid">
-            <span>查看 Mock 商品、店铺、变化和任务</span>
-            <span>使用本地筛选、排序和演示弹窗</span>
-            <span>不能保存真实账户、密码或权限</span>
+            <span>查看商品、店铺、近期调整和任务</span>
+            <span>使用筛选、排序和工作台操作</span>
+            <span>账户安全设置由后续版本提供</span>
           </div>
           <div className="compact-empty-state">
-            <strong>密码与安全验证：尚未接入</strong>
-            <span>双因素认证、服务器会话、权限组和审计日志均未实现。</span>
+            <strong>密码与安全验证：准备中</strong>
+            <span>安全设置将在后续版本开放。</span>
           </div>
         </section>
       </div>
