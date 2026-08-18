@@ -1,7 +1,7 @@
 ---
 type: project-brain-decisions
 project: "012"
-status: "m6-ui-r1-desktop-flat-workspace-decisions"
+status: "m6-b1-local-monitoring-task-queue-decisions"
 ---
 
 # 统一决策
@@ -72,3 +72,8 @@ status: "m6-ui-r1-desktop-flat-workspace-decisions"
 44. M6-UI-R1 商品详情采用摘要加五个标签页；完整来源链接视觉上保持单行省略，复制/打开操作始终读取完整 raw URL，不修改数据库值。
 45. M6-UI-R1 Dashboard 只保留真实业务支持的概览、今日变化、系统状态、采集端状态和最新接收；未接入的店铺动态/店铺变化空模块移除。
 46. M6-UI-R1 真实 UI 验证覆盖 1920、1440、1024、390 视口及核心路由；自动化和本机浏览器验证通过后，下一步等待用户决定，不自动进入新业务阶段。
+47. M6-B.1 先建立本机任务队列和版本化插件领取合同；系统的“立即检查”只创建任务，不在系统端自动执行或打开淘宝。
+48. M6-B.1 任务范围固定为淘宝商品快照、商品数据和 MAIN/DETAIL 图片；任务创建只接受已监控商品的精确 `last_successful_page_url`，缺失时 fail-closed。
+49. M6-B.1 通过活动任务 dedupe key 保证手动重复点击幂等；claim 采用条件更新原子领取与有限租约，过期回收，complete 重复提交幂等，fail 按 retryable/block 分类。
+50. M6-B.1 普通任务列表和详情不返回 lease token；任务 UI 只展示安全产品字段、范围、状态、错误摘要和来源链接，不展示内部 selector 或敏感诊断。
+51. M6-B.1 的插件实际领取、打开页面、可见采集、结果回传和失败重试执行留到 M6-B.2；定时调度、自动补偿、告警和店铺监控不因本轮提前实现。

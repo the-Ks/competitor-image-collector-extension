@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-ui-r1r-image-change-preview"
+status: "m6-b1-local-monitoring-task-queue"
 ---
 
 # 当前事实
@@ -29,13 +29,14 @@ status: "m6-ui-r1r-image-change-preview"
 ## KNOWN: 当前本机数据快照
 
 - SQLite 运行数据路径：`D:\work\012\system\data\012-system.db`。
-- Alembic revision：`20260817_0007`。
-- 商品记录：`4`。
-- 快照记录：`20`。
-- 图片记录：`153`。
-- 变化事件记录：`0`。
-- 监控目标记录：`1`。
-- 本机图片文件：`153`。
+- Alembic revision：`20260818_0008`。
+- 商品记录：`5`。
+- 快照记录：`22`。
+- 图片记录：`163`。
+- 变化事件记录：`1`。
+- 监控目标记录：`2`。
+- 本机图片文件：`163`。
+- 本机采集任务记录：`2`（真实 UI/API 验证产生 1 条 `PENDING` 和 1 条 `SUCCEEDED` 任务）。
 - 已确认真实商品 ID：`1055488863462`、`810424495799`、`1071228420344`、`985295301531`。
 - 测试商品 `1000123`：未出现在目标数据库。
 
@@ -179,7 +180,32 @@ status: "m6-ui-r1r-image-change-preview"
 - KNOWN: 本机真实浏览器验证使用商品 ID `2` 的已有本机数据，覆盖详情页、变化中心和 `1920/1440/1024/390` 视口；页面无横向溢出、console error 为 0，缩略图、分类/时间和 Lightbox 关闭焦点均通过。
 - KNOWN: 结构化验证与截图位于 `system/docs/previews/m6-ui-r1r-verification.json`、`m6-ui-r1r-image-change-preview.png` 和 `m6-ui-r1r-image-change-lightbox.png`。
 - KNOWN: `M6_UI_R1R_REAL_UI_RETEST = PASS`。
-- KNOWN: 本轮未进入 M6-B；下一阶段保持 `M6-B_LOCAL_MONITORING_TASK_SCHEDULING`，仍需用户决定是否开始。
+- KNOWN: M6-UI-R1R 已完成；随后本轮实施并验证 M6-B.1，本轮仍未进入插件执行阶段 M6-B.2。
+
+## KNOWN: M6-B.1 本机监控任务队列与插件领取合同（2026-08-18）
+
+- KNOWN: M6-B.1 在统一仓库 `D:\work\012\system` 实现了本机手动采集任务队列；系统只创建任务，当前不由系统自动打开淘宝、自动执行、定时调度或发出告警。
+- KNOWN: 当前任务范围严格固定为 `platform = TAOBAO`、`task_type = TAOBAO_PRODUCT_SNAPSHOT`、`product_data = true`、`image_categories = [MAIN, DETAIL]`。
+- KNOWN: 只有已监控且存在 `last_successful_page_url` 的商品才能创建任务；目标 URL 原样复制，缺失时 fail-closed 并返回“缺少完整采集链接，请先通过插件成功保存一次商品”。
+- KNOWN: 任务状态为 `PENDING`、`LEASED`、`SUCCEEDED`、`RETRYABLE_FAILED`、`BLOCKED`、`CANCELLED`；同一商品、范围和时间桶的活动任务幂等去重。
+- KNOWN: `/api/v1/local-connector/tasks/claim` 使用 `local-collection-task-claim.v1` 和 `PROJECT_012_EXTENSION` 合同，通过单条条件更新原子领取；租约默认 20 分钟，过期租约可被后续领取回收。
+- KNOWN: complete/fail、取消、手动重试和列表/详情 API 均只返回安全字段；普通查询不返回租约 token，完成重复提交幂等，失败按可重试/阻塞分类。
+- KNOWN: 商品详情“立即检查”只创建任务并显示等待插件领取；`/tasks` 已展示真实任务列表、状态、范围、目标链接和安全操作，不执行插件采集。
+- KNOWN: 迁移前已执行备份：`D:\work\012\system\data\backups\m5-m6-b1-pre-local-monitoring-task-queue-20260818-114656`；迁移 `20260818_0008` 后商品/快照/图片计数保持 `5/22/163`。
+- KNOWN: 自动化验证通过：插件 `308/308 PASS`，后端 `81 passed`，前端 `41/41 PASS`，frontend lint/build/audit、compileall、Alembic、Manifest 和第二大脑图谱检查通过。
+- KNOWN: 临时端口 `18112/18113` 的本机 API 与 Chrome UI 真实验证通过；任务经历 `PENDING → LEASED → SUCCEEDED`，重复完成幂等，任务列表和商品详情截图位于 `system/docs/previews/m6-b1-task-list.png`、`m6-b1-product-create-task.png`，结构化记录位于 `m6-b1-task-lifecycle-verification.json` 和 `m6-b1-browser-ui-verification.json`。
+- KNOWN: `M6_B1_LOCAL_TASK_QUEUE = PASS`。
+- KNOWN: `M6_B1_MANUAL_TASK_CREATION = PASS`。
+- KNOWN: `M6_B1_TASK_DEDUPLICATION = PASS`。
+- KNOWN: `M6_B1_ATOMIC_TASK_CLAIM = PASS`。
+- KNOWN: `M6_B1_LEASE_EXPIRY = PASS`。
+- KNOWN: `M6_B1_COMPLETE_IDEMPOTENCY = PASS`。
+- KNOWN: `M6_B1_FAILURE_CLASSIFICATION = PASS`。
+- KNOWN: `M6_B1_REAL_TASK_UI = PASS`。
+- KNOWN: `M6_B1_REAL_LOCAL_API_RETEST = PASS`。
+- NOT_IMPLEMENTED: `PLUGIN_TASK_CLAIM_EXECUTION`。
+- NOT_IMPLEMENTED: `AUTO_TAB_OPEN`、`DAILY_SCHEDULER`、`MISSED_TASK_CATCHUP`、`STORE_MONITORING_EXECUTION`。
+- INFERRED: M6-B.2 应在用户明确决定后实现插件手动领取、打开完整来源页面、读取并回传结果；本轮不实现。
 
 ## UNKNOWN
 

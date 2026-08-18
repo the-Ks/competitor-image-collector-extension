@@ -1,0 +1,35 @@
+{
+  "environment": "local-only",
+  "backend": "http://127.0.0.1:18112",
+  "task_id": 1,
+  "task_type": "TAOBAO_PRODUCT_SNAPSHOT",
+  "platform": "TAOBAO",
+  "scope": {
+    "product_data": true,
+    "image_categories": ["MAIN", "DETAIL"]
+  },
+  "lifecycle": ["PENDING", "LEASED", "SUCCEEDED"],
+  "claim": {
+    "contract": "local-collection-task-claim.v1",
+    "executor": "PROJECT_012_EXTENSION",
+    "atomic_single_claim": true,
+    "lease_token_omitted_from_normal_query": true
+  },
+  "complete": {
+    "status": "SUCCEEDED",
+    "result_snapshot_bound": true,
+    "repeat_complete_idempotent": true,
+    "normal_detail_lease_token_is_null": true
+  },
+  "browser_ui": {
+    "login": "PASS",
+    "product_detail_immediate_check": "PASS",
+    "task_list": "PASS",
+    "horizontal_overflow_free_at_1440": true,
+    "console_errors": []
+  },
+  "screenshots": [
+    "m6-b1-task-list.png",
+    "m6-b1-product-create-task.png"
+  ]
+}

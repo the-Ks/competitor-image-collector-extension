@@ -1,7 +1,7 @@
 ---
 type: project-brain-frozen
 project: "012"
-status: "m6-ui-r1-desktop-flat-workspace-frozen-boundaries"
+status: "m6-b1-local-monitoring-task-queue-frozen-boundaries"
 ---
 
 # 冻结边界
@@ -44,6 +44,12 @@ status: "m6-ui-r1-desktop-flat-workspace-frozen-boundaries"
 - M6-UI-R1 桌面商品列表使用单列宽行，移动端才回退为卡片；页面级 `scrollWidth` 必须不超过 `clientWidth`，长来源链接视觉上单行省略但复制/打开仍使用完整原始值。
 - M6-UI-R1 主图取色只能用于细侧边线、状态点、小标签或轻微 hover 强调，不得染整行、整页或造成文字对比度风险。
 - 拼多多不属于当前网页采集范围。
+- M6-B.1 任务平台和类型冻结为 `TAOBAO` / `TAOBAO_PRODUCT_SNAPSHOT`；任务范围冻结为 `product_data=true` 与 `image_categories=[MAIN, DETAIL]`，不得由 claim 请求扩大到 SKU/OTHER 或其他平台。
+- M6-B.1 任务只能由用户在系统商品详情点击“立即检查”创建；系统不自动打开标签页、不自动执行、不定时、不轮询、不告警，插件执行属于后续 M6-B.2。
+- M6-B.1 创建任务必须复制完整 `products.last_successful_page_url`；缺失时必须 fail-closed，不得退回 canonical URL 或猜测完整来源。
+- M6-B.1 活动任务按稳定 dedupe key 幂等；claim 必须使用 `local-collection-task-claim.v1`、`PROJECT_012_EXTENSION` 和原子状态更新，租约 token 只在 claim 响应返回，普通列表/详情不得返回。
+- M6-B.1 任务状态冻结为 `PENDING`、`LEASED`、`SUCCEEDED`、`RETRYABLE_FAILED`、`BLOCKED`、`CANCELLED`；租约过期可回收到 PENDING，complete 重复提交幂等，失败必须按可重试/阻塞分类。
+- M6-B.1 任务和 UI 不得保存或展示 Cookie、Token、Authorization、Storage、Profile、DOM、HTML、XPath、动态 class 或浏览器指纹；任务结果只保留安全摘要和快照关联。
 
 ## 本机数据冻结原则
 

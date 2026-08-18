@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
+  createBackendProductCollectionTask,
   createBackendProductMonitoring,
   getBackendProduct,
   listBackendProductChanges,
@@ -138,6 +139,9 @@ export function ProductDetailPage() {
   const [preview, setPreview] = useState<BackendProductImage | null>(null);
   const [monitoringBusy, setMonitoringBusy] = useState(false);
   const [monitoringError, setMonitoringError] = useState<string | null>(null);
+  const [collectionTaskBusy, setCollectionTaskBusy] = useState(false);
+  const [collectionTaskMessage, setCollectionTaskMessage] = useState<string | null>(null);
+  const [collectionTaskError, setCollectionTaskError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [activeTab, setActiveTab] = useState<ProductDetailTab>('overview');
@@ -287,6 +291,21 @@ export function ProductDetailPage() {
     }
   };
 
+  const createCollectionTask = async () => {
+    if (!product || product.monitoring.status !== 'ACTIVE' || !product.last_successful_page_url) return;
+    setCollectionTaskBusy(true);
+    setCollectionTaskMessage(null);
+    setCollectionTaskError(null);
+    try {
+      const response = await createBackendProductCollectionTask(product.id);
+      setCollectionTaskMessage(response.created ? '已加入待执行任务，等待插件领取' : '该商品已有待执行任务');
+    } catch (reason) {
+      setCollectionTaskError(reason instanceof Error ? reason.message : '创建采集任务失败');
+    } finally {
+      setCollectionTaskBusy(false);
+    }
+  };
+
   if (!productId) {
     return <EmptyState title="未找到商品" description="当前地址缺少商品 ID。" actionLabel="返回监控商品" actionTo="/products" />;
   }
@@ -366,8 +385,16 @@ export function ProductDetailPage() {
             <button type="button" className="secondary-button" onClick={() => void refreshData('manual')} disabled={refreshing}>
               {refreshing ? '刷新中…' : '刷新数据'}
             </button>
+            {product.monitoring.status === 'ACTIVE' && product.last_successful_page_url ? (
+              <button type="button" className="primary-button" onClick={() => void createCollectionTask()} disabled={collectionTaskBusy}>
+                {collectionTaskBusy ? '加入中…' : '立即检查'}
+              </button>
+            ) : null}
             <span className="safe-wrap-text">当前状态：{monitoringLabel(product.monitoring.status)}</span>
             {monitoringError ? <span className="form-error safe-wrap-text">{monitoringError}</span> : null}
+            {product.monitoring.status === 'ACTIVE' && !product.last_successful_page_url ? <span className="form-error safe-wrap-text">缺少完整采集链接，请先通过插件成功保存一次商品</span> : null}
+            {collectionTaskMessage ? <span className="form-success safe-wrap-text">{collectionTaskMessage}</span> : null}
+            {collectionTaskError ? <span className="form-error safe-wrap-text">{collectionTaskError}</span> : null}
           </div>
         </div>
       </section>

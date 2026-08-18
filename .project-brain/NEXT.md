@@ -1,13 +1,13 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m6-b-local-monitoring-task-scheduling"
+status: "m6-b2-plugin-manual-task-execution"
 ---
 
 # 下一步
 
 ```text
-NEXT = M6-B_LOCAL_MONITORING_TASK_SCHEDULING
+NEXT = M6_B2_PLUGIN_MANUAL_TASK_EXECUTION
 ```
 
 ## 当前下一步
@@ -23,11 +23,16 @@ NEXT = M6-B_LOCAL_MONITORING_TASK_SCHEDULING
 - UNKNOWN: `M6_AR2R_DEFAULT_SCOPE_REAL_RETEST = NOT_RUN`；仅待一次真实 UI 下拉框确认。
 - KNOWN: M6-UI-R1R 已在商品详情变化和变化中心以本机安全缩略图展示 `IMAGE_ADDED`，复用已有图片预览 Modal，并对无效图片提供“图片暂不可用”回退；自动化和本机浏览器验证通过。
 - KNOWN: `M6_UI_R1R_REAL_UI_RETEST = PASS`，`M6_UI_R1R_EXTERNAL_IMAGE_REQUESTS = 0`。
+- KNOWN: M6-B.1 已完成本机手动采集任务队列、任务详情/取消/重试 UI、精确淘宝完整来源链接保护和插件领取合同；本轮未让插件自动领取或执行任务。
+- KNOWN: `M6_B1_LOCAL_TASK_QUEUE = PASS`、`M6_B1_MANUAL_TASK_CREATION = PASS`、`M6_B1_TASK_DEDUPLICATION = PASS`、`M6_B1_ATOMIC_TASK_CLAIM = PASS`。
+- KNOWN: `M6_B1_LEASE_EXPIRY = PASS`、`M6_B1_COMPLETE_IDEMPOTENCY = PASS`、`M6_B1_FAILURE_CLASSIFICATION = PASS`、`M6_B1_REAL_TASK_UI = PASS`、`M6_B1_REAL_LOCAL_API_RETEST = PASS`。
+- KNOWN: 真实本机验证证据位于 `system/docs/previews/m6-b1-task-list.png`、`m6-b1-product-create-task.png` 和对应 JSON 记录；临时验证服务已停止。
+- NOT_IMPLEMENTED: `PLUGIN_TASK_CLAIM_EXECUTION`、`AUTO_TAB_OPEN`、`DAILY_SCHEDULER`、`MISSED_TASK_CATCHUP`、`STORE_MONITORING_EXECUTION`。
 
-M6-UI-R1R 已完成本机系统前端新增图片变化可视化和真实浏览器验证。`M6_AR2R_DEFAULT_SCOPE_REAL_RETEST` 仍是独立的 UNKNOWN 待复验事实；本轮不自动扩大范围，下一阶段仅保留 M6-B 本机监控任务调度，未开始实施。
+M6-B.1 已完成本机任务队列与领取合同，但不执行插件采集。下一阶段为插件手动领取任务并在用户可见淘宝页面完成一次回传；`M6_AR2R_DEFAULT_SCOPE_REAL_RETEST` 仍是独立的 UNKNOWN 事实，不在本轮补做。
 
 ```text
-NEXT = M6-B_LOCAL_MONITORING_TASK_SCHEDULING
+NEXT = M6_B2_PLUGIN_MANUAL_TASK_EXECUTION
 ```
 
 ## 当前不得执行
@@ -36,3 +41,4 @@ NEXT = M6-B_LOCAL_MONITORING_TASK_SCHEDULING
 - 不自动访问真实电商网站，不实现账号池、验证码绕过或平台风控绕过。
 - 不删除旧 `D:\work\012-system`。
 - 不 push、PR、merge main 或修改 remote。
+- 不在 M6-B.2 完成前实现定时调度、自动补偿、店铺级监控、自动告警或其他平台执行。

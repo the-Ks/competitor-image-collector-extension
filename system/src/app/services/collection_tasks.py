@@ -1,0 +1,433 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import secrets
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from fastapi import HTTPException
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core.time import as_utc, utc_iso
+from app.models.product import CollectionTask, Product, ProductMonitoringTarget, ProductSnapshot
+from app.schemas.collection_tasks import (
+    CollectionScope,
+    CollectionTaskClaimRequest,
+    CollectionTaskCompleteRequest,
+    CollectionTaskCreateRequest,
+    CollectionTaskFailRequest,
+    TASK_CLAIM_EXECUTOR,
+    TASK_CLAIM_SCHEMA,
+    TASK_IMAGE_CATEGORIES,
+    TASK_PLATFORM_TAOBAO,
+    TASK_TYPE_TAOBAO_SNAPSHOT,
+)
+from app.services.product_changes import MONITORING_ACTIVE
+from app.services.taobao_snapshots import decode_json, encode_json
+
+TASK_STATUS_PENDING = "PENDING"
+TASK_STATUS_LEASED = "LEASED"
+TASK_STATUS_SUCCEEDED = "SUCCEEDED"
+TASK_STATUS_RETRYABLE_FAILED = "RETRYABLE_FAILED"
+TASK_STATUS_BLOCKED = "BLOCKED"
+TASK_STATUS_CANCELLED = "CANCELLED"
+TASK_STATUSES = (
+    TASK_STATUS_PENDING,
+    TASK_STATUS_LEASED,
+    TASK_STATUS_SUCCEEDED,
+    TASK_STATUS_RETRYABLE_FAILED,
+    TASK_STATUS_BLOCKED,
+    TASK_STATUS_CANCELLED,
+)
+ACTIVE_TASK_STATUSES = (TASK_STATUS_PENDING, TASK_STATUS_LEASED)
+RETRYABLE_TASK_STATUSES = (TASK_STATUS_RETRYABLE_FAILED, TASK_STATUS_BLOCKED)
+LEASE_DURATION = timedelta(minutes=20)
+DEFAULT_MAX_ATTEMPTS = 3
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def supported_scope(scope: CollectionScope) -> dict[str, Any]:
+    return {
+        "product_data": True,
+        "image_categories": list(TASK_IMAGE_CATEGORIES),
+    }
+
+
+def normalize_schedule(value: datetime | None, now: datetime) -> datetime:
+    normalized = as_utc(value or now)
+    assert normalized is not None
+    return normalized
+
+
+def schedule_bucket(value: datetime) -> str:
+    normalized = as_utc(value)
+    assert normalized is not None
+    return normalized.replace(second=0, microsecond=0).isoformat()
+
+
+def active_dedupe_key(task_type: str, platform: str, product_id: int, scope: str, scheduled_for: datetime) -> str:
+    document = {
+        "platform": platform,
+        "product_id": product_id,
+        "scope": json.loads(scope),
+        "scheduled_time_bucket": schedule_bucket(scheduled_for),
+        "task_type": task_type,
+    }
+    encoded = json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def release_dedupe_key(task: CollectionTask, now: datetime) -> None:
+    task.dedupe_key = hashlib.sha256(
+        f"{task.dedupe_key}:terminal:{task.id}:{now.isoformat()}".encode("utf-8")
+    ).hexdigest()
+
+
+def task_product_summary(task: CollectionTask) -> dict[str, Any]:
+    product = task.product
+    latest = product.snapshots[0] if product.snapshots else None
+    return {
+        "id": product.id,
+        "external_product_id": product.external_product_id,
+        "title": latest.title if latest else None,
+        "store": latest.store if latest else None,
+    }
+
+
+def task_to_dict(task: CollectionTask, *, include_lease_token: bool = False) -> dict[str, Any]:
+    result = decode_json(task.result_summary) if task.result_summary else None
+    return {
+        "id": task.id,
+        "task_type": task.task_type,
+        "platform": task.platform,
+        "product_id": task.product.external_product_id,
+        "product_internal_id": task.product_id,
+        "product": task_product_summary(task),
+        "monitoring_target_id": task.monitoring_target_id,
+        "target_url": task.target_url,
+        "collection_scope": decode_json(task.collection_scope),
+        "status": task.status,
+        "scheduled_for": utc_iso(task.scheduled_for),
+        "available_at": utc_iso(task.available_at),
+        "lease_token": task.lease_token if include_lease_token else None,
+        "lease_expires_at": utc_iso(task.lease_expires_at),
+        "attempt_count": task.attempt_count,
+        "max_attempts": task.max_attempts,
+        "last_error_code": task.last_error_code,
+        "last_error_message": task.last_error_message,
+        "result_snapshot_id": task.result_snapshot_id,
+        "result": result,
+        "created_at": utc_iso(task.created_at),
+        "updated_at": utc_iso(task.updated_at),
+        "completed_at": utc_iso(task.completed_at),
+    }
+
+
+def get_collection_task(session: Session, task_id: int) -> CollectionTask:
+    task = session.get(CollectionTask, task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail={"code": "collection_task_not_found"})
+    return task
+
+
+def create_collection_task(
+    session: Session,
+    product: Product,
+    payload: CollectionTaskCreateRequest,
+) -> tuple[CollectionTask, bool]:
+    if product.platform != TASK_PLATFORM_TAOBAO:
+        raise HTTPException(status_code=422, detail={"code": "unsupported_platform"})
+    if not product.last_successful_page_url:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "missing_last_successful_page_url",
+                "message": "缺少完整采集链接，请先通过插件成功保存一次商品",
+            },
+        )
+
+    monitoring_target = session.scalar(
+        select(ProductMonitoringTarget).where(ProductMonitoringTarget.product_id == product.id)
+    )
+    if monitoring_target is None or monitoring_target.status != MONITORING_ACTIVE:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "monitoring_required", "message": "请先加入监控后再创建采集任务"},
+        )
+
+    now = utc_now()
+    scheduled_for = normalize_schedule(payload.scheduled_for, now)
+    available_at = scheduled_for if scheduled_for > now else now
+    scope_json = encode_json(supported_scope(payload.collection_scope))
+    dedupe_key = active_dedupe_key(
+        payload.task_type,
+        TASK_PLATFORM_TAOBAO,
+        product.id,
+        scope_json,
+        scheduled_for,
+    )
+    existing = session.scalar(
+        select(CollectionTask)
+        .where(
+            CollectionTask.dedupe_key == dedupe_key,
+            CollectionTask.status.in_(ACTIVE_TASK_STATUSES),
+        )
+        .limit(1)
+    )
+    if existing is not None:
+        return existing, False
+
+    task = CollectionTask(
+        task_type=payload.task_type,
+        platform=TASK_PLATFORM_TAOBAO,
+        product_id=product.id,
+        monitoring_target_id=monitoring_target.id,
+        target_url=product.last_successful_page_url,
+        collection_scope=scope_json,
+        status=TASK_STATUS_PENDING,
+        scheduled_for=scheduled_for,
+        available_at=available_at,
+        lease_token=None,
+        lease_expires_at=None,
+        attempt_count=0,
+        max_attempts=DEFAULT_MAX_ATTEMPTS,
+        dedupe_key=dedupe_key,
+        last_error_code=None,
+        last_error_message=None,
+        result_snapshot_id=None,
+        result_summary=None,
+        created_at=now,
+        updated_at=now,
+        completed_at=None,
+    )
+    session.add(task)
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        existing = session.scalar(
+            select(CollectionTask).where(
+                CollectionTask.dedupe_key == dedupe_key,
+                CollectionTask.status.in_(ACTIVE_TASK_STATUSES),
+            )
+        )
+        if existing is None:
+            raise
+        return existing, False
+    session.refresh(task)
+    return task, True
+
+
+def recover_expired_leases(session: Session, now: datetime) -> None:
+    session.execute(
+        update(CollectionTask)
+        .where(
+            CollectionTask.status == TASK_STATUS_LEASED,
+            CollectionTask.lease_expires_at.is_not(None),
+            CollectionTask.lease_expires_at <= now,
+        )
+        .values(
+            status=TASK_STATUS_PENDING,
+            lease_token=None,
+            lease_expires_at=None,
+            updated_at=now,
+        )
+    )
+
+
+def claim_collection_task(
+    session: Session,
+    payload: CollectionTaskClaimRequest,
+) -> CollectionTask | None:
+    if payload.schema_ != TASK_CLAIM_SCHEMA or payload.executor != TASK_CLAIM_EXECUTOR:
+        raise HTTPException(status_code=422, detail={"code": "unsupported_task_claim_contract"})
+    if TASK_PLATFORM_TAOBAO not in payload.platforms or TASK_TYPE_TAOBAO_SNAPSHOT not in payload.task_types:
+        return None
+
+    now = utc_now()
+    recover_expired_leases(session, now)
+    lease_token = secrets.token_urlsafe(32)
+    lease_expires_at = now + LEASE_DURATION
+    candidate_id = (
+        select(CollectionTask.id)
+        .where(
+            CollectionTask.status == TASK_STATUS_PENDING,
+            CollectionTask.platform == TASK_PLATFORM_TAOBAO,
+            CollectionTask.task_type == TASK_TYPE_TAOBAO_SNAPSHOT,
+            CollectionTask.available_at <= now,
+        )
+        .order_by(CollectionTask.available_at.asc(), CollectionTask.scheduled_for.asc(), CollectionTask.created_at.asc(), CollectionTask.id.asc())
+        .limit(1)
+        .scalar_subquery()
+    )
+    result = session.execute(
+        update(CollectionTask)
+        .where(
+            CollectionTask.id == candidate_id,
+            CollectionTask.status == TASK_STATUS_PENDING,
+            CollectionTask.available_at <= now,
+        )
+        .values(
+            status=TASK_STATUS_LEASED,
+            lease_token=lease_token,
+            lease_expires_at=lease_expires_at,
+            attempt_count=CollectionTask.attempt_count + 1,
+            updated_at=now,
+        )
+    )
+    if result.rowcount != 1:
+        session.commit()
+        return None
+    task = session.scalar(select(CollectionTask).where(CollectionTask.lease_token == lease_token))
+    session.commit()
+    if task is not None:
+        session.refresh(task)
+    return task
+
+
+def ensure_leased_by_token(task: CollectionTask, lease_token: str) -> None:
+    if task.status != TASK_STATUS_LEASED:
+        raise HTTPException(status_code=409, detail={"code": "task_not_leased"})
+    if not secrets.compare_digest(task.lease_token or "", lease_token):
+        raise HTTPException(status_code=409, detail={"code": "lease_mismatch"})
+
+
+def complete_collection_task(
+    session: Session,
+    task_id: int,
+    payload: CollectionTaskCompleteRequest,
+) -> tuple[CollectionTask, bool]:
+    task = get_collection_task(session, task_id)
+    if task.status == TASK_STATUS_SUCCEEDED:
+        return task, True
+    ensure_leased_by_token(task, payload.lease_token)
+    if payload.result.product_id != task.product.external_product_id:
+        raise HTTPException(status_code=409, detail={"code": "task_product_mismatch"})
+    if payload.result.snapshot_id is not None:
+        snapshot = session.get(ProductSnapshot, payload.result.snapshot_id)
+        if snapshot is None or snapshot.product_id != task.product_id:
+            raise HTTPException(status_code=409, detail={"code": "task_snapshot_mismatch"})
+
+    now = utc_now()
+    task.status = TASK_STATUS_SUCCEEDED
+    task.lease_token = None
+    task.lease_expires_at = None
+    task.result_snapshot_id = payload.result.snapshot_id
+    task.result_summary = encode_json(payload.result.model_dump(mode="json"))
+    task.last_error_code = None
+    task.last_error_message = None
+    task.completed_at = now
+    task.updated_at = now
+    session.flush()
+    release_dedupe_key(task, now)
+    session.commit()
+    session.refresh(task)
+    return task, False
+
+
+def fail_collection_task(
+    session: Session,
+    task_id: int,
+    payload: CollectionTaskFailRequest,
+) -> CollectionTask:
+    task = get_collection_task(session, task_id)
+    ensure_leased_by_token(task, payload.lease_token)
+    now = utc_now()
+    status = TASK_STATUS_RETRYABLE_FAILED if payload.retryable and task.attempt_count < task.max_attempts else TASK_STATUS_BLOCKED
+    task.status = status
+    task.lease_token = None
+    task.lease_expires_at = None
+    task.last_error_code = payload.error_code
+    task.last_error_message = payload.message
+    task.updated_at = now
+    task.completed_at = None
+    session.flush()
+    release_dedupe_key(task, now)
+    session.commit()
+    session.refresh(task)
+    return task
+
+
+def retry_collection_task(session: Session, task_id: int) -> CollectionTask:
+    task = get_collection_task(session, task_id)
+    if task.status not in RETRYABLE_TASK_STATUSES:
+        raise HTTPException(status_code=409, detail={"code": "task_not_retryable"})
+    was_blocked = task.status == TASK_STATUS_BLOCKED
+    active_key = active_dedupe_key(task.task_type, task.platform, task.product_id, task.collection_scope, task.scheduled_for)
+    conflict = session.scalar(
+        select(CollectionTask).where(
+            CollectionTask.id != task.id,
+            CollectionTask.dedupe_key == active_key,
+            CollectionTask.status.in_(ACTIVE_TASK_STATUSES),
+        )
+    )
+    if conflict is not None:
+        raise HTTPException(status_code=409, detail={"code": "active_task_exists"})
+    now = utc_now()
+    task.status = TASK_STATUS_PENDING
+    task.dedupe_key = active_key
+    task.available_at = now
+    task.lease_token = None
+    task.lease_expires_at = None
+    if was_blocked:
+        task.attempt_count = 0
+    task.last_error_code = None
+    task.last_error_message = None
+    task.result_snapshot_id = None
+    task.result_summary = None
+    task.completed_at = None
+    task.updated_at = now
+    session.commit()
+    session.refresh(task)
+    return task
+
+
+def cancel_collection_task(session: Session, task_id: int) -> CollectionTask:
+    task = get_collection_task(session, task_id)
+    if task.status not in (TASK_STATUS_PENDING, *RETRYABLE_TASK_STATUSES):
+        raise HTTPException(status_code=409, detail={"code": "task_not_cancellable"})
+    now = utc_now()
+    task.status = TASK_STATUS_CANCELLED
+    task.updated_at = now
+    task.completed_at = now
+    session.flush()
+    release_dedupe_key(task, now)
+    session.commit()
+    session.refresh(task)
+    return task
+
+
+def list_collection_tasks(
+    session: Session,
+    *,
+    status: str | None,
+    product_id: int | None,
+    page: int,
+    page_size: int,
+) -> dict[str, Any]:
+    if status is not None and status not in TASK_STATUSES:
+        raise HTTPException(status_code=422, detail={"code": "invalid_task_status"})
+    filters = []
+    if status is not None:
+        filters.append(CollectionTask.status == status)
+    if product_id is not None:
+        filters.append(CollectionTask.product_id == product_id)
+    query = select(CollectionTask).where(*filters)
+    total = int(session.scalar(select(func.count(CollectionTask.id)).where(*filters)) or 0)
+    tasks = session.scalars(
+        query.order_by(CollectionTask.scheduled_for.asc(), CollectionTask.created_at.asc(), CollectionTask.id.asc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    return {
+        "items": [task_to_dict(task) for task in tasks],
+        "page": page,
+        "page_size": page_size,
+        "total": total,
+    }

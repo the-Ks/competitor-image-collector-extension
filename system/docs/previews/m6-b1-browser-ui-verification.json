@@ -1,0 +1,17 @@
+{
+  "browser": "Chrome headless CDP",
+  "frontend_url": "http://127.0.0.1:18113",
+  "backend_url": "http://127.0.0.1:18112",
+  "viewport": {
+    "width": 1440,
+    "height": 1100
+  },
+  "login": "PASS",
+  "product_detail": "PASS",
+  "immediate_check_clicked": true,
+  "product_task_feedback": true,
+  "task_list_visible": true,
+  "task_list_safe_fields": true,
+  "horizontal_overflow_free": true,
+  "console_errors": []
+}

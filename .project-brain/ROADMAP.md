@@ -1,7 +1,7 @@
 ---
 type: project-brain-roadmap
 project: "012"
-status: "m6-ui-r1r-image-change-preview"
+status: "m6-b1-local-monitoring-task-queue"
 ---
 
 # 总路线
@@ -75,7 +75,7 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 - M6-A Dashboard 今日变化使用真实变化 API。
 - M6-A.R 已完成淘宝快照上下文可比性保护：同一已知上下文才比较上下文敏感展示字段，不同或未知上下文 fail-closed。
 - M6-A.R1 已完成淘宝 URL canonical identity、商品 page readiness 有界重试、UTC 时间输出/本地显示、详情可见刷新、canonical URL 复制和语义快照去重。
-- M6-A.R1 已完成本地迁移与数据保护验证；当前真实 Chrome URL/重复保存/切换上下文复验为 `NOT_RUN`，不得进入 M6-B。
+- M6-A.R1 已完成本地迁移与数据保护验证；真实 Chrome URL/重复保存/切换上下文复验仍为 `NOT_RUN`，本轮 M6-B.1 只建立本机任务队列，不依赖插件实际执行闭环。
 - M6-A.R2 已完成完整成功淘宝 raw URL 独立持久化、URL-only 语义去重、简化页面 fail-closed 保护、默认全商品图片导入和详情复制/打开 raw URL。
 - M6-A.R2 已完成本地备份、0007 nullable TEXT 迁移、数据计数保持和自动化回归；用户真实 Chrome 已确认完整 raw URL、简化页保护、多商品保存、部分失败隔离和时间/时区显示通过。
 - M6-A.R2R 已将图片默认导入范围调整为 `MAIN + DETAIL`，保留全量、主图、SKU、手动和不导入等显式模式；自动化回归通过，默认下拉框真实 UI 复验仍待执行。
@@ -84,6 +84,10 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 - M6-UI-R1 已通过本机真实浏览器的多路由、多视口验证；无页面横向溢出、无 Canvas、无 console error，长来源链接保持单行视觉省略和完整复制/打开能力。
 - M6-UI-R1R 已将 `IMAGE_ADDED` 变化事件改为安全本机缩略图展示，详情页和变化中心复用同一图片预览组件与既有 Lightbox；分类、时间和非图片变化信息保持可见。
 - M6-UI-R1R 已对无效图片路径提供稳定“图片暂不可用”回退；本机浏览器验证无外部图片请求，缩略图、Escape 关闭和焦点恢复均通过。
+- M6-B.1 已完成本机手动采集任务队列：系统从已监控商品创建 `PENDING` 任务，保存精确 `last_successful_page_url`，只允许 TAOBAO 商品快照和 MAIN/DETAIL 图片范围。
+- M6-B.1 已完成原子 claim、20 分钟租约、过期回收、complete/fail 幂等/分类、取消/手动重试以及真实 `/tasks` 任务列表和商品详情“立即检查”入口。
+- M6-B.1 未实现插件自动领取、淘宝标签页打开、页面读取回传、定时调度、漏采补偿、告警或店铺级执行。
+- M6-B.1 自动化验证和临时端口真实本机 API/UI 验证通过；截图和结构化记录位于 `system/docs/previews/`。
 
 待实现或待复验：
 
@@ -97,6 +101,7 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 - M6-A.R 真实淘宝同一上下文与切换上下文复验。
 - M6-A.R1 真实淘宝短/长 URL、页面 readiness、时间和状态快照复验。
 - M6-A.R2R 真实淘宝默认下拉框 `MAIN + DETAIL` 单次 UI 复验。
+- M6-B.2 插件手动领取任务、打开完整来源页面、执行一次可见采集并回传 complete/fail 结果。
 
 当前 UI 收口状态：
 
@@ -105,7 +110,10 @@ M6_UI_R1_REAL_UI_RETEST = PASS
 M6_UI_R1R_IMAGE_CHANGE_THUMBNAIL = PASS
 M6_UI_R1R_EXISTING_LIGHTBOX_REUSE = PASS
 M6_UI_R1R_REAL_UI_RETEST = PASS
-NEXT = M6-B_LOCAL_MONITORING_TASK_SCHEDULING
+M6_B1_LOCAL_TASK_QUEUE = PASS
+M6_B1_REAL_LOCAL_API_RETEST = PASS
+PLUGIN_TASK_CLAIM_EXECUTION = NOT_IMPLEMENTED
+NEXT = M6_B2_PLUGIN_MANUAL_TASK_EXECUTION
 ```
 
 定时采集必须依赖用户本机可见浏览器和已授权页面，不实现账号池、云端模拟登录或绕过平台风控。

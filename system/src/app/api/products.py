@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session
 from app.core.time import utc_iso
 from app.db.deps import get_session
 from app.models.product import Product, ProductImage, ProductSnapshot
+from app.schemas.collection_tasks import CollectionTaskCreateRequest
 from app.schemas.monitoring import MonitoringStatusPatch
+from app.services.collection_tasks import create_collection_task, task_to_dict
 from app.services.product_changes import (
     create_monitoring_target,
     get_monitoring_target,
@@ -203,6 +205,17 @@ def list_product_snapshots(product_id: int, session: Session = Depends(get_sessi
         "items": unique_snapshots,
         "total": len(unique_snapshots),
     }
+
+
+@router.post("/{product_id}/collection-tasks")
+def create_product_collection_task(
+    product_id: int,
+    payload: CollectionTaskCreateRequest | None = Body(default=None),
+    session: Session = Depends(get_session),
+) -> dict[str, object]:
+    product = get_product_or_404(session, product_id)
+    task, created = create_collection_task(session, product, payload or CollectionTaskCreateRequest())
+    return {"created": created, "task": task_to_dict(task)}
 
 
 @router.post("/{product_id}/monitoring")

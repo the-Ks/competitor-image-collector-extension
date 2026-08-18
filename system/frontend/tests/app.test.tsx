@@ -62,6 +62,7 @@ const apiProduct = {
   platform: 'TAOBAO',
   external_product_id: '12345678901',
   canonical_url: 'https://item.taobao.com/item.htm?id=12345678901',
+  last_successful_page_url: 'https://item.taobao.com/item.htm?id=12345678901&skuId=9001&abbucket=16',
   first_seen_at: '2026-08-14T01:03:00+08:00',
   last_seen_at: '2026-08-14T01:03:00+08:00',
   snapshot_count: 1,
@@ -121,6 +122,32 @@ const apiImageChange: BackendProductChangeEvent = {
   comparison_batch: 'image:12',
 };
 
+const apiTask = {
+  id: 31,
+  task_type: 'TAOBAO_PRODUCT_SNAPSHOT',
+  platform: 'TAOBAO',
+  product_id: '12345678901',
+  product_internal_id: 1,
+  product: { id: 1, external_product_id: '12345678901', title: apiSnapshot.title, store: apiSnapshot.store },
+  monitoring_target_id: 8,
+  target_url: 'https://item.taobao.com/item.htm?id=12345678901&skuId=9001&abbucket=16',
+  collection_scope: { product_data: true, image_categories: ['MAIN', 'DETAIL'] },
+  status: 'RETRYABLE_FAILED',
+  scheduled_for: '2026-08-18T04:00:00Z',
+  available_at: '2026-08-18T04:00:00Z',
+  lease_token: null,
+  lease_expires_at: null,
+  attempt_count: 1,
+  max_attempts: 3,
+  last_error_code: 'NETWORK_ERROR',
+  last_error_message: '网络暂时不可用',
+  result_snapshot_id: null,
+  result: null,
+  created_at: '2026-08-18T03:55:00Z',
+  updated_at: '2026-08-18T04:00:00Z',
+  completed_at: null,
+};
+
 function cssRule(selector: string) {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return cssText.match(new RegExp(`${escaped}\\s*\\{([\\s\\S]*?)\\}`))?.[1] ?? '';
@@ -143,9 +170,22 @@ function jsonResponse(payload: unknown, status = 200) {
   } as Response;
 }
 
-function mockProductApi(items: Array<typeof apiProduct> = [apiProduct], imageItems: unknown[] = [], changeItems: BackendProductChangeEvent[] = []) {
-  const fetchSpy = vi.fn(async (input: RequestInfo | URL) => {
+function mockProductApi(items: Array<typeof apiProduct> = [apiProduct], imageItems: unknown[] = [], changeItems: BackendProductChangeEvent[] = [], taskItems: Array<Record<string, unknown>> = []) {
+  const currentTasks = [...taskItems];
+  const fetchSpy = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
+    if (url.includes('/api/v1/collection-tasks')) {
+      const taskMatch = url.match(/\/collection-tasks\/(\d+)\/(cancel|retry)$/);
+      if (taskMatch && init?.method === 'POST') {
+        const task = currentTasks.find((candidate) => candidate.id === Number(taskMatch[1]));
+        if (task) task.status = taskMatch[2] === 'cancel' ? 'CANCELLED' : 'PENDING';
+        return jsonResponse({ status: task?.status ?? 'PENDING', task });
+      }
+      return jsonResponse({ items: currentTasks, page: 1, page_size: 50, total: currentTasks.length });
+    }
+    if (url.includes('/api/v1/products/1/collection-tasks') && init?.method === 'POST') {
+      return jsonResponse({ created: true, task: apiTask });
+    }
     if (url.includes('/api/v1/changes')) {
       return jsonResponse({ items: changeItems, page: 1, page_size: 100, total: changeItems.length, change_types: [] });
     }
@@ -299,12 +339,41 @@ describe('M4 C3A production shell and mock removal', () => {
     expect(screen.queryByText(/价格趋势|库存趋势|主图版本发生变化/)).not.toBeInTheDocument();
 
     renderAt('/tasks');
-    expect(screen.getByText('暂无采集任务')).toBeInTheDocument();
+    expect(await screen.findByText('暂无采集任务')).toBeInTheDocument();
     expect(document.body.textContent).not.toContain('TASK-');
 
     renderAt('/notifications');
     expect(screen.getByText('暂无通知')).toBeInTheDocument();
     expect(document.body.textContent).not.toContain('未读数量');
+  });
+
+  it('renders the real task queue with safe fields and requeue action', async () => {
+    const user = userEvent.setup();
+    mockProductApi([], [], [], [apiTask]);
+    renderAt('/tasks');
+
+    expect(await screen.findByText('ANON_LOCAL_RECEIVER_SAMPLE 商品标题')).toBeInTheDocument();
+    expect(screen.getAllByText('失败/阻塞').length).toBeGreaterThan(0);
+    expect(screen.getByText('淘宝商品快照')).toBeInTheDocument();
+    expect(screen.getByText('商品数据 + 主图、详情图')).toBeInTheDocument();
+    expect(screen.getByText(/网络暂时不可用/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('lease-token');
+    expect(document.body.textContent).not.toContain('opaque-local-lease');
+
+    await user.click(screen.getByRole('button', { name: '重新入队' }));
+    expect((await screen.findAllByText('待执行')).length).toBeGreaterThan(0);
+  });
+
+  it('creates a manual collection task from a monitored product without opening the source page', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = mockProductApi();
+    renderAt('/products/1');
+    await screen.findByText(/当前可见商品字段/);
+
+    await user.click(screen.getByRole('button', { name: '立即检查' }));
+
+    expect(await screen.findByText('已加入待执行任务，等待插件领取')).toBeInTheDocument();
+    expect(fetchSpy.mock.calls.some(([input, init]) => String(input).includes('/collection-tasks') && init?.method === 'POST')).toBe(true);
   });
 
   it('renders real change center events from the backend API and links to product detail', async () => {

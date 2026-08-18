@@ -62,7 +62,13 @@ def test_openapi_contains_m0_routes(tmp_path):
     assert "/api/v1/capabilities" in paths
     assert "/api/v1/local-connector/health" in paths
     assert "/api/v1/local-connector/taobao/products" in paths
+    assert "/api/v1/local-connector/tasks/claim" in paths
+    assert "/api/v1/local-connector/tasks/{task_id}/complete" in paths
+    assert "/api/v1/local-connector/tasks/{task_id}/fail" in paths
     assert "/api/v1/products" in paths
+    assert "/api/v1/products/{product_id}/collection-tasks" in paths
+    assert "/api/v1/collection-tasks" in paths
+    assert "/api/v1/collection-tasks/{task_id}" in paths
 
 
 def test_database_error_response_does_not_leak_internals(tmp_path):

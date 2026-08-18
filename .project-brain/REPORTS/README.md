@@ -1,7 +1,7 @@
 ---
 type: project-brain-reports-index
 project: "012"
-status: "m6-ui-r1r-image-change-preview"
+status: "m6-b1-local-monitoring-task-queue"
 ---
 
 # 报告总索引
@@ -20,6 +20,7 @@ status: "m6-ui-r1r-image-change-preview"
 
 ## 当前关键报告
 
+- [[REPORTS/integration/2026-08-18-m6-b1-local-monitoring-task-queue|M6-B.1 本机监控任务队列与插件领取合同]]
 - [[REPORTS/integration/2026-08-18-m6-ui-r1r-image-change-preview|M6-UI-R1R 新增图片变化可视化]]
 - [[REPORTS/integration/2026-08-18-m6-ui-r1-desktop-flat-workspace|M6-UI-R1 桌面平铺式工作台改造]]
 - [[REPORTS/integration/2026-08-17-m6-ar1-taobao-url-time-snapshot-consistency|M6-A.R1 淘宝 URL、时间与快照一致性修复]]

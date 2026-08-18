@@ -10,7 +10,19 @@ from sqlalchemy.orm import Session
 from app.core.time import utc_iso
 from app.core.config import Settings
 from app.db.deps import get_session
+from app.schemas.collection_tasks import (
+    CollectionTaskClaimRequest,
+    CollectionTaskCompleteRequest,
+    CollectionTaskFailRequest,
+)
 from app.schemas.taobao_visible_product import TaobaoVisibleProductPayload
+from app.services.collection_tasks import (
+    claim_collection_task,
+    complete_collection_task,
+    fail_collection_task,
+    get_collection_task,
+    task_to_dict,
+)
 from app.services.product_changes import process_image_added_change, process_snapshot_change
 from app.services.product_images import image_to_public_dict, store_upload_for_taobao_product
 from app.services.taobao_snapshots import (
@@ -129,3 +141,36 @@ async def receive_taobao_product_image(
         "image": image_to_public_dict(image, created=created),
         "change_detection": change_result,
     }
+
+
+@router.post("/tasks/claim")
+def claim_local_collection_task(
+    payload: CollectionTaskClaimRequest,
+    session: Session = Depends(get_session),
+) -> dict[str, object]:
+    task = claim_collection_task(session, payload)
+    return {"task": task_to_dict(task, include_lease_token=True) if task else None}
+
+
+@router.post("/tasks/{task_id}/complete")
+def complete_local_collection_task(
+    task_id: int,
+    payload: CollectionTaskCompleteRequest,
+    session: Session = Depends(get_session),
+) -> dict[str, object]:
+    task, idempotent = complete_collection_task(session, task_id, payload)
+    return {
+        "status": task.status,
+        "idempotent": idempotent,
+        "task": task_to_dict(task),
+    }
+
+
+@router.post("/tasks/{task_id}/fail")
+def fail_local_collection_task(
+    task_id: int,
+    payload: CollectionTaskFailRequest,
+    session: Session = Depends(get_session),
+) -> dict[str, object]:
+    task = fail_collection_task(session, task_id, payload)
+    return {"status": task.status, "task": task_to_dict(task)}

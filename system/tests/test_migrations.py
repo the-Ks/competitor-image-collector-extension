@@ -30,6 +30,7 @@ def test_alembic_can_upgrade_empty_database_to_head(monkeypatch, tmp_path):
         "product_images",
         "product_monitoring_targets",
         "product_change_events",
+        "collection_tasks",
     }
 
     with sqlite3.connect(database_path) as connection:
@@ -51,6 +52,18 @@ def test_alembic_can_upgrade_empty_database_to_head(monkeypatch, tmp_path):
             for row in connection.execute("PRAGMA table_info(products)")
         }
     assert "last_successful_page_url" in product_columns
+
+    with sqlite3.connect(database_path) as connection:
+        task_columns = {
+            row[1]: row
+            for row in connection.execute("PRAGMA table_info(collection_tasks)")
+        }
+    assert task_columns["target_url"][2] == "TEXT"
+    assert task_columns["collection_scope"][2] == "TEXT"
+    assert "lease_token" in task_columns
+    assert "lease_expires_at" in task_columns
+    assert "dedupe_key" in task_columns
+    assert "result_snapshot_id" in task_columns
 
 
 def test_context_migration_preserves_existing_products_snapshots_and_images(monkeypatch, tmp_path):
@@ -101,6 +114,7 @@ def test_context_migration_preserves_existing_products_snapshots_and_images(monk
         product_count = connection.execute("SELECT COUNT(*) FROM products").fetchone()[0]
         snapshot_count = connection.execute("SELECT COUNT(*) FROM product_snapshots").fetchone()[0]
         image_count = connection.execute("SELECT COUNT(*) FROM product_images").fetchone()[0]
+        task_count = connection.execute("SELECT COUNT(*) FROM collection_tasks").fetchone()[0]
         context_row = connection.execute(
             """
             SELECT comparison_context_contract_version, context_status, selected_options, context_signature,
@@ -112,7 +126,7 @@ def test_context_migration_preserves_existing_products_snapshots_and_images(monk
             "SELECT last_successful_page_url FROM products WHERE id = 1"
         ).fetchone()[0]
 
-    assert (product_count, snapshot_count, image_count) == (1, 1, 1)
+    assert (product_count, snapshot_count, image_count, task_count) == (1, 1, 1, 0)
     assert context_row[:4] == ("taobao-snapshot-context.v1", "UNKNOWN", "[]", None)
     assert source_url is None
     assert str(context_row[4]).startswith("2026-08-17 00:00:00")

@@ -1,7 +1,7 @@
 ---
 type: project-brain-scope
 project: "012"
-status: "m6-ui-r1-desktop-flat-workspace"
+status: "m6-b1-local-monitoring-task-queue"
 ---
 
 # 当前范围
@@ -25,6 +25,9 @@ status: "m6-ui-r1-desktop-flat-workspace"
 - M6-A.R2R 已将图片导入默认范围固定为 `MAIN + DETAIL`；`SKU`、`OTHER` 不默认选中，其他既有显式范围继续可选。
 - M6-UI-R1 已完成 `system/frontend` 的桌面平铺式工作台改造：固定侧边栏、纯色背景、连续内容区、桌面商品宽行、商品详情标签页和移动端卡片回退。
 - M6-UI-R1 不改变插件、后端、数据库、商品合同、Manifest、本机 API 或业务数据；Silk 生产 Canvas 已移除。
+- M6-B.1 已把 `system/` 纳入本机监控任务队列范围：已监控淘宝商品可通过详情页“立即检查”创建一次性任务，`/tasks` 展示真实状态，插件通过版本化本机 claim/complete/fail 合同领取和回传。
+- M6-B.1 的任务范围固定为淘宝商品快照、商品数据和 MAIN/DETAIL 图片；完整来源链接必须来自 `last_successful_page_url`，缺失时不能创建任务。
+- M6-B.1 只实现手动建任务和本机原子租约，不实现插件执行、自动打开标签页、定时调度、后台轮询、漏采补偿或告警。
 
 ## KNOWN：当前不属于已实现范围
 
@@ -39,6 +42,7 @@ status: "m6-ui-r1-desktop-flat-workspace"
 - 自动登录、账号池、验证码或风控绕过。
 - 库存、上下架和图片删除变化检测；这些变化当前不在冻结合同的可靠字段中。
 - 真实 Chrome 的 M6-A.R2R 默认范围下拉框显示 `MAIN + DETAIL` 仍待一次 UI 复验。
+- M6-B.2 插件手动任务执行和结果回传尚未实现。
 
 ## SUPERSEDED：旧范围
 

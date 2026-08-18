@@ -42,6 +42,11 @@ class Product(Base):
         cascade="all, delete-orphan",
         order_by="desc(ProductChangeEvent.detected_at), desc(ProductChangeEvent.id)",
     )
+    collection_tasks: Mapped[list["CollectionTask"]] = relationship(
+        back_populates="product",
+        cascade="all, delete-orphan",
+        order_by="desc(CollectionTask.created_at), desc(CollectionTask.id)",
+    )
 
 
 class ProductSnapshot(Base):
@@ -144,6 +149,49 @@ class ProductMonitoringTarget(Base):
     last_compared_snapshot: Mapped[ProductSnapshot | None] = relationship(
         foreign_keys=[last_compared_snapshot_id],
     )
+    collection_tasks: Mapped[list["CollectionTask"]] = relationship(back_populates="monitoring_target")
+
+
+class CollectionTask(Base):
+    __tablename__ = "collection_tasks"
+    __table_args__ = (
+        UniqueConstraint("dedupe_key", name="uq_collection_tasks_dedupe_key"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_type: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    platform: Mapped[str] = mapped_column(String(24), nullable=False, index=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    monitoring_target_id: Mapped[int | None] = mapped_column(
+        ForeignKey("product_monitoring_targets.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    target_url: Mapped[str] = mapped_column(Text, nullable=False)
+    collection_scope: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, index=True)
+    scheduled_for: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    lease_token: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
+    dedupe_key: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    last_error_code: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    last_error_message: Mapped[str | None] = mapped_column(String(480), nullable=True)
+    result_snapshot_id: Mapped[int | None] = mapped_column(
+        ForeignKey("product_snapshots.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    result_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    product: Mapped[Product] = relationship(back_populates="collection_tasks")
+    monitoring_target: Mapped[ProductMonitoringTarget | None] = relationship(back_populates="collection_tasks")
+    result_snapshot: Mapped[ProductSnapshot | None] = relationship()
 
 
 class ProductChangeEvent(Base):

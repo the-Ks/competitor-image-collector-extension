@@ -151,6 +151,59 @@ export type BackendProductChangesResponse = {
   change_types: BackendChangeType[];
 };
 
+export type BackendCollectionTaskStatus =
+  | 'PENDING'
+  | 'LEASED'
+  | 'SUCCEEDED'
+  | 'RETRYABLE_FAILED'
+  | 'BLOCKED'
+  | 'CANCELLED';
+
+export type BackendCollectionTask = {
+  id: number;
+  task_type: 'TAOBAO_PRODUCT_SNAPSHOT';
+  platform: 'TAOBAO';
+  product_id: string;
+  product_internal_id: number;
+  product: {
+    id: number;
+    external_product_id: string;
+    title: string | null;
+    store: string | null;
+  };
+  monitoring_target_id: number | null;
+  target_url: string;
+  collection_scope: {
+    product_data: true;
+    image_categories: ['MAIN', 'DETAIL'];
+  };
+  status: BackendCollectionTaskStatus;
+  scheduled_for: string;
+  available_at: string;
+  lease_token: null;
+  lease_expires_at: string | null;
+  attempt_count: number;
+  max_attempts: number;
+  last_error_code: string | null;
+  last_error_message: string | null;
+  result_snapshot_id: number | null;
+  result: {
+    product_id: string;
+    snapshot_id: number | null;
+    images: { succeeded: number; failed: number; existing: number };
+  } | null;
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+};
+
+export type BackendCollectionTasksResponse = {
+  items: BackendCollectionTask[];
+  page: number;
+  page_size: number;
+  total: number;
+};
+
 type RequestOptions = {
   signal?: AbortSignal;
   method?: 'GET' | 'POST' | 'PATCH';
@@ -216,4 +269,35 @@ export function listBackendChanges(params: { changeType?: string; timeRange?: st
 
 export function listBackendProductChanges(productId: number, signal?: AbortSignal) {
   return requestJson<BackendProductChangesResponse>(`/api/v1/products/${productId}/changes?page=1&page_size=100&time_range=all`, { signal });
+}
+
+export function listBackendCollectionTasks(params: { status?: string; productId?: number; signal?: AbortSignal } = {}) {
+  const search = new URLSearchParams({ page: '1', page_size: '100' });
+  if (params.status) search.set('status', params.status);
+  if (params.productId) search.set('product_id', String(params.productId));
+  return requestJson<BackendCollectionTasksResponse>(`/api/v1/collection-tasks?${search.toString()}`, { signal: params.signal });
+}
+
+export function createBackendProductCollectionTask(productId: number, signal?: AbortSignal) {
+  return requestJson<{ created: boolean; task: BackendCollectionTask }>(`/api/v1/products/${productId}/collection-tasks`, {
+    method: 'POST',
+    body: {},
+    signal,
+  });
+}
+
+export function cancelBackendCollectionTask(taskId: number, signal?: AbortSignal) {
+  return requestJson<{ status: BackendCollectionTaskStatus; task: BackendCollectionTask }>(`/api/v1/collection-tasks/${taskId}/cancel`, {
+    method: 'POST',
+    body: {},
+    signal,
+  });
+}
+
+export function retryBackendCollectionTask(taskId: number, signal?: AbortSignal) {
+  return requestJson<{ status: BackendCollectionTaskStatus; task: BackendCollectionTask }>(`/api/v1/collection-tasks/${taskId}/retry`, {
+    method: 'POST',
+    body: {},
+    signal,
+  });
 }
