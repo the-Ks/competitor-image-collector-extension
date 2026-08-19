@@ -258,7 +258,7 @@ status: "m6-b2-daily-local-monitoring-automation"
 - KNOWN: 用户截图中的绿色“本次读取成功，商品数据没有变化”是任务执行结果，不是当前活动标签页的商品数据；任务页关闭后 Side Panel 会重新绑定当前活动页，因此顶部 `UNKNOWN` 与任务结果可以同时出现。
 - KNOWN: `M6_B2R_NO_CHANGE_DISPLAY_REAL_RETEST = PASS_USER_SCREENSHOT`；失败任务状态的真实复验仍未单独确认。
 - INFERRED: 任务页自动关闭真实复验已通过，M6-B.2R 的页面生命周期问题可以收口；在补齐无变化/失败路径的真实确认前，不把整项稳定性复验扩大为完全通过。
-- NEXT = WAITING_FOR_M6_B2R2_TASK_DEDUP_STATUS_RETEST
+- NEXT = WAITING_FOR_MULTI_PRODUCT_REAL_DAILY_RETEST
 
 ## KNOWN: M6-B.2R1 手动队列批处理与任务结果展示（2026-08-19）
 
@@ -268,7 +268,7 @@ status: "m6-b2-daily-local-monitoring-automation"
 - KNOWN: Side Panel 将任务结果标记为“最近一次监控任务”，不再让任务结果看起来像当前活动页面的商品数据；当前页状态仍按 tab/page identity 独立显示。
 - KNOWN: 新增匿名批处理和任务结果展示回归；插件全量 `318/318 PASS`，后端 `87 passed`，前端 `42/42 PASS`，统一验证脚本通过。
 - KNOWN: 用户真实复验已确认多个待执行任务会逐个打开、逐个关闭并显示完整汇总；`M6_B2R1_REAL_BATCH_RETEST = PASS_USER_CONFIRMED`。
-- NEXT = WAITING_FOR_M6_B2R2_TASK_DEDUP_STATUS_RETEST
+- NEXT = WAITING_FOR_MULTI_PRODUCT_REAL_DAILY_RETEST
 
 ## KNOWN: M6-B.2R2 重复任务去重与商品检查状态（2026-08-19）
 
@@ -279,8 +279,8 @@ status: "m6-b2-daily-local-monitoring-automation"
 - KNOWN: 商品详情已删除“最近接收”和“当前状态形成于”；历史与近期调整数据未删除。
 - KNOWN: 每日 alarm、本地自然日边界和自动领取流程未改；若上一日任务仍为活动状态，次日调度先复用该任务而不堆积重复项，任务结束后仍可为当前自然日创建下一次检查。
 - KNOWN: 本轮未修改插件生产代码、批量顺序执行、采集字段、图片上传、数据库模型、Alembic 或 Manifest；统一验证为插件 `318/318 PASS`、后端 `90 passed`、前端 `45/45 PASS`。
-- UNKNOWN: `M6_B2R2_REAL_UI_RETEST = NOT_RUN`；尚待真实界面确认跨入口只出现一条队列任务，以及商品详情队列/完成态文案。
-- NEXT = WAITING_FOR_M6_B2R2_TASK_DEDUP_STATUS_RETEST
+- KNOWN: 用户真实界面复验确认队列没有重复添加，商品详情状态正常；`M6_B2R2_REAL_UI_RETEST = PASS_USER_CONFIRMED`。
+- NEXT = WAITING_FOR_MULTI_PRODUCT_REAL_DAILY_RETEST
 
 ## KNOWN: M6-B.2 首发版多商品每日自动监控路线已确认（2026-08-18）
 

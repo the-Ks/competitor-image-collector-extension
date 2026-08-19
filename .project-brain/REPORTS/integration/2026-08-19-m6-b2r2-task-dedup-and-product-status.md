@@ -2,7 +2,7 @@
 type: project-brain-integration-report
 project: "012"
 stage: "M6-B.2R2"
-status: "automated-verified-real-ui-retest-pending"
+status: "closed-user-confirmed"
 ---
 
 # M6-B.2R2 重复任务去重与商品检查状态
@@ -31,11 +31,13 @@ M6_B2R2_LEGACY_DUPLICATE_COLLAPSE = PASS
 M6_B2R2_PRODUCT_QUEUE_STATUS = PASS
 M6_B2R2_COMPLETED_STATUS = PASS
 M6_B2R2_BATCH_EXECUTION_REGRESSION = PASS
-M6_B2R2_REAL_UI_RETEST = NOT_RUN
-NEXT = WAITING_FOR_M6_B2R2_TASK_DEDUP_STATUS_RETEST
+M6_B2R2_REAL_UI_RETEST = PASS_USER_CONFIRMED
+NEXT = WAITING_FOR_MULTI_PRODUCT_REAL_DAILY_RETEST
 ```
 
 统一验证脚本通过：插件 Node 测试 `318/318 PASS`，后端 pytest `90 passed`，前端 Vitest `45/45 PASS`；JS 语法、Manifest 权限、项目图谱、后端 compileall、Alembic、前端 lint/build 和 `git diff --check` 均通过。
+
+真实界面复验由用户确认：同一商品没有重复加入队列，商品详情状态展示正常。M6-B.2R2 据此收口。
 
 ## 范围
 

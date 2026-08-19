@@ -7,7 +7,7 @@ status: "m6-b2-daily-local-monitoring-automation"
 # 下一步
 
 ```text
-  NEXT = WAITING_FOR_M6_B2R2_TASK_DEDUP_STATUS_RETEST
+  NEXT = WAITING_FOR_MULTI_PRODUCT_REAL_DAILY_RETEST
 ```
 
 ## 当前下一步
@@ -68,9 +68,9 @@ status: "m6-b2-daily-local-monitoring-automation"
 - KNOWN: 商品详情已删除“最近接收”和“当前状态形成于”，参数、图片、历史和近期调整保持。
 - KNOWN: 旧活动重复项不会被插件重复领取；客户任务列表只展示一条，数据库历史记录不删除。
 - KNOWN: 自动化验证通过：插件 `318/318 PASS`、后端 `90 passed`、前端 `45/45 PASS`，其余统一检查通过。
-- UNKNOWN: `M6_B2R2_REAL_UI_RETEST = NOT_RUN`。
+- KNOWN: 用户真实复验确认队列没有重复添加，商品详情状态正常；`M6_B2R2_REAL_UI_RETEST = PASS_USER_CONFIRMED`。
 
-先在真实界面确认跨入口去重和商品详情队列/完成态，再继续多商品每日自动任务真实验收；不进入店铺监控、AI 图生图或其他扩展。
+下一步进行多商品每日自动任务真实验收；不进入店铺监控、AI 图生图或其他扩展。
 
 ## M6-UI-R2 客户界面收口
 
@@ -86,7 +86,7 @@ M6-UI-R2 已完成；M6-B.2 手动领取和执行链路已实现，当前先补�
 M6-B.1 的本机任务队列与领取合同已由 M6-B.2 接上手动插件执行；`M6_AR2R_DEFAULT_SCOPE_REAL_RETEST` 仍是独立的 UNKNOWN 事实，不在本轮补做。
 
 ```text
-  NEXT = WAITING_FOR_M6_B2R2_TASK_DEDUP_STATUS_RETEST
+  NEXT = WAITING_FOR_MULTI_PRODUCT_REAL_DAILY_RETEST
 ```
 
 ## 当前不得执行
