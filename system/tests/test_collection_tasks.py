@@ -1,6 +1,6 @@
 import json
 from contextlib import contextmanager
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -114,7 +114,10 @@ def test_daily_schedule_covers_each_active_product_once_per_local_day(tmp_path):
         repeated = client.post("/api/v1/local-connector/tasks/schedule-daily")
         paused = client.patch(f"/api/v1/products/{second['product_id']}/monitoring", json={"status": "PAUSED"})
         with client.app.state.session_factory() as session:
-            next_day = schedule_daily_collection_tasks(session, local_date=date(2026, 8, 19))
+            next_day = schedule_daily_collection_tasks(
+                session,
+                local_date=datetime.now().astimezone().date() + timedelta(days=1),
+            )
 
     assert scheduled.status_code == 200, scheduled.text
     assert scheduled.json()["target_count"] == 2
@@ -123,7 +126,7 @@ def test_daily_schedule_covers_each_active_product_once_per_local_day(tmp_path):
     assert repeated.json()["created_count"] == 0
     assert repeated.json()["existing_count"] == 2
     assert paused.status_code == 200
-    assert next_day["run_date"] == "2026-08-19"
+    assert next_day["run_date"] == (datetime.now().astimezone().date() + timedelta(days=1)).isoformat()
     assert next_day["target_count"] == 1
     assert next_day["created_count"] == 1
     assert next_day["tasks"][0].target_external_product_id == fixture_payload()["product_id"]

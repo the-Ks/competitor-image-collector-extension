@@ -55,6 +55,7 @@ status: "m6-b2-daily-local-monitoring-automation-frozen-boundaries"
 - M6-B.2 插件手动执行入口只能由用户明确点击触发；首发自动路径由 Chrome 本地 alarm 有界唤醒，按本机自然日领取到期任务，一次只 claim 一个任务；两条路径共用现有 20 分钟 lease、complete/fail/retry 语义，lease token 只在插件内存中存在。
 - M6-B.2 任务执行使用任务保存的完整 raw URL，复用用户已有淘宝登录态和既有精确 optional host permission；页面不完整、登录/验证、切换、超时或保存失败必须 fail-closed，不覆盖旧成功数据。
 - M6-B.2 商品数据保存成功后才允许 complete；图片默认且唯一任务范围为 `MAIN + DETAIL`，SKU/OTHER 不进入任务上传；重复图片视为 existing/success，单张失败保持部分成功并可重试。
+- M6-B.2 任务执行失败必须走 fail-closed `/fail` 而不是 `/complete`；`created=false` 是成功读取但无业务变化，任务保持成功完成并使用明确的 `NO_CHANGE` 状态；任务执行器只关闭本次创建的标签页，不关闭用户已有标签页。
 - M6-B.2 首发允许且只允许增加本机自然日每日一次的商品任务触发；本地 alarm 周期只用于发现新到期任务，不构成商品级重复采集，也不增加后台网络轮询。不得增加批量链接、店铺监控、通知、天猫/JD 执行、云端接口或敏感浏览器数据读取。手动执行仍保留。
 - M6-UI-R2 客户品牌文字冻结为“商海观澜 / 电商情报工作台”；`012` 只可继续出现在仓库、内部模块、接口、数据库、测试和开发文档等非客户品牌语境中。
 - M6-UI-R2 Logo 必须使用用户确认的透明 PNG 原样作为本地构建资产 `system/frontend/src/assets/brand/guanlan-logo.png`；不得改绘、裁切、加效果或改为外部 URL。

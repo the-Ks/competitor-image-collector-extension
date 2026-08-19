@@ -93,3 +93,5 @@ status: "m6-b2-daily-local-monitoring-automation-decisions"
 65. 首发版只包含商品级监控、历史和近期调整；店铺监控、AI 图生图、通知、云端同步、天猫/JD 和其他平台扩展后置到首发发布之后。
 66. M6-B.2 每日自动化采用“Chrome 本地 alarm 有界唤醒 + 系统端本地自然日幂等建任务 + 插件逐个 claim 执行”：alarm 周期不等于采集周期，商品级每日一次由系统日边界保证；Chrome 关闭时不伪造采集，重启后由 `onStartup` 补做当日调度。
 67. 自动任务只打开保存的完整淘宝链接，复用客户当前 Chrome 配置的登录状态；自动路径不请求 optional host permission，不读取 Cookie、Token、Storage 或 Profile，缺权限或页面不可用时按现有 fail-closed 任务语义回传。
+68. M6-B.2R 将“读取失败”和“读取成功但无变化”分开：商品保存失败或页面读取失败只能 `/fail`，本机返回 `created=false` 时仍 `/complete`，插件以 `NO_CHANGE` 明确提示，不把无变化伪装成失败。
+69. M6-B.2R 的任务标签页生命周期由执行器负责：每个任务只关闭自己通过 `tabs.create` 创建的页面，并在成功、失败、超时和 stale 路径的 `finally` 清理；用户原有标签页永不关闭。

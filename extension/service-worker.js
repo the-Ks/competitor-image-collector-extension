@@ -1810,6 +1810,24 @@
     return true;
   }
 
+  async function closeOpenedManualTaskTab(chromeApi, tab) {
+    const tabId = tab?.id;
+    if (!Number.isInteger(tabId) || typeof chromeApi?.tabs?.remove !== "function") {
+      return false;
+    }
+    try {
+      await invokeChromeMethod(
+        chromeApi.tabs.remove.bind(chromeApi.tabs),
+        [tabId],
+        chromeApi.runtime
+      );
+      return true;
+    } catch (_error) {
+      // A cleanup failure must not turn an already recorded task result into a second result.
+      return false;
+    }
+  }
+
   function taskImageCandidates(collection) {
     return (Array.isArray(collection?.candidates) ? collection.candidates : []).filter((candidate) => {
       const category = String(candidate?.category || candidate?.productImageCategory || candidate?.uploadCategory || "").toUpperCase();
@@ -1906,10 +1924,24 @@
         },
         options
       );
+      const noChange = localSystem.created === false;
+      const partialImageFailure = imageUpload.failedCount > 0;
+      const status = partialImageFailure ? "PARTIAL_IMAGE_FAILURE" : noChange ? "NO_CHANGE" : "SUCCEEDED";
+      let userMessage = "监控任务已完成";
+      if (partialImageFailure) {
+        userMessage = noChange
+          ? "商品数据没有变化，部分图片失败，可在商品页重试"
+          : "商品已保存，部分图片失败，可在商品页重试";
+      } else if (noChange) {
+        userMessage = imageUpload.successCount > 0
+          ? "商品数据没有变化，图片已处理"
+          : "本次读取成功，商品数据没有变化";
+      }
       return {
         ok: true,
-        status: imageUpload.failedCount > 0 ? "PARTIAL_IMAGE_FAILURE" : "SUCCEEDED",
-        userMessage: imageUpload.failedCount > 0 ? "商品已保存，部分图片失败，可在商品页重试" : "监控任务已完成",
+        status,
+        dataStatus: noChange ? "NO_CHANGE" : "CREATED",
+        userMessage,
         images: {
           succeeded: imageUpload.successCount,
           failed: imageUpload.failedCount,
@@ -1921,6 +1953,7 @@
       await failManualCollectionTask(claimedTask, failure, options);
       return { ok: false, code: failure.code, userMessage: failure.userMessage };
     } finally {
+      await closeOpenedManualTaskTab(chromeApi, openedTab);
       openedTab = null;
     }
   }
@@ -1990,6 +2023,7 @@
         summary.processedCount += 1;
         if (!result.ok) {
           summary.failedCount += 1;
+          summary.ok = false;
         }
         summary.status = summary.failedCount > 0 ? "PARTIAL_FAILURE" : "COMPLETED";
       }

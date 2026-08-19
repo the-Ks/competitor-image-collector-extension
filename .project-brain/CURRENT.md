@@ -245,6 +245,18 @@ status: "m6-b2-daily-local-monitoring-automation"
 - UNKNOWN: `M6_B2_REAL_MULTI_PRODUCT_DAILY_RETEST = NOT_RUN`；尚未由用户在真实 Chrome 中让多个 ACTIVE 淘宝商品跨一次本地自然日自动执行并确认历史、近期调整和图片结果。
 - NOT_IMPLEMENTED: 批量链接、店铺监控、通知推送、M6-B.3 首发稳定性收口、天猫/JD 执行、云端同步和发布打包。
 
+## KNOWN: M6-B.2R 任务失败状态与执行标签页清理（2026-08-19）
+
+- KNOWN: 用户真实测试反馈过一次“数据抓取失败，但监控任务显示执行完成，系统最新监控显示没变化”，并指出多个商品执行时任务标签页不应长期累积；该反馈是本轮修复的真实触发证据。
+- INFERRED: `created=false` 本身表示商品可见数据已成功读取且业务状态没有变化，不应被当作抓取失败；此前插件执行器返回通用“监控任务已完成”，没有把“读取成功、无变化”明确告知用户。
+- KNOWN: 实际标签页泄漏根因为 `executeClaimedCollectionTask` 的 `finally` 只清空内存引用，没有调用 `tabs.remove`；现已在成功、失败、超时和 stale 路径统一关闭本次任务创建的标签页，用户原有标签页不受影响。
+- KNOWN: 商品读取/保存失败仍只回传 `/fail`，不会回传 `/complete`；自动批处理汇总在存在失败任务时返回 `ok=false` 与 `PARTIAL_FAILURE`。
+- KNOWN: `created=false` 的有效读取现在返回 `NO_CHANGE`、`dataStatus=NO_CHANGE` 和“本次读取成功，商品数据没有变化”；系统任务仍按成功完成保存，避免把无变化误判为失败。
+- KNOWN: 新增匿名回归覆盖任务失败不完成、任务页清理、无变化状态和自动失败汇总；插件全量 Node 测试为 `316/316 PASS`。
+- KNOWN: 本轮未修改 `system/` 生产代码、任务状态 API 合同、商品字段、图片上传合同、Manifest 权限或 remote；仅将一条写死日期的调度测试改为相对本机自然日，未新增数据库迁移和备份要求。
+- UNKNOWN: `M6_B2R_REAL_CHROME_RETEST = NOT_RUN`；修复后尚未由用户重新执行一次失败/无变化任务并确认任务页自动关闭。
+- NEXT = WAITING_FOR_M6_B2R_REAL_TASK_RETEST
+
 ## KNOWN: M6-B.2 首发版多商品每日自动监控路线已确认（2026-08-18）
 
 - KNOWN: 首发版面向多个淘宝商品；客户可以从系统手动添加完整商品链接，也可以在淘宝商品页通过现有插件“保存到本机系统”入口导入，两个来源统一进入同一套商品、监控目标、任务、快照和变化链路。

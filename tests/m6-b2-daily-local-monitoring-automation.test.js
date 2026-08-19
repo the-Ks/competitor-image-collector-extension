@@ -89,7 +89,7 @@ test("automatic collection processes a claimed task without a user permission pr
 
   const result = await serviceWorker.executeAutomaticCollectionTasks(chromeApi, { fetchFn });
 
-  assert.equal(result.ok, true);
+  assert.equal(result.ok, false);
   assert.equal(result.runDate, "2026-08-18");
   assert.equal(result.processedCount, 1);
   assert.equal(result.failedCount, 1);

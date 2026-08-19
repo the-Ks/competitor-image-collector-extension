@@ -7,7 +7,7 @@ status: "m6-b2-daily-local-monitoring-automation"
 # 下一步
 
 ```text
-  NEXT = WAITING_FOR_MULTI_PRODUCT_REAL_DAILY_RETEST
+  NEXT = WAITING_FOR_M6_B2R_REAL_TASK_RETEST
 ```
 
 ## 当前下一步
@@ -44,6 +44,16 @@ status: "m6-b2-daily-local-monitoring-automation"
 - KNOWN: `M6_B2_PLUGIN_MANUAL_EXECUTION = PASS`、`M6_B2_PRODUCT_FIRST_IMAGE_SECOND = PASS`、`M6_B2_PARTIAL_IMAGE_FAILURE = PASS`、`M6_B2_FAILURE_CLOSED = PASS`、`M6_B2_AUTOMATED_VALIDATION = PASS`。
 - UNKNOWN: `M6_B2_REAL_TAOBAO_LINK_TASK_RETEST = NOT_RUN`；真实 Chrome 尚未执行一次完整的系统添加链接→插件点击→商品与图片保存→任务完成复验。
 
+## M6-B.2R 当前稳定性修复
+
+- KNOWN: 任务创建的淘宝标签页在任务成功、失败、超时或 stale 后由插件执行器统一关闭；用户原有标签页不关闭。
+- KNOWN: 商品保存返回 `created=false` 时，任务仍是成功读取但无业务变化，插件显示 `NO_CHANGE` 和“本次读取成功，商品数据没有变化”，不再使用含糊的完成文案。
+- KNOWN: 商品读取或保存失败只走 `/fail`，不走 `/complete`；自动批处理存在失败任务时返回 `ok=false`/`PARTIAL_FAILURE`。
+- KNOWN: 自动化回归已通过，插件 `316/316 PASS`；后端、前端和图谱检查待本轮最终验证。
+- UNKNOWN: `M6_B2R_REAL_CHROME_RETEST = NOT_RUN`；下一步在同类淘宝商品上执行一次成功、一次无变化或失败任务，确认页面关闭、任务状态和系统“没变化”文案一致。
+
+完成 M6-B.2R 真实复验后，再继续 M6-B.2 多商品每日自动任务真实验收；不进入店铺监控、AI 图生图或其他扩展。
+
 ## M6-UI-R2 客户界面收口
 
 - KNOWN: 客户品牌已统一为“商海观澜 / 电商情报工作台”，用户确认的透明 Logo 已作为本地构建资产接入登录页、桌面侧栏、移动端导航和 favicon。
@@ -58,7 +68,7 @@ M6-UI-R2 已完成；M6-B.2 手动领取和执行链路已实现，当前先补�
 M6-B.1 的本机任务队列与领取合同已由 M6-B.2 接上手动插件执行；`M6_AR2R_DEFAULT_SCOPE_REAL_RETEST` 仍是独立的 UNKNOWN 事实，不在本轮补做。
 
 ```text
-  NEXT = WAITING_FOR_MULTI_PRODUCT_REAL_DAILY_RETEST
+  NEXT = WAITING_FOR_M6_B2R_REAL_TASK_RETEST
 ```
 
 ## 当前不得执行
