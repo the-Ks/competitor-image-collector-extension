@@ -83,6 +83,14 @@ const completedCollectionTask: BackendCollectionTaskSummary = {
   last_error_code: null,
 };
 
+const blockedLoginCollectionTask: BackendCollectionTaskSummary = {
+  ...pendingCollectionTask,
+  id: 34,
+  status: 'BLOCKED' as const,
+  updated_at: '2026-08-19T06:40:00Z',
+  last_error_code: 'LOGIN_REQUIRED',
+};
+
 const apiProduct: BackendProduct = {
   id: 1,
   platform: 'TAOBAO',
@@ -402,7 +410,7 @@ describe('M4 C3A production shell and mock removal', () => {
     renderAt('/tasks');
 
     expect(await screen.findByText('ANON_LOCAL_RECEIVER_SAMPLE 商品标题')).toBeInTheDocument();
-    expect(screen.getAllByText('执行失败，可重试').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('暂时失败，可重新入队').length).toBeGreaterThan(0);
     expect(screen.getByText('淘宝商品检查')).toBeInTheDocument();
     expect(screen.getByText('商品数据 + 主图、详情图')).toBeInTheDocument();
     expect(screen.getByText(/网络暂时不可用/)).toBeInTheDocument();
@@ -411,6 +419,22 @@ describe('M4 C3A production shell and mock removal', () => {
 
     await user.click(screen.getByRole('button', { name: '重新入队' }));
     expect((await screen.findAllByText('待执行')).length).toBeGreaterThan(0);
+  });
+
+  it('distinguishes temporary task failures from customer action requirements', async () => {
+    const blockedTask = {
+      ...apiTask,
+      id: 32,
+      status: 'BLOCKED',
+      last_error_code: 'LOGIN_REQUIRED',
+      last_error_message: '需要登录淘宝后重试',
+    };
+    mockProductApi([], [], [], [{ ...apiTask, status: 'RETRYABLE_FAILED' }, blockedTask]);
+    renderAt('/tasks');
+
+    expect((await screen.findAllByText('暂时失败，可重新入队')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('需要登录淘宝后重试').length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: '重新入队' })).toHaveLength(2);
   });
 
   it('creates a manual collection task from a monitored product without opening the source page', async () => {
@@ -442,6 +466,15 @@ describe('M4 C3A production shell and mock removal', () => {
 
     await screen.findByText(/当前可见商品字段/);
     expect(screen.getAllByText(/已完成（最后日期：/).length).toBeGreaterThan(0);
+  });
+
+  it('shows the blocked login action on product detail instead of a generic retry failure', async () => {
+    mockProductApi([{ ...apiProduct, collection_task: blockedLoginCollectionTask }]);
+    renderAt('/products/1');
+
+    await screen.findByText(/当前可见商品字段/);
+    expect(screen.getByText('当前状态：需要登录淘宝后重试')).toBeInTheDocument();
+    expect(screen.queryByText('当前状态：检查失败，可重试')).not.toBeInTheDocument();
   });
 
   it('does not add a duplicate task while the product is already queued', async () => {

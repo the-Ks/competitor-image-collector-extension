@@ -19,8 +19,8 @@ const statusLabels: Record<BackendCollectionTaskStatus, string> = {
   PENDING: '待执行',
   LEASED: '执行中',
   SUCCEEDED: '已完成',
-  RETRYABLE_FAILED: '执行失败，可重试',
-  BLOCKED: '执行失败，可重试',
+  RETRYABLE_FAILED: '暂时失败，可重新入队',
+  BLOCKED: '需要处理后重新入队',
   CANCELLED: '已取消',
 };
 
@@ -37,14 +37,23 @@ const groupDefinitions: Array<{ key: string; label: string; statuses: BackendCol
   { key: 'pending', label: '待执行', statuses: ['PENDING'] },
   { key: 'leased', label: '执行中', statuses: ['LEASED'] },
   { key: 'succeeded', label: '已完成', statuses: ['SUCCEEDED'] },
-  { key: 'failed', label: '执行失败，可重试', statuses: ['RETRYABLE_FAILED', 'BLOCKED'] },
+  { key: 'failed', label: '待处理失败', statuses: ['RETRYABLE_FAILED', 'BLOCKED'] },
 ];
+
+const blockedTaskLabels: Record<string, string> = {
+  LOGIN_REQUIRED: '需要登录淘宝后重试',
+  RISK_CONTROL: '需要完成页面验证',
+  PERMISSION_DENIED: '需要授予淘宝页面权限',
+  UNSUPPORTED_PAGE: '需要打开完整淘宝商品页后重新入队',
+  INCOMPLETE_PAGE: '页面信息不完整，请打开完整商品页后重新入队',
+};
 
 function hasPartialImageFailure(task: BackendCollectionTask) {
   return task.status === 'SUCCEEDED' && (task.result?.images.failed ?? 0) > 0;
 }
 
 function taskStatusLabel(task: BackendCollectionTask) {
+  if (task.status === 'BLOCKED') return blockedTaskLabels[task.last_error_code ?? ''] ?? statusLabels.BLOCKED;
   return hasPartialImageFailure(task) ? '部分图片失败' : statusLabels[task.status];
 }
 
@@ -187,8 +196,8 @@ export function TasksPage() {
                 <option value="PENDING">待执行</option>
                 <option value="LEASED">执行中</option>
                 <option value="SUCCEEDED">已完成</option>
-                <option value="RETRYABLE_FAILED">失败/阻塞</option>
-                <option value="BLOCKED">阻塞</option>
+                <option value="RETRYABLE_FAILED">暂时失败</option>
+                <option value="BLOCKED">需要处理</option>
                 <option value="CANCELLED">已取消</option>
               </select>
             </label>

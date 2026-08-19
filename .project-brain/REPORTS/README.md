@@ -1,7 +1,7 @@
 ---
 type: project-brain-reports-index
 project: "012"
-status: "m6-b2-daily-local-monitoring-automation"
+status: "m6-b3-failure-recovery-stability"
 ---
 
 # 报告总索引
@@ -20,6 +20,7 @@ status: "m6-b2-daily-local-monitoring-automation"
 
 ## 当前关键报告
 
+- [[REPORTS/integration/2026-08-19-m6-b3-failure-recovery-stability|M6-B.3 首发失败恢复与任务稳定性]]
 - [[REPORTS/integration/2026-08-19-m6-b2r2-task-dedup-and-product-status|M6-B.2R2 重复任务去重与商品检查状态]]
 - [[REPORTS/integration/2026-08-18-m6-b2-daily-local-monitoring-automation|M6-B.2 首发版多商品每日自动监控]]
 - [[REPORTS/integration/2026-08-19-m6-b2r-task-failure-and-tab-cleanup|M6-B.2R 任务失败状态与标签页清理]]

@@ -50,6 +50,28 @@ RETRYABLE_TASK_STATUSES = (TASK_STATUS_RETRYABLE_FAILED, TASK_STATUS_BLOCKED)
 LEASE_DURATION = timedelta(minutes=20)
 DEFAULT_MAX_ATTEMPTS = 3
 MAX_TASK_TARGET_URL_LENGTH = 2048
+USER_ACTION_REQUIRED_FAILURE_CODES = frozenset(
+    {
+        "LOGIN_REQUIRED",
+        "RISK_CONTROL",
+        "PERMISSION_DENIED",
+        "UNSUPPORTED_PAGE",
+        "INCOMPLETE_PAGE",
+    }
+)
+RETRYABLE_FAILURE_CODES = frozenset(
+    {
+        "PAGE_NOT_READY",
+        "BRIDGE_UNREACHABLE",
+        "TASK_TIMEOUT",
+        "STALE_TARGET",
+        "SYSTEM_UNAVAILABLE",
+        "NETWORK_ERROR",
+        "PRODUCT_SAVE_FAILED",
+        "IMAGE_UPLOAD_FAILED",
+        "UNKNOWN_FAILURE",
+    }
+)
 
 
 def utc_now() -> datetime:
@@ -90,6 +112,13 @@ def release_dedupe_key(task: CollectionTask, now: datetime) -> None:
     task.dedupe_key = hashlib.sha256(
         f"{task.dedupe_key}:terminal:{task.id}:{now.isoformat()}".encode("utf-8")
     ).hexdigest()
+
+
+def failure_code_is_retryable(error_code: str) -> bool:
+    """Keep retry policy server-owned; extension input is only a failure report."""
+    if error_code in USER_ACTION_REQUIRED_FAILURE_CODES:
+        return False
+    return error_code in RETRYABLE_FAILURE_CODES
 
 
 def task_product_summary(task: CollectionTask) -> dict[str, Any]:
@@ -632,7 +661,11 @@ def fail_collection_task(
     task = get_collection_task(session, task_id)
     ensure_leased_by_token(task, payload.lease_token)
     now = utc_now()
-    status = TASK_STATUS_RETRYABLE_FAILED if payload.retryable and task.attempt_count < task.max_attempts else TASK_STATUS_BLOCKED
+    status = (
+        TASK_STATUS_RETRYABLE_FAILED
+        if failure_code_is_retryable(payload.error_code) and task.attempt_count < task.max_attempts
+        else TASK_STATUS_BLOCKED
+    )
     task.status = status
     task.lease_token = None
     task.lease_expires_at = None

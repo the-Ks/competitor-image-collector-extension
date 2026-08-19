@@ -88,14 +88,23 @@ function collectionTaskStatusLabel(task: BackendCollectionTaskSummary) {
   if (task.status === 'SUCCEEDED') {
     return `已完成（最后日期：${formatLocalDateTime(task.completed_at ?? task.updated_at, '未记录')}）`;
   }
-  if (task.status === 'RETRYABLE_FAILED' || task.status === 'BLOCKED') return '检查失败，可重试';
+  if (task.status === 'RETRYABLE_FAILED') return '暂时失败，可重新入队';
+  if (task.status === 'BLOCKED') {
+    if (task.last_error_code === 'LOGIN_REQUIRED') return '需要登录淘宝后重试';
+    if (task.last_error_code === 'RISK_CONTROL') return '需要完成页面验证';
+    if (task.last_error_code === 'PERMISSION_DENIED') return '需要授予淘宝页面权限';
+    if (task.last_error_code === 'UNSUPPORTED_PAGE') return '需要打开完整淘宝商品页后重新入队';
+    if (task.last_error_code === 'INCOMPLETE_PAGE') return '页面信息不完整，请打开完整商品页后重新入队';
+    return '需要处理后重新入队';
+  }
   return '已取消';
 }
 
 function collectionTaskBadgeLabel(task: BackendCollectionTaskSummary) {
   if (task.status === 'PENDING' || task.status === 'LEASED') return '检查队列中';
   if (task.status === 'SUCCEEDED') return '已完成';
-  if (task.status === 'RETRYABLE_FAILED' || task.status === 'BLOCKED') return '检查失败';
+  if (task.status === 'RETRYABLE_FAILED') return '暂时失败';
+  if (task.status === 'BLOCKED') return '需要处理';
   return '已取消';
 }
 

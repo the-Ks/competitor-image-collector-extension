@@ -87,6 +87,71 @@
   const JD_OPTIONAL_HOST_PERMISSIONS = platformApi.JD_CALIBRATION_OPTIONAL_HOST_PERMISSIONS;
   const GRANT_TIMEOUT_MS = 5 * 60 * 1000;
   const MANUAL_TASK_TAB_READY_TIMEOUT_MS = 30000;
+  const TAOBAO_LOGIN_HOSTS = Object.freeze([
+    "login.taobao.com",
+    "login.m.taobao.com",
+    "passport.taobao.com"
+  ]);
+  const TAOBAO_VERIFICATION_HOSTS = Object.freeze([
+    "sec.taobao.com",
+    "captcha.taobao.com"
+  ]);
+  const MANUAL_TASK_FAILURES = Object.freeze({
+    LOGIN_REQUIRED: Object.freeze({ retryable: false, userMessage: "需要登录淘宝后重试" }),
+    RISK_CONTROL: Object.freeze({ retryable: false, userMessage: "需要完成页面验证" }),
+    PERMISSION_DENIED: Object.freeze({ retryable: false, userMessage: "需要授予淘宝页面权限" }),
+    UNSUPPORTED_PAGE: Object.freeze({ retryable: false, userMessage: "需要打开完整淘宝商品页后重新入队" }),
+    INCOMPLETE_PAGE: Object.freeze({ retryable: false, userMessage: "页面信息不完整，未覆盖已有商品数据" }),
+    PAGE_NOT_READY: Object.freeze({ retryable: true, userMessage: "页面尚未准备完成，请重新入队" }),
+    BRIDGE_UNREACHABLE: Object.freeze({ retryable: true, userMessage: "页面连接暂时不可用，请重新入队" }),
+    TASK_TIMEOUT: Object.freeze({ retryable: true, userMessage: "读取超时，请重新入队" }),
+    STALE_TARGET: Object.freeze({ retryable: true, userMessage: "监控页面已切换，未覆盖当前商品" }),
+    SYSTEM_UNAVAILABLE: Object.freeze({ retryable: true, userMessage: "本机系统暂不可用，请确认系统运行后重新入队" }),
+    NETWORK_ERROR: Object.freeze({ retryable: true, userMessage: "网络暂时不可用，请重新入队" }),
+    PRODUCT_SAVE_FAILED: Object.freeze({ retryable: true, userMessage: "商品数据暂未保存，请重新入队" }),
+    UNKNOWN_FAILURE: Object.freeze({ retryable: true, userMessage: "执行失败，可重试" })
+  });
+  const MANUAL_TASK_FAILURE_CODE_MAP = Object.freeze({
+    PRODUCT_DATA_PERMISSION_MISSING: "PERMISSION_DENIED",
+    ACTIVE_TAB_ACCESS_MISSING: "PERMISSION_DENIED",
+    PERMISSION_DENIED: "PERMISSION_DENIED",
+    PAGE_NOT_READY: "PAGE_NOT_READY",
+    TAOBAO_VISIBLE_EXPORT_NOT_READY: "PAGE_NOT_READY",
+    TAOBAO_VISIBLE_EXPORT_TRAVERSAL_TRUNCATED: "PAGE_NOT_READY",
+    INCOMPLETE_PAGE: "INCOMPLETE_PAGE",
+    TAOBAO_VISIBLE_EXPORT_INCOMPLETE: "INCOMPLETE_PAGE",
+    TAOBAO_VISIBLE_EXPORT_INCOMPLETE_PAGE: "INCOMPLETE_PAGE",
+    TAOBAO_VISIBLE_EXPORT_TITLE_UNREADABLE: "INCOMPLETE_PAGE",
+    TAOBAO_VISIBLE_EXPORT_PRICE_UNREADABLE: "INCOMPLETE_PAGE",
+    TAOBAO_VISIBLE_EXPORT_PRIVACY_FAILED: "INCOMPLETE_PAGE",
+    TAOBAO_VISIBLE_EXPORT_CONTRACT_UNKNOWN: "INCOMPLETE_PAGE",
+    TAOBAO_VISIBLE_EXPORT_UNSUPPORTED_PAGE: "UNSUPPORTED_PAGE",
+    UNSUPPORTED_PRODUCT_PAGE: "UNSUPPORTED_PAGE",
+    RESTRICTED_URL: "UNSUPPORTED_PAGE",
+    LOGIN_REQUIRED: "LOGIN_REQUIRED",
+    RISK_CONTROL: "RISK_CONTROL",
+    TASK_TIMEOUT: "TASK_TIMEOUT",
+    LOCAL_SYSTEM_TIMEOUT: "TASK_TIMEOUT",
+    LOCAL_SYSTEM_UNAVAILABLE: "SYSTEM_UNAVAILABLE",
+    LOCAL_SYSTEM_HTTP_ERROR: "SYSTEM_UNAVAILABLE",
+    LOCAL_SYSTEM_INVALID_RESPONSE: "SYSTEM_UNAVAILABLE",
+    STALE_SCAN_RESULT: "STALE_TARGET",
+    STALE_TARGET: "STALE_TARGET",
+    TAB_NOT_FOUND: "PAGE_NOT_READY",
+    SCAN_FAILED: "BRIDGE_UNREACHABLE",
+    UNSUPPORTED_PAGE: "UNSUPPORTED_PAGE",
+    PRODUCT_SAVE_FAILED: "PRODUCT_SAVE_FAILED",
+    NETWORK_ERROR: "NETWORK_ERROR",
+    BRIDGE_UNREACHABLE: "BRIDGE_UNREACHABLE",
+    PRODUCT_DATA_BRIDGE_UNREACHABLE: "BRIDGE_UNREACHABLE",
+    PRODUCT_DATA_BRIDGE_OUTDATED: "BRIDGE_UNREACHABLE",
+    PRODUCT_DATA_INJECTION_FAILED: "BRIDGE_UNREACHABLE",
+    INJECTION_FAILED: "BRIDGE_UNREACHABLE",
+    BRIDGE_DEPENDENCY_MISSING: "BRIDGE_UNREACHABLE",
+    LOCAL_SYSTEM_INVALID_PAYLOAD: "PRODUCT_SAVE_FAILED",
+    LOCAL_SYSTEM_PAYLOAD_TOO_LARGE: "PRODUCT_SAVE_FAILED",
+    UNKNOWN_FAILURE: "UNKNOWN_FAILURE"
+  });
   let authorizedScanContext = null;
   const pendingHostPermissionRequests = new Map();
   let manualTaskExecutionInFlight = null;
@@ -1692,32 +1757,22 @@
     return payload;
   }
 
+  function toManualTaskFailure(error) {
+    const rawCode = typeof error?.code === "string" ? error.code.trim().toUpperCase() : "";
+    const code = MANUAL_TASK_FAILURE_CODE_MAP[rawCode] || "UNKNOWN_FAILURE";
+    const definition = MANUAL_TASK_FAILURES[code] || MANUAL_TASK_FAILURES.UNKNOWN_FAILURE;
+    return {
+      code,
+      retryable: definition.retryable,
+      userMessage: definition.userMessage
+    };
+  }
+
   async function failManualCollectionTask(task, error, options = {}) {
     if (!task || !Number.isInteger(task.id) || typeof task.leaseToken !== "string") {
       return null;
     }
-    const codeMap = {
-      PRODUCT_DATA_PERMISSION_MISSING: "PERMISSION_DENIED",
-      ACTIVE_TAB_ACCESS_MISSING: "PERMISSION_DENIED",
-      PERMISSION_DENIED: "PERMISSION_DENIED",
-      PAGE_NOT_READY: "PAGE_NOT_READY",
-      INCOMPLETE_PAGE: "INCOMPLETE_PAGE",
-      TAOBAO_VISIBLE_EXPORT_NOT_READY: "PAGE_NOT_READY",
-      TAOBAO_VISIBLE_EXPORT_INCOMPLETE: "INCOMPLETE_PAGE",
-      LOGIN_REQUIRED: "LOGIN_REQUIRED",
-      RISK_CONTROL: "RISK_CONTROL",
-      TASK_TIMEOUT: "TASK_TIMEOUT",
-      LOCAL_SYSTEM_UNAVAILABLE: "SYSTEM_UNAVAILABLE",
-      LOCAL_SYSTEM_TIMEOUT: "TASK_TIMEOUT",
-      LOCAL_SYSTEM_HTTP_ERROR: "SYSTEM_UNAVAILABLE",
-      STALE_SCAN_RESULT: "STALE_TARGET",
-      STALE_TARGET: "STALE_TARGET",
-      UNSUPPORTED_PAGE: "UNSUPPORTED_PAGE",
-      PRODUCT_SAVE_FAILED: "PRODUCT_SAVE_FAILED",
-      UNKNOWN_FAILURE: "UNKNOWN_FAILURE"
-    };
-    const errorCode = codeMap[error?.code] || (Object.prototype.hasOwnProperty.call(codeMap, error?.code) ? codeMap[error.code] : "UNKNOWN_FAILURE");
-    const message = error?.userMessage || "监控任务执行失败，可重新执行。";
+    const failure = toManualTaskFailure(error);
     try {
       await requestLocalSystemTaskJson(
         LOCAL_SYSTEM_TAOBAO_TASK_COMPLETE_URL + "/" + encodeURIComponent(String(task.id)) + "/fail",
@@ -1726,9 +1781,9 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             lease_token: task.leaseToken,
-            error_code: errorCode,
-            retryable: true,
-            message: message.slice(0, 240)
+            error_code: failure.code,
+            retryable: failure.retryable,
+            message: failure.userMessage
           })
         },
         options
@@ -1736,7 +1791,7 @@
     } catch (_releaseError) {
       // The lease is bounded on the system side; do not expose release diagnostics to users.
     }
-    return { code: errorCode, userMessage: message };
+    return failure;
   }
 
   async function completeManualCollectionTask(task, result, options = {}) {
@@ -1796,6 +1851,21 @@
     });
   }
 
+  function getManualTaskRedirectFailure(url) {
+    try {
+      const hostname = new URL(String(url || "")).hostname.toLowerCase();
+      if (TAOBAO_LOGIN_HOSTS.includes(hostname)) {
+        return createManualTaskError("LOGIN_REQUIRED", "需要登录淘宝后重试", "task_tab_redirected_to_taobao_login");
+      }
+      if (TAOBAO_VERIFICATION_HOSTS.includes(hostname)) {
+        return createManualTaskError("RISK_CONTROL", "需要完成页面验证", "task_tab_redirected_to_taobao_verification");
+      }
+    } catch (_error) {
+      // The regular identity guard handles unreadable or malformed tab URLs.
+    }
+    return null;
+  }
+
   async function assertManualTaskTabStillCurrent(chromeApi, tabId, targetUrl, productId) {
     if (!chromeApi?.tabs?.get) return true;
     let tab;
@@ -1803,6 +1873,10 @@
       tab = await invokeChromeMethod(chromeApi.tabs.get.bind(chromeApi.tabs), [tabId], chromeApi.runtime);
     } catch (error) {
       throw createManualTaskError("STALE_TARGET", "监控页面已切换，任务未覆盖当前商品。", error);
+    }
+    const redirectFailure = getManualTaskRedirectFailure(tab?.url);
+    if (redirectFailure) {
+      throw redirectFailure;
     }
     const liveProductId = getManualTaskProductId(tab?.url || "");
     if (!tab || tab.id !== tabId || !liveProductId || liveProductId !== productId || getPageIdentity(tab.url) !== getPageIdentity(targetUrl)) {
@@ -1863,15 +1937,6 @@
     };
     await Promise.all(Array.from({ length: concurrency }, worker));
     return summarizeImageUploadResults(results);
-  }
-
-  function toManualTaskFailure(error) {
-    const code = error?.code || "UNKNOWN_FAILURE";
-    if (/LOGIN|登录/i.test(code + " " + (error?.message || ""))) return { code: "LOGIN_REQUIRED", userMessage: "需要登录淘宝后再执行监控任务" };
-    if (/RISK|CAPTCHA|验证码|风控/i.test(code + " " + (error?.message || ""))) return { code: "RISK_CONTROL", userMessage: "页面需要处理验证后再执行监控任务" };
-    if (/INCOMPLETE|UNREADABLE|NOT_READY|PRICE|TITLE/i.test(code)) return { code: "INCOMPLETE_PAGE", userMessage: "页面信息不完整，未覆盖已有商品数据" };
-    if (code === "STALE_TARGET") return { code, userMessage: "监控页面已切换，未覆盖当前商品" };
-    return { code, userMessage: error?.userMessage || "执行失败，可重试" };
   }
 
   async function executeClaimedCollectionTask(chromeApi, claimedTask, options = {}) {

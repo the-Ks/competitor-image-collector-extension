@@ -271,6 +271,74 @@ def test_failure_classification_releases_the_lease_and_manual_retry_requeues(tmp
     assert retried.json()["task"]["attempt_count"] == 1
 
 
+def test_failure_error_code_is_authoritative_over_client_retryable_flag(tmp_path):
+    with local_client(tmp_path) as client:
+        ingest = create_product(client)
+
+        temporary_created = client.post(f"/api/v1/products/{ingest['product_id']}/collection-tasks", json={})
+        temporary_id = temporary_created.json()["task"]["id"]
+        temporary_claim = client.post("/api/v1/local-connector/tasks/claim", json=claim_payload()).json()["task"]
+        temporary_failure = client.post(
+            f"/api/v1/local-connector/tasks/{temporary_id}/fail",
+            json={
+                "lease_token": temporary_claim["lease_token"],
+                "error_code": "PAGE_NOT_READY",
+                "retryable": False,
+                "message": "页面尚未准备完成",
+            },
+        )
+
+        blocked_created = client.post(f"/api/v1/products/{ingest['product_id']}/collection-tasks", json={})
+        blocked_id = blocked_created.json()["task"]["id"]
+        blocked_claim = client.post("/api/v1/local-connector/tasks/claim", json=claim_payload()).json()["task"]
+        blocked_failure = client.post(
+            f"/api/v1/local-connector/tasks/{blocked_id}/fail",
+            json={
+                "lease_token": blocked_claim["lease_token"],
+                "error_code": "LOGIN_REQUIRED",
+                "retryable": True,
+                "message": "需要登录淘宝后重试",
+            },
+        )
+
+    assert temporary_failure.status_code == 200
+    assert temporary_failure.json()["status"] == "RETRYABLE_FAILED"
+    assert temporary_failure.json()["task"]["lease_token"] is None
+    assert blocked_failure.status_code == 200
+    assert blocked_failure.json()["status"] == "BLOCKED"
+    assert blocked_failure.json()["task"]["lease_token"] is None
+
+
+def test_all_user_action_failure_codes_block_on_the_first_attempt(tmp_path):
+    user_action_codes = (
+        "LOGIN_REQUIRED",
+        "RISK_CONTROL",
+        "PERMISSION_DENIED",
+        "UNSUPPORTED_PAGE",
+        "INCOMPLETE_PAGE",
+    )
+    with local_client(tmp_path) as client:
+        ingest = create_product(client)
+        results = []
+        for error_code in user_action_codes:
+            created = client.post(f"/api/v1/products/{ingest['product_id']}/collection-tasks", json={})
+            task_id = created.json()["task"]["id"]
+            claimed = client.post("/api/v1/local-connector/tasks/claim", json=claim_payload()).json()["task"]
+            results.append(client.post(
+                f"/api/v1/local-connector/tasks/{task_id}/fail",
+                json={
+                    "lease_token": claimed["lease_token"],
+                    "error_code": error_code,
+                    "retryable": True,
+                    "message": "需要用户处理后重新入队",
+                },
+            ))
+
+    assert [result.status_code for result in results] == [200] * len(user_action_codes)
+    assert [result.json()["status"] for result in results] == ["BLOCKED"] * len(user_action_codes)
+    assert [result.json()["task"]["attempt_count"] for result in results] == [1] * len(user_action_codes)
+
+
 def test_retryable_failures_become_blocked_at_max_attempts(tmp_path):
     with local_client(tmp_path) as client:
         ingest = create_product(client)

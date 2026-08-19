@@ -101,6 +101,16 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 - M6-B.2R 已修正任务失败与无变化状态提示：有效读取且 `created=false` 返回 `NO_CHANGE`，真实读取/保存失败不会 complete；任务执行结束后关闭插件本次创建的标签页，不关闭用户已有页面。
 - M6-B.2 多商品每日监控由用户接受为阶段性通过，`M6_B2_REAL_MULTI_PRODUCT_DAILY_RETEST = PASS_PROVISIONAL_USER_ACCEPTED`；完整跨本地自然日观察仍为 `NOT_RUN`，但不再阻塞 M6-B.3。
 
+## M6-B.3 首发失败恢复与任务稳定性
+
+- KNOWN: 失败分类链路已统一为显式 error_code 策略；用户动作必需的登录、风控、权限、不支持页面和不完整页面首轮 BLOCKED，暂时性 bridge、页面、超时、stale、本机系统、网络和商品保存错误按有限重试处理。
+- KNOWN: 登录/验证重定向在商品身份校验前识别，真实失败不进入 complete；服务端不再信任客户端 retryable 布尔值；任务页和商品详情显示可操作失败原因。
+- KNOWN: 自动化验证已通过：插件 324/324 PASS、后端 92 passed、前端 47/47 PASS，语法、Manifest、图谱、compileall、Alembic、lint/build 和 diff 检查通过。
+- UNKNOWN: M6_B3_REAL_CHROME_FAILURE_RETEST = NOT_RUN；真实登录失效、验证/风控、权限缺失、页面未就绪和失败后重试仍待用户验收。
+- UNKNOWN: M6_B2_REAL_MULTI_PRODUCT_DAILY_CROSS_DAY_OBSERVATION = NOT_RUN；作为非阻塞证据缺口保留。
+- NEXT: 真实失败路径验收通过后，再整理本地版 v0.1 启动、插件安装、首次配置、升级和备份流程。
+- FROZEN: 不增加店铺监控、AI 图生图、通知、云同步、天猫/JD、批量链接、无限重试或自动登录。
+
 待实现或待复验：
 
 - 商品监控列表。
@@ -108,12 +118,12 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 - 缺货与补货。
 - 商品上下架状态。
 - 通知与人工确认。
-- 失败、验证码和风控状态明确展示。
+- M6-B.3 登录失效、验证/风控、权限缺失和页面未就绪的真实 Chrome 失败路径验收。
 - 真实淘宝商品发生变化后的再次保存复验。
 - M6-A.R 真实淘宝同一上下文与切换上下文复验。
 - M6-A.R1 真实淘宝短/长 URL、页面 readiness、时间和状态快照复验。
 - M6-A.R2R 真实淘宝默认下拉框 `MAIN + DETAIL` 单次 UI 复验。
-- M6-B.3 首发稳定性、失败恢复与客户验收（当前下一阶段）。
+- M6-B.3 自动化收口已完成，真实失败路径客户验收待执行。
 - M6-B.2 多商品每日自动任务完整跨自然日观察（非阻塞证据项）。
 - M6-B.2R 修复后的真实任务失败/无变化状态与标签页关闭复验。
 
@@ -142,7 +152,11 @@ M6_B2_FAILURE_ISOLATION = PASS
 M6_B2_DAILY_LOCAL_AUTOMATION = PASS_AUTOMATED
 M6_B2_REAL_MULTI_PRODUCT_DAILY_RETEST = PASS_PROVISIONAL_USER_ACCEPTED
 M6_B2_REAL_MULTI_PRODUCT_DAILY_CROSS_DAY_OBSERVATION = NOT_RUN
-NEXT = M6-B.3_FAILURE_RECOVERY_STABILITY
+M6_B3_FAILURE_CLASSIFICATION = PASS
+M6_B3_RETRY_POLICY_SERVER_AUTHORITATIVE = PASS
+M6_B3_AUTOMATED_VALIDATION = PASS
+M6_B3_REAL_CHROME_FAILURE_RETEST = NOT_RUN
+NEXT = WAITING_FOR_M6_B3_REAL_CHROME_FAILURE_RETEST
 ```
 
 定时采集必须依赖用户本机可见浏览器和已授权页面，不实现账号池、云端模拟登录或绕过平台风控。

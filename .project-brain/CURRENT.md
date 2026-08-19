@@ -297,6 +297,17 @@ status: "m6-b3-failure-recovery-stability"
 - KNOWN: 店铺监控、AI 图生图、通知、云端、天猫/JD 和其他扩展继续后置。
 - NEXT = M6-B.3_FAILURE_RECOVERY_STABILITY
 
+## KNOWN: M6-B.3 首发失败恢复与任务稳定性（2026-08-19）
+
+- KNOWN: 本轮首个确定根因是失败分类链路不一致：插件曾无条件发送 retryable=true，登录/风控/权限/不支持页面被错误标成临时失败；登录或验证重定向又在商品身份校验前被误报为 STALE_TARGET；旧正则还把 NOT_READY 归入 INCOMPLETE_PAGE；后端曾信任客户端 retryable 布尔值。
+- KNOWN: 现在由显式 error_code 闭集驱动失败策略。LOGIN_REQUIRED、RISK_CONTROL、PERMISSION_DENIED、UNSUPPORTED_PAGE、INCOMPLETE_PAGE 首次进入 BLOCKED；PAGE_NOT_READY、BRIDGE_UNREACHABLE、TASK_TIMEOUT、STALE_TARGET、SYSTEM_UNAVAILABLE、NETWORK_ERROR、PRODUCT_SAVE_FAILED、UNKNOWN_FAILURE 进入 RETRYABLE_FAILED，达到最大尝试次数后转 BLOCKED。
+- KNOWN: 淘宝登录和验证/风控重定向在商品身份判断前识别为稳定原因；reader、bridge、本机系统响应和 stale 错误均映射到受控合同码。真实失败不走 complete；有效读取但无变化继续按成功完成。
+- KNOWN: 任务页和商品详情区分“暂时失败”和“需要处理”，显示登录、验证、权限、完整页面等可操作原因；任务标签页 finally 清理、失败 Promise/in-flight 释放、多商品顺序执行和旧商品隔离保持。
+- KNOWN: 本轮新增插件、后端和前端匿名回归；插件 Node 测试 324/324 PASS，后端 pytest 92 passed，前端 Vitest 47/47 PASS，语法、Manifest、图谱、compileall、Alembic、lint、build 和 diff 检查通过。
+- UNKNOWN: M6_B3_REAL_CHROME_FAILURE_RETEST = NOT_RUN；登录失效、验证/风控、权限缺失、页面未就绪和失败后手动重试仍需用户在真实 Chrome 验收。
+- UNKNOWN: M6_B2_REAL_MULTI_PRODUCT_DAILY_CROSS_DAY_OBSERVATION = NOT_RUN；该证据缺口保留，不阻塞本轮代码收口。
+- NEXT: 完成一次真实 Chrome 失败路径验收；通过后再进入本地版 v0.1 的启动、插件安装、首次配置、升级和备份流程。
+
 ## UNKNOWN
 
 - 旧 `D:\work\012-system` 的归档或删除方式尚未获得授权。

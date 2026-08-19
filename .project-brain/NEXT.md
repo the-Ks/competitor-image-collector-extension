@@ -7,7 +7,7 @@ status: "m6-b3-failure-recovery-stability"
 # 下一步
 
 ```text
-  NEXT = M6-B.3_FAILURE_RECOVERY_STABILITY
+  NEXT = WAITING_FOR_M6_B3_REAL_CHROME_FAILURE_RETEST
 ```
 
 ## 当前下一步
@@ -16,11 +16,13 @@ status: "m6-b3-failure-recovery-stability"
 
 - KNOWN: M6-B.2 多商品每日监控已由用户接受为阶段性通过，`M6_B2_REAL_MULTI_PRODUCT_DAILY_RETEST = PASS_PROVISIONAL_USER_ACCEPTED`，不再阻塞后续路线。
 - UNKNOWN: `M6_B2_REAL_MULTI_PRODUCT_DAILY_CROSS_DAY_OBSERVATION = NOT_RUN`；尚未独立观察完整跨本地自然日的自动执行，这一证据缺口保留但不作为当前阻塞项。
-- NEXT: 识别淘宝登录失效、登录页、验证/风控页、简化页、页面未就绪和字段不完整，并返回稳定、可操作的失败原因。
-- NEXT: 将失败任务收口为 `RETRYABLE_FAILED` 或 `BLOCKED`，支持明确的手动重试；真实失败不得进入 `/complete`，读取成功但无变化继续按成功完成。
-- NEXT: 覆盖 bridge 失效、页面刷新/导航、标签页关闭、超时、本机系统不可用和非法响应，确保 lease、in-flight 锁、失败 Promise 与任务标签页始终释放。
-- NEXT: 保持多商品逐个执行和失败隔离，一个商品失败不得阻塞后续商品；旧 tab、旧商品和迟到响应不得覆盖当前任务。
-- NEXT: 先补匿名确定性测试，再进行一次真实 Chrome 失败路径验收；通过后进入本地版 `v0.1` 的启动、插件安装、首次配置、升级与备份流程。
+- KNOWN: 登录失效、验证/风控、权限、不支持页面、页面未就绪和字段不完整现在返回稳定、可操作的失败原因。
+- KNOWN: 失败任务已按 error_code 收口为 RETRYABLE_FAILED 或 BLOCKED，支持明确手动重试；真实失败不进入 /complete，读取成功但无变化继续按成功完成。
+- KNOWN: bridge 失效、页面切换、标签页关闭、超时、本机系统不可用和非法响应均有受控分类；任务标签页和 in-flight 锁保持释放。
+- KNOWN: 多商品继续逐个执行并隔离失败；旧 tab、旧商品和迟到响应不能覆盖当前任务。
+- KNOWN: 匿名确定性测试已补齐，统一验证为插件 324/324 PASS、后端 92 passed、前端 47/47 PASS。
+- UNKNOWN: M6_B3_REAL_CHROME_FAILURE_RETEST = NOT_RUN。
+- NEXT: 用户完成一次真实 Chrome 失败路径验收；通过后进入本地版 v0.1 的启动、插件安装、首次配置、升级与备份流程。
 - FROZEN: 本阶段不增加店铺监控、AI 图生图、通知、云同步、天猫/JD、批量链接或无点击自动导入。
 
 ## M6-B.2 首发版范围已确认
@@ -93,12 +95,12 @@ status: "m6-b3-failure-recovery-stability"
 - KNOWN: 统一 `scripts\test-all.ps1` 通过：插件 308/308 PASS、后端 81 passed、前端 42/42 PASS，compileall、Alembic、Manifest 和第二大脑图谱检查通过。
 - KNOWN: M6-UI-R2 未修改插件、FastAPI、Pydantic、数据库、迁移、Manifest、本机端口、M6-B.1 任务语义或真实业务数据。
 
-M6-UI-R2 已完成；M6-B.2 手动和每日自动执行链路已阶段性收口，当前进入 M6-B.3 首发稳定性、失败恢复与客户验收。
+M6-B.3 自动化收口已完成；当前等待真实 Chrome 失败路径验收，通过后进入本地版 v0.1 发布准备。
 
 M6-B.1 的本机任务队列与领取合同已由 M6-B.2 接上手动插件执行；`M6_AR2R_DEFAULT_SCOPE_REAL_RETEST` 仍是独立的 UNKNOWN 事实，不在本轮补做。
 
 ```text
-  NEXT = M6-B.3_FAILURE_RECOVERY_STABILITY
+  NEXT = WAITING_FOR_M6_B3_REAL_CHROME_FAILURE_RETEST
 ```
 
 ## 当前不得执行
