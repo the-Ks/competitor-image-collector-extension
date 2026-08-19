@@ -35,16 +35,18 @@ $backendLog = Join-Path $logRoot "backend-$(Get-Date -Format 'yyyyMMdd-HHmmss').
 $frontendLog = Join-Path $logRoot "frontend-$(Get-Date -Format 'yyyyMMdd-HHmmss').log"
 
 $backendScript = @"
-`$ErrorActionPreference = 'Stop'
+`$ErrorActionPreference = 'Continue'
 Set-Location '$systemRoot'
 `$env:PYTHONPATH = '$($systemRoot.Replace("'", "''"))\src'
 & '$pythonExe' -m uvicorn app.main:app --host 127.0.0.1 --port 18012 *>> '$backendLog'
+exit `$LASTEXITCODE
 "@
 
 $frontendScript = @"
-`$ErrorActionPreference = 'Stop'
+`$ErrorActionPreference = 'Continue'
 Set-Location '$frontendRoot'
 npm run dev *>> '$frontendLog'
+exit `$LASTEXITCODE
 "@
 
 $backend = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList @(

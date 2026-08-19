@@ -1,19 +1,24 @@
 @echo off
 setlocal
 
-cd /d "%~dp0"
-echo 正在启动 012 本机系统...
-echo.
+set "ROOT=%~dp0"
+pushd "%ROOT%"
+if errorlevel 1 (
+  echo Could not open project directory: %ROOT%
+  pause
+  exit /b 1
+)
 
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\start-local.ps1" %*
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "%ROOT%scripts\start-local.ps1" %*
 set "EXIT_CODE=%ERRORLEVEL%"
 
-echo.
 if not "%EXIT_CODE%"=="0" (
-  echo 启动失败，错误码：%EXIT_CODE%
+  echo Startup failed. Exit code: %EXIT_CODE%
 ) else (
-  echo 启动命令已完成。后端：http://127.0.0.1:18012  前端：http://127.0.0.1:18013
+  echo Backend: http://127.0.0.1:18012
+  echo Frontend: http://127.0.0.1:18013
 )
-echo 此窗口可关闭；服务会继续在后台运行。
+echo The services continue running after this window is closed.
 pause
+popd
 exit /b %EXIT_CODE%
