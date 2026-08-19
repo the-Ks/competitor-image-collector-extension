@@ -2,7 +2,7 @@
 type: project-brain-integration-report
 project: "012"
 stage: "M6-B.2R"
-status: "automated-verified-real-retest-pending"
+status: "automated-verified-task-tab-cleanup-real-retest-passed"
 ---
 
 # M6-B.2R 任务失败状态与标签页清理
@@ -32,9 +32,13 @@ M6_B2R_NO_CHANGE_STATUS = PASS
 M6_B2R_AUTOMATIC_FAILURE_SUMMARY = PASS
 M6_B2R_TASK_TAB_CLEANUP = PASS
 M6_B2R_PRODUCT_AND_IMAGE_PATH_REGRESSION = PASS
-M6_B2R_REAL_CHROME_RETEST = NOT_RUN
-NEXT = WAITING_FOR_M6_B2R_REAL_TASK_RETEST
+M6_B2R_TASK_TAB_CLEANUP_REAL_RETEST = PASS_USER_CONFIRMED
+M6_B2R_NO_CHANGE_FAILURE_REAL_RETEST = NOT_RUN
+M6_B2R_REAL_CHROME_RETEST = PARTIAL_PASS_USER_CONFIRMED
+NEXT = WAITING_FOR_M6_B2R_NO_CHANGE_FAILURE_CONFIRMATION
 ```
+
+用户于 2026-08-19 通过真实 Chrome 确认：监控完成后，本次任务创建的淘宝页面会自动关闭。本次反馈只覆盖页面生命周期，因此无变化提示和失败任务状态的真实确认仍保持 `NOT_RUN`，不扩展为整项稳定性闭环完全通过。
 
 匿名聚焦测试 `tests/m6-b2-manual-link-task-execution.test.js` 与 `tests/m6-b2-daily-local-monitoring-automation.test.js` 共 `8/8 PASS`；插件全量 Node 测试为 `316/316 PASS`；系统 pytest `87 passed`；前端 Vitest `42/42 PASS`；lint、build、compileall、Alembic、Manifest 和第二大脑图谱均通过。统一脚本首次运行暴露一条与本轮无关的写死日期测试，在当前本机日期 `2026-08-19` 与生产行为同日冲突；已将该测试改为相对本机自然日的下一天后复跑通过。
 

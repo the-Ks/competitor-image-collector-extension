@@ -7,7 +7,7 @@ status: "m6-b2-daily-local-monitoring-automation"
 # 下一步
 
 ```text
-  NEXT = WAITING_FOR_M6_B2R_REAL_TASK_RETEST
+  NEXT = WAITING_FOR_M6_B2R_NO_CHANGE_FAILURE_CONFIRMATION
 ```
 
 ## 当前下一步
@@ -50,9 +50,10 @@ status: "m6-b2-daily-local-monitoring-automation"
 - KNOWN: 商品保存返回 `created=false` 时，任务仍是成功读取但无业务变化，插件显示 `NO_CHANGE` 和“本次读取成功，商品数据没有变化”，不再使用含糊的完成文案。
 - KNOWN: 商品读取或保存失败只走 `/fail`，不走 `/complete`；自动批处理存在失败任务时返回 `ok=false`/`PARTIAL_FAILURE`。
 - KNOWN: 自动化回归已通过，插件 `316/316 PASS`；后端、前端和图谱检查待本轮最终验证。
-- UNKNOWN: `M6_B2R_REAL_CHROME_RETEST = NOT_RUN`；下一步在同类淘宝商品上执行一次成功、一次无变化或失败任务，确认页面关闭、任务状态和系统“没变化”文案一致。
+- KNOWN: 用户已确认真实 Chrome 中监控完成后任务创建的淘宝页面自动关闭；`M6_B2R_TASK_TAB_CLEANUP_REAL_RETEST = PASS_USER_CONFIRMED`。
+- UNKNOWN: `M6_B2R_NO_CHANGE_FAILURE_REAL_RETEST = NOT_RUN`；尚未单独确认无变化提示与失败任务状态文案。
 
-完成 M6-B.2R 真实复验后，再继续 M6-B.2 多商品每日自动任务真实验收；不进入店铺监控、AI 图生图或其他扩展。
+补齐无变化/失败路径的真实确认后，再继续 M6-B.2 多商品每日自动任务真实验收；不进入店铺监控、AI 图生图或其他扩展。
 
 ## M6-UI-R2 客户界面收口
 
@@ -68,7 +69,7 @@ M6-UI-R2 已完成；M6-B.2 手动领取和执行链路已实现，当前先补�
 M6-B.1 的本机任务队列与领取合同已由 M6-B.2 接上手动插件执行；`M6_AR2R_DEFAULT_SCOPE_REAL_RETEST` 仍是独立的 UNKNOWN 事实，不在本轮补做。
 
 ```text
-  NEXT = WAITING_FOR_M6_B2R_REAL_TASK_RETEST
+  NEXT = WAITING_FOR_M6_B2R_NO_CHANGE_FAILURE_CONFIRMATION
 ```
 
 ## 当前不得执行

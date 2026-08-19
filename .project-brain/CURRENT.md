@@ -254,8 +254,10 @@ status: "m6-b2-daily-local-monitoring-automation"
 - KNOWN: `created=false` 的有效读取现在返回 `NO_CHANGE`、`dataStatus=NO_CHANGE` 和“本次读取成功，商品数据没有变化”；系统任务仍按成功完成保存，避免把无变化误判为失败。
 - KNOWN: 新增匿名回归覆盖任务失败不完成、任务页清理、无变化状态和自动失败汇总；插件全量 Node 测试为 `316/316 PASS`。
 - KNOWN: 本轮未修改 `system/` 生产代码、任务状态 API 合同、商品字段、图片上传合同、Manifest 权限或 remote；仅将一条写死日期的调度测试改为相对本机自然日，未新增数据库迁移和备份要求。
-- UNKNOWN: `M6_B2R_REAL_CHROME_RETEST = NOT_RUN`；修复后尚未由用户重新执行一次失败/无变化任务并确认任务页自动关闭。
-- NEXT = WAITING_FOR_M6_B2R_REAL_TASK_RETEST
+- KNOWN: 用户真实 Chrome 复验已确认：监控任务完成后，本次任务创建的淘宝页面会自动关闭；该结果补记为 `M6_B2R_TASK_TAB_CLEANUP_REAL_RETEST = PASS_USER_CONFIRMED`。
+- UNKNOWN: `M6_B2R_NO_CHANGE_FAILURE_REAL_RETEST = NOT_RUN`；用户本次反馈只确认页面自动关闭，未单独确认无变化提示和失败任务状态文案。
+- INFERRED: 任务页自动关闭真实复验已通过，M6-B.2R 的页面生命周期问题可以收口；在补齐无变化/失败路径的真实确认前，不把整项稳定性复验扩大为完全通过。
+- NEXT = WAITING_FOR_M6_B2R_NO_CHANGE_FAILURE_CONFIRMATION
 
 ## KNOWN: M6-B.2 首发版多商品每日自动监控路线已确认（2026-08-18）
 
