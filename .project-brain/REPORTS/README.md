@@ -20,6 +20,7 @@ status: "m6-b2-daily-local-monitoring-automation"
 
 ## 当前关键报告
 
+- [[REPORTS/integration/2026-08-19-m6-b2r2-task-dedup-and-product-status|M6-B.2R2 重复任务去重与商品检查状态]]
 - [[REPORTS/integration/2026-08-18-m6-b2-daily-local-monitoring-automation|M6-B.2 首发版多商品每日自动监控]]
 - [[REPORTS/integration/2026-08-19-m6-b2r-task-failure-and-tab-cleanup|M6-B.2R 任务失败状态与标签页清理]]
 - [[REPORTS/integration/2026-08-19-m6-b2r1-manual-batch-and-status-display|M6-B.2R1 手动队列批处理与任务结果展示]]

@@ -49,6 +49,16 @@ export type BackendProductMonitoring = {
   last_error_code: string | null;
 };
 
+export type BackendCollectionTaskSummary = {
+  id: number;
+  status: 'PENDING' | 'LEASED' | 'SUCCEEDED' | 'RETRYABLE_FAILED' | 'BLOCKED' | 'CANCELLED';
+  scheduled_for: string;
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+  last_error_code: string | null;
+};
+
 export type BackendProduct = {
   id: number;
   platform: 'TAOBAO';
@@ -62,6 +72,7 @@ export type BackendProduct = {
   image_count: number;
   image_categories: Record<'main' | 'sku' | 'detail' | 'other', number>;
   monitoring: BackendProductMonitoring;
+  collection_task: BackendCollectionTaskSummary | null;
   latest_snapshot: BackendProductSnapshot | null;
 };
 

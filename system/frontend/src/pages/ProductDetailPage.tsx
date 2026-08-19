@@ -9,6 +9,7 @@ import {
   listBackendProductSnapshots,
   updateBackendProductMonitoring,
   type BackendChangeType,
+  type BackendCollectionTaskSummary,
   type BackendMonitoringStatus,
   type BackendProduct,
   type BackendProductChangeEvent,
@@ -80,6 +81,48 @@ function monitoringTone(status: BackendMonitoringStatus): Tone {
   if (status === 'ACTIVE') return 'green';
   if (status === 'PAUSED') return 'orange';
   return 'gray';
+}
+
+function collectionTaskStatusLabel(task: BackendCollectionTaskSummary) {
+  if (task.status === 'PENDING' || task.status === 'LEASED') return '检查队列中';
+  if (task.status === 'SUCCEEDED') {
+    return `已完成（最后日期：${formatLocalDateTime(task.completed_at ?? task.updated_at, '未记录')}）`;
+  }
+  if (task.status === 'RETRYABLE_FAILED' || task.status === 'BLOCKED') return '检查失败，可重试';
+  return '已取消';
+}
+
+function collectionTaskBadgeLabel(task: BackendCollectionTaskSummary) {
+  if (task.status === 'PENDING' || task.status === 'LEASED') return '检查队列中';
+  if (task.status === 'SUCCEEDED') return '已完成';
+  if (task.status === 'RETRYABLE_FAILED' || task.status === 'BLOCKED') return '检查失败';
+  return '已取消';
+}
+
+function collectionTaskTone(task: BackendCollectionTaskSummary): Tone {
+  if (task.status === 'PENDING') return 'blue';
+  if (task.status === 'LEASED') return 'orange';
+  if (task.status === 'SUCCEEDED') return 'green';
+  if (task.status === 'RETRYABLE_FAILED' || task.status === 'BLOCKED') return 'red';
+  return 'gray';
+}
+
+function productStatusLabel(product: BackendProduct) {
+  return product.collection_task
+    ? collectionTaskStatusLabel(product.collection_task)
+    : monitoringLabel(product.monitoring.status);
+}
+
+function productStatusBadgeLabel(product: BackendProduct) {
+  return product.collection_task
+    ? collectionTaskBadgeLabel(product.collection_task)
+    : monitoringLabel(product.monitoring.status);
+}
+
+function productStatusTone(product: BackendProduct): Tone {
+  return product.collection_task
+    ? collectionTaskTone(product.collection_task)
+    : monitoringTone(product.monitoring.status);
 }
 
 function eventValue(event: BackendProductChangeEvent) {
@@ -298,7 +341,19 @@ export function ProductDetailPage() {
     setCollectionTaskError(null);
     try {
       const response = await createBackendProductCollectionTask(product.id);
-      setCollectionTaskMessage(response.created ? '已加入检查队列，稍后处理' : '该商品已经在检查队列中');
+      setProduct((current) => current ? {
+        ...current,
+        collection_task: {
+          id: response.task.id,
+          status: response.task.status,
+          scheduled_for: response.task.scheduled_for,
+          created_at: response.task.created_at,
+          updated_at: response.task.updated_at,
+          completed_at: response.task.completed_at,
+          last_error_code: response.task.last_error_code,
+        },
+      } : current);
+      setCollectionTaskMessage(response.created ? '已加入检查队列，稍后处理' : '该商品已在检查队列中，无需重复添加');
     } catch (reason) {
       setCollectionTaskError(reason instanceof Error ? reason.message : '创建采集任务失败');
     } finally {
@@ -348,7 +403,7 @@ export function ProductDetailPage() {
         <div className="product-summary-main">
           <div className="row-actions">
             <span className="platform-tag">淘宝</span>
-            <StatusBadge tone={monitoringTone(product.monitoring.status)}>{monitoringLabel(product.monitoring.status)}</StatusBadge>
+            <StatusBadge tone={productStatusTone(product)}>{productStatusBadgeLabel(product)}</StatusBadge>
           </div>
           <h2 className="safe-wrap-text">{latest.title}</h2>
           <p className="product-summary-store">店铺：{latest.store ?? '未显示'}</p>
@@ -373,8 +428,6 @@ export function ProductDetailPage() {
             <span>商品 ID：{product.external_product_id}</span>
             <span>历史记录数：{product.snapshot_count}</span>
             <span>图片数：{product.image_count}</span>
-            <span>最近接收：{formatLocalDateTime(product.last_seen_at)}</span>
-            <span>当前状态形成于：{formatLocalDateTime(latest.status_formed_at ?? latest.server_received_at)}</span>
           </div>
           <div className="product-monitor-actions detail-monitor-actions">
             <button type="button" className="primary-button" onClick={updateMonitoring} disabled={monitoringBusy}>
@@ -388,7 +441,7 @@ export function ProductDetailPage() {
                 {collectionTaskBusy ? '加入中…' : '立即检查'}
               </button>
             ) : null}
-            <span className="safe-wrap-text">当前状态：{monitoringLabel(product.monitoring.status)}</span>
+            <span className="safe-wrap-text">当前状态：{productStatusLabel(product)}</span>
             {monitoringError ? <span className="form-error safe-wrap-text">{monitoringError}</span> : null}
             {product.monitoring.status === 'ACTIVE' && !product.last_successful_page_url ? <span className="form-error safe-wrap-text">缺少完整采集链接，请先通过插件成功保存一次商品</span> : null}
             {collectionTaskMessage ? <span className="form-success safe-wrap-text">{collectionTaskMessage}</span> : null}

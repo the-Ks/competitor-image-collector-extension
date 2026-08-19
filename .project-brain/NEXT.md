@@ -7,7 +7,7 @@ status: "m6-b2-daily-local-monitoring-automation"
 # 下一步
 
 ```text
-  NEXT = WAITING_FOR_M6_B2R1_REAL_BATCH_RETEST
+  NEXT = WAITING_FOR_M6_B2R2_TASK_DEDUP_STATUS_RETEST
 ```
 
 ## 当前下一步
@@ -59,9 +59,18 @@ status: "m6-b2-daily-local-monitoring-automation"
 - KNOWN: 手动“执行监控任务”现在一次顺序处理最多 50 条待执行任务；每条任务完成或失败后立即关闭任务页，再领取下一条。
 - KNOWN: 单个失败不会中断后续任务，Side Panel 显示成功、无变化、图片部分失败和失败数量摘要；当前页状态和最近任务结果分开显示。
 - KNOWN: 自动化验证 `318/318 PASS`，后端 `87 passed`，前端 `42/42 PASS`，统一脚本、语法、Manifest、构建和图谱检查通过。
-- UNKNOWN: `M6_B2R1_REAL_BATCH_RETEST = NOT_RUN`；待用户用多个待执行商品点击一次“执行监控任务”进行真实确认。
+- KNOWN: 用户真实复验已确认多个任务会逐个打开、逐个关闭并显示完整汇总；`M6_B2R1_REAL_BATCH_RETEST = PASS_USER_CONFIRMED`。
 
-完成 M6-B.2R1 多任务真实确认，并补齐失败状态确认后，再继续 M6-B.2 多商品每日自动任务真实验收；不进入店铺监控、AI 图生图或其他扩展。
+## M6-B.2R2 重复任务与商品详情状态
+
+- KNOWN: 系统添加链接与商品详情“立即检查”现在按同一淘宝商品身份复用唯一活动任务，不再由计划分钟或入口差异重复入队。
+- KNOWN: 商品详情有活动任务时显示“检查队列中”；重复点击显示“该商品已在检查队列中，无需重复添加”；完成后显示最后完成日期。
+- KNOWN: 商品详情已删除“最近接收”和“当前状态形成于”，参数、图片、历史和近期调整保持。
+- KNOWN: 旧活动重复项不会被插件重复领取；客户任务列表只展示一条，数据库历史记录不删除。
+- KNOWN: 自动化验证通过：插件 `318/318 PASS`、后端 `90 passed`、前端 `45/45 PASS`，其余统一检查通过。
+- UNKNOWN: `M6_B2R2_REAL_UI_RETEST = NOT_RUN`。
+
+先在真实界面确认跨入口去重和商品详情队列/完成态，再继续多商品每日自动任务真实验收；不进入店铺监控、AI 图生图或其他扩展。
 
 ## M6-UI-R2 客户界面收口
 
@@ -77,7 +86,7 @@ M6-UI-R2 已完成；M6-B.2 手动领取和执行链路已实现，当前先补�
 M6-B.1 的本机任务队列与领取合同已由 M6-B.2 接上手动插件执行；`M6_AR2R_DEFAULT_SCOPE_REAL_RETEST` 仍是独立的 UNKNOWN 事实，不在本轮补做。
 
 ```text
-  NEXT = WAITING_FOR_M6_B2R1_REAL_BATCH_RETEST
+  NEXT = WAITING_FOR_M6_B2R2_TASK_DEDUP_STATUS_RETEST
 ```
 
 ## 当前不得执行

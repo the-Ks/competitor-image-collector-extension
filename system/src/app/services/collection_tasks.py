@@ -8,7 +8,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from fastapi import HTTPException
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -36,6 +36,7 @@ TASK_STATUS_SUCCEEDED = "SUCCEEDED"
 TASK_STATUS_RETRYABLE_FAILED = "RETRYABLE_FAILED"
 TASK_STATUS_BLOCKED = "BLOCKED"
 TASK_STATUS_CANCELLED = "CANCELLED"
+DUPLICATE_TASK_MERGED = "DUPLICATE_TASK_MERGED"
 TASK_STATUSES = (
     TASK_STATUS_PENDING,
     TASK_STATUS_LEASED,
@@ -68,18 +69,17 @@ def normalize_schedule(value: datetime | None, now: datetime) -> datetime:
     return normalized
 
 
-def schedule_bucket(value: datetime) -> str:
-    normalized = as_utc(value)
-    assert normalized is not None
-    return normalized.replace(second=0, microsecond=0).isoformat()
+def active_dedupe_key(task_type: str, platform: str, product_id: int | str, scope: str) -> str:
+    """Build the identity for the one active check allowed per product.
 
-
-def active_dedupe_key(task_type: str, platform: str, product_id: int | str, scope: str, scheduled_for: datetime) -> str:
+    The scheduled time is intentionally not part of this key. A manual check and
+    a daily scheduled check for the same product must share one queue entry while
+    that entry is pending or leased.
+    """
     document = {
         "platform": platform,
         "product_id": str(product_id),
         "scope": json.loads(scope),
-        "scheduled_time_bucket": schedule_bucket(scheduled_for),
         "task_type": task_type,
     }
     encoded = json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
@@ -133,6 +133,50 @@ def task_to_dict(task: CollectionTask, *, include_lease_token: bool = False) -> 
     }
 
 
+def latest_collection_task_for_product(
+    session: Session,
+    *,
+    product_id: int,
+    external_product_id: str,
+) -> CollectionTask | None:
+    identity_filter = or_(
+        CollectionTask.product_id == product_id,
+        CollectionTask.target_external_product_id == external_product_id,
+    )
+    active = session.scalar(
+        select(CollectionTask)
+        .where(identity_filter, CollectionTask.status.in_(ACTIVE_TASK_STATUSES))
+        .order_by(
+            (CollectionTask.status == TASK_STATUS_LEASED).desc(),
+            CollectionTask.created_at.asc(),
+            CollectionTask.id.asc(),
+        )
+        .limit(1)
+    )
+    if active is not None:
+        return active
+    return session.scalar(
+        select(CollectionTask)
+        .where(identity_filter)
+        .order_by(CollectionTask.updated_at.desc(), CollectionTask.id.desc())
+        .limit(1)
+    )
+
+
+def collection_task_summary(task: CollectionTask | None) -> dict[str, Any] | None:
+    if task is None:
+        return None
+    return {
+        "id": task.id,
+        "status": task.status,
+        "scheduled_for": utc_iso(task.scheduled_for),
+        "created_at": utc_iso(task.created_at),
+        "updated_at": utc_iso(task.updated_at),
+        "completed_at": utc_iso(task.completed_at),
+        "last_error_code": task.last_error_code,
+    }
+
+
 def get_collection_task(session: Session, task_id: int) -> CollectionTask:
     task = session.get(CollectionTask, task_id)
     if task is None:
@@ -168,6 +212,31 @@ def _active_monitoring_target(session: Session, product: Product) -> ProductMoni
     return target
 
 
+def active_task_for_product(
+    session: Session,
+    *,
+    platform: str,
+    task_type: str,
+    target_external_product_id: str,
+    exclude_task_id: int | None = None,
+) -> CollectionTask | None:
+    query = select(CollectionTask).where(
+        CollectionTask.platform == platform,
+        CollectionTask.task_type == task_type,
+        CollectionTask.target_external_product_id == str(target_external_product_id),
+        CollectionTask.status.in_(ACTIVE_TASK_STATUSES),
+    )
+    if exclude_task_id is not None:
+        query = query.where(CollectionTask.id != exclude_task_id)
+    return session.scalar(
+        query.order_by(
+            (CollectionTask.status == TASK_STATUS_LEASED).desc(),
+            CollectionTask.created_at.asc(),
+            CollectionTask.id.asc(),
+        ).limit(1)
+    )
+
+
 def _create_collection_task(
     session: Session,
     *,
@@ -181,7 +250,15 @@ def _create_collection_task(
     scheduled_for = normalize_schedule(payload.scheduled_for, now)
     available_at = scheduled_for if scheduled_for > now else now
     scope_json = encode_json(supported_scope(payload.collection_scope))
-    dedupe_key = active_dedupe_key(payload.task_type, TASK_PLATFORM_TAOBAO, target_external_product_id, scope_json, scheduled_for)
+    existing = active_task_for_product(
+        session,
+        platform=TASK_PLATFORM_TAOBAO,
+        task_type=payload.task_type,
+        target_external_product_id=target_external_product_id,
+    )
+    if existing is not None:
+        return existing, False
+    dedupe_key = active_dedupe_key(payload.task_type, TASK_PLATFORM_TAOBAO, target_external_product_id, scope_json)
     existing = session.scalar(
         select(CollectionTask).where(
             CollectionTask.dedupe_key == dedupe_key,
@@ -219,11 +296,11 @@ def _create_collection_task(
         session.commit()
     except IntegrityError:
         session.rollback()
-        existing = session.scalar(
-            select(CollectionTask).where(
-                CollectionTask.dedupe_key == dedupe_key,
-                CollectionTask.status.in_(ACTIVE_TASK_STATUSES),
-            )
+        existing = active_task_for_product(
+            session,
+            platform=TASK_PLATFORM_TAOBAO,
+            task_type=payload.task_type,
+            target_external_product_id=target_external_product_id,
         )
         if existing is None:
             raise
@@ -239,6 +316,14 @@ def create_collection_task(
 ) -> tuple[CollectionTask, bool]:
     if product.platform != TASK_PLATFORM_TAOBAO:
         raise HTTPException(status_code=422, detail={"code": "unsupported_platform"})
+    existing = active_task_for_product(
+        session,
+        platform=TASK_PLATFORM_TAOBAO,
+        task_type=payload.task_type,
+        target_external_product_id=product.external_product_id,
+    )
+    if existing is not None:
+        return existing, False
     if not product.last_successful_page_url:
         raise HTTPException(
             status_code=409,
@@ -346,15 +431,11 @@ def create_collection_task_from_url(
         )
     )
     monitoring_target = _active_monitoring_target(session, product) if product else None
-    existing = session.scalar(
-        select(CollectionTask)
-        .where(
-            CollectionTask.platform == TASK_PLATFORM_TAOBAO,
-            CollectionTask.target_external_product_id == external_product_id,
-            CollectionTask.status.in_(ACTIVE_TASK_STATUSES),
-        )
-        .order_by(CollectionTask.created_at.asc(), CollectionTask.id.asc())
-        .limit(1)
+    existing = active_task_for_product(
+        session,
+        platform=TASK_PLATFORM_TAOBAO,
+        task_type=payload.task_type,
+        target_external_product_id=external_product_id,
     )
     if existing is not None:
         return existing, False
@@ -412,6 +493,29 @@ def recover_expired_leases(session: Session, now: datetime) -> None:
     )
 
 
+def cancel_pending_duplicate_tasks(session: Session, task: CollectionTask, now: datetime) -> None:
+    if not task.target_external_product_id:
+        return
+    duplicates = session.scalars(
+        select(CollectionTask).where(
+            CollectionTask.id != task.id,
+            CollectionTask.platform == task.platform,
+            CollectionTask.task_type == task.task_type,
+            CollectionTask.target_external_product_id == task.target_external_product_id,
+            CollectionTask.status == TASK_STATUS_PENDING,
+        )
+    ).all()
+    for duplicate in duplicates:
+        duplicate.status = TASK_STATUS_CANCELLED
+        duplicate.lease_token = None
+        duplicate.lease_expires_at = None
+        duplicate.last_error_code = DUPLICATE_TASK_MERGED
+        duplicate.last_error_message = "同一商品已有检查任务，已合并重复队列"
+        duplicate.completed_at = now
+        duplicate.updated_at = now
+        release_dedupe_key(duplicate, now)
+
+
 def claim_collection_task(
     session: Session,
     payload: CollectionTaskClaimRequest,
@@ -456,6 +560,8 @@ def claim_collection_task(
         session.commit()
         return None
     task = session.scalar(select(CollectionTask).where(CollectionTask.lease_token == lease_token))
+    if task is not None:
+        cancel_pending_duplicate_tasks(session, task, now)
     session.commit()
     if task is not None:
         session.refresh(task)
@@ -549,13 +655,13 @@ def retry_collection_task(session: Session, task_id: int) -> CollectionTask:
     product_key = task.target_external_product_id or task.product_id
     if product_key is None:
         raise HTTPException(status_code=409, detail={"code": "task_product_not_bound"})
-    active_key = active_dedupe_key(task.task_type, task.platform, product_key, task.collection_scope, task.scheduled_for)
-    conflict = session.scalar(
-        select(CollectionTask).where(
-            CollectionTask.id != task.id,
-            CollectionTask.dedupe_key == active_key,
-            CollectionTask.status.in_(ACTIVE_TASK_STATUSES),
-        )
+    active_key = active_dedupe_key(task.task_type, task.platform, product_key, task.collection_scope)
+    conflict = active_task_for_product(
+        session,
+        platform=task.platform,
+        task_type=task.task_type,
+        target_external_product_id=str(product_key),
+        exclude_task_id=task.id,
     )
     if conflict is not None:
         raise HTTPException(status_code=409, detail={"code": "active_task_exists"})
@@ -608,15 +714,46 @@ def list_collection_tasks(
         filters.append(CollectionTask.status == status)
     if product_id is not None:
         filters.append(CollectionTask.product_id == product_id)
-    query = select(CollectionTask).where(*filters)
-    total = int(session.scalar(select(func.count(CollectionTask.id)).where(*filters)) or 0)
-    tasks = session.scalars(
-        query.order_by(CollectionTask.scheduled_for.asc(), CollectionTask.created_at.asc(), CollectionTask.id.asc())
+    visibility_filters = [
+        *filters,
+        or_(
+            CollectionTask.last_error_code.is_(None),
+            CollectionTask.last_error_code != DUPLICATE_TASK_MERGED,
+        ),
+    ]
+    active_tasks = session.scalars(
+        select(CollectionTask)
+        .where(*visibility_filters, CollectionTask.status.in_(ACTIVE_TASK_STATUSES))
+        .order_by(
+            (CollectionTask.status == TASK_STATUS_LEASED).desc(),
+            CollectionTask.created_at.asc(),
+            CollectionTask.id.asc(),
+        )
+    ).all()
+    duplicate_active_ids: list[int] = []
+    seen_active_products: set[tuple[str, str, str]] = set()
+    for task in active_tasks:
+        product_identity = task.target_external_product_id or (
+            f"internal:{task.product_id}" if task.product_id is not None else f"task:{task.id}"
+        )
+        identity = (task.platform, task.task_type, product_identity)
+        if identity in seen_active_products:
+            duplicate_active_ids.append(task.id)
+        else:
+            seen_active_products.add(identity)
+    if duplicate_active_ids:
+        visibility_filters.append(CollectionTask.id.not_in(duplicate_active_ids))
+
+    total = int(session.scalar(select(func.count(CollectionTask.id)).where(*visibility_filters)) or 0)
+    page_tasks = session.scalars(
+        select(CollectionTask)
+        .where(*visibility_filters)
+        .order_by(CollectionTask.scheduled_for.asc(), CollectionTask.created_at.asc(), CollectionTask.id.asc())
         .offset((page - 1) * page_size)
         .limit(page_size)
     ).all()
     return {
-        "items": [task_to_dict(task) for task in tasks],
+        "items": [task_to_dict(task) for task in page_tasks],
         "page": page,
         "page_size": page_size,
         "total": total,

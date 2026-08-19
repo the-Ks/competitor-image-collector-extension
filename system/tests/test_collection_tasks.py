@@ -128,8 +128,9 @@ def test_daily_schedule_covers_each_active_product_once_per_local_day(tmp_path):
     assert paused.status_code == 200
     assert next_day["run_date"] == (datetime.now().astimezone().date() + timedelta(days=1)).isoformat()
     assert next_day["target_count"] == 1
-    assert next_day["created_count"] == 1
-    assert next_day["tasks"][0].target_external_product_id == fixture_payload()["product_id"]
+    assert next_day["created_count"] == 0
+    assert next_day["existing_count"] == 1
+    assert next_day["tasks"] == []
 
 
 def test_daily_schedule_reuses_same_day_manual_task_instead_of_creating_duplicate(tmp_path):
@@ -443,6 +444,102 @@ def test_manual_link_deduplicates_active_task_across_schedule_buckets(tmp_path):
     assert first.json()["created"] is True
     assert second.json()["created"] is False
     assert second.json()["task"]["id"] == first.json()["task"]["id"]
+
+
+def test_product_detail_task_reuses_active_link_task_across_entry_points_and_schedule_buckets(tmp_path):
+    target_url = "https://item.taobao.com/item.htm?id=12345678901&skuId=9001#detail"
+    with local_client(tmp_path) as client:
+        ingest = create_product(client)
+        first = client.post(
+            "/api/v1/products/monitoring-links",
+            json={"target_url": target_url, "scheduled_for": "2030-01-01T10:02:00+08:00"},
+        )
+        second = client.post(f"/api/v1/products/{ingest['product_id']}/collection-tasks", json={})
+        tasks = client.get("/api/v1/collection-tasks")
+
+    assert first.status_code == 200, first.text
+    assert second.status_code == 200, second.text
+    assert first.json()["created"] is True
+    assert second.json()["created"] is False
+    assert second.json()["task"]["id"] == first.json()["task"]["id"]
+    assert tasks.json()["total"] == 1
+
+
+def test_product_response_exposes_queue_task_and_completed_task_status(tmp_path):
+    with local_client(tmp_path) as client:
+        ingest = create_product(client)
+        created = client.post(f"/api/v1/products/{ingest['product_id']}/collection-tasks", json={})
+        queued = client.get(f"/api/v1/products/{ingest['product_id']}")
+        claimed = client.post("/api/v1/local-connector/tasks/claim", json=claim_payload()).json()["task"]
+        completed = client.post(
+            f"/api/v1/local-connector/tasks/{created.json()['task']['id']}/complete",
+            json={
+                "lease_token": claimed["lease_token"],
+                "result": {
+                    "product_id": fixture_payload()["product_id"],
+                    "snapshot_id": ingest["snapshot_id"],
+                    "images": {"succeeded": 2, "failed": 0, "existing": 0},
+                },
+            },
+        )
+        finished = client.get(f"/api/v1/products/{ingest['product_id']}")
+
+    assert created.status_code == 200, created.text
+    assert queued.status_code == 200, queued.text
+    assert queued.json()["collection_task"]["status"] == "PENDING"
+    assert completed.status_code == 200, completed.text
+    assert finished.status_code == 200, finished.text
+    assert finished.json()["collection_task"]["status"] == "SUCCEEDED"
+    assert isinstance(finished.json()["collection_task"]["completed_at"], str)
+
+
+def test_active_duplicate_rows_are_collapsed_for_display_and_not_claimed_twice(tmp_path):
+    with local_client(tmp_path) as client:
+        ingest = create_product(client)
+        first = client.post(f"/api/v1/products/{ingest['product_id']}/collection-tasks", json={})
+        with client.app.state.session_factory() as session:
+            original = session.get(CollectionTask, first.json()["task"]["id"])
+            assert original is not None
+            duplicate = CollectionTask(
+                task_type=original.task_type,
+                platform=original.platform,
+                product_id=original.product_id,
+                target_external_product_id=original.target_external_product_id,
+                monitoring_target_id=original.monitoring_target_id,
+                target_url=original.target_url,
+                collection_scope=original.collection_scope,
+                status="PENDING",
+                scheduled_for=original.scheduled_for + timedelta(minutes=1),
+                available_at=original.available_at,
+                lease_token=None,
+                lease_expires_at=None,
+                attempt_count=0,
+                max_attempts=original.max_attempts,
+                dedupe_key="b" * 64,
+                last_error_code=None,
+                last_error_message=None,
+                result_snapshot_id=None,
+                result_summary=None,
+                created_at=original.created_at + timedelta(minutes=1),
+                updated_at=original.updated_at + timedelta(minutes=1),
+                completed_at=None,
+            )
+            session.add(duplicate)
+            session.commit()
+        listed = client.get("/api/v1/collection-tasks")
+        first_claim = client.post("/api/v1/local-connector/tasks/claim", json=claim_payload())
+        second_claim = client.post("/api/v1/local-connector/tasks/claim", json=claim_payload())
+        listed_after_claim = client.get("/api/v1/collection-tasks")
+
+    assert first.status_code == 200
+    assert listed.status_code == 200
+    assert listed.json()["total"] == 1
+    assert first_claim.status_code == 200
+    assert first_claim.json()["task"] is not None
+    assert second_claim.status_code == 200
+    assert second_claim.json() == {"task": None}
+    assert listed_after_claim.status_code == 200
+    assert listed_after_claim.json()["total"] == 1
 
 
 def test_manual_link_rejects_short_or_non_taobao_urls_without_creating_tasks(tmp_path):

@@ -12,7 +12,13 @@ from app.db.deps import get_session
 from app.models.product import Product, ProductImage, ProductSnapshot
 from app.schemas.collection_tasks import CollectionTaskCreateRequest, CollectionTaskLinkCreateRequest
 from app.schemas.monitoring import MonitoringStatusPatch
-from app.services.collection_tasks import create_collection_task, create_collection_task_from_url, task_to_dict
+from app.services.collection_tasks import (
+    collection_task_summary,
+    create_collection_task,
+    create_collection_task_from_url,
+    latest_collection_task_for_product,
+    task_to_dict,
+)
 from app.services.product_changes import (
     create_monitoring_target,
     get_monitoring_target,
@@ -90,6 +96,11 @@ def product_to_dict(session: Session, product: Product, include_latest: bool = T
             status_formed_at=formed_at,
             last_received_at=last_received_at,
         )
+    collection_task = latest_collection_task_for_product(
+        session,
+        product_id=product.id,
+        external_product_id=product.external_product_id,
+    )
     return {
         "id": product.id,
         "platform": product.platform,
@@ -103,6 +114,7 @@ def product_to_dict(session: Session, product: Product, include_latest: bool = T
         "image_count": images["total"],
         "image_categories": images["categories"],
         "monitoring": monitoring_to_dict(monitoring, product.id),
+        "collection_task": collection_task_summary(collection_task),
         "latest_snapshot": latest_snapshot,
     }
 

@@ -6,7 +6,13 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import { defaultDemoUser } from '../src/auth/DemoAuthContext';
-import type { BackendProductChangeEvent } from '../src/api/products';
+import type {
+  BackendCollectionTaskSummary,
+  BackendProduct,
+  BackendProductChangeEvent,
+  BackendProductMonitoring,
+  BackendProductSnapshot,
+} from '../src/api/products';
 
 const cssText = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\r\n/g, '\n');
 const appSource = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8');
@@ -22,7 +28,7 @@ const productsApiSource = readFileSync(resolve(process.cwd(), 'src/api/products.
 const packageSource = readFileSync(resolve(process.cwd(), 'package.json'), 'utf8');
 const dateTimeSource = readFileSync(resolve(process.cwd(), 'src/utils/dateTime.ts'), 'utf8');
 
-const apiSnapshot = {
+const apiSnapshot: BackendProductSnapshot = {
   id: 1,
   schema_version: 'taobao-visible-product.v1',
   selector_contract_version: 'taobao-selector-contract.v1',
@@ -44,7 +50,7 @@ const apiSnapshot = {
   comparison_context: { contract_version: 'taobao-snapshot-context.v1', status: 'UNKNOWN' },
 };
 
-const apiMonitoring = {
+const apiMonitoring: BackendProductMonitoring = {
   product_id: 1,
   status: 'ACTIVE',
   target_id: 8,
@@ -57,7 +63,27 @@ const apiMonitoring = {
   last_error_code: null,
 };
 
-const apiProduct = {
+const pendingCollectionTask: BackendCollectionTaskSummary = {
+  id: 32,
+  status: 'PENDING' as const,
+  scheduled_for: '2026-08-19T06:37:00Z',
+  created_at: '2026-08-19T06:37:00Z',
+  updated_at: '2026-08-19T06:37:00Z',
+  completed_at: null,
+  last_error_code: null,
+};
+
+const completedCollectionTask: BackendCollectionTaskSummary = {
+  id: 33,
+  status: 'SUCCEEDED' as const,
+  scheduled_for: '2026-08-19T06:37:00Z',
+  created_at: '2026-08-19T06:37:00Z',
+  updated_at: '2026-08-19T06:39:00Z',
+  completed_at: '2026-08-19T06:39:00Z',
+  last_error_code: null,
+};
+
+const apiProduct: BackendProduct = {
   id: 1,
   platform: 'TAOBAO',
   external_product_id: '12345678901',
@@ -71,6 +97,7 @@ const apiProduct = {
   image_categories: { main: 1, sku: 1, detail: 0, other: 0 },
   monitoring: apiMonitoring,
   latest_snapshot: apiSnapshot,
+  collection_task: null,
 };
 
 const apiChange: BackendProductChangeEvent = {
@@ -170,7 +197,7 @@ function jsonResponse(payload: unknown, status = 200) {
   } as Response;
 }
 
-function mockProductApi(items: Array<typeof apiProduct> = [apiProduct], imageItems: unknown[] = [], changeItems: BackendProductChangeEvent[] = [], taskItems: Array<Record<string, unknown>> = []) {
+function mockProductApi(items: BackendProduct[] = [apiProduct], imageItems: unknown[] = [], changeItems: BackendProductChangeEvent[] = [], taskItems: Array<Record<string, unknown>> = [], collectionTaskCreated = true) {
   const currentTasks = [...taskItems];
   const fetchSpy = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -187,7 +214,7 @@ function mockProductApi(items: Array<typeof apiProduct> = [apiProduct], imageIte
       return jsonResponse({ created: true, task: apiTask });
     }
     if (url.includes('/api/v1/products/1/collection-tasks') && init?.method === 'POST') {
-      return jsonResponse({ created: true, task: apiTask });
+      return jsonResponse({ created: collectionTaskCreated, task: apiTask });
     }
     if (url.includes('/api/v1/changes')) {
       return jsonResponse({ items: changeItems, page: 1, page_size: 100, total: changeItems.length, change_types: [] });
@@ -317,7 +344,7 @@ describe('M4 C3A production shell and mock removal', () => {
     expect(dateTimeSource).toContain("`${raw}Z`");
     expect(dateTimeSource).toContain("toLocaleString('zh-CN'");
     expect(dateTimeSource).toContain('hour12: false');
-    expect(productDetailSource).toContain("formatLocalDateTime(product.last_seen_at)");
+    expect(productDetailSource).not.toContain("formatLocalDateTime(product.last_seen_at)");
     expect(dashboardSource).toContain('formatLocalDateTime(');
     expect(changesSource).toContain('formatLocalDateTime(');
   });
@@ -396,6 +423,35 @@ describe('M4 C3A production shell and mock removal', () => {
 
     expect(await screen.findByText('已加入检查队列，稍后处理')).toBeInTheDocument();
     expect(fetchSpy.mock.calls.some(([input, init]) => String(input).includes('/collection-tasks') && init?.method === 'POST')).toBe(true);
+  });
+
+  it('shows queue state before monitoring state and removes redundant receipt metadata', async () => {
+    mockProductApi([{ ...apiProduct, collection_task: pendingCollectionTask }]);
+    renderAt('/products/1');
+
+    await screen.findByText(/当前可见商品字段/);
+    expect(screen.getAllByText('检查队列中').length).toBeGreaterThan(0);
+    expect(screen.queryByText('当前状态：监控中')).not.toBeInTheDocument();
+    expect(screen.queryByText(/最近接收：/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/当前状态形成于：/)).not.toBeInTheDocument();
+  });
+
+  it('shows the latest completed collection date', async () => {
+    mockProductApi([{ ...apiProduct, collection_task: completedCollectionTask }]);
+    renderAt('/products/1');
+
+    await screen.findByText(/当前可见商品字段/);
+    expect(screen.getAllByText(/已完成（最后日期：/).length).toBeGreaterThan(0);
+  });
+
+  it('does not add a duplicate task while the product is already queued', async () => {
+    const user = userEvent.setup();
+    mockProductApi([{ ...apiProduct, collection_task: pendingCollectionTask }], [], [], [], false);
+    renderAt('/products/1');
+
+    await screen.findByText(/当前可见商品字段/);
+    await user.click(screen.getByRole('button', { name: '立即检查' }));
+    expect(await screen.findByText('该商品已在检查队列中，无需重复添加')).toBeInTheDocument();
   });
 
   it('renders real change center events from the backend API and links to product detail', async () => {

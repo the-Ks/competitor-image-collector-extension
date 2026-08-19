@@ -16,6 +16,7 @@ status: "m6-b2-daily-local-monitoring-automation"
 
 ## 集成报告
 
+- [[REPORTS/integration/2026-08-19-m6-b2r2-task-dedup-and-product-status|2026-08-19-m6-b2r2-task-dedup-and-product-status]]
 - [[REPORTS/integration/2026-08-18-m6-b2-daily-local-monitoring-automation|2026-08-18-m6-b2-daily-local-monitoring-automation]]
 - [[REPORTS/integration/2026-08-19-m6-b2r-task-failure-and-tab-cleanup|2026-08-19-m6-b2r-task-failure-and-tab-cleanup]]
 - [[REPORTS/integration/2026-08-19-m6-b2r1-manual-batch-and-status-display|2026-08-19-m6-b2r1-manual-batch-and-status-display]]
