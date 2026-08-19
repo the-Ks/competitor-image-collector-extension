@@ -255,9 +255,20 @@ status: "m6-b2-daily-local-monitoring-automation"
 - KNOWN: 新增匿名回归覆盖任务失败不完成、任务页清理、无变化状态和自动失败汇总；插件全量 Node 测试为 `316/316 PASS`。
 - KNOWN: 本轮未修改 `system/` 生产代码、任务状态 API 合同、商品字段、图片上传合同、Manifest 权限或 remote；仅将一条写死日期的调度测试改为相对本机自然日，未新增数据库迁移和备份要求。
 - KNOWN: 用户真实 Chrome 复验已确认：监控任务完成后，本次任务创建的淘宝页面会自动关闭；该结果补记为 `M6_B2R_TASK_TAB_CLEANUP_REAL_RETEST = PASS_USER_CONFIRMED`。
-- UNKNOWN: `M6_B2R_NO_CHANGE_FAILURE_REAL_RETEST = NOT_RUN`；用户本次反馈只确认页面自动关闭，未单独确认无变化提示和失败任务状态文案。
+- KNOWN: 用户截图中的绿色“本次读取成功，商品数据没有变化”是任务执行结果，不是当前活动标签页的商品数据；任务页关闭后 Side Panel 会重新绑定当前活动页，因此顶部 `UNKNOWN` 与任务结果可以同时出现。
+- KNOWN: `M6_B2R_NO_CHANGE_DISPLAY_REAL_RETEST = PASS_USER_SCREENSHOT`；失败任务状态的真实复验仍未单独确认。
 - INFERRED: 任务页自动关闭真实复验已通过，M6-B.2R 的页面生命周期问题可以收口；在补齐无变化/失败路径的真实确认前，不把整项稳定性复验扩大为完全通过。
-- NEXT = WAITING_FOR_M6_B2R_NO_CHANGE_FAILURE_CONFIRMATION
+- NEXT = WAITING_FOR_M6_B2R1_REAL_BATCH_RETEST
+
+## KNOWN: M6-B.2R1 手动队列批处理与任务结果展示（2026-08-19）
+
+- KNOWN: 手动“执行监控任务”入口已改为一次按队列顺序处理待执行任务，单次最多 50 条；不会并发打开多个淘宝页面。
+- KNOWN: 每个任务仍独立 claim、读取、保存、complete/fail，并在该任务结束后关闭本次创建的淘宝页面，再进入下一个任务。
+- KNOWN: 单个任务失败只计入汇总，不阻塞后续任务；最终返回成功数、无变化数、部分图片失败数和失败数对应的安全摘要。
+- KNOWN: Side Panel 将任务结果标记为“最近一次监控任务”，不再让任务结果看起来像当前活动页面的商品数据；当前页状态仍按 tab/page identity 独立显示。
+- KNOWN: 新增匿名批处理和任务结果展示回归；插件全量 `318/318 PASS`，后端 `87 passed`，前端 `42/42 PASS`，统一验证脚本通过。
+- UNKNOWN: `M6_B2R1_REAL_BATCH_RETEST = NOT_RUN`；尚未在真实 Chrome 中用多个待执行商品点击一次并确认全部顺序处理、逐页关闭和失败继续。
+- NEXT = WAITING_FOR_M6_B2R1_REAL_BATCH_RETEST
 
 ## KNOWN: M6-B.2 首发版多商品每日自动监控路线已确认（2026-08-18）
 

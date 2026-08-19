@@ -186,3 +186,35 @@ test("a successful read with no product change is explicit and closes the task t
   assert.equal(calls.filter((call) => call.url.endsWith("/fail")).length, 0);
   assert.deepEqual(removedTabIds, [44]);
 });
+
+test("manual batch execution drains pending tasks sequentially after an individual failure", async () => {
+  const calls = [];
+  const tasks = [
+    taskPayload({ id: 20, target_product_id: "12345678901", lease_token: "opaque-lease-token-batch-1" }),
+    taskPayload({ id: 21, target_product_id: "12345678902", target_url: "https://item.taobao.com/item.htm?id=12345678902", lease_token: "opaque-lease-token-batch-2" })
+  ];
+  const fetchFn = async (url, init) => {
+    calls.push({ url, init });
+    if (url.endsWith("/health")) return jsonResponse({ status: "ok" });
+    if (url.endsWith("/claim")) return jsonResponse({ task: tasks.shift() || null });
+    if (url.endsWith("/fail")) return jsonResponse({ status: "RETRYABLE_FAILED", task: {} });
+    throw new Error("unexpected local endpoint");
+  };
+  const chromeApi = {
+    runtime: { lastError: null },
+    tabs: {
+      async create() {
+        throw new Error("cannot open task tab");
+      }
+    }
+  };
+
+  const response = await serviceWorker.executeManualCollectionTasks(chromeApi, { fetchFn });
+
+  assert.equal(response.ok, false);
+  assert.equal(response.status, "PARTIAL_FAILURE");
+  assert.equal(response.processedCount, 2);
+  assert.equal(response.failedCount, 2);
+  assert.equal(calls.filter((call) => call.url.endsWith("/claim")).length, 3);
+  assert.equal(calls.filter((call) => call.url.endsWith("/fail")).length, 2);
+});

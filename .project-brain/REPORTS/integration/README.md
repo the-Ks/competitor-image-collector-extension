@@ -18,6 +18,7 @@ status: "m6-b2-daily-local-monitoring-automation"
 
 - [[REPORTS/integration/2026-08-18-m6-b2-daily-local-monitoring-automation|2026-08-18-m6-b2-daily-local-monitoring-automation]]
 - [[REPORTS/integration/2026-08-19-m6-b2r-task-failure-and-tab-cleanup|2026-08-19-m6-b2r-task-failure-and-tab-cleanup]]
+- [[REPORTS/integration/2026-08-19-m6-b2r1-manual-batch-and-status-display|2026-08-19-m6-b2r1-manual-batch-and-status-display]]
 - [[REPORTS/integration/2026-08-18-m6-b2-plugin-manual-link-task-execution|2026-08-18-m6-b2-plugin-manual-link-task-execution]]
 - [[REPORTS/integration/2026-08-18-m6-ui-r2-shanghai-guanlan-brand|2026-08-18-m6-ui-r2-shanghai-guanlan-brand]]
 - [[REPORTS/integration/2026-08-18-m6-b1-local-monitoring-task-queue|2026-08-18-m6-b1-local-monitoring-task-queue]]

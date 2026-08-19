@@ -2363,7 +2363,7 @@ void main() {
     ui.productDataExportNote.className = "product-data-export-note";
     ui.productDataLocalSystemNote = element("p", "商品数据读取完成后可保存到本机系统");
     ui.productDataLocalSystemNote.className = "product-data-export-note product-data-local-system-note";
-    ui.manualTaskNote = element("p", "点击后执行一条待处理的淘宝商品任务");
+    ui.manualTaskNote = element("p", "点击后顺序执行全部待处理的淘宝商品任务");
     ui.manualTaskNote.className = "product-data-export-note product-data-task-note";
 
     ui.save = element("button", "保存选中图片（0）");
@@ -4066,7 +4066,9 @@ void main() {
       ui.saveProductToLocalSystem.textContent = getLocalSystemSaveButtonText(selectedImageCount, imageUploadEnabled);
       ui.executeMonitoringTask.disabled = state.manualTaskExecutionInFlight || typeof options.manualCollectionTaskProvider !== "function";
       ui.executeMonitoringTask.textContent = state.manualTaskExecutionInFlight ? "执行中…" : "执行监控任务";
-      ui.manualTaskNote.textContent = state.manualTaskMessage || "点击后执行一条待处理的淘宝商品任务";
+      ui.manualTaskNote.textContent = state.manualTaskMessage
+        ? "最近一次监控任务：" + state.manualTaskMessage
+        : "点击后顺序执行全部待处理的淘宝商品任务";
       ui.manualTaskNote.className = [
         "product-data-export-note",
         "product-data-task-note",

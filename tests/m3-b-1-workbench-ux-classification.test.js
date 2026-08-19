@@ -704,6 +704,23 @@ test("标注模式展示全部唯一候选并忽略普通筛选", () => {
   if (previousLocation === undefined) delete global.location; else global.location = previousLocation;
 });
 
+test("页面切换不清除最近一次监控任务结果，任务结果与当前页面状态分层", () => {
+  const documentRef = new UiDocument();
+  const instance = sidebar.createSidebar(documentRef, {});
+  const shadowRoot = new UiElement("shadow-root", documentRef);
+  instance.mount(shadowRoot);
+  instance.state.manualTaskMessage = "本次读取成功，商品数据没有变化";
+  instance.state.manualTaskMessageType = "success";
+  instance.render();
+  assert.match(findByClass(shadowRoot, "product-data-task-note").textContent, /^最近一次监控任务：/);
+
+  instance.clearResults();
+
+  assert.equal(instance.state.manualTaskMessage, "本次读取成功，商品数据没有变化");
+  assert.equal(instance.state.manualTaskMessageType, "success");
+  assert.match(findByClass(shadowRoot, "product-data-task-note").textContent, /^最近一次监控任务：/);
+});
+
 test("低质量图片开关保留可见标签和可访问名称，且不替代标注模式入口", () => {
   const documentRef = new UiDocument();
   const instance = sidebar.createSidebar(documentRef, {});

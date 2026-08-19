@@ -7,7 +7,7 @@ status: "m6-b2-daily-local-monitoring-automation"
 # 下一步
 
 ```text
-  NEXT = WAITING_FOR_M6_B2R_NO_CHANGE_FAILURE_CONFIRMATION
+  NEXT = WAITING_FOR_M6_B2R1_REAL_BATCH_RETEST
 ```
 
 ## 当前下一步
@@ -51,9 +51,17 @@ status: "m6-b2-daily-local-monitoring-automation"
 - KNOWN: 商品读取或保存失败只走 `/fail`，不走 `/complete`；自动批处理存在失败任务时返回 `ok=false`/`PARTIAL_FAILURE`。
 - KNOWN: 自动化回归已通过，插件 `316/316 PASS`；后端、前端和图谱检查待本轮最终验证。
 - KNOWN: 用户已确认真实 Chrome 中监控完成后任务创建的淘宝页面自动关闭；`M6_B2R_TASK_TAB_CLEANUP_REAL_RETEST = PASS_USER_CONFIRMED`。
-- UNKNOWN: `M6_B2R_NO_CHANGE_FAILURE_REAL_RETEST = NOT_RUN`；尚未单独确认无变化提示与失败任务状态文案。
+- KNOWN: 用户截图确认无变化任务结果在插件中显示为“本次读取成功，商品数据没有变化”；该结果属于最近一次监控任务，不代表当前活动标签页已读取到商品数据。
+- UNKNOWN: `M6_B2R_FAILURE_STATUS_REAL_RETEST = NOT_RUN`；尚未单独确认失败任务保持可重试失败状态。
 
-补齐无变化/失败路径的真实确认后，再继续 M6-B.2 多商品每日自动任务真实验收；不进入店铺监控、AI 图生图或其他扩展。
+## M6-B.2R1 手动队列批处理
+
+- KNOWN: 手动“执行监控任务”现在一次顺序处理最多 50 条待执行任务；每条任务完成或失败后立即关闭任务页，再领取下一条。
+- KNOWN: 单个失败不会中断后续任务，Side Panel 显示成功、无变化、图片部分失败和失败数量摘要；当前页状态和最近任务结果分开显示。
+- KNOWN: 自动化验证 `318/318 PASS`，后端 `87 passed`，前端 `42/42 PASS`，统一脚本、语法、Manifest、构建和图谱检查通过。
+- UNKNOWN: `M6_B2R1_REAL_BATCH_RETEST = NOT_RUN`；待用户用多个待执行商品点击一次“执行监控任务”进行真实确认。
+
+完成 M6-B.2R1 多任务真实确认，并补齐失败状态确认后，再继续 M6-B.2 多商品每日自动任务真实验收；不进入店铺监控、AI 图生图或其他扩展。
 
 ## M6-UI-R2 客户界面收口
 
@@ -69,7 +77,7 @@ M6-UI-R2 已完成；M6-B.2 手动领取和执行链路已实现，当前先补�
 M6-B.1 的本机任务队列与领取合同已由 M6-B.2 接上手动插件执行；`M6_AR2R_DEFAULT_SCOPE_REAL_RETEST` 仍是独立的 UNKNOWN 事实，不在本轮补做。
 
 ```text
-  NEXT = WAITING_FOR_M6_B2R_NO_CHANGE_FAILURE_CONFIRMATION
+  NEXT = WAITING_FOR_M6_B2R1_REAL_BATCH_RETEST
 ```
 
 ## 当前不得执行

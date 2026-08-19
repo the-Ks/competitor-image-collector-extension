@@ -74,6 +74,7 @@
   const DAILY_COLLECTION_ALARM_NAME = "project012-daily-taobao-monitoring";
   const AUTOMATIC_COLLECTION_DISPATCH_INTERVAL_MINUTES = 15;
   const AUTOMATIC_COLLECTION_MAX_TASKS_PER_RUN = 50;
+  const MANUAL_COLLECTION_MAX_TASKS_PER_RUN = 50;
   const LOCAL_SYSTEM_REQUEST_TIMEOUT_MS = 5000;
   const LOCAL_SYSTEM_MAX_PAYLOAD_BYTES = 64 * 1024;
   const LOCAL_SYSTEM_IMAGE_UPLOAD_TIMEOUT_MS = 15000;
@@ -1978,6 +1979,90 @@
     return manualTaskExecutionInFlight;
   }
 
+  async function executeManualCollectionTaskBatch(chromeApi, options = {}) {
+    const summary = {
+      ok: true,
+      status: "NO_TASKS",
+      processedCount: 0,
+      successCount: 0,
+      noChangeCount: 0,
+      partialImageFailureCount: 0,
+      failedCount: 0
+    };
+    let claimFailure = null;
+    for (let index = 0; index < MANUAL_COLLECTION_MAX_TASKS_PER_RUN; index += 1) {
+      let claim;
+      try {
+        claim = await claimManualCollectionTask(chromeApi, options);
+      } catch (error) {
+        const failure = toManualTaskFailure(error);
+        claimFailure = failure;
+        summary.ok = false;
+        summary.status = "CLAIM_FAILED";
+        summary.code = failure.code;
+        summary.userMessage = failure.userMessage;
+        break;
+      }
+      if (!claim.ok) {
+        if (summary.processedCount === 0) {
+          return claim;
+        }
+        break;
+      }
+      const result = await executeClaimedCollectionTask(chromeApi, claim.task, options);
+      summary.processedCount += 1;
+      if (result.ok) {
+        summary.successCount += 1;
+        if (result.status === "NO_CHANGE") summary.noChangeCount += 1;
+        if (result.status === "PARTIAL_IMAGE_FAILURE") summary.partialImageFailureCount += 1;
+      } else {
+        summary.failedCount += 1;
+        summary.ok = false;
+      }
+      summary.status = summary.failedCount > 0
+        ? "PARTIAL_FAILURE"
+        : summary.partialImageFailureCount > 0
+          ? "PARTIAL_IMAGE_FAILURE"
+          : "COMPLETED";
+    }
+    if (claimFailure) {
+      return summary;
+    }
+    if (summary.processedCount >= MANUAL_COLLECTION_MAX_TASKS_PER_RUN) {
+      summary.status = "BATCH_LIMIT_REACHED";
+      summary.userMessage = "本次已顺序处理 " + String(summary.processedCount) + " 条任务，仍有待处理任务时请再次执行";
+      return summary;
+    }
+    if (summary.failedCount > 0) {
+      summary.userMessage = "监控任务部分完成：成功 " + String(summary.successCount) + " 条，失败 " + String(summary.failedCount) + " 条，可重试失败任务";
+    } else if (summary.partialImageFailureCount > 0) {
+      summary.userMessage = "监控任务完成：已处理 " + String(summary.processedCount) + " 条，部分图片失败，可重试失败图片";
+    } else if (summary.noChangeCount > 0) {
+      summary.userMessage = "监控任务完成：已处理 " + String(summary.processedCount) + " 条，其中 " + String(summary.noChangeCount) + " 条数据没有变化";
+    } else {
+      summary.userMessage = "监控任务完成：已处理 " + String(summary.processedCount) + " 条";
+    }
+    return summary;
+  }
+
+  function executeManualCollectionTasks(chromeApi, options = {}) {
+    if (manualTaskExecutionInFlight) return manualTaskExecutionInFlight;
+    if (automaticTaskExecutionInFlight) {
+      return Promise.resolve({ ok: false, code: "TASK_EXECUTION_BUSY", userMessage: "已有监控任务正在执行" });
+    }
+    manualTaskExecutionInFlight = (async () => {
+      try {
+        return await executeManualCollectionTaskBatch(chromeApi, options);
+      } catch (error) {
+        const failure = toManualTaskFailure(error);
+        return { ok: false, code: failure.code, userMessage: failure.userMessage };
+      }
+    })().finally(() => {
+      manualTaskExecutionInFlight = null;
+    });
+    return manualTaskExecutionInFlight;
+  }
+
   function executeAutomaticCollectionTasks(chromeApi, options = {}) {
     if (automaticTaskExecutionInFlight) return automaticTaskExecutionInFlight;
     if (manualTaskExecutionInFlight) {
@@ -2574,7 +2659,7 @@
       if (message.type === MANUAL_COLLECTION_TASK_MESSAGE_TYPE) {
         return respondAsyncOnce(
           sendResponse,
-          executeManualCollectionTask(chromeApi),
+          executeManualCollectionTasks(chromeApi),
           (error) => ({ ok: false, code: error?.code || "UNKNOWN_FAILURE", userMessage: error?.userMessage || "执行失败，可重试" })
         );
       }
@@ -2670,6 +2755,8 @@
     completeManualCollectionTask,
     executeAutomaticCollectionTasks,
     executeManualCollectionTask,
+    executeManualCollectionTasks,
+    MANUAL_COLLECTION_MAX_TASKS_PER_RUN,
     failManualCollectionTask,
     getManualTaskProductId,
     normalizeManualTask,
