@@ -2,7 +2,7 @@
 type: project-brain-integration-report
 project: "012"
 stage: "M6-B.2"
-status: "automated-verified-real-retest-pending"
+status: "user-accepted-provisional"
 ---
 
 # M6-B.2 首发版多商品每日自动监控
@@ -37,15 +37,18 @@ M6_B2_LOGIN_STATE_REUSE_BOUNDARY = PASS
 M6_B2_PRODUCT_IMAGE_HISTORY_CHAIN = PASS_AUTOMATED_REGRESSION
 M6_B2_FAILURE_ISOLATION = PASS_AUTOMATED_REGRESSION
 M6_B2_REAL_TAOBAO_LINK_TASK_RETEST = NOT_RUN
-M6_B2_REAL_MULTI_PRODUCT_DAILY_RETEST = NOT_RUN
-M6_B3 = NOT_ENTERED
-NEXT = WAITING_FOR_MULTI_PRODUCT_REAL_DAILY_RETEST
+M6_B2_REAL_MULTI_PRODUCT_DAILY_RETEST = PASS_PROVISIONAL_USER_ACCEPTED
+M6_B2_REAL_MULTI_PRODUCT_DAILY_CROSS_DAY_OBSERVATION = NOT_RUN
+M6_B3 = NEXT
+NEXT = M6-B.3_FAILURE_RECOVERY_STABILITY
 ```
 
 已通过的自动化检查包括：插件完整 Node 测试、每日调度/自然日幂等/自动领取与失败释放聚焦测试、后端任务调度/API 聚焦测试、JavaScript/Python 语法检查、Manifest 权限边界、前端与后端回归以及第二大脑图谱检查。最终数量以本轮终端报告为准。
 
 ## 边界与下一步
 
-真实 Chrome 的多商品每日任务尚未由用户验收，不能把自动化测试写成真实闭环通过。下一步只做一次真实验收：启动本机系统，保持 Chrome 与扩展运行并登录淘宝，准备来自两种既有入口的多个 `ACTIVE` 商品，触发/等待当天调度，确认各商品独立完成商品数据、MAIN+DETAIL 图片、历史和近期调整；再人为制造一个无权限或页面失败商品，确认其失败不阻塞其他商品。验收完成前不进入 M6-B.3。
+用户明确同意把当前多商品每日监控验证作为阶段性通过处理，因此该项不再阻塞 M6-B.3。此结论是用户接受的阶段状态，不等同于已经独立观察了完整跨本地自然日的自动执行；后者继续记录为 `M6_B2_REAL_MULTI_PRODUCT_DAILY_CROSS_DAY_OBSERVATION = NOT_RUN`。
+
+下一步进入 M6-B.3，只收口首发稳定性：登录失效、验证/风控页、简化或未就绪页面、本机系统不可用、超时和 bridge 失效的明确状态；`RETRYABLE_FAILED` / `BLOCKED` 分类与手动重试；lease、锁、失败 Promise 和任务标签页清理；以及多商品失败隔离。真实失败不得 complete，无变化继续按成功完成。
 
 店铺监控、AI 图生图、通知、云端备份、天猫/JD 和其他平台扩展不属于本轮。

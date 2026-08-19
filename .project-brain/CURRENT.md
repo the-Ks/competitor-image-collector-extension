@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-b2-daily-local-monitoring-automation"
+status: "m6-b3-failure-recovery-stability"
 ---
 
 # 当前事实
@@ -242,8 +242,10 @@ status: "m6-b2-daily-local-monitoring-automation"
 - KNOWN: 自动路径只打开任务保存的完整淘宝 raw URL，复用当前 Chrome 用户配置中的已有淘宝登录态和精确页面权限；未授权时任务 fail-closed，不在后台弹权限窗口。
 - KNOWN: 商品数据保存成功后继续先保存快照、再上传 MAIN+DETAIL 图片并 complete；既有部分图片失败、重复图片和失败回传语义未改动。此次未新增数据库列或迁移，因此无需新的数据备份。
 - KNOWN: M6-B.2 自动化验证：插件 `314/314 PASS`，每日调度/本地日幂等/自动 claim 与故障释放聚焦测试通过，后端调度/API 聚焦测试 `26 passed`。
-- UNKNOWN: `M6_B2_REAL_MULTI_PRODUCT_DAILY_RETEST = NOT_RUN`；尚未由用户在真实 Chrome 中让多个 ACTIVE 淘宝商品跨一次本地自然日自动执行并确认历史、近期调整和图片结果。
-- NOT_IMPLEMENTED: 批量链接、店铺监控、通知推送、M6-B.3 首发稳定性收口、天猫/JD 执行、云端同步和发布打包。
+- KNOWN: `M6_B2_REAL_MULTI_PRODUCT_DAILY_RETEST = PASS_PROVISIONAL_USER_ACCEPTED`；用户明确同意把当前多商品每日监控验证作为阶段性通过处理，不再阻塞首发稳定性路线。
+- UNKNOWN: `M6_B2_REAL_MULTI_PRODUCT_DAILY_CROSS_DAY_OBSERVATION = NOT_RUN`；尚未独立观察完整跨本地自然日的自动执行过程，不得把该项写成真实计时复验通过。
+- NEXT: `M6-B.3_FAILURE_RECOVERY_STABILITY`，只处理登录失效、页面异常、失败分类、重试和任务生命周期收口。
+- NOT_IMPLEMENTED: 批量链接、店铺监控、通知推送、天猫/JD 执行、云端同步和发布打包。
 
 ## KNOWN: M6-B.2R 任务失败状态与执行标签页清理（2026-08-19）
 
@@ -258,7 +260,7 @@ status: "m6-b2-daily-local-monitoring-automation"
 - KNOWN: 用户截图中的绿色“本次读取成功，商品数据没有变化”是任务执行结果，不是当前活动标签页的商品数据；任务页关闭后 Side Panel 会重新绑定当前活动页，因此顶部 `UNKNOWN` 与任务结果可以同时出现。
 - KNOWN: `M6_B2R_NO_CHANGE_DISPLAY_REAL_RETEST = PASS_USER_SCREENSHOT`；失败任务状态的真实复验仍未单独确认。
 - INFERRED: 任务页自动关闭真实复验已通过，M6-B.2R 的页面生命周期问题可以收口；在补齐无变化/失败路径的真实确认前，不把整项稳定性复验扩大为完全通过。
-- NEXT = WAITING_FOR_MULTI_PRODUCT_REAL_DAILY_RETEST
+- NEXT = M6-B.3_FAILURE_RECOVERY_STABILITY
 
 ## KNOWN: M6-B.2R1 手动队列批处理与任务结果展示（2026-08-19）
 
@@ -268,7 +270,7 @@ status: "m6-b2-daily-local-monitoring-automation"
 - KNOWN: Side Panel 将任务结果标记为“最近一次监控任务”，不再让任务结果看起来像当前活动页面的商品数据；当前页状态仍按 tab/page identity 独立显示。
 - KNOWN: 新增匿名批处理和任务结果展示回归；插件全量 `318/318 PASS`，后端 `87 passed`，前端 `42/42 PASS`，统一验证脚本通过。
 - KNOWN: 用户真实复验已确认多个待执行任务会逐个打开、逐个关闭并显示完整汇总；`M6_B2R1_REAL_BATCH_RETEST = PASS_USER_CONFIRMED`。
-- NEXT = WAITING_FOR_MULTI_PRODUCT_REAL_DAILY_RETEST
+- NEXT = M6-B.3_FAILURE_RECOVERY_STABILITY
 
 ## KNOWN: M6-B.2R2 重复任务去重与商品检查状态（2026-08-19）
 
@@ -280,7 +282,7 @@ status: "m6-b2-daily-local-monitoring-automation"
 - KNOWN: 每日 alarm、本地自然日边界和自动领取流程未改；若上一日任务仍为活动状态，次日调度先复用该任务而不堆积重复项，任务结束后仍可为当前自然日创建下一次检查。
 - KNOWN: 本轮未修改插件生产代码、批量顺序执行、采集字段、图片上传、数据库模型、Alembic 或 Manifest；统一验证为插件 `318/318 PASS`、后端 `90 passed`、前端 `45/45 PASS`。
 - KNOWN: 用户真实界面复验确认队列没有重复添加，商品详情状态正常；`M6_B2R2_REAL_UI_RETEST = PASS_USER_CONFIRMED`。
-- NEXT = WAITING_FOR_MULTI_PRODUCT_REAL_DAILY_RETEST
+- NEXT = M6-B.3_FAILURE_RECOVERY_STABILITY
 
 ## KNOWN: M6-B.2 首发版多商品每日自动监控路线已确认（2026-08-18）
 
@@ -290,8 +292,10 @@ status: "m6-b2-daily-local-monitoring-automation"
 - KNOWN: 现有手动“执行监控任务”保留为立即采集和故障排查入口；本轮只在现有 M6-B.2 任务队列上补每日自动触发和领取执行。
 - INFERRED: 每个监控商品的每日任务必须独立幂等，单商品失败不得阻塞其他商品；成功采集继续先保存商品数据、再保存 MAIN+DETAIL 图片，并由既有快照/变化引擎生成历史和近期调整。
 - KNOWN: 每 15 分钟 Chrome 本地 alarm 只负责唤醒，系统端按本地自然日幂等建立任务，插件自动逐个领取执行；自动化测试已通过，未改变两条既有商品导入入口。
-- UNKNOWN: `M6_B2_REAL_MULTI_PRODUCT_DAILY_RETEST = NOT_RUN`；店铺监控、AI 图生图、通知、云端、天猫/JD 和其他扩展继续后置。
-- NEXT = WAITING_FOR_MULTI_PRODUCT_REAL_DAILY_RETEST
+- KNOWN: `M6_B2_REAL_MULTI_PRODUCT_DAILY_RETEST = PASS_PROVISIONAL_USER_ACCEPTED`；该阶段不再阻塞 M6-B.3。
+- UNKNOWN: `M6_B2_REAL_MULTI_PRODUCT_DAILY_CROSS_DAY_OBSERVATION = NOT_RUN`；完整跨自然日观察仍是未执行证据项。
+- KNOWN: 店铺监控、AI 图生图、通知、云端、天猫/JD 和其他扩展继续后置。
+- NEXT = M6-B.3_FAILURE_RECOVERY_STABILITY
 
 ## UNKNOWN
 

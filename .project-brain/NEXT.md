@@ -1,16 +1,27 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m6-b2-daily-local-monitoring-automation"
+status: "m6-b3-failure-recovery-stability"
 ---
 
 # 下一步
 
 ```text
-  NEXT = WAITING_FOR_MULTI_PRODUCT_REAL_DAILY_RETEST
+  NEXT = M6-B.3_FAILURE_RECOVERY_STABILITY
 ```
 
 ## 当前下一步
+
+## M6-B.3 首发稳定性收口
+
+- KNOWN: M6-B.2 多商品每日监控已由用户接受为阶段性通过，`M6_B2_REAL_MULTI_PRODUCT_DAILY_RETEST = PASS_PROVISIONAL_USER_ACCEPTED`，不再阻塞后续路线。
+- UNKNOWN: `M6_B2_REAL_MULTI_PRODUCT_DAILY_CROSS_DAY_OBSERVATION = NOT_RUN`；尚未独立观察完整跨本地自然日的自动执行，这一证据缺口保留但不作为当前阻塞项。
+- NEXT: 识别淘宝登录失效、登录页、验证/风控页、简化页、页面未就绪和字段不完整，并返回稳定、可操作的失败原因。
+- NEXT: 将失败任务收口为 `RETRYABLE_FAILED` 或 `BLOCKED`，支持明确的手动重试；真实失败不得进入 `/complete`，读取成功但无变化继续按成功完成。
+- NEXT: 覆盖 bridge 失效、页面刷新/导航、标签页关闭、超时、本机系统不可用和非法响应，确保 lease、in-flight 锁、失败 Promise 与任务标签页始终释放。
+- NEXT: 保持多商品逐个执行和失败隔离，一个商品失败不得阻塞后续商品；旧 tab、旧商品和迟到响应不得覆盖当前任务。
+- NEXT: 先补匿名确定性测试，再进行一次真实 Chrome 失败路径验收；通过后进入本地版 `v0.1` 的启动、插件安装、首次配置、升级与备份流程。
+- FROZEN: 本阶段不增加店铺监控、AI 图生图、通知、云同步、天猫/JD、批量链接或无点击自动导入。
 
 ## M6-B.2 首发版范围已确认
 
@@ -21,8 +32,9 @@ status: "m6-b2-daily-local-monitoring-automation"
 - INFERRED: 自动化应复用现有 M6-B.2 claim/lease/complete/fail 和 M6-A 变化引擎，按商品独立执行、幂等去重，避免一个商品失败阻塞其他商品。
 - KNOWN: 每 15 分钟 Chrome 本地 alarm 只做唤醒；系统端以本机本地自然日的 UTC 边界查询 ACTIVE 商品并创建每日任务，重复唤醒不会重复创建。
 - KNOWN: 插件自动领取任务后逐个打开保存的完整淘宝链接，复用用户已登录的 Chrome 配置；不读取 Cookie/Token/Storage/Profile，不在自动路径请求页面权限。
-- KNOWN: 自动化实现与自动化验证已完成：插件 `314/314 PASS`，后端调度/API 聚焦测试 `26 passed`；尚缺真实 Chrome 的多商品每日验收。
-- UNKNOWN: `M6_B2_REAL_MULTI_PRODUCT_DAILY_RETEST = NOT_RUN`。
+- KNOWN: 自动化实现与自动化验证已完成：插件 `314/314 PASS`，后端调度/API 聚焦测试 `26 passed`。
+- KNOWN: `M6_B2_REAL_MULTI_PRODUCT_DAILY_RETEST = PASS_PROVISIONAL_USER_ACCEPTED`。
+- UNKNOWN: `M6_B2_REAL_MULTI_PRODUCT_DAILY_CROSS_DAY_OBSERVATION = NOT_RUN`。
 
 - KNOWN: M6-A 已实现淘宝商品变化引擎，系统可加入/暂停/恢复监控，并在同一商品产生新快照时生成真实变化事件。
 - KNOWN: 已用真实本机数据验证“加入监控即基线、相同快照不生成变化”。
@@ -81,12 +93,12 @@ status: "m6-b2-daily-local-monitoring-automation"
 - KNOWN: 统一 `scripts\test-all.ps1` 通过：插件 308/308 PASS、后端 81 passed、前端 42/42 PASS，compileall、Alembic、Manifest 和第二大脑图谱检查通过。
 - KNOWN: M6-UI-R2 未修改插件、FastAPI、Pydantic、数据库、迁移、Manifest、本机端口、M6-B.1 任务语义或真实业务数据。
 
-M6-UI-R2 已完成；M6-B.2 手动领取和执行链路已实现，当前先补首发版多商品每日自动监控，再进入 M6-B.3 稳定性收口。
+M6-UI-R2 已完成；M6-B.2 手动和每日自动执行链路已阶段性收口，当前进入 M6-B.3 首发稳定性、失败恢复与客户验收。
 
 M6-B.1 的本机任务队列与领取合同已由 M6-B.2 接上手动插件执行；`M6_AR2R_DEFAULT_SCOPE_REAL_RETEST` 仍是独立的 UNKNOWN 事实，不在本轮补做。
 
 ```text
-  NEXT = WAITING_FOR_MULTI_PRODUCT_REAL_DAILY_RETEST
+  NEXT = M6-B.3_FAILURE_RECOVERY_STABILITY
 ```
 
 ## 当前不得执行
@@ -95,4 +107,4 @@ M6-B.1 的本机任务队列与领取合同已由 M6-B.2 接上手动插件执�
 - 不自动访问真实电商网站，不实现账号池、验证码绕过或平台风控绕过。
 - 不删除旧 `D:\work\012-system`。
 - 不 push、PR、merge main 或修改 remote。
-- 不在多商品每日自动任务真实复验完成前进入 M6-B.3；不实现自动补偿、店铺级监控、自动告警或其他平台执行。
+- M6-B.3 只收口首发失败恢复与任务稳定性；不借此实现自动无限补偿、店铺级监控、自动告警或其他平台执行。

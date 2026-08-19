@@ -1,7 +1,7 @@
 ---
 type: project-brain-roadmap
 project: "012"
-status: "m6-b2-daily-local-monitoring-automation"
+status: "m6-b3-failure-recovery-stability"
 ---
 
 # 总路线
@@ -99,11 +99,12 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 - M6-B.2 已补每日自然日自动触发、插件自动领取和多商品独立执行；Chrome `alarms` 每 15 分钟仅作本地唤醒，系统端按自然日幂等建任务，不新增无点击页面导入，不改变现有插件导入入口。
 - M6-B.2 手动“执行监控任务”继续保留为立即采集/排障入口；M6-B.3 仅处理失败重试、登录失效、页面异常和任务状态收口。
 - M6-B.2R 已修正任务失败与无变化状态提示：有效读取且 `created=false` 返回 `NO_CHANGE`，真实读取/保存失败不会 complete；任务执行结束后关闭插件本次创建的标签页，不关闭用户已有页面。
+- M6-B.2 多商品每日监控由用户接受为阶段性通过，`M6_B2_REAL_MULTI_PRODUCT_DAILY_RETEST = PASS_PROVISIONAL_USER_ACCEPTED`；完整跨本地自然日观察仍为 `NOT_RUN`，但不再阻塞 M6-B.3。
 
 待实现或待复验：
 
 - 商品监控列表。
-- 多商品按本地自然日每日一次的自动商品快照真实验收。
+- 多商品按本地自然日每日一次的完整跨日观察（证据补充项，不阻塞 M6-B.3）。
 - 缺货与补货。
 - 商品上下架状态。
 - 通知与人工确认。
@@ -112,8 +113,8 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 - M6-A.R 真实淘宝同一上下文与切换上下文复验。
 - M6-A.R1 真实淘宝短/长 URL、页面 readiness、时间和状态快照复验。
 - M6-A.R2R 真实淘宝默认下拉框 `MAIN + DETAIL` 单次 UI 复验。
-- M6-B.3 首发稳定性、失败恢复与客户验收。
-- M6-B.2 多商品每日自动任务真实验收。
+- M6-B.3 首发稳定性、失败恢复与客户验收（当前下一阶段）。
+- M6-B.2 多商品每日自动任务完整跨自然日观察（非阻塞证据项）。
 - M6-B.2R 修复后的真实任务失败/无变化状态与标签页关闭复验。
 
 当前 UI 收口状态：
@@ -139,8 +140,9 @@ M6_B2_AUTOMATIC_PLUGIN_DISPATCH = PASS
 M6_B2_LOGIN_STATE_REUSE_BOUNDARY = PASS
 M6_B2_FAILURE_ISOLATION = PASS
 M6_B2_DAILY_LOCAL_AUTOMATION = PASS_AUTOMATED
-M6_B2_REAL_MULTI_PRODUCT_DAILY_RETEST = NOT_RUN
-NEXT = WAITING_FOR_MULTI_PRODUCT_REAL_DAILY_RETEST
+M6_B2_REAL_MULTI_PRODUCT_DAILY_RETEST = PASS_PROVISIONAL_USER_ACCEPTED
+M6_B2_REAL_MULTI_PRODUCT_DAILY_CROSS_DAY_OBSERVATION = NOT_RUN
+NEXT = M6-B.3_FAILURE_RECOVERY_STABILITY
 ```
 
 定时采集必须依赖用户本机可见浏览器和已授权页面，不实现账号池、云端模拟登录或绕过平台风控。
