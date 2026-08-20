@@ -208,6 +208,75 @@ def test_claim_is_lease_bounded_and_second_claim_cannot_take_the_same_task(tmp_p
     assert detail.json()["lease_token"] is None
 
 
+def test_expired_lease_is_recovered_when_task_list_and_detail_are_read(tmp_path):
+    with local_client(tmp_path) as client:
+        ingest = create_product(client)
+        created = client.post(f"/api/v1/products/{ingest['product_id']}/collection-tasks", json={})
+        task_id = created.json()["task"]["id"]
+        claimed = client.post("/api/v1/local-connector/tasks/claim", json=claim_payload()).json()["task"]
+        with client.app.state.session_factory() as session:
+            task = session.get(CollectionTask, task_id)
+            assert task is not None
+            task.lease_expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+            session.commit()
+
+        listed = client.get("/api/v1/collection-tasks")
+        detailed = client.get(f"/api/v1/collection-tasks/{task_id}")
+
+    assert claimed["status"] == "LEASED"
+    assert listed.status_code == 200
+    assert listed.json()["items"][0]["status"] == "PENDING"
+    assert listed.json()["items"][0]["lease_expires_at"] is None
+    assert detailed.status_code == 200
+    assert detailed.json()["status"] == "PENDING"
+    assert detailed.json()["lease_token"] is None
+
+
+def test_expired_lease_is_recovered_before_product_status_is_read(tmp_path):
+    with local_client(tmp_path) as client:
+        ingest = create_product(client)
+        created = client.post(f"/api/v1/products/{ingest['product_id']}/collection-tasks", json={})
+        task_id = created.json()["task"]["id"]
+        client.post("/api/v1/local-connector/tasks/claim", json=claim_payload())
+        with client.app.state.session_factory() as session:
+            task = session.get(CollectionTask, task_id)
+            assert task is not None
+            task.lease_expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+            session.commit()
+
+        product = client.get(f"/api/v1/products/{ingest['product_id']}")
+
+    assert product.status_code == 200
+    assert product.json()["collection_task"]["status"] == "PENDING"
+
+
+def test_leased_task_can_be_renewed_and_expired_renewal_is_rejected(tmp_path):
+    with local_client(tmp_path) as client:
+        ingest = create_product(client)
+        created = client.post(f"/api/v1/products/{ingest['product_id']}/collection-tasks", json={})
+        task_id = created.json()["task"]["id"]
+        claimed = client.post("/api/v1/local-connector/tasks/claim", json=claim_payload()).json()["task"]
+        renewed = client.post(
+            f"/api/v1/local-connector/tasks/{task_id}/renew",
+            json={"lease_token": claimed["lease_token"]},
+        )
+        with client.app.state.session_factory() as session:
+            task = session.get(CollectionTask, task_id)
+            assert task is not None
+            task.lease_expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+            session.commit()
+        expired = client.post(
+            f"/api/v1/local-connector/tasks/{task_id}/renew",
+            json={"lease_token": claimed["lease_token"]},
+        )
+
+    assert renewed.status_code == 200, renewed.text
+    assert renewed.json()["status"] == "LEASED"
+    assert renewed.json()["task"]["lease_token"] is None
+    assert expired.status_code == 409
+    assert expired.json()["detail"]["code"] == "lease_expired"
+
+
 def test_correct_completion_is_idempotent_and_keeps_result_summary(tmp_path):
     with local_client(tmp_path) as client:
         ingest = create_product(client)

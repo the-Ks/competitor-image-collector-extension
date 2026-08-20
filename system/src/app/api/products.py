@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
@@ -17,6 +17,7 @@ from app.services.collection_tasks import (
     create_collection_task,
     create_collection_task_from_url,
     latest_collection_task_for_product,
+    recover_expired_leases,
     task_to_dict,
 )
 from app.services.product_changes import (
@@ -128,6 +129,8 @@ def list_products(
 ) -> dict[str, object]:
     if platform != SUPPORTED_PLATFORM:
         raise HTTPException(status_code=422, detail={"code": "unsupported_platform"})
+    recover_expired_leases(session, datetime.now(timezone.utc))
+    session.commit()
     total = int(session.scalar(select(func.count(Product.id)).where(Product.platform == platform)) or 0)
     products = session.scalars(
         select(Product)
@@ -146,6 +149,8 @@ def list_products(
 
 @router.get("/{product_id}")
 def get_product(product_id: int, session: Session = Depends(get_session)) -> dict[str, object]:
+    recover_expired_leases(session, datetime.now(timezone.utc))
+    session.commit()
     product = get_product_or_404(session, product_id)
     return product_to_dict(session, product)
 

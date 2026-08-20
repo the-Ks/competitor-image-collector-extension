@@ -230,3 +230,35 @@ test("a failed execution releases its in-flight promise so the next invocation c
   assert.equal(calls.filter((call) => call.url.endsWith("/claim")).length, 2);
   assert.equal(calls.filter((call) => call.url.endsWith("/fail")).length, 2);
 });
+
+test("a leased task renews through the existing local task channel while execution is active", async () => {
+  const calls = [];
+  const task = { id: 80, leaseToken: "opaque-lease-token-renew" };
+  const fetchFn = async (url, init) => {
+    calls.push({ url, init });
+    if (url.endsWith("/renew")) return jsonResponse({ status: "LEASED", task: {} });
+    throw new Error("unexpected local endpoint");
+  };
+  let scheduled = null;
+  const controller = serviceWorker.startManualTaskLeaseRenewal(task, {
+    fetchFn,
+    leaseRenewIntervalMs: 1,
+    setTimeoutFn(callback) {
+      scheduled = callback;
+      return 1;
+    },
+    clearTimeoutFn() {}
+  });
+
+  assert.equal(calls.length, 0);
+  assert.equal(typeof scheduled, "function");
+  await scheduled();
+  controller.assertHealthy();
+  controller.stop();
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "http://127.0.0.1:18012/api/v1/local-connector/tasks/80/renew");
+  assert.equal(calls[0].init.method, "POST");
+  assert.equal(calls[0].init.credentials, "omit");
+  assert.deepEqual(JSON.parse(calls[0].init.body), { lease_token: task.leaseToken });
+});

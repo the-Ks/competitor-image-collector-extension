@@ -14,6 +14,7 @@ from app.schemas.collection_tasks import (
     CollectionTaskClaimRequest,
     CollectionTaskCompleteRequest,
     CollectionTaskFailRequest,
+    CollectionTaskLeaseRenewRequest,
 )
 from app.schemas.taobao_visible_product import TaobaoVisibleProductPayload
 from app.services.collection_tasks import (
@@ -22,6 +23,7 @@ from app.services.collection_tasks import (
     complete_collection_task,
     fail_collection_task,
     get_collection_task,
+    renew_collection_task,
     schedule_daily_collection_tasks,
     task_to_dict,
 )
@@ -189,4 +191,14 @@ def fail_local_collection_task(
     session: Session = Depends(get_session),
 ) -> dict[str, object]:
     task = fail_collection_task(session, task_id, payload)
+    return {"status": task.status, "task": task_to_dict(task)}
+
+
+@router.post("/tasks/{task_id}/renew")
+def renew_local_collection_task(
+    task_id: int,
+    payload: CollectionTaskLeaseRenewRequest,
+    session: Session = Depends(get_session),
+) -> dict[str, object]:
+    task = renew_collection_task(session, task_id, payload.lease_token)
     return {"status": task.status, "task": task_to_dict(task)}

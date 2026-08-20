@@ -83,6 +83,13 @@ const completedCollectionTask: BackendCollectionTaskSummary = {
   last_error_code: null,
 };
 
+const leasedCollectionTask: BackendCollectionTaskSummary = {
+  ...pendingCollectionTask,
+  id: 35,
+  status: 'LEASED' as const,
+  updated_at: '2026-08-19T06:38:00Z',
+};
+
 const blockedLoginCollectionTask: BackendCollectionTaskSummary = {
   ...pendingCollectionTask,
   id: 34,
@@ -460,6 +467,15 @@ describe('M4 C3A production shell and mock removal', () => {
     expect(screen.queryByText(/当前状态形成于：/)).not.toBeInTheDocument();
   });
 
+  it('distinguishes a queued task from a task currently being executed', async () => {
+    mockProductApi([{ ...apiProduct, collection_task: leasedCollectionTask }]);
+    renderAt('/products/1');
+
+    await screen.findByText(/当前可见商品字段/);
+    expect(screen.getAllByText('正在执行').length).toBeGreaterThan(0);
+    expect(screen.queryByText('当前状态：检查队列中')).not.toBeInTheDocument();
+  });
+
   it('shows the latest completed collection date', async () => {
     mockProductApi([{ ...apiProduct, collection_task: completedCollectionTask }]);
     renderAt('/products/1');
@@ -514,7 +530,7 @@ describe('M4 C3A production shell and mock removal', () => {
     renderAt('/changes');
 
     expect(await screen.findByText('可见文本变化')).toBeInTheDocument();
-    expect(screen.getByText('页面展示发生变化，但上下文不足，未判断涨跌')).toBeInTheDocument();
+    expect(screen.getByText('检测到页面变化，暂无法判断价格涨跌')).toBeInTheDocument();
     const changeCard = document.querySelector('.change-card');
     expect(changeCard?.textContent).not.toContain('当前价变化');
     expect(changeCard?.textContent).not.toMatch(/涨价|降价/);

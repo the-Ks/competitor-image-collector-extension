@@ -12,6 +12,14 @@ status: "m6-b3-failure-recovery-stability"
 
 ## 当前下一步
 
+## M6-B.3 任务租约恢复与执行状态收口
+
+- KNOWN: 任务列表、任务详情和商品详情读取会先回收过期 `LEASED` 租约；插件执行中的任务通过现有本机任务通道每 5 分钟续租。
+- KNOWN: 客户状态已区分“检查队列中”和“正在执行”，不会再把 `LEASED` 伪装成排队状态。
+- KNOWN: 本轮自动化验证为插件 `325/325 PASS`、后端 `95 passed`、前端 `48/48 PASS`，统一检查通过。
+- UNKNOWN: `M6_B3_REAL_CHROME_LEASE_RECOVERY_RETEST = NOT_RUN`。
+- NEXT: 用户复验真实 Chrome 的正常执行、失败恢复、续租和过期回收；通过后进入本地版 v0.1 发布准备。
+
 ## M6-B.3 首发稳定性收口
 
 - KNOWN: M6-B.2 多商品每日监控已由用户接受为阶段性通过，`M6_B2_REAL_MULTI_PRODUCT_DAILY_RETEST = PASS_PROVISIONAL_USER_ACCEPTED`，不再阻塞后续路线。

@@ -29,6 +29,7 @@ TaskErrorCode = Literal[
     "PRODUCT_SAVE_FAILED",
     "BRIDGE_UNREACHABLE",
     "IMAGE_UPLOAD_FAILED",
+    "TASK_LEASE_LOST",
     "UNKNOWN_FAILURE",
 ]
 
@@ -105,6 +106,12 @@ class CollectionTaskClaimRequest(BaseModel):
         if any(not value for value in normalized):
             raise ValueError("capability values must be non-empty")
         return list(dict.fromkeys(normalized))
+
+
+class CollectionTaskLeaseRenewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    lease_token: str = Field(min_length=8, max_length=128)
 
 
 class CollectionTaskImageResult(BaseModel):

@@ -69,6 +69,7 @@ RETRYABLE_FAILURE_CODES = frozenset(
         "NETWORK_ERROR",
         "PRODUCT_SAVE_FAILED",
         "IMAGE_UPLOAD_FAILED",
+        "TASK_LEASE_LOST",
         "UNKNOWN_FAILURE",
     }
 )
@@ -207,6 +208,8 @@ def collection_task_summary(task: CollectionTask | None) -> dict[str, Any] | Non
 
 
 def get_collection_task(session: Session, task_id: int) -> CollectionTask:
+    recover_expired_leases(session, utc_now())
+    session.commit()
     task = session.get(CollectionTask, task_id)
     if task is None:
         raise HTTPException(status_code=404, detail={"code": "collection_task_not_found"})
@@ -604,6 +607,29 @@ def ensure_leased_by_token(task: CollectionTask, lease_token: str) -> None:
         raise HTTPException(status_code=409, detail={"code": "lease_mismatch"})
 
 
+def renew_collection_task(session: Session, task_id: int, lease_token: str) -> CollectionTask:
+    now = utc_now()
+    task = session.get(CollectionTask, task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail={"code": "collection_task_not_found"})
+    if task.status != TASK_STATUS_LEASED:
+        raise HTTPException(status_code=409, detail={"code": "task_not_leased"})
+    if not secrets.compare_digest(task.lease_token or "", lease_token):
+        raise HTTPException(status_code=409, detail={"code": "lease_mismatch"})
+    if task.lease_expires_at is None or (as_utc(task.lease_expires_at) or now) <= now:
+        task.status = TASK_STATUS_PENDING
+        task.lease_token = None
+        task.lease_expires_at = None
+        task.updated_at = now
+        session.commit()
+        raise HTTPException(status_code=409, detail={"code": "lease_expired"})
+    task.lease_expires_at = now + LEASE_DURATION
+    task.updated_at = now
+    session.commit()
+    session.refresh(task)
+    return task
+
+
 def complete_collection_task(
     session: Session,
     task_id: int,
@@ -742,6 +768,8 @@ def list_collection_tasks(
 ) -> dict[str, Any]:
     if status is not None and status not in TASK_STATUSES:
         raise HTTPException(status_code=422, detail={"code": "invalid_task_status"})
+    recover_expired_leases(session, utc_now())
+    session.commit()
     filters = []
     if status is not None:
         filters.append(CollectionTask.status == status)

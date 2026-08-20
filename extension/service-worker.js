@@ -87,6 +87,7 @@
   const JD_OPTIONAL_HOST_PERMISSIONS = platformApi.JD_CALIBRATION_OPTIONAL_HOST_PERMISSIONS;
   const GRANT_TIMEOUT_MS = 5 * 60 * 1000;
   const MANUAL_TASK_TAB_READY_TIMEOUT_MS = 30000;
+  const LOCAL_SYSTEM_TASK_LEASE_RENEW_INTERVAL_MS = 5 * 60 * 1000;
   const TAOBAO_LOGIN_HOSTS = Object.freeze([
     "login.taobao.com",
     "login.m.taobao.com",
@@ -109,6 +110,7 @@
     SYSTEM_UNAVAILABLE: Object.freeze({ retryable: true, userMessage: "本机系统暂不可用，请确认系统运行后重新入队" }),
     NETWORK_ERROR: Object.freeze({ retryable: true, userMessage: "网络暂时不可用，请重新入队" }),
     PRODUCT_SAVE_FAILED: Object.freeze({ retryable: true, userMessage: "商品数据暂未保存，请重新入队" }),
+    TASK_LEASE_LOST: Object.freeze({ retryable: true, userMessage: "监控任务租约已失效，请重新入队" }),
     UNKNOWN_FAILURE: Object.freeze({ retryable: true, userMessage: "执行失败，可重试" })
   });
   const MANUAL_TASK_FAILURE_CODE_MAP = Object.freeze({
@@ -150,6 +152,7 @@
     BRIDGE_DEPENDENCY_MISSING: "BRIDGE_UNREACHABLE",
     LOCAL_SYSTEM_INVALID_PAYLOAD: "PRODUCT_SAVE_FAILED",
     LOCAL_SYSTEM_PAYLOAD_TOO_LARGE: "PRODUCT_SAVE_FAILED",
+    TASK_LEASE_LOST: "TASK_LEASE_LOST",
     UNKNOWN_FAILURE: "UNKNOWN_FAILURE"
   });
   let authorizedScanContext = null;
@@ -1810,6 +1813,66 @@
     return payload;
   }
 
+  async function renewManualCollectionTask(task, options = {}) {
+    const payload = await requestLocalSystemTaskJson(
+      LOCAL_SYSTEM_TAOBAO_TASK_COMPLETE_URL + "/" + encodeURIComponent(String(task.id)) + "/renew",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lease_token: task.leaseToken })
+      },
+      options
+    );
+    if (payload.status !== "LEASED" || !payload.task) {
+      throw createManualTaskError(
+        "TASK_LEASE_LOST",
+        "监控任务租约已失效，请重新入队",
+        "invalid_task_renewal_response"
+      );
+    }
+    return payload;
+  }
+
+  function startManualTaskLeaseRenewal(task, options = {}) {
+    const intervalMs = Number.isInteger(options.leaseRenewIntervalMs)
+      ? options.leaseRenewIntervalMs
+      : LOCAL_SYSTEM_TASK_LEASE_RENEW_INTERVAL_MS;
+    const schedule = options.setTimeoutFn || setTimeout;
+    const cancel = options.clearTimeoutFn || clearTimeout;
+    let stopped = false;
+    let timer = null;
+    let leaseError = null;
+
+    const tick = async () => {
+      if (stopped) return;
+      try {
+        await renewManualCollectionTask(task, options);
+      } catch (error) {
+        leaseError = error?.code === "TASK_LEASE_LOST"
+          ? error
+          : createManualTaskError(
+            "TASK_LEASE_LOST",
+            "监控任务租约已失效，请重新入队",
+            "task_lease_renewal_failed"
+          );
+      } finally {
+        if (!stopped && intervalMs > 0) timer = schedule(tick, intervalMs);
+      }
+    };
+
+    if (intervalMs > 0) timer = schedule(tick, intervalMs);
+    return {
+      assertHealthy() {
+        if (leaseError) throw leaseError;
+      },
+      stop() {
+        stopped = true;
+        if (timer !== null) cancel(timer);
+        timer = null;
+      }
+    };
+  }
+
   async function waitForManualTaskTabReady(chromeApi, tab, options = {}) {
     if (!tab || !Number.isInteger(tab.id)) {
       throw createManualTaskError("PAGE_NOT_READY", "监控页面尚未打开，请重试。", "created_tab_missing_id");
@@ -1941,7 +2004,9 @@
 
   async function executeClaimedCollectionTask(chromeApi, claimedTask, options = {}) {
     let openedTab = null;
+    const leaseRenewal = startManualTaskLeaseRenewal(claimedTask, options);
     try {
+      leaseRenewal.assertHealthy();
       if (
         options.automatic === true &&
         !(await containsOptionalHostPermission(chromeApi, claimedTask.targetUrl))
@@ -1958,11 +2023,13 @@
         chromeApi.runtime
       );
       openedTab = await waitForManualTaskTabReady(chromeApi, openedTab, options);
+      leaseRenewal.assertHealthy();
       await assertManualTaskTabStillCurrent(chromeApi, openedTab.id, claimedTask.targetUrl, claimedTask.productId);
       const collection = await scanBridge.scanTab(chromeApi, openedTab, {
         bridgeRetryDelaysMs: [0, 250, 500, 1000],
         sleep: options.sleep
       });
+      leaseRenewal.assertHealthy();
       await assertManualTaskTabStillCurrent(chromeApi, openedTab.id, claimedTask.targetUrl, claimedTask.productId);
       const report = await productDataCalibration.collectVisibleProductDataTab(chromeApi, openedTab, {
         visibleProductReadRetryDelaysMs: [0, 250, 500, 1000],
@@ -1970,13 +2037,16 @@
         sleep: options.sleep,
         isCurrent: () => assertManualTaskTabStillCurrent(chromeApi, openedTab.id, claimedTask.targetUrl, claimedTask.productId)
       });
+      leaseRenewal.assertHealthy();
       if (!report || report.product_id !== claimedTask.productId) {
         throw createManualTaskError("INCOMPLETE_PAGE", "页面信息不完整，未覆盖已有商品数据。", "task_product_id_mismatch");
       }
       const savedReport = { ...report, product_url: claimedTask.targetUrl };
       const localSystem = await postTaobaoVisibleProductToLocalSystem(savedReport, options);
+      leaseRenewal.assertHealthy();
       await assertManualTaskTabStillCurrent(chromeApi, openedTab.id, claimedTask.targetUrl, claimedTask.productId);
       const imageUpload = await uploadManualTaskImages(chromeApi, claimedTask, openedTab.id, taskImageCandidates(collection), options);
+      leaseRenewal.assertHealthy();
       await completeManualCollectionTask(
         claimedTask,
         {
@@ -2019,6 +2089,7 @@
       await failManualCollectionTask(claimedTask, failure, options);
       return { ok: false, code: failure.code, userMessage: failure.userMessage };
     } finally {
+      leaseRenewal.stop();
       await closeOpenedManualTaskTab(chromeApi, openedTab);
       openedTab = null;
     }
@@ -2758,6 +2829,7 @@
     LOCAL_SYSTEM_TAOBAO_TASK_CLAIM_URL,
     LOCAL_SYSTEM_TAOBAO_DAILY_SCHEDULE_URL,
     LOCAL_SYSTEM_TAOBAO_TASK_COMPLETE_URL,
+    LOCAL_SYSTEM_TASK_LEASE_RENEW_INTERVAL_MS,
     DAILY_COLLECTION_ALARM_NAME,
     AUTOMATIC_COLLECTION_DISPATCH_INTERVAL_MINUTES,
     AUTOMATIC_COLLECTION_MAX_TASKS_PER_RUN,
@@ -2818,6 +2890,8 @@
     claimManualCollectionTask,
     scheduleDailyCollectionTasks,
     completeManualCollectionTask,
+    renewManualCollectionTask,
+    startManualTaskLeaseRenewal,
     executeAutomaticCollectionTasks,
     executeManualCollectionTask,
     executeManualCollectionTasks,

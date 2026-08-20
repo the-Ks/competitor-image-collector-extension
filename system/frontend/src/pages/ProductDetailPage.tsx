@@ -84,7 +84,8 @@ function monitoringTone(status: BackendMonitoringStatus): Tone {
 }
 
 function collectionTaskStatusLabel(task: BackendCollectionTaskSummary) {
-  if (task.status === 'PENDING' || task.status === 'LEASED') return '检查队列中';
+  if (task.status === 'PENDING') return '检查队列中';
+  if (task.status === 'LEASED') return '正在执行';
   if (task.status === 'SUCCEEDED') {
     return `已完成（最后日期：${formatLocalDateTime(task.completed_at ?? task.updated_at, '未记录')}）`;
   }
@@ -101,7 +102,8 @@ function collectionTaskStatusLabel(task: BackendCollectionTaskSummary) {
 }
 
 function collectionTaskBadgeLabel(task: BackendCollectionTaskSummary) {
-  if (task.status === 'PENDING' || task.status === 'LEASED') return '检查队列中';
+  if (task.status === 'PENDING') return '检查队列中';
+  if (task.status === 'LEASED') return '正在执行';
   if (task.status === 'SUCCEEDED') return '已完成';
   if (task.status === 'RETRYABLE_FAILED') return '暂时失败';
   if (task.status === 'BLOCKED') return '需要处理';
@@ -138,7 +140,7 @@ function eventValue(event: BackendProductChangeEvent) {
   if (event.change_type === 'IMAGE_ADDED') return '新增图片';
   if (event.change_type === 'CONTEXT_CHANGED') return '商品展示上下文发生变化，未判断涨跌';
   if (event.change_type === 'VISIBLE_TEXT_CHANGED') {
-    return '页面展示发生变化，但上下文不足，未判断涨跌';
+    return '检测到页面变化，暂无法判断价格涨跌';
   }
   const oldValue = event.old_value ?? '页面未显示';
   const newValue = event.new_value ?? '页面未显示';

@@ -308,6 +308,17 @@ status: "m6-b3-failure-recovery-stability"
 - UNKNOWN: M6_B2_REAL_MULTI_PRODUCT_DAILY_CROSS_DAY_OBSERVATION = NOT_RUN；该证据缺口保留，不阻塞本轮代码收口。
 - NEXT: 完成一次真实 Chrome 失败路径验收；通过后再进入本地版 v0.1 的启动、插件安装、首次配置、升级和备份流程。
 
+## KNOWN: M6-B.3 任务租约恢复与执行状态收口（2026-08-19）
+
+- KNOWN: 首个确定回退点是任务领取后设置 20 分钟 `LEASED` 租约，但任务列表、任务详情和商品详情读取不会回收过期租约；只有下一次 claim 才会触发回收。
+- KNOWN: 插件执行期间现在每 5 分钟通过现有本机任务通道续租；成功、失败、超时、stale 和异常都在 finally 中停止续租。
+- KNOWN: 过期租约在任务列表、任务详情、商品列表和商品详情读取前回收到 `PENDING`；`PENDING` 显示“检查队列中”，`LEASED` 显示“正在执行”。
+- KNOWN: 新增 `TASK_LEASE_LOST` 受控失败码和续租接口；失去租约不会进入 `/complete`，也不会被误报为成功。
+- KNOWN: 本轮未修改淘宝字段提取、商品/图片读取顺序、图片上传合同、Manifest、本机端口或敏感字段边界。
+- KNOWN: 自动化验证为插件 `325/325 PASS`、后端 `95 passed`、前端 `48/48 PASS`，语法、Manifest、图谱、compileall、Alembic、lint、build 和 `git diff --check` 均通过。
+- UNKNOWN: `M6_B3_REAL_CHROME_LEASE_RECOVERY_RETEST = NOT_RUN`；尚未在真实 Chrome 观察执行中、租约过期回收、续租失败和重新执行。
+- NEXT: 完成一次真实 Chrome 失败路径与租约恢复验收，通过后进入本地版 v0.1 启动、插件安装、首次配置、升级和备份流程。
+
 ## UNKNOWN
 
 - 旧 `D:\work\012-system` 的归档或删除方式尚未获得授权。
