@@ -325,8 +325,9 @@ status: "m6-b3-failure-recovery-stability"
 - KNOWN: `/login`、`/stores`、`/notifications`、`/settings`、`/account` 及已覆盖的遗留子路径由统一发布能力清单驱动，安全返回数据总览；同一清单也驱动导航过滤。
 - KNOWN: 本机工作台直接进入数据总览，演示登录不再是启动前置；顶部语义为“商品监控工作台”，侧栏状态说明只描述商品与近期调整。
 - KNOWN: 未发布页面组件、后端合同和数据库结构保留供后续版本复用；本轮未进入 Tauri、Windows 桌面壳、插件采集或后端任务语义改造。
-- KNOWN: 本轮只修改 `system/frontend` 表现层、前端测试、发布能力注册表和 `system/docs/previews/` 证据；未修改 `extension/`、FastAPI、数据库、Alembic、Manifest、本机端口或真实业务数据。
-- KNOWN: 前端 `npm run lint` 通过，Vitest `48/48 PASS`，production build 通过；本机 Playwright 临时浏览器验证四个首发路由在 1440/390 视口共 `8` 项、旧直达路径 `10` 项，横向溢出 `0`、console error `0`、外部请求 `0`。
+- KNOWN: 本轮及后续图片修复只修改 `system/frontend` 表现层、前端测试和 `system/docs/previews/` 证据；未修改 `extension/`、FastAPI、数据库、Alembic、Manifest、本机端口或真实业务数据。
+- KNOWN: 数据总览“今日焦点变化”主图现在由独立固定缩略图框约束为 `42x42` CSS px，图片自身为 `40x40` 内容区并使用 `object-fit: cover`；桌面与窄视口均不再被原始图片比例撑开。
+- KNOWN: 前端 `npm run lint` 通过，Vitest `49/49 PASS`，production build 通过；本机 Playwright 临时浏览器验证四个首发路由在 1440/390 视口共 `8` 项、旧直达路径 `10` 项，横向溢出 `0`、console error `0`、外部请求 `0`；图片缩略图桌面/移动补充验证通过。
 - UNKNOWN: M6-B.3 真实 Chrome 失败路径和租约恢复验收仍为 `NOT_RUN`；本轮 UI 证据不替代用户对淘宝登录、验证/风控、续租和过期回收的真实复验。
 
 ## UNKNOWN

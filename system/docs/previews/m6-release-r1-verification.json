@@ -63,6 +63,18 @@
       "horizontal_overflow": false
     }
   ],
+  "dashboard_image_thumbnail": {
+    "desktop_viewport": "1440x1000",
+    "mobile_viewport": "390x844",
+    "cover_box": "42x42 CSS px",
+    "image_box": "40x40 CSS px inside border",
+    "object_fit": "cover",
+    "horizontal_overflow": false,
+    "console_errors": [],
+    "request_hosts": [
+      "127.0.0.1:18013"
+    ]
+  },
   "retired_routes": [
     {
       "route": "/login",

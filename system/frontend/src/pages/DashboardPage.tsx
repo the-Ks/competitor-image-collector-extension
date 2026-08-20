@@ -133,7 +133,7 @@ export function DashboardPage() {
           <div className="priority-change-list">
             {changes.map((event) => (
               <Link className="priority-change-item product-accent-surface" to={`/products/${event.product_id}`} key={event.id}>
-                <div className="product-image-fallback" aria-label="变化商品封面">{event.product.cover_image_url ? <img src={event.product.cover_image_url} alt={`${event.product.title ?? '淘宝商品'} 封面`} /> : <span>淘宝</span>}</div>
+                <div className="priority-change-cover product-image-fallback" aria-label="变化商品封面">{event.product.cover_image_url ? <img src={event.product.cover_image_url} alt={`${event.product.title ?? '淘宝商品'} 封面`} /> : <span>淘宝</span>}</div>
                 <div><strong className="safe-wrap-text">{event.product.title ?? `淘宝商品 ${event.product.external_product_id}`}</strong><span className="safe-wrap-text">{event.product.store ?? '店铺未显示'}</span><em className="safe-wrap-text">{eventValue(event)}</em></div>
                 <div className="priority-change-actions"><StatusBadge tone="blue">{changeLabels[event.change_type]}</StatusBadge><small>{formatLocalDateTime(event.detected_at)}</small></div>
               </Link>

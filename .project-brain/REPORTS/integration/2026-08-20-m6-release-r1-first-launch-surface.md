@@ -26,6 +26,7 @@ KNOWN：未发布页面组件、内部合同、后端接口和数据库结构保
 - `system/frontend/src/release/capabilities.ts`：声明首发能力、禁用模块和遗留路径模式；导航与路由均从此派生。
 - `system/frontend/src/navigation.ts`：只输出首发能力允许的导航项。
 - `system/frontend/src/layouts/AppShell.tsx`、`Sidebar.tsx`、`Topbar.tsx`：移除店铺/账户入口，收口客户状态文案。
+- `system/frontend/src/pages/DashboardPage.tsx`、`system/frontend/src/index.css`：修复“今日焦点变化”真实商品图片未受约束而撑开总览页面的问题；变化商品封面使用 `42x42` 固定缩略图框，图片内容区使用裁切适配。
 - `system/frontend/tests/app.test.tsx`：覆盖直接启动、四模块导航、隐藏模块、演示登录移除和遗留路径重定向。
 - `system/docs/previews/`：保存本轮本机 UI 截图和结构化验证记录。
 
@@ -33,9 +34,10 @@ KNOWN：未发布页面组件、内部合同、后端接口和数据库结构保
 
 ```text
 FRONTEND_LINT = PASS
-FRONTEND_VITEST = 48/48 PASS
+FRONTEND_VITEST = 49/49 PASS
 FRONTEND_PRODUCTION_BUILD = PASS
 M6_RELEASE_R1_LOCAL_UI = PASS
+DASHBOARD_CHANGE_IMAGE_THUMBNAIL = PASS (42x42 cover box, 40x40 image box at 1440/390)
 RELEASED_ROUTE_CHECKS = 8 (4 routes x 1440/390)
 RETIRED_ROUTE_REDIRECT_CHECKS = 10
 HORIZONTAL_OVERFLOW_FAILURES = 0
@@ -46,7 +48,9 @@ ACCESSED_HOSTS = 127.0.0.1
 
 本机 UI 验证使用独立临时 Playwright 浏览器上下文和本机 Chrome 可执行文件，只访问 `127.0.0.1:18013`，复用既有 `127.0.0.1:18012` 本机 API；没有访问淘宝，没有读取 Cookie、Token、LocalStorage、SessionStorage、Profile 或登录态，也没有停止、重启或修改现有本机服务。
 
-本轮未修改插件、后端或数据库业务代码，因此没有重复执行插件/后端全量回归；当前分支既有 M6-B.3 自动化基线仍记录为插件 `325/325 PASS`、后端 `95 passed`、前端 `48/48 PASS`。真实 Chrome 失败路径和租约恢复验收仍是 `NOT_RUN`，不能由本轮本机 UI 验证替代。
+补充修复验证：总览“今日焦点变化”中的真实商品封面在桌面 `1440x1000` 和移动 `390x844` 视口下，容器均为 `42x42` CSS px，图片内容区均为 `40x40` CSS px，`object-fit: cover`、横向溢出为 `false`、console error 为 `0`；请求主机仍只有 `127.0.0.1:18013`。本轮已更新 `m6-release-r1-dashboard-1440.png`、`m6-release-r1-dashboard-390.png` 和结构化验证 JSON。
+
+本轮未修改插件、后端或数据库业务代码，因此没有重复执行插件/后端全量回归；当前分支既有 M6-B.3 自动化基线仍记录为插件 `325/325 PASS`、后端 `95 passed`，本轮前端完整验证为 `49/49 PASS`。真实 Chrome 失败路径和租约恢复验收仍是 `NOT_RUN`，不能由本轮本机 UI 验证替代。
 
 ## 发布边界
 

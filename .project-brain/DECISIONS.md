@@ -101,3 +101,4 @@ status: "m6-b2-daily-local-monitoring-automation-decisions"
 73. M6-Release-R1 对店铺、通知、设置和账户的旧路径统一 fail-safe 到数据总览；内部页面组件、后端合同和数据库结构保留，不在本轮删除。
 74. M6-Release-R1 只修改 `system/frontend` 表现层、前端测试、发布能力注册表和 `system/docs/previews/` UI 证据，不修改插件采集链路、FastAPI、数据库、Alembic、Manifest、本机端口或真实业务数据。
 75. M6-Release-R1 本机 UI 验证通过后仍保持 `M6_B3_REAL_CHROME_FAILURE_RETEST = NOT_RUN` 和 `M6_B3_REAL_CHROME_LEASE_RECOVERY_RETEST = NOT_RUN`；UI 收口不等同于整版 v0.1 发布验收。
+76. 数据总览近期变化中的商品封面必须由固定尺寸容器和图片自身尺寸约束共同控制，使用裁切缩略图展示；详情页图片预览继续保留独立的大图行为。

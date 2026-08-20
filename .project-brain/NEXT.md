@@ -16,7 +16,7 @@ status: "m6-b3-failure-recovery-stability"
 
 - KNOWN: 首发客户界面已收口为数据总览、监控商品、近期调整和采集任务四个模块。
 - KNOWN: 导航与禁用路由由同一发布能力清单驱动；店铺、通知、设置、账户和演示登录旧路径安全返回数据总览。
-- KNOWN: 本机 UI 验证和前端自动化验证通过，证据位于 `system/docs/previews/m6-release-r1-verification.json`。
+- KNOWN: 本机 UI 验证和前端自动化验证通过，证据位于 `system/docs/previews/m6-release-r1-verification.json`；数据总览变化图片已固定在紧凑缩略图框内，桌面/移动视口均无溢出。
 - UNKNOWN: 本地版 v0.1 尚不能标记为整版发布通过，M6-B.3 真实 Chrome 失败/租约恢复验收仍待用户完成。
 - NEXT: 保持 `NEXT = WAITING_FOR_M6_B3_REAL_CHROME_FAILURE_RETEST`，不因 UI 收口提前进入 Tauri 或其他扩展。
 

@@ -369,6 +369,21 @@ describe('M6 Release R1 first-launch surface', () => {
     expect(document.body.textContent).not.toContain('蓝海数码配件旗舰店');
   });
 
+  it('keeps dashboard change covers inside a fixed thumbnail frame', async () => {
+    mockProductApi([apiProduct], [], [apiChange]);
+    renderAt('/');
+
+    const cover = await screen.findByRole('img', { name: /封面/ });
+    expect(cover).toHaveAttribute('src', apiProduct.cover_image_url);
+    expect(cover.closest('.priority-change-cover')).toBeInTheDocument();
+    expect(cssRule('.priority-change-cover')).toContain('width: 42px');
+    expect(cssRule('.priority-change-cover')).toContain('height: 42px');
+    expect(cssRule('.priority-change-cover')).toContain('overflow: hidden');
+    expect(cssRule('.priority-change-cover img')).toContain('object-fit: cover');
+    expect(cssRule('.priority-change-cover img')).toContain('min-height: 0');
+    expect(cssRule('.priority-change-cover img')).toContain('max-height: 100%');
+  });
+
   it('renders dashboard API errors as empty-safe error state', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ detail: 'offline' }, 503)));
     renderAt('/');

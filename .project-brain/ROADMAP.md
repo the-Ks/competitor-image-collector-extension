@@ -95,6 +95,7 @@ Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 - M6-Release-R1 已完成首发客户界面收口：生产导航和路由只暴露数据总览、监控商品、近期调整和采集任务；演示登录不再是本机启动前置。
 - M6-Release-R1 通过同一发布能力清单同时驱动导航与禁用路由；旧的店铺、通知、设置、账户和登录直达路径统一返回数据总览，未发布组件与内部合同保留。
 - M6-Release-R1 本机 UI 验证覆盖四个首发路由的 1440/390 视口和 10 条旧直达路径；横向溢出、console error、外部请求均为 0。验证记录与截图位于 `system/docs/previews/m6-release-r1-verification.json` 和同名前缀图片。
+- M6-Release-R1 后续修复数据总览“今日焦点变化”图片尺寸失控：变化商品封面固定为 `42x42` CSS px，图片内容区为 `40x40` 并裁切适配；1440 与 390 视口真实浏览器验证均通过。
 - M6-B.2 已接通“系统添加完整淘宝链接 → 创建/去重任务 → 插件用户点击领取 → 打开原始 raw URL → 保存商品 → 上传 MAIN+DETAIL 图片 → complete/fail”的单任务手动闭环；未知商品在首次采集前不伪造商品记录。
 - M6-B.2 已通过本地链接校验、原始 URL 保存、已有商品复用、未绑定任务首次接收绑定、任务 claim/lease/complete/fail、图片重复与部分失败隔离的自动化验证。
 - M6-B.2 迁移前备份为 `D:\work\012\system\data\backups\m5-m6-b2-before-manual-link-task-migration-20260818-154555`；迁移后业务计数保持 `products=5`、`snapshots=22`、`images=163`、`change_events=1`、`monitoring_targets=2`、`tasks=2`，revision 为 `20260818_0009`。
