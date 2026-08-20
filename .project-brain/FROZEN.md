@@ -62,6 +62,9 @@ status: "m6-b2-daily-local-monitoring-automation-frozen-boundaries"
 - M6-UI-R2 客户界面不得显示 API 路径、SQLite、raw payload、DOM、XPath、selector contract、schema version、IMAGE_UPLOAD、hash 或内部 content path；开发合同和后端字段继续保留在内部实现中。
 - M6-UI-R2 商品详情标签冻结为“概览、参数、图片、历史、近期调整”，变化中心客户标题冻结为“近期调整”；历史、调整和任务内容只能保留客户可理解的业务信息。
 - M6-UI-R2 只允许修改 `system/frontend` 表现层、前端测试、品牌资产和 `system/docs/previews/` 验证证据；不得改变插件、FastAPI、Pydantic、数据库、Alembic、Manifest、本机端口、M6-B.1 任务语义或真实业务数据。
+- M6-Release-R1 首发客户界面固定只暴露数据总览、监控商品、近期调整和采集任务；店铺、通知、设置和账户不得出现在生产导航、顶栏、按钮入口或可用客户路由中。
+- M6-Release-R1 禁用客户路由必须由与导航相同的发布能力清单驱动，旧直达路径统一安全返回数据总览；不得重新引入演示登录作为本机启动前置。
+- M6-Release-R1 可以保留未发布页面组件、内部合同和后端结构供后续复用；本阶段不得借 UI 收口进入 Tauri、Windows 桌面壳、插件采集或后端任务语义改造。
 
 ## 本机数据冻结原则
 

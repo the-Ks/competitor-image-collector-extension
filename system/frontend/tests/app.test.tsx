@@ -5,7 +5,6 @@ import { resolve } from 'node:path';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
-import { defaultDemoUser } from '../src/auth/DemoAuthContext';
 import type {
   BackendCollectionTaskSummary,
   BackendProduct,
@@ -18,11 +17,8 @@ const cssText = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').re
 const appSource = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8');
 const topbarSource = readFileSync(resolve(process.cwd(), 'src/layouts/Topbar.tsx'), 'utf8');
 const dashboardSource = readFileSync(resolve(process.cwd(), 'src/pages/DashboardPage.tsx'), 'utf8');
-const storesSource = readFileSync(resolve(process.cwd(), 'src/pages/StoresPage.tsx'), 'utf8');
-const storeDetailSource = readFileSync(resolve(process.cwd(), 'src/pages/StoreDetailPage.tsx'), 'utf8');
 const changesSource = readFileSync(resolve(process.cwd(), 'src/pages/ChangesPage.tsx'), 'utf8');
 const tasksSource = readFileSync(resolve(process.cwd(), 'src/pages/TasksPage.tsx'), 'utf8');
-const notificationsSource = readFileSync(resolve(process.cwd(), 'src/pages/NotificationsPage.tsx'), 'utf8');
 const productDetailSource = readFileSync(resolve(process.cwd(), 'src/pages/ProductDetailPage.tsx'), 'utf8');
 const productsApiSource = readFileSync(resolve(process.cwd(), 'src/api/products.ts'), 'utf8');
 const packageSource = readFileSync(resolve(process.cwd(), 'package.json'), 'utf8');
@@ -195,11 +191,10 @@ function cssRule(selector: string) {
   return cssText.match(new RegExp(`${escaped}\\s*\\{([\\s\\S]*?)\\}`))?.[1] ?? '';
 }
 
-function renderAt(route = '/', options: { authed?: boolean } = {}) {
-  const { authed = true } = options;
+function renderAt(route = '/') {
   return render(
     <MemoryRouter initialEntries={[route]}>
-      <App initialUser={authed ? defaultDemoUser : null} />
+      <App />
     </MemoryRouter>,
   );
 }
@@ -259,24 +254,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('M4 C3A production shell and mock removal', () => {
-  it('keeps the centered demo login behavior without calling network APIs', async () => {
-    const user = userEvent.setup();
-    const fetchSpy = vi.fn();
-    vi.stubGlobal('fetch', fetchSpy);
-    renderAt('/', { authed: false });
+describe('M6 Release R1 first-launch surface', () => {
+  it('opens the customer workspace directly without demo authentication', async () => {
+    const fetchSpy = mockProductApi([]);
+    renderAt('/');
 
-    expect(screen.getByRole('main', { name: '演示登录页面' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '登录' })).toBeInTheDocument();
-    expect(screen.getByText('商海观澜')).toBeInTheDocument();
-    expect(screen.getByText('电商情报工作台')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '数据总览', level: 1 })).toBeInTheDocument();
+    expect(screen.getAllByText('商海观澜').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('电商情报工作台').length).toBeGreaterThan(0);
     expect(document.querySelector('img.brand-mark-image')).toHaveAttribute('src', expect.stringContaining('guanlan-logo.png'));
     expect(screen.queryByText(/012后台系统|012系统|后台系统|Mock-only/)).not.toBeInTheDocument();
-    expect(screen.getByLabelText('账号')).toHaveValue('demo-user@012.local');
-    expect(screen.getByLabelText('密码')).toHaveValue('demo-pass');
-    await user.click(screen.getByRole('button', { name: '进入工作台' }));
-
-    expect(screen.getByRole('heading', { name: '数据总览' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('账号')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('密码')).not.toBeInTheDocument();
+    expect(screen.queryByText('演示登录')).not.toBeInTheDocument();
+    expect(screen.queryByText('演示账户')).not.toBeInTheDocument();
     expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('/api/v1/products?platform=TAOBAO'), expect.any(Object));
   });
 
@@ -302,12 +293,13 @@ describe('M4 C3A production shell and mock removal', () => {
     ]);
   });
 
-  it('shows customer-facing brand status instead of technical mode labels', () => {
+  it('shows customer-facing workspace status instead of technical mode labels', () => {
     mockProductApi([]);
     renderAt('/');
 
-    expect(screen.getByLabelText('工作台状态')).toHaveTextContent('商海观澜工作台');
+    expect(screen.getByLabelText('工作台状态')).toHaveTextContent('商品监控工作台');
     expect(document.body.textContent).not.toContain('本机模式 · 插件发送待接入');
+    expect(document.body.textContent).not.toContain('本机工作台运行中');
     expect(topbarSource).not.toContain('插件在线 {');
     expect(topbarSource).not.toContain('demoCollectors');
   });
@@ -385,30 +377,34 @@ describe('M4 C3A production shell and mock removal', () => {
     expect(screen.getAllByText(/工作台数据读取失败/).length).toBeGreaterThan(0);
   });
 
-  it('keeps stores and store detail as waiting states without mock rows', () => {
-    renderAt('/stores');
-    expect(screen.getByText('暂无店铺监控数据')).toBeInTheDocument();
-    expect(screen.getByText(/店铺信息正在准备中/)).toBeInTheDocument();
-    expect(document.body.textContent).not.toContain('蓝海数码配件旗舰店');
+  it('shows only the four v0.1 modules in navigation', async () => {
+    mockProductApi([]);
+    renderAt('/');
 
-    renderAt('/stores/demo-store-001');
-    expect(screen.getByText('店铺详情正在准备中')).toBeInTheDocument();
-    expect(screen.getByText(/暂无可展示的商品与更新信息/)).toBeInTheDocument();
+    await screen.findByText('暂无商品');
+    const navigation = screen.getByRole('navigation', { name: '主导航' });
+    expect(navigation).toHaveTextContent('数据总览');
+    expect(navigation).toHaveTextContent('监控商品');
+    expect(navigation).toHaveTextContent('近期调整');
+    expect(navigation).toHaveTextContent('采集任务');
+    expect(navigation).not.toHaveTextContent('店铺监控');
+    expect(navigation).not.toHaveTextContent('通知中心');
+    expect(navigation).not.toHaveTextContent('系统设置');
+    expect(screen.queryByText('演示账户')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '添加监控店铺' })).not.toBeInTheDocument();
   });
 
-  it('keeps changes, tasks, and notifications as empty states without fake business data', async () => {
+  it('keeps changes and tasks as real first-release empty states without fake business data', async () => {
     mockProductApi([]);
-    renderAt('/changes');
+    const changes = renderAt('/changes');
     expect(await screen.findByText('暂无调整记录')).toBeInTheDocument();
     expect(screen.queryByText(/价格趋势|库存趋势|主图版本发生变化/)).not.toBeInTheDocument();
+    changes.unmount();
 
-    renderAt('/tasks');
+    const tasks = renderAt('/tasks');
     expect(await screen.findByText('暂无采集任务')).toBeInTheDocument();
     expect(document.body.textContent).not.toContain('TASK-');
-
-    renderAt('/notifications');
-    expect(screen.getByText('暂无通知')).toBeInTheDocument();
-    expect(document.body.textContent).not.toContain('未读数量');
+    tasks.unmount();
   });
 
   it('renders the real task queue with safe fields and requeue action', async () => {
@@ -552,22 +548,33 @@ describe('M4 C3A production shell and mock removal', () => {
     expect(request?.[1]?.body).toBe(JSON.stringify({ target_url: targetUrl }));
   });
 
-  it('keeps account fields in memory and logs out to the demo login page', async () => {
-    const user = userEvent.setup();
-    renderAt('/account');
+  it('redirects retired customer routes to the supported workspace', async () => {
+    const hiddenRoutes = [
+      '/login',
+      '/login/legacy',
+      '/stores',
+      '/stores/demo-store-001',
+      '/notifications',
+      '/notifications/legacy',
+      '/settings',
+      '/settings/legacy',
+      '/account',
+      '/account/legacy',
+    ];
 
-    const nameInput = screen.getByLabelText('姓名');
-    await user.clear(nameInput);
-    await user.type(nameInput, '陈墨');
-    await user.click(screen.getByRole('button', { name: '保存信息' }));
-    expect(screen.getByText('个人信息已更新。')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /陈墨/ }));
-    await user.click(screen.getByRole('menuitem', { name: '退出演示登录' }));
-    expect(screen.getByRole('main', { name: '演示登录页面' })).toBeInTheDocument();
+    for (const route of hiddenRoutes) {
+      mockProductApi([]);
+      const view = renderAt(route);
+      expect(await screen.findByRole('heading', { name: '数据总览', level: 1 })).toBeInTheDocument();
+      expect(screen.queryByRole('main', { name: '演示登录页面' })).not.toBeInTheDocument();
+      expect(screen.queryByText('店铺详情正在准备中')).not.toBeInTheDocument();
+      expect(screen.queryByText('暂无通知')).not.toBeInTheDocument();
+      view.unmount();
+    }
   });
 
   it('removes production mock imports while keeping test fixtures separate', () => {
-    for (const source of [dashboardSource, storesSource, storeDetailSource, changesSource, tasksSource, notificationsSource, topbarSource, productDetailSource]) {
+    for (const source of [dashboardSource, changesSource, tasksSource, topbarSource, productDetailSource]) {
       expect(source).not.toContain('mocks/demoData');
       expect(source).not.toContain('demoProducts');
       expect(source).not.toContain('demoChanges');
@@ -578,6 +585,7 @@ describe('M4 C3A production shell and mock removal', () => {
     }
     expect(productDetailSource).not.toContain("startsWith('demo-')");
     expect(productsApiSource).not.toMatch(/img\.alicdn\.com|taobao\.com\/img|jd\.com\/img|tmall\.com\/img/);
+    expect(appSource).not.toMatch(/LoginPage|AccountPage|StoresPage|StoreDetailPage|NotificationsPage|SettingsPage|DemoAuthProvider|RequireDemoAuth/);
   });
 
   it('treats demo product routes as invalid backend ids instead of rendering mock product pages', () => {

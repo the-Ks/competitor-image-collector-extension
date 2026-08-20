@@ -20,6 +20,8 @@ status: "m6-b3-failure-recovery-stability"
 
 ## 当前关键报告
 
+- [[REPORTS/integration/2026-08-20-m6-release-r1-first-launch-surface|M6-Release-R1 首发版客户界面收口]]
+
 - [[REPORTS/integration/2026-08-19-m6-b3-failure-recovery-stability|M6-B.3 首发失败恢复与任务稳定性]]
 - [[REPORTS/integration/2026-08-19-m6-b3-task-lease-recovery|M6-B.3 任务租约恢复与执行状态收口]]
 - [[REPORTS/integration/2026-08-19-m6-b2r2-task-dedup-and-product-status|M6-B.2R2 重复任务去重与商品检查状态]]

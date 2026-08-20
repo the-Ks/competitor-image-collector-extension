@@ -16,6 +16,8 @@ status: "m6-b3-failure-recovery-stability"
 
 ## 集成报告
 
+- [[REPORTS/integration/2026-08-20-m6-release-r1-first-launch-surface|2026-08-20-m6-release-r1-first-launch-surface]]
+
 - [[REPORTS/integration/2026-08-19-m6-b3-failure-recovery-stability|2026-08-19-m6-b3-failure-recovery-stability]]
 - [[REPORTS/integration/2026-08-19-m6-b3-task-lease-recovery|2026-08-19-m6-b3-task-lease-recovery]]
 - [[REPORTS/integration/2026-08-19-m6-b2r2-task-dedup-and-product-status|2026-08-19-m6-b2r2-task-dedup-and-product-status]]

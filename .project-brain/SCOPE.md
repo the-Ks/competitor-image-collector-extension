@@ -35,6 +35,9 @@ status: "m6-b2-daily-local-monitoring-automation"
 - M6-UI-R2 只调整 `system/frontend` 的客户展示、文案、品牌资产、前端测试和验证证据；商品详情使用“概览、参数、图片、历史、近期调整”，变化中心使用“近期调整”。
 - M6-UI-R2 隐藏开发合同、来源和实现信息，但不删除后端字段、API、数据库、迁移、插件合同、任务队列语义或历史数据。
 - M6-UI-R2 已完成 1920/1440/1024/390 视口的核心页面验证；页面级横向溢出、console error 和外部 Logo 请求均为 0。
+- M6-Release-R1 首发客户界面只暴露数据总览、监控商品、近期调整和采集任务；演示登录不再是本机工作台启动前置。
+- M6-Release-R1 使用同一份发布能力清单同时驱动客户导航和禁用路由保护；店铺、通知、设置和账户的旧直达路径统一返回数据总览。
+- M6-Release-R1 未删除后端合同、数据库结构或内部页面组件；本轮只修改 `system/frontend` 表现层、前端测试和 UI 验证证据。
 
 ## KNOWN：当前不属于已实现范围
 
@@ -51,6 +54,7 @@ status: "m6-b2-daily-local-monitoring-automation"
 - 真实 Chrome 的 M6-A.R2R 默认范围下拉框显示 `MAIN + DETAIL` 仍待一次 UI 复验。
 - M6-B.3 首发稳定性、失败恢复和客户验收尚未开始。
 - M6-B.2 多商品每日自动任务自动化验证已完成，但真实 Chrome 跨日验收尚未完成。
+- M6-Release-R1 代码和本机 UI 验证已完成；整版 v0.1 仍受 M6-B.3 真实 Chrome 失败/租约恢复验收约束。
 
 ## SUPERSEDED：旧范围
 

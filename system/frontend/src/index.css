@@ -1568,7 +1568,7 @@ input::placeholder {
   background: rgba(255, 255, 255, 0.76);
 }
 
-.demo-data-pill {
+.workspace-status-pill {
   border-color: rgba(79, 107, 237, 0.18);
   background: rgba(255, 255, 255, 0.56);
 }

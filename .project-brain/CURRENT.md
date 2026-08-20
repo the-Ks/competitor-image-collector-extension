@@ -319,6 +319,16 @@ status: "m6-b3-failure-recovery-stability"
 - UNKNOWN: `M6_B3_REAL_CHROME_LEASE_RECOVERY_RETEST = NOT_RUN`；尚未在真实 Chrome 观察执行中、租约过期回收、续租失败和重新执行。
 - NEXT: 完成一次真实 Chrome 失败路径与租约恢复验收，通过后进入本地版 v0.1 启动、插件安装、首次配置、升级和备份流程。
 
+## KNOWN: M6-Release-R1 首发版客户界面收口（2026-08-20）
+
+- KNOWN: 首发客户界面只暴露数据总览、监控商品、近期调整和采集任务；店铺、通知、设置和账户不出现在生产导航、顶栏或客户按钮入口。
+- KNOWN: `/login`、`/stores`、`/notifications`、`/settings`、`/account` 及已覆盖的遗留子路径由统一发布能力清单驱动，安全返回数据总览；同一清单也驱动导航过滤。
+- KNOWN: 本机工作台直接进入数据总览，演示登录不再是启动前置；顶部语义为“商品监控工作台”，侧栏状态说明只描述商品与近期调整。
+- KNOWN: 未发布页面组件、后端合同和数据库结构保留供后续版本复用；本轮未进入 Tauri、Windows 桌面壳、插件采集或后端任务语义改造。
+- KNOWN: 本轮只修改 `system/frontend` 表现层、前端测试、发布能力注册表和 `system/docs/previews/` 证据；未修改 `extension/`、FastAPI、数据库、Alembic、Manifest、本机端口或真实业务数据。
+- KNOWN: 前端 `npm run lint` 通过，Vitest `48/48 PASS`，production build 通过；本机 Playwright 临时浏览器验证四个首发路由在 1440/390 视口共 `8` 项、旧直达路径 `10` 项，横向溢出 `0`、console error `0`、外部请求 `0`。
+- UNKNOWN: M6-B.3 真实 Chrome 失败路径和租约恢复验收仍为 `NOT_RUN`；本轮 UI 证据不替代用户对淘宝登录、验证/风控、续租和过期回收的真实复验。
+
 ## UNKNOWN
 
 - 旧 `D:\work\012-system` 的归档或删除方式尚未获得授权。

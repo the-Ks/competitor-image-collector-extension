@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AddProductDialog } from '../components/AddProductDialog';
-import { AddStoreDialog } from '../components/AddStoreDialog';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 
@@ -13,7 +12,6 @@ type AppShellProps = {
 export function AppShell({ children }: AppShellProps) {
   const navigate = useNavigate();
   const [productDialogOpen, setProductDialogOpen] = useState(false);
-  const [storeDialogOpen, setStoreDialogOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileMenuMode, setMobileMenuMode] = useState(false);
 
@@ -44,7 +42,7 @@ export function AppShell({ children }: AppShellProps) {
         </div>
       ) : null}
       <div className="app-main">
-        <Topbar onAddProduct={() => setProductDialogOpen(true)} onAddStore={() => setStoreDialogOpen(true)} />
+        <Topbar onAddProduct={() => setProductDialogOpen(true)} />
         <div className="app-workbench">
           <main className="content-area" aria-label="主内容区">
             <div className="route-transition">
@@ -61,7 +59,6 @@ export function AppShell({ children }: AppShellProps) {
           navigate('/tasks');
         }}
       />
-      <AddStoreDialog open={storeDialogOpen} onClose={() => setStoreDialogOpen(false)} />
     </div>
   );
 }

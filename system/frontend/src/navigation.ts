@@ -1,19 +1,20 @@
-import { Bell, ClipboardList, Home, PackageSearch, Settings, Store, TrendingUp, UserCircle } from 'lucide-react';
+import { Bell, ClipboardList, Home, PackageSearch, Settings, Store, TrendingUp } from 'lucide-react';
+import { isFirstReleaseCapabilityEnabled } from './release/capabilities';
 
-export const navItems = [
-  { label: '数据总览', to: '/', icon: Home, code: '01' },
-  { label: '店铺监控', to: '/stores', icon: Store, code: '02' },
-  { label: '监控商品', to: '/products', icon: PackageSearch, code: '03' },
-  { label: '近期调整', to: '/changes', icon: TrendingUp, code: '04' },
-  { label: '采集任务', to: '/tasks', icon: ClipboardList, code: '05' },
-  { label: '通知中心', to: '/notifications', icon: Bell, code: '06' },
-  { label: '系统设置', to: '/settings', icon: Settings, code: '07' },
+const allNavItems = [
+  { label: '数据总览', to: '/', icon: Home, code: '01', capability: 'dashboard' as const },
+  { label: '店铺监控', to: '/stores', icon: Store, code: '02', capability: 'storeMonitoring' as const },
+  { label: '监控商品', to: '/products', icon: PackageSearch, code: '03', capability: 'productMonitoring' as const },
+  { label: '近期调整', to: '/changes', icon: TrendingUp, code: '04', capability: 'changes' as const },
+  { label: '采集任务', to: '/tasks', icon: ClipboardList, code: '05', capability: 'collectionTasks' as const },
+  { label: '通知中心', to: '/notifications', icon: Bell, code: '06', capability: 'notifications' as const },
+  { label: '系统设置', to: '/settings', icon: Settings, code: '07', capability: 'settings' as const },
 ];
 
-export const accountNavItem = { label: '演示账户', to: '/account', icon: UserCircle, code: '08' };
+export const navItems = allNavItems.filter((item) => isFirstReleaseCapabilityEnabled(item.capability));
 
 const titleByPath = [
-  { prefix: '/account', title: '演示账户' },
+  { prefix: '/account', title: '账户' },
   { prefix: '/stores/', title: '店铺详情' },
   { prefix: '/stores', title: '店铺监控' },
   { prefix: '/products/', title: '商品详情' },

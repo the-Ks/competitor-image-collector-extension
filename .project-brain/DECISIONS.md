@@ -95,3 +95,9 @@ status: "m6-b2-daily-local-monitoring-automation-decisions"
 67. 自动任务只打开保存的完整淘宝链接，复用客户当前 Chrome 配置的登录状态；自动路径不请求 optional host permission，不读取 Cookie、Token、Storage 或 Profile，缺权限或页面不可用时按现有 fail-closed 任务语义回传。
 68. M6-B.2R 将“读取失败”和“读取成功但无变化”分开：商品保存失败或页面读取失败只能 `/fail`，本机返回 `created=false` 时仍 `/complete`，插件以 `NO_CHANGE` 明确提示，不把无变化伪装成失败。
 69. M6-B.2R 的任务标签页生命周期由执行器负责：每个任务只关闭自己通过 `tabs.create` 创建的页面，并在成功、失败、超时和 stale 路径的 `finally` 清理；用户原有标签页永不关闭。
+70. M6-Release-R1 首发客户界面只暴露数据总览、监控商品、近期调整和采集任务；店铺、通知、设置和账户后置，不以隐藏导航代替路由保护。
+71. M6-Release-R1 使用同一份发布能力清单驱动导航过滤和禁用路由模式，避免客户可见入口与直达 URL 形成两套配置。
+72. M6-Release-R1 本机工作台直接启动，不再要求演示登录；`/login` 及其遗留子路径统一返回数据总览。
+73. M6-Release-R1 对店铺、通知、设置和账户的旧路径统一 fail-safe 到数据总览；内部页面组件、后端合同和数据库结构保留，不在本轮删除。
+74. M6-Release-R1 只修改 `system/frontend` 表现层、前端测试、发布能力注册表和 `system/docs/previews/` UI 证据，不修改插件采集链路、FastAPI、数据库、Alembic、Manifest、本机端口或真实业务数据。
+75. M6-Release-R1 本机 UI 验证通过后仍保持 `M6_B3_REAL_CHROME_FAILURE_RETEST = NOT_RUN` 和 `M6_B3_REAL_CHROME_LEASE_RECOVERY_RETEST = NOT_RUN`；UI 收口不等同于整版 v0.1 发布验收。

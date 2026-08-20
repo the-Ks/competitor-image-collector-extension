@@ -1,0 +1,127 @@
+{
+  "stage": "M6-Release-R1",
+  "base_url": "http://127.0.0.1:18013",
+  "browser_profile": "ephemeral Playwright browser context using local Chrome executable",
+  "accessed_hosts": [
+    "127.0.0.1"
+  ],
+  "released_routes": [
+    {
+      "route": "/",
+      "title": "数据总览",
+      "viewport": "desktop",
+      "url_path": "/",
+      "horizontal_overflow": false
+    },
+    {
+      "route": "/products",
+      "title": "监控商品",
+      "viewport": "desktop",
+      "url_path": "/products",
+      "horizontal_overflow": false
+    },
+    {
+      "route": "/changes",
+      "title": "近期调整",
+      "viewport": "desktop",
+      "url_path": "/changes",
+      "horizontal_overflow": false
+    },
+    {
+      "route": "/tasks",
+      "title": "采集任务",
+      "viewport": "desktop",
+      "url_path": "/tasks",
+      "horizontal_overflow": false
+    },
+    {
+      "route": "/",
+      "title": "数据总览",
+      "viewport": "mobile",
+      "url_path": "/",
+      "horizontal_overflow": false
+    },
+    {
+      "route": "/products",
+      "title": "监控商品",
+      "viewport": "mobile",
+      "url_path": "/products",
+      "horizontal_overflow": false
+    },
+    {
+      "route": "/changes",
+      "title": "近期调整",
+      "viewport": "mobile",
+      "url_path": "/changes",
+      "horizontal_overflow": false
+    },
+    {
+      "route": "/tasks",
+      "title": "采集任务",
+      "viewport": "mobile",
+      "url_path": "/tasks",
+      "horizontal_overflow": false
+    }
+  ],
+  "retired_routes": [
+    {
+      "route": "/login",
+      "redirected_path": "/",
+      "horizontal_overflow": false
+    },
+    {
+      "route": "/login/legacy",
+      "redirected_path": "/",
+      "horizontal_overflow": false
+    },
+    {
+      "route": "/stores",
+      "redirected_path": "/",
+      "horizontal_overflow": false
+    },
+    {
+      "route": "/stores/legacy",
+      "redirected_path": "/",
+      "horizontal_overflow": false
+    },
+    {
+      "route": "/notifications",
+      "redirected_path": "/",
+      "horizontal_overflow": false
+    },
+    {
+      "route": "/notifications/legacy",
+      "redirected_path": "/",
+      "horizontal_overflow": false
+    },
+    {
+      "route": "/settings",
+      "redirected_path": "/",
+      "horizontal_overflow": false
+    },
+    {
+      "route": "/settings/legacy",
+      "redirected_path": "/",
+      "horizontal_overflow": false
+    },
+    {
+      "route": "/account",
+      "redirected_path": "/",
+      "horizontal_overflow": false
+    },
+    {
+      "route": "/account/legacy",
+      "redirected_path": "/",
+      "horizontal_overflow": false
+    }
+  ],
+  "console_errors": [],
+  "external_requests": [],
+  "summary": {
+    "released_route_checks": 8,
+    "retired_route_redirect_checks": 10,
+    "horizontal_overflow_failures": 0,
+    "console_error_count": 0,
+    "external_request_count": 0
+  }
+}

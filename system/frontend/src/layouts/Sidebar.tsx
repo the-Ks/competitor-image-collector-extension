@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { BrandMark } from '../components/BrandMark';
-import { accountNavItem, navItems } from '../navigation';
+import { navItems } from '../navigation';
 
 type SidebarProps = {
   mobile?: boolean;
@@ -12,7 +12,6 @@ type SidebarProps = {
 export function Sidebar({ mobile = false, onNavigate, onClose }: SidebarProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const AccountIcon = accountNavItem.icon;
   const go = (path: string) => {
     navigate(path);
     onNavigate?.();
@@ -50,23 +49,11 @@ export function Sidebar({ mobile = false, onNavigate, onClose }: SidebarProps) {
             );
           })}
         </div>
-        <button
-          type="button"
-          className={`editorial-account-link${location.pathname.startsWith('/account') ? ' active' : ''}`}
-          aria-current={location.pathname.startsWith('/account') ? 'page' : undefined}
-          onClick={() => go(accountNavItem.to)}
-        >
-          <span className="nav-item-main">
-            <AccountIcon size={18} aria-hidden="true" />
-            {accountNavItem.label}
-          </span>
-          <small>{accountNavItem.code}</small>
-        </button>
       </nav>
       <div className="sidebar-product-note">
         <span>工作台状态</span>
         <strong>商海观澜</strong>
-        <small>聚焦商品、店铺与近期调整</small>
+        <small>聚焦商品与近期调整</small>
       </div>
     </aside>
   );

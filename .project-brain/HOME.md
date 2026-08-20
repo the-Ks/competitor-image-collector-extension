@@ -1,7 +1,7 @@
 ---
 type: project-brain-home
 project: "012"
-status: "m5-r1-graph-reconnected"
+status: "m6-b3-failure-recovery-stability"
 ---
 
 # 项目 012 第二大脑

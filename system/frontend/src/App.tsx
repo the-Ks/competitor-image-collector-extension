@@ -1,52 +1,34 @@
-import { Route, Routes } from 'react-router-dom';
-import { DemoAuthProvider, type DemoUser } from './auth/DemoAuthContext';
-import { RequireDemoAuth } from './auth/RequireDemoAuth';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './layouts/AppShell';
-import { AccountPage } from './pages/AccountPage';
 import { ChangesPage } from './pages/ChangesPage';
 import { DashboardPage } from './pages/DashboardPage';
-import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
-import { NotificationsPage } from './pages/NotificationsPage';
 import { ProductDetailPage } from './pages/ProductDetailPage';
 import { ProductsPage } from './pages/ProductsPage';
-import { SettingsPage } from './pages/SettingsPage';
-import { StoreDetailPage } from './pages/StoreDetailPage';
-import { StoresPage } from './pages/StoresPage';
 import { TasksPage } from './pages/TasksPage';
+import { disabledFirstReleaseRoutePatterns } from './release/capabilities';
 
-type AppProps = {
-  initialUser?: DemoUser | null;
-};
-
-export default function App({ initialUser = null }: AppProps = {}) {
+export default function App() {
   return (
-    <DemoAuthProvider initialUser={initialUser}>
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route
-          path="*"
-          element={
-            <RequireDemoAuth>
-              <AppShell>
-                <Routes>
-                  <Route path="/" element={<DashboardPage />} />
-                  <Route path="/stores" element={<StoresPage />} />
-                  <Route path="/stores/:storeId" element={<StoreDetailPage />} />
-                  <Route path="/products" element={<ProductsPage />} />
-                  <Route path="/products/:productId" element={<ProductDetailPage />} />
-                  <Route path="/changes" element={<ChangesPage />} />
-                  <Route path="/tasks" element={<TasksPage />} />
-                  <Route path="/notifications" element={<NotificationsPage />} />
-                  <Route path="/settings" element={<SettingsPage />} />
-                  <Route path="/account" element={<AccountPage />} />
-                  <Route path="*" element={<NotFoundPage />} />
-                </Routes>
-              </AppShell>
-            </RequireDemoAuth>
-          }
-        />
-      </Routes>
-    </DemoAuthProvider>
+    <Routes>
+      {disabledFirstReleaseRoutePatterns.map((path) => (
+        <Route key={path} path={path} element={<Navigate to="/" replace />} />
+      ))}
+      <Route
+        path="*"
+        element={
+          <AppShell>
+            <Routes>
+              <Route path="/" element={<DashboardPage />} />
+              <Route path="/products" element={<ProductsPage />} />
+              <Route path="/products/:productId" element={<ProductDetailPage />} />
+              <Route path="/changes" element={<ChangesPage />} />
+              <Route path="/tasks" element={<TasksPage />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </AppShell>
+        }
+      />
+    </Routes>
   );
 }
