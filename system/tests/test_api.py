@@ -38,6 +38,27 @@ def test_readiness_uses_available_test_database(tmp_path):
     assert test_db.exists()
 
 
+def test_desktop_health_is_hidden_outside_desktop_mode(tmp_path):
+    with build_test_client(f"sqlite:///{tmp_path / 'desktop-off.db'}") as client:
+        response = client.get('/health/desktop')
+
+    assert response.status_code == 404
+    assert response.json() == {'detail': 'desktop mode is not active'}
+
+
+def test_desktop_health_returns_readiness_and_launch_token(tmp_path):
+    settings = Settings(
+        app_env='desktop-internal',
+        database_url=f"sqlite:///{tmp_path / 'desktop-on.db'}",
+        desktop_launch_token='test-launch-token',
+    )
+    with TestClient(create_app(settings)) as client:
+        response = client.get('/health/desktop')
+
+    assert response.status_code == 200
+    assert response.json() == {'status': 'ready', 'launch_token': 'test-launch-token'}
+
+
 def test_capabilities_report_unimplemented_features_as_false(tmp_path):
     with build_test_client(f"sqlite:///{tmp_path / 'capabilities.db'}") as client:
         response = client.get("/api/v1/capabilities")

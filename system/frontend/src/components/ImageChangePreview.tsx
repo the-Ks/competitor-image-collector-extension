@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { BackendProductChangeEvent, BackendProductImage } from '../api/products';
+import { backendAssetUrl } from '../api/backendOrigin';
 import { resolveImageChangeContentUrl } from '../utils/imageChange';
 
 type ImageChangePreviewProps = {
@@ -12,7 +13,8 @@ type ImageChangePreviewProps = {
 export function ImageChangePreview({ event, productId, image, onPreview }: ImageChangePreviewProps) {
   const contentUrl = resolveImageChangeContentUrl(event, productId);
   const [imageFailed, setImageFailed] = useState(false);
-  const canPreview = Boolean(contentUrl && image && image.product_id === productId && image.content_url === contentUrl && onPreview);
+  const imageContentUrl = backendAssetUrl(image?.content_url ?? null);
+  const canPreview = Boolean(contentUrl && image && image.product_id === productId && imageContentUrl === contentUrl && onPreview);
 
   if (!contentUrl || imageFailed) {
     return <span className="image-change-preview image-change-preview-unavailable" role="img" aria-label="图片暂不可用"><span>图片暂不可用</span></span>;

@@ -1,7 +1,7 @@
 ---
 type: project-brain-roadmap
 project: "012"
-status: "m6-b3-failure-recovery-stability"
+status: "m6-release-r2-tauri-desktop-loop"
 ---
 
 # 总路线
@@ -39,7 +39,7 @@ status: "m6-b3-failure-recovery-stability"
 - KNOWN: 统一目录真实 Chrome 闭环已通过，`M5_UNIFIED_LOCAL_LOOP = CLOSED`。
 - KNOWN: M5-R1 已将 HOME、报告总索引、插件/系统/集成分类索引接成单一 Obsidian 图谱。
 - UNKNOWN: 旧 `D:\work\012-system` 的归档或删除尚未授权。
-- NOT_IMPLEMENTED: Tauri 桌面 App 尚未开始。
+- KNOWN: M6-Release-R2 已完成 Tauri 2 内部桌面启动闭环；正式数据目录、首次启动引导、插件安装和正式安装包仍属于 R3。
 
 ## 阶段 2：本机数据耐久性与桌面 APP
 
@@ -49,16 +49,19 @@ status: "m6-b3-failure-recovery-stability"
 Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务
 ```
 
-目标：
+M6-Release-R2 已完成的内部基础闭环：
 
-- 用户通过 APP 启动系统，不再手动运行多个命令。
-- APP 管理本机服务启动、停止、健康检查和日志。
-- APP 检测浏览器插件连接状态。
-- 插件仍通过固定本机 loopback API 推送数据。
-- SQLite 和图片放在独立的用户数据目录，不放在安装目录。
-- 卸载 APP 默认不删除用户业务数据。
-- 提供本机备份、恢复和导出入口。
-- 本机系统不依赖云端才能使用。
+- Tauri 2 复用当前 React/Vite，PyInstaller sidecar 复用 FastAPI；内部 EXE 为 `system/desktop/artifacts/m6-release-r2-internal/商海观澜.exe`，sidecar 与 EXE 同目录部署。
+- 双击 EXE 启动本机服务，按 `/health/desktop` 的启动 token 健康检查后显示“商品监控工作台”；桌面前端直连 `127.0.0.1:18012`，不依赖 Vite proxy。
+- 已实现单实例、窗口关闭到托盘、明确“退出应用”才关闭 sidecar、端口冲突 fail-closed、品牌标题/图标和安全退出。
+- R2 只使用隔离的 `r2-internal-test` 应用数据目录，未读取、迁移或修改 `system/data`；已有插件继续经固定 `127.0.0.1:18012` 协作。
+
+R3 仍需完成：
+
+- 定义正式用户数据目录、迁移和保留策略，不能沿用内部测试目录或修改现有真实数据。
+- 完成首次启动引导和插件安装流程；插件仍通过固定本机 loopback API 推送数据。
+- 明确卸载保留数据、备份/恢复/导出与插件连接状态的产品流程。
+- 正式安装包和自动更新需要另行实施与验证，本轮未进入。
 
 本阶段不把浏览器插件强行塞进 Tauri；插件与 APP 通过本机 API 协作。
 
@@ -160,10 +163,10 @@ M6_B3_FAILURE_CLASSIFICATION = PASS
 M6_B3_RETRY_POLICY_SERVER_AUTHORITATIVE = PASS
 M6_B3_AUTOMATED_VALIDATION = PASS
 M6_B3_REAL_CHROME_FAILURE_RETEST = NOT_RUN
-NEXT = WAITING_FOR_M6_B3_REAL_CHROME_FAILURE_RETEST
+NEXT = M6_RELEASE_R3_DESKTOP_DATA_DIRECTORY_ONBOARDING_PLUGIN_INSTALL
 ```
 
-当前首发客户界面收口已完成，但整版本地 v0.1 发布准备仍等待 M6-B.3 真实 Chrome 失败路径与租约恢复验收。
+当前首发客户界面和 R2 内部桌面启动闭环已完成，但整版本地 v0.1 发布准备仍等待 M6-B.3 真实 Chrome 失败路径与租约恢复验收，以及 R3 的正式数据目录、首次启动和插件安装流程。
 
 定时采集必须依赖用户本机可见浏览器和已授权页面，不实现账号池、云端模拟登录或绕过平台风控。
 

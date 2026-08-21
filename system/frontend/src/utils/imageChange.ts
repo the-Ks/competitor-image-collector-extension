@@ -1,4 +1,5 @@
 import type { BackendProductChangeEvent } from '../api/products';
+import { backendAssetUrl } from '../api/backendOrigin';
 
 const imageContentPathPattern = /^\/api\/v1\/products\/([1-9]\d*)\/images\/([1-9]\d*)\/content$/;
 
@@ -8,5 +9,5 @@ export function resolveImageChangeContentUrl(event: BackendProductChangeEvent, p
   }
   const match = imageContentPathPattern.exec(event.new_value);
   if (!match || Number(match[1]) !== productId) return null;
-  return event.new_value;
+  return backendAssetUrl(event.new_value);
 }

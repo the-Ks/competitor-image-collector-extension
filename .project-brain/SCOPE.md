@@ -1,7 +1,7 @@
 ---
 type: project-brain-scope
 project: "012"
-status: "m6-b2-daily-local-monitoring-automation"
+status: "m6-release-r2-tauri-desktop-loop"
 ---
 
 # 当前范围
@@ -38,10 +38,13 @@ status: "m6-b2-daily-local-monitoring-automation"
 - M6-Release-R1 首发客户界面只暴露数据总览、监控商品、近期调整和采集任务；演示登录不再是本机工作台启动前置。
 - M6-Release-R1 使用同一份发布能力清单同时驱动客户导航和禁用路由保护；店铺、通知、设置和账户的旧直达路径统一返回数据总览。
 - M6-Release-R1 未删除后端合同、数据库结构或内部页面组件；本轮只修改 `system/frontend` 表现层、前端测试和 UI 验证证据，并修复总览近期变化图片的固定缩略图布局。
+- M6-Release-R2 已完成 Tauri 2 内部桌面启动闭环：内部 `商海观澜.exe` 启动 PyInstaller FastAPI sidecar、通过 token 健康检查后打开工作台，插件继续连接 `127.0.0.1:18012`。
+- M6-Release-R2 实现单实例、托盘隐藏/明确退出、安全 sidecar 停止、桌面前端直连本机 API 和端口冲突 fail-closed；内部测试数据与 `system/data` 隔离。
 
 ## KNOWN：当前不属于已实现范围
 
-- Tauri 桌面 App。
+- R3 的正式用户数据目录/迁移、首次启动引导和插件安装流程。
+- 正式安装包和自动更新。
 - 云端同步。
 - MySQL。
 - 多租户和账号系统。
@@ -64,4 +67,4 @@ status: "m6-b2-daily-local-monitoring-automation"
 ## UNKNOWN
 
 - 旧 `D:\work\012-system` 的归档或删除方式尚未获得授权。
-- Tauri、本机数据目录迁移到用户数据目录、云同步、租户模型和商业化方案尚未进入实现。
+- R3 的正式用户数据目录与迁移、首次启动引导、插件安装、正式安装包和自动更新，以及云同步、租户模型和商业化方案尚未进入实现。

@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 18013 --strictPort",
     "build": "tsc -b && vite build",
+    "build:desktop": "tsc -b && vite build --mode desktop",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "powershell -NoProfile -ExecutionPolicy Bypass -File ../desktop/build-internal.ps1",
     "lint": "eslint . --max-warnings=0",
     "preview": "vite preview --host 127.0.0.1 --port 18013 --strictPort",
     "test:run": "vitest run --environment jsdom"
@@ -24,6 +27,7 @@
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
+    "@tauri-apps/cli": "^2.11.4",
     "@vitejs/plugin-react": "^6.0.4",
     "eslint": "^10.8.1",
     "eslint-plugin-react-hooks": "^7.1.1",

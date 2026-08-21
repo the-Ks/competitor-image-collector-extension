@@ -1,7 +1,7 @@
 ---
 type: project-brain-frozen
 project: "012"
-status: "m6-b2-daily-local-monitoring-automation-frozen-boundaries"
+status: "m6-release-r2-tauri-desktop-loop-frozen-boundaries"
 ---
 
 # 冻结边界
@@ -64,7 +64,10 @@ status: "m6-b2-daily-local-monitoring-automation-frozen-boundaries"
 - M6-UI-R2 只允许修改 `system/frontend` 表现层、前端测试、品牌资产和 `system/docs/previews/` 验证证据；不得改变插件、FastAPI、Pydantic、数据库、Alembic、Manifest、本机端口、M6-B.1 任务语义或真实业务数据。
 - M6-Release-R1 首发客户界面固定只暴露数据总览、监控商品、近期调整和采集任务；店铺、通知、设置和账户不得出现在生产导航、顶栏、按钮入口或可用客户路由中。
 - M6-Release-R1 禁用客户路由必须由与导航相同的发布能力清单驱动，旧直达路径统一安全返回数据总览；不得重新引入演示登录作为本机启动前置。
-- M6-Release-R1 可以保留未发布页面组件、内部合同和后端结构供后续复用；本阶段不得借 UI 收口进入 Tauri、Windows 桌面壳、插件采集或后端任务语义改造。
+- M6-Release-R1 可以保留未发布页面组件、内部合同和后端结构供后续复用；其 UI 收口边界不改变插件采集或后端任务语义。后续 R2 Tauri 实现由用户单独明确授权，不改写 R1 的历史范围。
+- M6-Release-R2 桌面壳固定为 Tauri 2 + 当前 React/Vite + PyInstaller FastAPI sidecar；插件继续仅经 `127.0.0.1:18012` 协作，不读取 Cookie、Token、Storage、Profile 或浏览器登录态。
+- R2 内部 EXE 只使用隔离应用数据目录，禁止读取、迁移、覆盖或删除 `system/data` 与旧 `D:\work\012-system` 数据；端口冲突必须 fail-closed。
+- R2 不得扩展为正式安装包、自动更新、正式数据迁移、首次启动引导、插件安装向导、云端、手机端或新业务功能；这些需要 R3 或单独授权。
 
 ## 本机数据冻结原则
 
@@ -75,7 +78,7 @@ status: "m6-b2-daily-local-monitoring-automation-frozen-boundaries"
 
 ## 未来路线冻结为“规划而非实现”
 
-- 桌面 App 方向采用 `Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务`。
+- 桌面 App 方向采用 `Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务`；R2 已完成内部启动闭环，正式数据与安装体验仍是后续规划。
 - 云端数据库规划使用 MySQL。
 - 云端图片规划使用对象存储，不把图片二进制塞进 MySQL。
 - 普通用户共享数据库和业务表，以 `tenant_id` / `user_id` 隔离。

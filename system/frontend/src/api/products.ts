@@ -1,3 +1,5 @@
+import { backendApiUrl } from './backendOrigin';
+
 export type BackendReviewFields = {
   state: 'PRESENT_WITH_ITEMS' | 'PRESENT_EMPTY' | 'NOT_FOUND' | 'AMBIGUOUS';
   summary_display: string | null;
@@ -226,7 +228,7 @@ async function requestJson<T>(path: string, options: RequestOptions = {}): Promi
   if (typeof fetch !== 'function') {
     throw new Error('当前环境暂不支持读取工作台数据');
   }
-  const response = await fetch(path, {
+  const response = await fetch(backendApiUrl(path), {
     method: options.method ?? 'GET',
     headers: {
       Accept: 'application/json',

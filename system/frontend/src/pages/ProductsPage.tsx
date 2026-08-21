@@ -12,6 +12,7 @@ import {
 import { EmptyState } from '../components/EmptyState';
 import { StatusBadge } from '../components/StatusBadge';
 import { formatLocalDateTime } from '../utils/dateTime';
+import { backendAssetUrl } from '../api/backendOrigin';
 import type { Tone } from '../types/ui';
 import {
   FALLBACK_PRODUCT_LIGHT_THEME,
@@ -94,15 +95,16 @@ function ProductCard({
   const navigate = useNavigate();
   const latest = product.latest_snapshot;
   const title = latest?.title ?? `淘宝商品 ${product.external_product_id}`;
+  const coverUrl = backendAssetUrl(product.cover_image_url);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [themeState, setThemeState] = useState<{ coverUrl: string | null; theme: ProductLightTheme }>({
-    coverUrl: product.cover_image_url,
+    coverUrl,
     theme: FALLBACK_PRODUCT_LIGHT_THEME,
   });
-  const theme = themeState.coverUrl === product.cover_image_url ? themeState.theme : FALLBACK_PRODUCT_LIGHT_THEME;
+  const theme = themeState.coverUrl === coverUrl ? themeState.theme : FALLBACK_PRODUCT_LIGHT_THEME;
   const handleThemeReady = (nextTheme: ProductLightTheme) => {
-    setThemeState({ coverUrl: product.cover_image_url, theme: nextTheme });
+    setThemeState({ coverUrl, theme: nextTheme });
   };
 
   const handleMonitoringAction = async () => {
@@ -143,7 +145,7 @@ function ProductCard({
     >
       <div className="product-card-band" aria-hidden="true" />
       <div className="product-card-main">
-        <ProductCover url={product.cover_image_url} label={title} onThemeReady={handleThemeReady} />
+        <ProductCover url={coverUrl} label={title} onThemeReady={handleThemeReady} />
         <div className="product-card-copy">
           <div className="product-card-tags">
             <span className="platform-tag product-theme-tag">{platformLabel(product.platform)}</span>

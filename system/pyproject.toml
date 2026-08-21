@@ -22,6 +22,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "httpx>=0.27",
+    "pyinstaller>=6.22",
     "pytest>=8.3",
 ]
 

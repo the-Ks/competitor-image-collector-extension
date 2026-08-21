@@ -1,7 +1,7 @@
 ---
 type: project-brain-home
 project: "012"
-status: "m6-b3-failure-recovery-stability"
+status: "m6-release-r2-tauri-desktop-loop"
 ---
 
 # 项目 012 第二大脑
@@ -14,7 +14,8 @@ status: "m6-b3-failure-recovery-stability"
 - KNOWN：淘宝本机闭环已经完成：插件读取可见商品数据和图片，用户手动保存到本机系统，系统保存商品、快照和图片并展示列表/详情/图库。
 - KNOWN：用户已从统一目录完成真实 Chrome 闭环复验，`UNIFIED_REPOSITORY_REAL_CHROME_RETEST = PASS`。
 - KNOWN：当前数据位于本机 SQLite 和本机图片目录。
-- KNOWN：云同步、Tauri 桌面 App、MySQL、多租户 SaaS、自动同步和其他平台扩展仍未实施。
+- KNOWN：M6-Release-R2 已完成 Tauri 内部桌面启动闭环：`商海观澜.exe` 启动隔离 FastAPI sidecar、打开商品监控工作台，并继续通过 `127.0.0.1:18012` 与插件协作。
+- KNOWN：云同步、MySQL、多租户 SaaS、自动更新、正式安装包、正式数据迁移和其他平台扩展仍未实施。
 - KNOWN：旧“012 只包含插件前端、不包含后端”的边界已被 M5 仓库合并决策取代；历史报告不改写。
 
 ## 活动入口

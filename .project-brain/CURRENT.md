@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-b3-failure-recovery-stability"
+status: "m6-release-r2-tauri-desktop-loop"
 ---
 
 # 当前事实
@@ -86,7 +86,7 @@ status: "m6-b3-failure-recovery-stability"
 - KNOWN: `M6_AR_CHANGE_EVENT_IDEMPOTENCY = PASS`。
 - KNOWN: `M6_AR_PRODUCT_LEVEL_REGRESSION = PASS`。
 - KNOWN: `M6_AR_REAL_TAOBAO_CONTEXT_RETEST = FAIL`，用户真实 Chrome 复验暴露 URL 变体、页面 readiness、时间显示和快照历史一致性问题。
-- KNOWN: `TAURI_APP = NOT_IMPLEMENTED`。
+- KNOWN: 本阶段当时的 `TAURI_APP = NOT_IMPLEMENTED` 已被 2026-08-21 的 M6-Release-R2 内部桌面实现取代；历史报告保留原始阶段事实。
 - KNOWN: `AUTO_COLLECTION = NOT_IMPLEMENTED`。
 - KNOWN: `CLOUD_SYNC = NOT_IMPLEMENTED`。
 - KNOWN: `TMALL_JD = NOT_IMPLEMENTED`。
@@ -330,10 +330,23 @@ status: "m6-b3-failure-recovery-stability"
 - KNOWN: 前端 `npm run lint` 通过，Vitest `49/49 PASS`，production build 通过；本机 Playwright 临时浏览器验证四个首发路由在 1440/390 视口共 `8` 项、旧直达路径 `10` 项，横向溢出 `0`、console error `0`、外部请求 `0`；图片缩略图桌面/移动补充验证通过。
 - UNKNOWN: M6-B.3 真实 Chrome 失败路径和租约恢复验收仍为 `NOT_RUN`；本轮 UI 证据不替代用户对淘宝登录、验证/风控、续租和过期回收的真实复验。
 
+## KNOWN: M6-Release-R2 Tauri 桌面 App 基础闭环（2026-08-21）
+
+- KNOWN: 已在 `codex/m6-release-r2-tauri-desktop-loop` 实现 Tauri 2 内部桌面壳，复用现有 React/Vite 工作台和 FastAPI 服务；内部构建产物为 `system/desktop/artifacts/m6-release-r2-internal/商海观澜.exe`，不作为正式客户安装包。
+- KNOWN: 双击内部 EXE 会启动同目录 PyInstaller FastAPI sidecar，在 `127.0.0.1:18012` 通过每次启动随机 token 的 `/health/desktop` 完成健康检查；已有端口服务不匹配 token 时启动 fail-closed，不接管该服务。
+- KNOWN: 桌面版前端构建直接访问 `http://127.0.0.1:18012`，不依赖 Vite proxy；现有 Chrome 插件继续使用固定 loopback 地址。
+- KNOWN: 已实现单实例恢复/聚焦、关闭窗口隐藏到托盘；托盘“退出应用”使用 Tauri/Muda 原生预定义 Quit，由应用事件循环统一停止 sidecar，退出后 `18012` 不再监听。窗口标题、托盘与应用图标使用“商海观澜”品牌资产。
+- KNOWN: R2 sidecar 只使用 `%LOCALAPPDATA%/com.shanghaiguanlan.workbench.internal/r2-internal-test` 隔离测试目录；未读取、迁移或修改 `system/data/012-system.db`，其 SHA-256 仍为 `AB66CE306D05BEBA0DCC3F68805D07D476DF8C21D00CAF8EB6E9CD6EEE118EF0`。
+- KNOWN: `scripts/test-all.ps1` 现在为后端/Alembic 验证自动创建隔离 SQLite 与图片目录；本轮全量验证为插件 `325/325 PASS`、后端 `97 passed`、前端 `51/51 PASS`，并通过 lint、production/desktop build、compileall、Alembic、第二大脑图谱、`cargo check`、Rust `2 passed` 和 `git diff --check`。
+- KNOWN: 重新构建后的 sidecar smoke、端口冲突 smoke 均通过；跟踪脚本 `system/desktop/test-tray-exit.ps1` 对最终内部产物连续 3 次从全新进程验证单实例、关闭隐藏、托盘恢复、原生退出、sidecar 与端口共同停止，均通过。
+- KNOWN: 收口期间用户曾在一个已被多轮 Win32 菜单探针操作的旧运行实例上点击“退出应用”但未退出；该实例不满足干净验证前提，因此不作为最终产物的通过或失败证据。退出路径随后已加固为原生预定义 Quit。
+- UNKNOWN: `FINAL_ARTIFACT_MANUAL_TRAY_EXIT_RETEST = NOT_RUN_AFTER_NATIVE_QUIT_HARDENING`；最终内部产物加固后尚未再次由用户手动点击复验。
+- UNKNOWN: R2 不包含正式安装包、自动更新、用户正式数据目录/迁移、首次启动引导、插件安装流程、云端或手机端；这些属于 R3 或后续单独授权范围。
+
 ## UNKNOWN
 
 - 旧 `D:\work\012-system` 的归档或删除方式尚未获得授权。
-- Tauri、本机数据目录迁移到用户数据目录、云同步、租户模型和商业化方案尚未进入实现。
+- R3 的正式用户数据目录、数据迁移、首次启动引导、插件安装流程、正式安装包和自动更新尚未进入实现；云同步、租户模型和商业化方案也仍未进入实现。
 - 真实淘宝商品发生页面变化后的再次保存尚未复验，`M6_A_REAL_TAOBAO_CHANGE_RETEST = NOT_RUN`。
 - M6-A.R 尚未在真实淘宝页面完成同一上下文、切换规格和未知上下文的真实复验。
 - M6-A.R1 尚未在真实 Chrome 完成 URL 变体、page readiness、时间和语义快照合并复验。

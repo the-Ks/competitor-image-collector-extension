@@ -4,6 +4,12 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $systemRoot = Join-Path $repoRoot "system"
 $frontendRoot = Join-Path $systemRoot "frontend"
 $pythonExe = Join-Path $systemRoot ".venv\Scripts\python.exe"
+$testDataRoot = Join-Path (Join-Path $systemRoot ".cache") ("test-all-" + [Guid]::NewGuid().ToString("N"))
+$testDatabase = Join-Path $testDataRoot "012-system-test.db"
+
+New-Item -ItemType Directory -Force $testDataRoot | Out-Null
+$env:DATABASE_URL = "sqlite:///" + $testDatabase.Replace("\", "/")
+$env:PRODUCT_IMAGE_STORAGE_DIR = Join-Path $testDataRoot "product-images"
 
 function Invoke-Step {
     param(
@@ -28,6 +34,7 @@ Assert-Path $pythonExe "Missing system Python environment. From system\\ run: py
 Assert-Path (Join-Path $frontendRoot "node_modules") "Missing frontend dependencies. From system\\frontend run: npm install"
 
 Set-Location $repoRoot
+Write-Output "Using isolated validation data: $testDataRoot"
 
 Invoke-Step "Plugin Node tests" {
     node --test tests\*.js

@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     product_image_storage_dir: str = Field(default="data/product-images")
     product_image_max_bytes: int = Field(default=12 * 1024 * 1024)
     product_image_max_per_product: int = Field(default=300)
+    desktop_launch_token: str | None = Field(default=None)
 
     @property
     def resolved_product_image_storage_dir(self) -> Path:

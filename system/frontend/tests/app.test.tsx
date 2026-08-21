@@ -335,6 +335,8 @@ describe('M6 Release R1 first-launch surface', () => {
     expect(cssText).toContain('.product-row');
     expect(cssText).toContain('.product-detail-tabs');
     expect(cssText).toContain('.source-url-value');
+    expect(cssText).toContain('grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr))');
+    expect(cssText).not.toContain('grid-template-columns: repeat(5, minmax(0, 1fr))');
     expect(cssText).toContain('aspect-ratio: 1 / 1');
     expect(cssText).toContain('overflow: hidden');
     expect(cssText).toContain('object-fit: cover');

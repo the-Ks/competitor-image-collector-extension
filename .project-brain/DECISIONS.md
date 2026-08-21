@@ -102,3 +102,7 @@ status: "m6-b2-daily-local-monitoring-automation-decisions"
 74. M6-Release-R1 只修改 `system/frontend` 表现层、前端测试、发布能力注册表和 `system/docs/previews/` UI 证据，不修改插件采集链路、FastAPI、数据库、Alembic、Manifest、本机端口或真实业务数据。
 75. M6-Release-R1 本机 UI 验证通过后仍保持 `M6_B3_REAL_CHROME_FAILURE_RETEST = NOT_RUN` 和 `M6_B3_REAL_CHROME_LEASE_RECOVERY_RETEST = NOT_RUN`；UI 收口不等同于整版 v0.1 发布验收。
 76. 数据总览近期变化中的商品封面必须由固定尺寸容器和图片自身尺寸约束共同控制，使用裁切缩略图展示；详情页图片预览继续保留独立的大图行为。
+77. M6-Release-R2 在用户明确授权下采用 Tauri 2 作为内部 Windows 桌面壳，复用现有 React/Vite 和 PyInstaller 打包的 FastAPI sidecar；R2 产物只用于内部测试，不作为正式安装包。
+78. R2 桌面壳以 `127.0.0.1:18012` 继续服务现有插件；桌面前端在 desktop build 中直连该地址，不依赖 Vite proxy。每次启动使用随机 token 校验 `/health/desktop`，端口被不匹配服务占用时 fail-closed。
+79. R2 必须保持单实例、关闭窗口隐藏到托盘、仅通过“退出应用”停止 sidecar 和本机端口；第二实例恢复并聚焦原窗口。关键退出项使用 Tauri/Muda 原生预定义 Quit，不依赖自定义菜单事件桥；应用事件循环是 sidecar 清理的唯一所有者。
+80. R2 只允许使用 `%LOCALAPPDATA%/com.shanghaiguanlan.workbench.internal/r2-internal-test` 隔离内部数据，不读取、迁移或修改 `system/data`。正式数据目录、迁移、首次启动引导、插件安装、正式安装包和自动更新留给 R3 或后续单独授权。

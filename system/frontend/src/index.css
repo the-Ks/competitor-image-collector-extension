@@ -3315,6 +3315,8 @@ body {
 .workspace-section,
 .product-summary-panel,
 .detail-workspace-section {
+  width: 100%;
+  min-width: 0;
   padding: 22px;
 }
 
@@ -3385,12 +3387,16 @@ body {
 }
 
 .kpi-grid {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
   gap: 0;
   margin-top: 20px;
 }
 
 .kpi-card {
+  width: 100%;
+  min-width: 0;
   min-height: 112px;
   padding: 16px 18px;
   border-width: 0 0 0 3px;

@@ -19,6 +19,11 @@ class ReadinessResponse(BaseModel):
     database: str
 
 
+class DesktopReadinessResponse(BaseModel):
+    status: str
+    launch_token: str
+
+
 @router.get("/health", response_model=HealthResponse)
 def health(request: Request) -> HealthResponse:
     settings = request.app.state.settings
@@ -49,3 +54,12 @@ def readiness(request: Request) -> ReadinessResponse:
         ) from None
 
     return ReadinessResponse(status="ready", database="available")
+
+
+@router.get("/health/desktop", response_model=DesktopReadinessResponse)
+def desktop_readiness(request: Request) -> DesktopReadinessResponse:
+    launch_token = request.app.state.settings.desktop_launch_token
+    if not launch_token:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="desktop mode is not active")
+    readiness(request)
+    return DesktopReadinessResponse(status="ready", launch_token=launch_token)

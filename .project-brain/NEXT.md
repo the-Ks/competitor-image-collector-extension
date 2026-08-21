@@ -1,16 +1,25 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m6-b3-failure-recovery-stability"
+status: "m6-release-r2-tauri-desktop-loop"
 ---
 
 # 下一步
 
 ```text
-  NEXT = WAITING_FOR_M6_B3_REAL_CHROME_FAILURE_RETEST
+  NEXT = M6_RELEASE_R3_DESKTOP_DATA_DIRECTORY_ONBOARDING_PLUGIN_INSTALL
 ```
 
 ## 当前下一步
+
+## M6-Release-R2 Tauri 桌面 App 基础闭环
+
+- KNOWN: R2 内部桌面版本已完成：`商海观澜.exe` 启动 PyInstaller FastAPI sidecar、等待带随机 token 的健康检查、直接打开商品监控工作台，并保持插件到 `127.0.0.1:18012` 的既有连接。
+- KNOWN: 最终内部产物已通过端口冲突 fail-closed 和隔离数据目录验证；跟踪生命周期脚本连续 3 次从全新进程通过单实例、窗口关闭转托盘、托盘恢复及原生退出，并确认桌面进程、sidecar 和 `18012` 一同停止。内部 EXE 不读写 `system/data`。
+- UNKNOWN: `FINAL_ARTIFACT_MANUAL_TRAY_EXIT_RETEST = NOT_RUN_AFTER_NATIVE_QUIT_HARDENING`；自动化原生生命周期验证已连续通过，但加固后的最终产物尚未再次由用户手动点击“退出应用”复验。
+- INFERRED: R3 应在 R2 的启动闭环上处理正式用户数据目录、首次启动引导和插件安装流程，不能把 R2 的 `r2-internal-test` 目录或内部 EXE 当作客户正式交付。
+- UNKNOWN: `M6_B3_REAL_CHROME_FAILURE_RETEST = NOT_RUN`、`M6_B3_REAL_CHROME_LEASE_RECOVERY_RETEST = NOT_RUN` 和 `M6_B2_REAL_MULTI_PRODUCT_DAILY_CROSS_DAY_OBSERVATION = NOT_RUN` 仍需真实 Chrome/跨日证据；R2 本机桌面 smoke 不替代这些业务验收。
+- NEXT: 开始 R3 时先定义正式数据目录与迁移边界，再实现首次启动和插件安装的可恢复流程；不提前实现正式安装包、自动更新、云端或手机端。
 
 ## M6-Release-R1 首发版客户界面收口
 
@@ -18,7 +27,7 @@ status: "m6-b3-failure-recovery-stability"
 - KNOWN: 导航与禁用路由由同一发布能力清单驱动；店铺、通知、设置、账户和演示登录旧路径安全返回数据总览。
 - KNOWN: 本机 UI 验证和前端自动化验证通过，证据位于 `system/docs/previews/m6-release-r1-verification.json`；数据总览变化图片已固定在紧凑缩略图框内，桌面/移动视口均无溢出。
 - UNKNOWN: 本地版 v0.1 尚不能标记为整版发布通过，M6-B.3 真实 Chrome 失败/租约恢复验收仍待用户完成。
-- NEXT: 保持 `NEXT = WAITING_FOR_M6_B3_REAL_CHROME_FAILURE_RETEST`，不因 UI 收口提前进入 Tauri 或其他扩展。
+- KNOWN: 用户已明确授权并完成后续 R2 内部 Tauri 桌面闭环；R1 的 UI 收口仍不替代 M6-B.3 真实 Chrome 验收。
 
 ## M6-B.3 任务租约恢复与执行状态收口
 
@@ -116,12 +125,12 @@ M6-B.3 自动化收口已完成；当前等待真实 Chrome 失败路径验收�
 M6-B.1 的本机任务队列与领取合同已由 M6-B.2 接上手动插件执行；`M6_AR2R_DEFAULT_SCOPE_REAL_RETEST` 仍是独立的 UNKNOWN 事实，不在本轮补做。
 
 ```text
-  NEXT = WAITING_FOR_M6_B3_REAL_CHROME_FAILURE_RETEST
+  NEXT = M6_RELEASE_R3_DESKTOP_DATA_DIRECTORY_ONBOARDING_PLUGIN_INSTALL
 ```
 
 ## 当前不得执行
 
-- 不进入 Tauri、本机桌面 App、云同步、MySQL、多租户、SaaS、自动采集或其他平台扩展，除非用户另行明确授权。
+- R3 前不扩展 R2 为正式安装包、自动更新、数据迁移、云同步、MySQL、多租户、SaaS、手机端或其他平台扩展。
 - 不自动访问真实电商网站，不实现账号池、验证码绕过或平台风控绕过。
 - 不删除旧 `D:\work\012-system`。
 - 不 push、PR、merge main 或修改 remote。

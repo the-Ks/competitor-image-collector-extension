@@ -41,3 +41,7 @@ system/.cache/
 system/logs/
 system/data/
 system/backups/
+system/desktop/build/
+system/desktop/artifacts/
+system/frontend/src-tauri/sidecars/*.exe
+system/frontend/src-tauri/target/

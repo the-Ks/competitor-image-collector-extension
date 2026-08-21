@@ -24,6 +24,7 @@ import { Modal } from '../components/Modal';
 import { StatusBadge } from '../components/StatusBadge';
 import type { Tone } from '../types/ui';
 import { formatLocalDateTime } from '../utils/dateTime';
+import { backendAssetUrl } from '../api/backendOrigin';
 import {
   FALLBACK_PRODUCT_LIGHT_THEME,
   extractLightThemeFromImage,
@@ -168,7 +169,7 @@ function ProductImageThumb({
   return (
     <button type="button" className={`${className} image-button-reset`} onClick={onClick} aria-label={`预览${label}`}>
       <img
-        src={image.content_url}
+        src={backendAssetUrl(image.content_url) ?? undefined}
         alt={label}
         loading="lazy"
         onLoad={(event) => onThemeReady?.(extractLightThemeFromImage(event.currentTarget, image.content_url))}
@@ -570,7 +571,7 @@ export function ProductDetailPage() {
       <Modal open={preview !== null} title="商品图片预览" onClose={() => setPreview(null)}>
         {preview ? (
           <div className="product-image-preview">
-            <img src={preview.content_url} alt={`${categoryLabels[preview.category]}预览`} />
+            <img src={backendAssetUrl(preview.content_url) ?? undefined} alt={`${categoryLabels[preview.category]}预览`} />
             <p>{categoryLabels[preview.category]} · {formatBytes(preview.file_size)}</p>
           </div>
         ) : null}

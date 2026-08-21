@@ -12,6 +12,7 @@ import { EmptyState } from '../components/EmptyState';
 import { KpiCard } from '../components/KpiCard';
 import { StatusBadge } from '../components/StatusBadge';
 import { formatLocalDateTime } from '../utils/dateTime';
+import { backendAssetUrl } from '../api/backendOrigin';
 
 const changeLabels: Record<BackendChangeType, string> = {
   CONTEXT_CHANGED: '商品展示上下文发生变化',
@@ -131,13 +132,16 @@ export function DashboardPage() {
         {changeLoadState === 'success' && changes.length === 0 ? <EmptyState title="暂无调整记录" description="当前还没有新的商品调整。" /> : null}
         {changeLoadState === 'success' && changes.length > 0 ? (
           <div className="priority-change-list">
-            {changes.map((event) => (
-              <Link className="priority-change-item product-accent-surface" to={`/products/${event.product_id}`} key={event.id}>
-                <div className="priority-change-cover product-image-fallback" aria-label="变化商品封面">{event.product.cover_image_url ? <img src={event.product.cover_image_url} alt={`${event.product.title ?? '淘宝商品'} 封面`} /> : <span>淘宝</span>}</div>
-                <div><strong className="safe-wrap-text">{event.product.title ?? `淘宝商品 ${event.product.external_product_id}`}</strong><span className="safe-wrap-text">{event.product.store ?? '店铺未显示'}</span><em className="safe-wrap-text">{eventValue(event)}</em></div>
-                <div className="priority-change-actions"><StatusBadge tone="blue">{changeLabels[event.change_type]}</StatusBadge><small>{formatLocalDateTime(event.detected_at)}</small></div>
-              </Link>
-            ))}
+            {changes.map((event) => {
+              const coverUrl = backendAssetUrl(event.product.cover_image_url);
+              return (
+                <Link className="priority-change-item product-accent-surface" to={`/products/${event.product_id}`} key={event.id}>
+                  <div className="priority-change-cover product-image-fallback" aria-label="变化商品封面">{coverUrl ? <img src={coverUrl} alt={`${event.product.title ?? '淘宝商品'} 封面`} /> : <span>淘宝</span>}</div>
+                  <div><strong className="safe-wrap-text">{event.product.title ?? `淘宝商品 ${event.product.external_product_id}`}</strong><span className="safe-wrap-text">{event.product.store ?? '店铺未显示'}</span><em className="safe-wrap-text">{eventValue(event)}</em></div>
+                  <div className="priority-change-actions"><StatusBadge tone="blue">{changeLabels[event.change_type]}</StatusBadge><small>{formatLocalDateTime(event.detected_at)}</small></div>
+                </Link>
+              );
+            })}
           </div>
         ) : null}
       </section>
