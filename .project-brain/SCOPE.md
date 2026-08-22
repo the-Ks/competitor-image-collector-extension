@@ -1,7 +1,7 @@
 ---
 type: project-brain-scope
 project: "012"
-status: "m6-release-r2-tauri-desktop-loop"
+status: "m6-release-r3-data-directory"
 ---
 
 # 当前范围
@@ -40,10 +40,12 @@ status: "m6-release-r2-tauri-desktop-loop"
 - M6-Release-R1 未删除后端合同、数据库结构或内部页面组件；本轮只修改 `system/frontend` 表现层、前端测试和 UI 验证证据，并修复总览近期变化图片的固定缩略图布局。
 - M6-Release-R2 已完成 Tauri 2 内部桌面启动闭环：内部 `商海观澜.exe` 启动 PyInstaller FastAPI sidecar、通过 token 健康检查后打开工作台，插件继续连接 `127.0.0.1:18012`。
 - M6-Release-R2 实现单实例、托盘隐藏/明确退出、安全 sidecar 停止、桌面前端直连本机 API 和端口冲突 fail-closed；内部测试数据与 `system/data` 隔离。
+- M6-Release-R3-1 已实现正式目录 `%LOCALAPPDATA%/Shanghaiguanlan/data`、internal/formal/legacy 布局、显式迁移前备份、SQLite/图片校验和 formal sidecar mode；真实数据尚未迁移。
 
 ## KNOWN：当前不属于已实现范围
 
-- R3 的正式用户数据目录/迁移、首次启动引导和插件安装流程。
+- R3-2 的首次启动引导、正式模式用户选择和插件安装/连接流程。
+- 用户明确执行前的真实数据迁移，以及正式模式人工桌面验收。
 - 正式安装包和自动更新。
 - 云端同步。
 - MySQL。

@@ -19,7 +19,11 @@ function Invoke-Step {
 
     Write-Output ""
     Write-Output "== $Name =="
+    $global:LASTEXITCODE = 0
     & $Command
+    if ($LASTEXITCODE -ne 0) {
+        throw "$Name failed with exit code $LASTEXITCODE."
+    }
 }
 
 function Assert-Path {
@@ -60,7 +64,21 @@ Invoke-Step "Backend pytest" {
 
 Invoke-Step "Backend compileall" {
     Set-Location $systemRoot
-    & $pythonExe -m compileall src tests
+    & $pythonExe -m compileall src tests scripts
+}
+
+Invoke-Step "R3 migration script syntax" {
+    Set-Location $repoRoot
+    $errors = $null
+    $tokens = $null
+    [System.Management.Automation.Language.Parser]::ParseFile(
+        (Resolve-Path "scripts\\migrate-local-data.ps1"),
+        [ref]$tokens,
+        [ref]$errors
+    ) | Out-Null
+    if ($errors.Count -gt 0) {
+        throw "Migration PowerShell script has syntax errors."
+    }
 }
 
 Invoke-Step "Backend Alembic upgrade" {

@@ -106,3 +106,8 @@ status: "m6-b2-daily-local-monitoring-automation-decisions"
 78. R2 桌面壳以 `127.0.0.1:18012` 继续服务现有插件；桌面前端在 desktop build 中直连该地址，不依赖 Vite proxy。每次启动使用随机 token 校验 `/health/desktop`，端口被不匹配服务占用时 fail-closed。
 79. R2 必须保持单实例、关闭窗口隐藏到托盘、仅通过“退出应用”停止 sidecar 和本机端口；第二实例恢复并聚焦原窗口。关键退出项使用 Tauri/Muda 原生预定义 Quit，不依赖自定义菜单事件桥；应用事件循环是 sidecar 清理的唯一所有者。
 80. R2 只允许使用 `%LOCALAPPDATA%/com.shanghaiguanlan.workbench.internal/r2-internal-test` 隔离内部数据，不读取、迁移或修改 `system/data`。正式数据目录、迁移、首次启动引导、插件安装、正式安装包和自动更新留给 R3 或后续单独授权。
+81. M6-Release-R3-1 正式用户数据目录固定为 `%LOCALAPPDATA%/Shanghaiguanlan/data`；目录布局包含 SQLite、商品图片、备份、日志和缓存，R2 默认隔离目录保持不变。
+82. 数据迁移必须是用户显式操作，不在 R2 启动、构建或测试中自动执行；迁移先创建备份，再复制并校验数据库/图片，目标已存在、路径重叠、端口占用或校验失败时 fail-closed。
+83. formal sidecar mode 只有在正式目录同时存在数据库和布局标记时才允许启动；internal mode 仍是默认值，避免把未迁移目录或真实 `system/data` 当作正式目录。
+84. 正式模式的 sidecar 日志进入正式数据目录的 `logs` 支持目录；迁移完成时一并创建 `backups`、`logs` 和 `cache`，不把运行日志写到商品数据根目录。
+85. R3-1 只收口数据目录和迁移基础，不提前实现首次启动引导、插件安装、正式安装包、自动更新、云同步或新业务功能；后续 R3 需在此基础上补可恢复用户流程。

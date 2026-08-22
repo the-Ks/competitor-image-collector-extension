@@ -1,16 +1,24 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m6-release-r2-tauri-desktop-loop"
+status: "m6-release-r3-data-directory"
 ---
 
 # 下一步
 
 ```text
-  NEXT = M6_RELEASE_R3_DESKTOP_DATA_DIRECTORY_ONBOARDING_PLUGIN_INSTALL
+  NEXT = M6_RELEASE_R3_FIRST_RUN_ONBOARDING_PLUGIN_INSTALL
 ```
 
 ## 当前下一步
+
+## M6-Release-R3-1 正式数据目录与迁移
+
+- KNOWN: 正式目录和显式迁移工具已实现并通过专项验证；R2 默认仍使用隔离测试目录。
+- KNOWN: 真实 `system/data` 未迁移，正式模式未作为默认启动路径；迁移必须由用户显式执行，并要求 `18012` 未监听。
+- KNOWN: 迁移会先创建备份，再复制数据库/图片并进行完整性、表计数和 SHA-256 清单校验；目标目录存在或路径重叠时 fail-closed。
+- UNKNOWN: 正式模式桌面人工验收、真实数据迁移、首次启动引导和插件安装流程仍未完成。
+- NEXT: 在保持 R2 隔离默认值的前提下，实现可恢复的首次启动引导、正式模式选择和插件安装/连接检查；不制作正式安装包或自动更新。
 
 ## M6-Release-R2 Tauri 桌面 App 基础闭环
 
@@ -125,7 +133,7 @@ M6-B.3 自动化收口已完成；当前等待真实 Chrome 失败路径验收�
 M6-B.1 的本机任务队列与领取合同已由 M6-B.2 接上手动插件执行；`M6_AR2R_DEFAULT_SCOPE_REAL_RETEST` 仍是独立的 UNKNOWN 事实，不在本轮补做。
 
 ```text
-  NEXT = M6_RELEASE_R3_DESKTOP_DATA_DIRECTORY_ONBOARDING_PLUGIN_INSTALL
+  NEXT = M6_RELEASE_R3_FIRST_RUN_ONBOARDING_PLUGIN_INSTALL
 ```
 
 ## 当前不得执行

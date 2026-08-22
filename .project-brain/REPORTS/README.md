@@ -20,6 +20,8 @@ status: "m6-b3-failure-recovery-stability"
 
 ## 当前关键报告
 
+- [[REPORTS/integration/2026-08-22-m6-release-r3-1-formal-data-directory|M6-Release-R3-1 正式数据目录与显式迁移]]
+
 - [[REPORTS/integration/2026-08-21-m6-release-r2-tauri-desktop-loop|M6-Release-R2 Tauri 桌面 App 基础闭环]]
 
 - [[REPORTS/integration/2026-08-20-m6-release-r1-first-launch-surface|M6-Release-R1 首发版客户界面收口]]

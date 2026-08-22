@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-release-r2-tauri-desktop-loop"
+status: "m6-release-r3-data-directory"
 ---
 
 # 当前事实
@@ -342,6 +342,16 @@ status: "m6-release-r2-tauri-desktop-loop"
 - KNOWN: 收口期间用户曾在一个已被多轮 Win32 菜单探针操作的旧运行实例上点击“退出应用”但未退出；该实例不满足干净验证前提，因此不作为最终产物的通过或失败证据。退出路径随后已加固为原生预定义 Quit。
 - KNOWN: `FINAL_ARTIFACT_MANUAL_TRAY_EXIT_RETEST = PASS_USER_CONFIRMED`；用户已在加固后的最终内部产物上手动点击“退出应用”，确认桌面进程、sidecar、`18012` 和托盘图标均正常退出/消失。
 - UNKNOWN: R2 不包含正式安装包、自动更新、用户正式数据目录/迁移、首次启动引导、插件安装流程、云端或手机端；这些属于 R3 或后续单独授权范围。
+
+## KNOWN: M6-Release-R3-1 正式数据目录与显式迁移（2026-08-22）
+
+- KNOWN: 正式本机数据目录固定为 `%LOCALAPPDATA%/Shanghaiguanlan/data`，包含 `012-system.db`、`product-images`、`backups`、`logs` 和 `cache`；R2 仍默认使用 `%LOCALAPPDATA%/com.shanghaiguanlan.workbench.internal/r2-internal-test`。
+- KNOWN: `system/src/app/core/data_layout.py` 定义 internal/formal/legacy 三种目录布局和版本标记；正式模式要求目录标记与数据库同时存在，sidecar 默认仍是 internal，避免误读正式或真实旧目录。
+- KNOWN: `system/src/app/core/data_migration.py` 与 `scripts/migrate-local-data.ps1` 提供用户显式执行的迁移合同：要求 `127.0.0.1:18012` 未监听，先做 SQLite backup API 和图片 SHA-256 备份，再迁移到不存在的目标目录，并校验完整性、表计数和图片清单；目标已存在、路径重叠或校验失败时不覆盖源/目标。
+- KNOWN: 正式 sidecar 模式使用正式目录的 SQLite、图片库和 `data\logs\sidecar.log`；迁移后的正式目录立即包含支持目录。
+- KNOWN: 本轮没有执行真实数据迁移，没有修改 `system/data/012-system.db`，也没有修改或清理旧 `D:\work\012-system`。
+- KNOWN: R3-1 只完成数据目录、迁移工具和 formal sidecar mode；首次启动引导、用户模式切换、插件安装流程、正式安装包和自动更新尚未实现。
+- UNKNOWN: 正式模式尚未完成人工桌面验收；真实数据迁移仍需后续用户明确执行并保留迁移前备份证据。
 
 ## UNKNOWN
 

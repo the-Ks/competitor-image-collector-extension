@@ -1,7 +1,7 @@
 ---
 type: project-brain-roadmap
 project: "012"
-status: "m6-release-r2-tauri-desktop-loop"
+status: "m6-release-r3-data-directory"
 ---
 
 # 总路线
@@ -62,6 +62,18 @@ R3 仍需完成：
 - 完成首次启动引导和插件安装流程；插件仍通过固定本机 loopback API 推送数据。
 - 明确卸载保留数据、备份/恢复/导出与插件连接状态的产品流程。
 - 正式安装包和自动更新需要另行实施与验证，本轮未进入。
+
+M6-Release-R3-1 已完成的正式数据目录基础：
+
+- 正式数据目录固定为 `%LOCALAPPDATA%/Shanghaiguanlan/data`，与 R2 的 `r2-internal-test` 隔离。
+- 显式迁移工具先备份 SQLite/图片，再将旧 `system/data` 复制到不存在的正式目录，并验证数据库完整性、表计数和图片 SHA-256 清单；不会自动执行真实迁移。
+- sidecar 支持 `internal` 和已迁移的 `formal` 模式，R2 默认保持 `internal`；正式日志进入 `data/logs`。
+
+R3-2 仍需完成：
+
+- 首次启动引导、正式模式选择和迁移失败后的可恢复提示。
+- 插件安装/连接检查流程。
+- 正式模式人工桌面验收，以及用户明确授权后的真实数据迁移。
 
 本阶段不把浏览器插件强行塞进 Tauri；插件与 APP 通过本机 API 协作。
 

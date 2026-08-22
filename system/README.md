@@ -55,3 +55,22 @@ Set-Location D:\work\012
 ## 数据
 
 `system\data` 由 Git 忽略，包含 SQLite、商品图片和备份。不要提交其中任何业务数据或二进制文件。
+
+## R3 正式数据目录与迁移
+
+正式用户数据目录固定为：
+
+~~~text
+%LOCALAPPDATA%\Shanghaiguanlan\data
+~~~
+
+目录内包含 012-system.db、product-images、backups、logs 和 cache。R2 内部 EXE 仍使用隔离的 r2-internal-test，不会自动迁移或读取正式目录。
+
+迁移必须由用户显式执行，并且要求 127.0.0.1:18012 未监听。命令会先创建迁移前 SQLite/图片备份，再复制到一个全新的正式目录；目标已存在、数据库损坏、目录嵌套或校验不一致时 fail-closed，不覆盖目标或源数据：
+
+~~~powershell
+Set-Location D:\work\012
+.\scripts\migrate-local-data.ps1 -Source D:\work\012\system\data -Destination "$env:LOCALAPPDATA\Shanghaiguanlan\data" -Backup "$env:LOCALAPPDATA\Shanghaiguanlan-migration-backups\before-formal-data"
+~~~
+
+本轮只提供迁移合同和工具，不自动执行真实数据迁移；首次启动引导将在后续 R3 阶段调用它。

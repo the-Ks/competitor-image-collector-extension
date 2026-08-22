@@ -11,6 +11,7 @@ from alembic.config import Config
 import uvicorn
 
 from app.core.config import Settings
+from app.core.data_layout import DataLayout, DataLayoutError
 from app.main import create_app
 
 
@@ -52,20 +53,34 @@ def main() -> int:
         raise RuntimeError("Desktop sidecar requires an isolated data directory and launch token.")
 
     data_dir = Path(data_dir_value).expanduser().resolve()
-    image_dir = data_dir / "product-images"
-    data_dir.mkdir(parents=True, exist_ok=True)
-    image_dir.mkdir(parents=True, exist_ok=True)
+    data_mode = os.environ.get("GUANLAN_DATA_MODE", "internal")
+    try:
+        if data_mode == "internal":
+            layout = DataLayout.internal(data_dir)
+        elif data_mode == "formal":
+            layout = DataLayout.formal(data_dir)
+        else:
+            raise DataLayoutError(f"未知桌面数据模式：{data_mode}")
+    except DataLayoutError as error:
+        raise RuntimeError(str(error)) from error
+    if data_mode == "formal":
+        if not layout.database_path.is_file() or not (layout.root / "data-layout.json").is_file():
+            raise RuntimeError("正式数据目录尚未完成迁移，不能直接启动正式数据模式。")
+    if data_mode == "formal":
+        layout.ensure_support_directories()
+    else:
+        layout.ensure_runtime_directories()
 
     assert_port_available()
-    database_url = sqlite_url(data_dir / "guanlan-r2-internal.db")
+    database_url = sqlite_url(layout.database_path)
     migrate(database_url)
 
     settings = Settings(
         app_name="商海观澜本机服务",
-        app_env="desktop-internal",
+        app_env=f"desktop-{data_mode}",
         app_version="0.2.0",
         database_url=database_url,
-        product_image_storage_dir=str(image_dir),
+        product_image_storage_dir=str(layout.product_image_storage_dir),
         host=HOST,
         port=PORT,
         local_connector_host=HOST,

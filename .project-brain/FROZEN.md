@@ -1,7 +1,7 @@
 ---
 type: project-brain-frozen
 project: "012"
-status: "m6-release-r2-tauri-desktop-loop-frozen-boundaries"
+status: "m6-release-r3-data-directory-frozen-boundaries"
 ---
 
 # 冻结边界
@@ -68,6 +68,9 @@ status: "m6-release-r2-tauri-desktop-loop-frozen-boundaries"
 - M6-Release-R2 桌面壳固定为 Tauri 2 + 当前 React/Vite + PyInstaller FastAPI sidecar；插件继续仅经 `127.0.0.1:18012` 协作，不读取 Cookie、Token、Storage、Profile 或浏览器登录态。
 - R2 内部 EXE 只使用隔离应用数据目录，禁止读取、迁移、覆盖或删除 `system/data` 与旧 `D:\work\012-system` 数据；端口冲突必须 fail-closed。
 - R2 不得扩展为正式安装包、自动更新、正式数据迁移、首次启动引导、插件安装向导、云端、手机端或新业务功能；这些需要 R3 或单独授权。
+- M6-Release-R3-1 正式数据目录固定为 `%LOCALAPPDATA%/Shanghaiguanlan/data`；R2 默认仍只能使用隔离的 `r2-internal-test`，不得因 formal mode 实现而自动切换或读取 `system/data`。
+- 真实数据迁移必须由用户显式执行；迁移前必须保证 `127.0.0.1:18012` 未监听并创建备份，目标目录必须不存在，源/目标/备份路径不得重叠，数据库完整性、表计数和图片清单校验失败时不得覆盖任何既有目录。
+- R3-1 不实现首次启动引导、用户可见模式切换、插件安装流程、正式安装包或自动更新；这些留在后续 R3 阶段。
 
 ## 本机数据冻结原则
 

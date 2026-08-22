@@ -23,6 +23,10 @@ const SIDECAR_NAME: &str = "guanlan-backend.exe";
 const HEALTH_ADDRESS: &str = "127.0.0.1:18012";
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(45);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(8);
+const DESKTOP_DATA_MODE: &str = "internal";
+const FORMAL_APP_DIRECTORY_NAME: &str = "Shanghaiguanlan";
+const FORMAL_DATA_DIRECTORY_NAME: &str = "data";
+const INTERNAL_DATA_DIRECTORY_NAME: &str = "r2-internal-test";
 
 struct DesktopState {
     child: Mutex<Option<Child>>,
@@ -56,6 +60,43 @@ fn sidecar_path() -> Result<PathBuf, String> {
     }
 
     Err(format!("未找到 FastAPI sidecar：{}", packaged.display()))
+}
+
+fn data_directory_for_mode(
+    mode: &str,
+    local_data_root: &Path,
+    app_local_data_root: &Path,
+) -> Result<PathBuf, String> {
+    match mode {
+        "internal" => Ok(app_local_data_root.join(INTERNAL_DATA_DIRECTORY_NAME)),
+        "formal" => Ok(local_data_root
+            .join(FORMAL_APP_DIRECTORY_NAME)
+            .join(FORMAL_DATA_DIRECTORY_NAME)),
+        mode => Err(format!("未知桌面数据模式：{mode}")),
+    }
+}
+
+fn data_directory(app: &tauri::App) -> Result<(String, PathBuf), String> {
+    let mode = std::env::var("GUANLAN_DESKTOP_DATA_MODE")
+        .unwrap_or_else(|_| DESKTOP_DATA_MODE.to_string());
+    let local_data_root = app
+        .path()
+        .local_data_dir()
+        .map_err(|error| error.to_string())?;
+    let app_local_data_root = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|error| error.to_string())?;
+    let data_dir = data_directory_for_mode(&mode, &local_data_root, &app_local_data_root)?;
+    Ok((mode, data_dir))
+}
+
+fn sidecar_log_path(data_mode: &str, data_dir: &Path) -> PathBuf {
+    if data_mode == "formal" {
+        data_dir.join("logs").join("sidecar.log")
+    } else {
+        data_dir.join("sidecar.log")
+    }
 }
 
 #[cfg(windows)]
@@ -158,13 +199,12 @@ fn begin_shutdown(app: &AppHandle) {
 
 fn spawn_sidecar(app: &tauri::App) -> Result<Child, String> {
     let sidecar = sidecar_path()?;
-    let data_dir = app
-        .path()
-        .app_local_data_dir()
-        .map_err(|error| error.to_string())?
-        .join("r2-internal-test");
+    let (data_mode, data_dir) = data_directory(app)?;
     fs::create_dir_all(&data_dir).map_err(|error| error.to_string())?;
-    let log_path = data_dir.join("sidecar.log");
+    let log_path = sidecar_log_path(&data_mode, &data_dir);
+    if let Some(log_directory) = log_path.parent() {
+        fs::create_dir_all(log_directory).map_err(|error| error.to_string())?;
+    }
     let stdout = OpenOptions::new()
         .create(true)
         .append(true)
@@ -177,6 +217,7 @@ fn spawn_sidecar(app: &tauri::App) -> Result<Child, String> {
     command
         .current_dir(&data_dir)
         .env("GUANLAN_DATA_DIR", &data_dir)
+        .env("GUANLAN_DATA_MODE", data_mode)
         .env("GUANLAN_DESKTOP_LAUNCH_TOKEN", &launch_token)
         .stdin(Stdio::piped())
         .stdout(Stdio::from(stdout))
@@ -295,7 +336,12 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::health_response_matches;
+    use std::path::Path;
+
+    use super::{
+        data_directory_for_mode, health_response_matches, sidecar_log_path, DESKTOP_DATA_MODE,
+        FORMAL_APP_DIRECTORY_NAME, FORMAL_DATA_DIRECTORY_NAME, INTERNAL_DATA_DIRECTORY_NAME,
+    };
 
     #[test]
     fn health_response_requires_the_current_launch_token() {
@@ -308,5 +354,39 @@ mod tests {
     fn health_response_rejects_non_success_status() {
         let response = "HTTP/1.1 404 Not Found\r\n\r\n{\"launch_token\":\"current\"}";
         assert!(!health_response_matches(response, "current"));
+    }
+
+    #[test]
+    fn data_modes_keep_formal_and_internal_roots_separate() {
+        let local_root = Path::new("C:/Users/test/AppData/Local");
+        let app_local_root = local_root.join("com.shanghaiguanlan.workbench.internal");
+
+        assert_eq!(DESKTOP_DATA_MODE, "internal");
+        assert_eq!(INTERNAL_DATA_DIRECTORY_NAME, "r2-internal-test");
+        assert_eq!(FORMAL_APP_DIRECTORY_NAME, "Shanghaiguanlan");
+        assert_eq!(FORMAL_DATA_DIRECTORY_NAME, "data");
+        assert_eq!(
+            data_directory_for_mode("internal", local_root, &app_local_root).unwrap(),
+            app_local_root.join("r2-internal-test")
+        );
+        assert_eq!(
+            data_directory_for_mode("formal", local_root, &app_local_root).unwrap(),
+            local_root.join("Shanghaiguanlan").join("data")
+        );
+        assert!(data_directory_for_mode("unknown", local_root, &app_local_root).is_err());
+    }
+
+    #[test]
+    fn formal_sidecar_logs_stay_in_the_support_directory() {
+        let data_root = Path::new("C:/Users/test/AppData/Local/Shanghaiguanlan/data");
+
+        assert_eq!(
+            sidecar_log_path("formal", data_root),
+            data_root.join("logs").join("sidecar.log")
+        );
+        assert_eq!(
+            sidecar_log_path("internal", data_root),
+            data_root.join("sidecar.log")
+        );
     }
 }
