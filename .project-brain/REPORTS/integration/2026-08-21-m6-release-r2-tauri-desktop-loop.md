@@ -58,12 +58,12 @@ WINDOW_CLOSE_TO_TRAY = PASS_3_CONSECUTIVE_FRESH_STARTS
 WINDOW_REOPEN_FROM_TRAY = PASS_3_CONSECUTIVE_FRESH_STARTS
 DESKTOP_SINGLE_INSTANCE = PASS_3_CONSECUTIVE_FRESH_STARTS
 TRAY_EXIT_STOPS_SIDECAR = PASS_3_CONSECUTIVE_FRESH_STARTS_NATIVE_COMMAND
-FINAL_ARTIFACT_MANUAL_TRAY_EXIT_RETEST = NOT_RUN_AFTER_NATIVE_QUIT_HARDENING
+FINAL_ARTIFACT_MANUAL_TRAY_EXIT_RETEST = PASS_USER_CONFIRMED
 ```
 
 KNOWN：收口期间用户曾在一个已被多轮 Win32 菜单探针操作的旧运行实例上点击“退出应用”但未退出；该实例不满足干净验证前提，不能作为最终产物的通过或失败证据。退出路径随后改为原生预定义 Quit，并由上述最终内部产物全新进程 lifecycle smoke 连续 3 次验证通过。
 
-UNKNOWN：加固后的最终内部产物尚未再次由用户手动点击“退出应用”复验，自动化原生生命周期证据不冒充人工验收。
+KNOWN：2026-08-22 用户已在加固后的最终内部产物上手动点击“退出应用”，确认桌面进程、sidecar、`18012` 和托盘图标均正常退出/消失；人工验收与自动化原生生命周期证据一致。
 
 本轮未访问淘宝或其他真实电商网站，未读取 Cookie、Token、Storage、Profile 或浏览器登录态。当前无桌面实例、无 sidecar，`18012` 未监听。
 

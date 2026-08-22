@@ -340,7 +340,7 @@ status: "m6-release-r2-tauri-desktop-loop"
 - KNOWN: `scripts/test-all.ps1` 现在为后端/Alembic 验证自动创建隔离 SQLite 与图片目录；本轮全量验证为插件 `325/325 PASS`、后端 `97 passed`、前端 `51/51 PASS`，并通过 lint、production/desktop build、compileall、Alembic、第二大脑图谱、`cargo check`、Rust `2 passed` 和 `git diff --check`。
 - KNOWN: 重新构建后的 sidecar smoke、端口冲突 smoke 均通过；跟踪脚本 `system/desktop/test-tray-exit.ps1` 对最终内部产物连续 3 次从全新进程验证单实例、关闭隐藏、托盘恢复、原生退出、sidecar 与端口共同停止，均通过。
 - KNOWN: 收口期间用户曾在一个已被多轮 Win32 菜单探针操作的旧运行实例上点击“退出应用”但未退出；该实例不满足干净验证前提，因此不作为最终产物的通过或失败证据。退出路径随后已加固为原生预定义 Quit。
-- UNKNOWN: `FINAL_ARTIFACT_MANUAL_TRAY_EXIT_RETEST = NOT_RUN_AFTER_NATIVE_QUIT_HARDENING`；最终内部产物加固后尚未再次由用户手动点击复验。
+- KNOWN: `FINAL_ARTIFACT_MANUAL_TRAY_EXIT_RETEST = PASS_USER_CONFIRMED`；用户已在加固后的最终内部产物上手动点击“退出应用”，确认桌面进程、sidecar、`18012` 和托盘图标均正常退出/消失。
 - UNKNOWN: R2 不包含正式安装包、自动更新、用户正式数据目录/迁移、首次启动引导、插件安装流程、云端或手机端；这些属于 R3 或后续单独授权范围。
 
 ## UNKNOWN

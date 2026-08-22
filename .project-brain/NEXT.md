@@ -16,7 +16,7 @@ status: "m6-release-r2-tauri-desktop-loop"
 
 - KNOWN: R2 内部桌面版本已完成：`商海观澜.exe` 启动 PyInstaller FastAPI sidecar、等待带随机 token 的健康检查、直接打开商品监控工作台，并保持插件到 `127.0.0.1:18012` 的既有连接。
 - KNOWN: 最终内部产物已通过端口冲突 fail-closed 和隔离数据目录验证；跟踪生命周期脚本连续 3 次从全新进程通过单实例、窗口关闭转托盘、托盘恢复及原生退出，并确认桌面进程、sidecar 和 `18012` 一同停止。内部 EXE 不读写 `system/data`。
-- UNKNOWN: `FINAL_ARTIFACT_MANUAL_TRAY_EXIT_RETEST = NOT_RUN_AFTER_NATIVE_QUIT_HARDENING`；自动化原生生命周期验证已连续通过，但加固后的最终产物尚未再次由用户手动点击“退出应用”复验。
+- KNOWN: `FINAL_ARTIFACT_MANUAL_TRAY_EXIT_RETEST = PASS_USER_CONFIRMED`；用户已在加固后的最终产物上手动点击“退出应用”，确认桌面进程、sidecar、`18012` 和托盘图标均正常退出/消失。
 - INFERRED: R3 应在 R2 的启动闭环上处理正式用户数据目录、首次启动引导和插件安装流程，不能把 R2 的 `r2-internal-test` 目录或内部 EXE 当作客户正式交付。
 - UNKNOWN: `M6_B3_REAL_CHROME_FAILURE_RETEST = NOT_RUN`、`M6_B3_REAL_CHROME_LEASE_RECOVERY_RETEST = NOT_RUN` 和 `M6_B2_REAL_MULTI_PRODUCT_DAILY_CROSS_DAY_OBSERVATION = NOT_RUN` 仍需真实 Chrome/跨日证据；R2 本机桌面 smoke 不替代这些业务验收。
 - NEXT: 开始 R3 时先定义正式数据目录与迁移边界，再实现首次启动和插件安装的可恢复流程；不提前实现正式安装包、自动更新、云端或手机端。
