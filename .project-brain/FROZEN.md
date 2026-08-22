@@ -1,7 +1,7 @@
 ---
 type: project-brain-frozen
 project: "012"
-status: "m6-release-r3-local-backup-restore-frozen-boundaries"
+status: "m6-release-r4-internal-rc-frozen-boundaries"
 ---
 
 # 冻结边界
@@ -81,6 +81,11 @@ status: "m6-release-r3-local-backup-restore-frozen-boundaries"
 - R3-3 恢复必须先完整校验并在暂存数据库上完成当前 schema 准备，再自动备份现有数据；恢复期间停止 owned sidecar，失败必须回滚并复核原数据库和图片树校验值，成功后才重启 sidecar。
 - R3-3 客户主界面只展示商品数、历史数、图片数、备份时间、大小和状态；哈希、内部路径、数据库版本与错误技术细节只允许进入技术详情。
 - R4 安装、升级和卸载流程不得静默删除或覆盖 `%LOCALAPPDATA%/Shanghaiguanlan/data`；真实迁移仍需用户显式确认，R3-3 内部 EXE 不得作为正式客户安装包发布。
+- R4 正式候选包只能使用编译期 `formal` 模式和 `com.shanghaiguanlan.workbench` bundle identifier；不得向客户暴露 internal/formal 切换，也不得把 internal 产物改名为正式安装包。
+- R4 覆盖升级必须在已有正式数据库跨版本启动前创建可恢复备份，并通过暂存升级、原子交换和失败回滚准备数据；升级失败不得推进 release marker 或留下半升级数据库/图片树。
+- R4 卸载必须默认保留 `%LOCALAPPDATA%/Shanghaiguanlan`；永久删除商品、图片和备份必须由用户显式勾选，更新模式和静默卸载不得触发默认数据删除。
+- R4 冻结为手动覆盖升级，不增加在线自动更新、云端更新服务或静默后台升级。
+- `0.1.0-rc.1` 在干净 Windows、真实 Chrome M6-B.3、Chrome Web Store 和代码签名门槛未完成前只允许作为内部候选包；不得称为客户正式 `v0.1.0`，不得提前生成正式客户操作手册。
 
 ## 本机数据冻结原则
 

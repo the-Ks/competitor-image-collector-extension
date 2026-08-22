@@ -1,7 +1,7 @@
 {
   "name": "frontend",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0-rc.1",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 18013 --strictPort",
@@ -9,6 +9,7 @@
     "build:desktop": "tsc -b && vite build --mode desktop",
     "desktop:dev": "tauri dev",
     "desktop:build": "powershell -NoProfile -ExecutionPolicy Bypass -File ../desktop/build-internal.ps1",
+    "desktop:release-candidate": "powershell -NoProfile -ExecutionPolicy Bypass -File ../desktop/build-release-candidate.ps1",
     "lint": "eslint . --max-warnings=0",
     "preview": "vite preview --host 127.0.0.1 --port 18013 --strictPort",
     "test:run": "vitest run --environment jsdom"

@@ -1,7 +1,7 @@
 ---
 type: project-brain-reports-index
 project: "012"
-status: "m6-release-r3-first-run-onboarding"
+status: "m6-release-r4-internal-rc-awaiting-manual-gates"
 ---
 
 # 报告总索引
@@ -19,6 +19,8 @@ status: "m6-release-r3-first-run-onboarding"
 - [[REPORTS/integration/README|集成报告]]
 
 ## 当前关键报告
+
+- [[REPORTS/integration/2026-08-22-m6-release-r4-windows-installer-upgrade-protection|M6-Release-R4 Windows 安装包与升级保护]]
 
 - [[REPORTS/integration/2026-08-22-m6-release-r3-3-local-backup-restore|M6-Release-R3-3 本机数据备份与恢复]]
 

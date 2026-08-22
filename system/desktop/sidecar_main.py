@@ -24,6 +24,8 @@ from app.core.data_backup import (
     verify_backup,
 )
 from app.core.data_layout import DataLayout, DataLayoutError
+from app.core.release_upgrade import mark_release_ready, prepare_release_upgrade
+from app.core.release_version import current_app_version
 from app.main import create_app
 
 
@@ -96,6 +98,8 @@ def _maintenance_parser() -> argparse.ArgumentParser:
     source = restore.add_mutually_exclusive_group(required=True)
     source.add_argument("--backup-id")
     source.add_argument("--path")
+    release = subparsers.add_parser("release-prepare", add_help=False)
+    release.add_argument("--version", required=True)
     return parser
 
 
@@ -169,6 +173,14 @@ def run_maintenance(arguments: list[str]) -> int:
                     database_preparer=lambda database_path: migrate(sqlite_url(database_path)),
                 ).as_dict()
             )
+        if options.command == "release-prepare":
+            return _maintenance_success(
+                prepare_release_upgrade(
+                    layout,
+                    options.version,
+                    database_preparer=lambda database_path: migrate(sqlite_url(database_path)),
+                ).as_dict()
+            )
         return _maintenance_failure("不支持的数据维护操作。")
     except (BackupError, DataLayoutError, RuntimeError) as error:
         return _maintenance_failure(str(error))
@@ -193,11 +205,14 @@ def run_server() -> int:
     assert_port_available()
     database_url = sqlite_url(layout.database_path)
     migrate(database_url)
+    app_version = current_app_version()
+    if data_mode == "formal":
+        mark_release_ready(layout, app_version)
 
     settings = Settings(
         app_name="商海观澜本机服务",
         app_env=f"desktop-{data_mode}",
-        app_version="0.2.0",
+        app_version=app_version,
         database_url=database_url,
         product_image_storage_dir=str(layout.product_image_storage_dir),
         host=HOST,
@@ -229,7 +244,7 @@ def run_server() -> int:
 
 def main() -> int:
     arguments = sys.argv[1:]
-    if arguments and arguments[0].startswith("backup-"):
+    if arguments and (arguments[0].startswith("backup-") or arguments[0] == "release-prepare"):
         return run_maintenance(arguments)
     return run_server()
 

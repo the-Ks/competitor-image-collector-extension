@@ -1,0 +1,40 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "version": "0.1.0-rc.1",
+  "identifier": "com.shanghaiguanlan.workbench",
+  "mainBinaryName": "商海观澜",
+  "bundle": {
+    "active": true,
+    "targets": "nsis",
+    "publisher": "商海观澜",
+    "copyright": "Copyright 2026 商海观澜",
+    "category": "Business",
+    "shortDescription": "商海观澜电商情报工作台",
+    "longDescription": "本机运行的淘宝商品监控、历史变化与数据备份工作台。",
+    "resources": {
+      "sidecars/guanlan-backend.exe": "sidecars/guanlan-backend.exe",
+      "../../../extension/": "extension/"
+    },
+    "windows": {
+      "allowDowngrades": false,
+      "webviewInstallMode": {
+        "type": "embedBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "SimpChinese"
+        ],
+        "customLanguageFiles": {
+          "SimpChinese": "windows/SimpChinese.nsh"
+        },
+        "displayLanguageSelector": false,
+        "startMenuFolder": "商海观澜",
+        "installerHooks": "windows/installer-hooks.nsh",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico"
+      }
+    }
+  }
+}

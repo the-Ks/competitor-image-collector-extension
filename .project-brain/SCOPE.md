@@ -1,7 +1,7 @@
 ---
 type: project-brain-scope
 project: "012"
-status: "m6-release-r3-local-backup-restore"
+status: "m6-release-r4-internal-rc-awaiting-manual-gates"
 ---
 
 # 当前范围
@@ -43,12 +43,13 @@ status: "m6-release-r3-local-backup-restore"
 - M6-Release-R3-1 已实现正式目录 `%LOCALAPPDATA%/Shanghaiguanlan/data`、internal/formal/legacy 布局、显式迁移前备份、SQLite/图片校验和 formal sidecar mode；真实数据尚未迁移。
 - M6-Release-R3-2 已实现编译期数据模式、可恢复首次启动引导、Chrome 检测、扩展稳定目录释放、插件心跳/版本检查、真实任务驱动的淘宝状态和工作台运行状态入口；内部 EXE 与隔离验证已通过。
 - M6-Release-R3-3 已实现版本化本机备份格式、客户可见备份列表、立即备份、外部导出、恢复前完整校验与自动安全备份、暂停 sidecar 写入、原子替换、失败回滚和成功后 sidecar 重启；日志、缓存、插件和临时文件不进入归档。
+- M6-Release-R4 已实现 `0.1.0-rc.1` 当前用户级 Windows NSIS 候选安装包、WebView2 bootstrapper、桌面/开始菜单入口、正式程序与数据分离、跨版本自动备份/原子升级、默认保留数据的卸载语义和干净机验收工具；当前产物仍是内部 RC。
 
 ## KNOWN：当前不属于已实现范围
 
-- R4 正式 Windows 安装包、升级保护、卸载保留数据和干净电脑全流程验收。
-- 用户明确执行前的真实数据迁移、正式客户模式人工桌面验收，以及真实 Chrome 插件加载/心跳验收。
-- 正式安装包和自动更新。
+- R4 干净 Windows 全流程、正式客户模式人工桌面验收，以及真实 Chrome 插件加载/心跳和 M6-B.3 失败/租约恢复验收。
+- 用户明确执行前的真实数据迁移。
+- 真正的 `v0.1.0` 客户包、客户操作手册、Windows 代码签名、Chrome Web Store 发布和在线自动更新。
 - 云端同步。
 - MySQL。
 - 多租户和账号系统。
@@ -71,4 +72,4 @@ status: "m6-release-r3-local-backup-restore"
 ## UNKNOWN
 
 - 旧 `D:\work\012-system` 的归档或删除方式尚未获得授权。
-- 真实数据迁移、R4 正式安装包/升级保护/干净电脑验收和自动更新，以及云同步、租户模型和商业化方案尚未进入实现或执行。
+- 真实数据迁移、R4 干净电脑/真实 Chrome 发布验收、代码签名、Chrome Web Store 和在线自动更新，以及云同步、租户模型和商业化方案尚未进入执行或实现。

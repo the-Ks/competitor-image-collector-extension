@@ -1,7 +1,7 @@
 ---
 type: project-brain-roadmap
 project: "012"
-status: "m6-release-r4-windows-installer-upgrade-protection"
+status: "m6-release-r4-clean-windows-and-real-chrome-acceptance"
 ---
 
 # 总路线
@@ -60,8 +60,8 @@ R3 总体范围：
 
 - 已定义正式用户数据目录、迁移和保留策略，没有沿用内部测试目录或修改现有真实数据。
 - 已完成首次启动引导和插件安装/连接检查流程；插件仍通过固定本机 loopback API 推送数据。
-- 下一步完成备份/恢复界面和卸载保留数据边界。
-- 正式安装包和自动更新需要在 R4 另行实施与验证。
+- 已完成备份/恢复界面和 sidecar 维护生命周期；正式候选安装包在 R4 实施。
+- R4 只支持手动覆盖升级；在线自动更新继续后置。
 
 M6-Release-R3-1 已完成的正式数据目录基础：
 
@@ -76,11 +76,17 @@ M6-Release-R3-2 已完成的首次启动与插件连接引导：
 - 扩展释放到 `%LOCALAPPDATA%/Shanghaiguanlan/browser-extension`，App 不静默修改 Chrome，只打开扩展管理页和插件目录。
 - 自动化、internal/formal Rust 测试、内部 EXE、托盘生命周期和桌面/移动视觉验证已通过；正式客户模式和真实 Chrome 人工验收仍待执行。
 
-M6-Release-R3-3 下一步：
+M6-Release-R3-3 已完成：
 
-- 实现客户可见的备份列表、创建、恢复确认、恢复校验和失败回滚界面。
-- 自动化继续使用隔离目录，不创建或修改正式数据目录，不执行真实数据迁移。
-- 完成后进入 R4 正式安装包；M6-B.3 真实 Chrome 失败恢复与租约恢复仍是发布门槛。
+- 客户可见的备份列表、创建、外部导出、恢复确认、完整校验、恢复前安全备份和失败回滚界面已实现。
+- Tauri 在维护期间暂停/重启 sidecar 并阻止并发退出；自动化使用隔离目录，没有创建或修改正式数据目录。
+
+M6-Release-R4 当前状态：
+
+- `0.1.0-rc.1` 当前用户级 NSIS 候选安装包、WebView2 bootstrapper、桌面/开始菜单入口和内置运行资源已实现。
+- 程序与正式数据分离；跨版本启动先自动备份，再通过暂存升级、原子交换和失败回滚准备数据；卸载默认保留数据。
+- 隔离安装/覆盖/卸载、打包 sidecar 正式工作区与升级事务、全量自动化均通过，真实数据未迁移。
+- 下一步只完成干净 Windows 全流程与真实 Chrome M6-B.3 发布验收；代码签名和 Chrome Web Store 状态继续作为发布门槛。
 
 本阶段不把浏览器插件强行塞进 Tauri；插件与 APP 通过本机 API 协作。
 
@@ -185,10 +191,15 @@ M6_B3_REAL_CHROME_FAILURE_RETEST = NOT_RUN
 M6_RELEASE_R3_3_LOCAL_BACKUP_RESTORE = PASS_INTERNAL_ISOLATED
 M6_RELEASE_R3_3_PACKAGED_SIDECAR_SMOKE = PASS
 M6_RELEASE_R3_3_REAL_DATA_UNCHANGED = PASS
-NEXT = M6_RELEASE_R4_WINDOWS_INSTALLER_UPGRADE_PROTECTION
+M6_RELEASE_R4_RC1_INSTALLER = PASS_INTERNAL_CANDIDATE
+M6_RELEASE_R4_UPGRADE_PROTECTION = PASS_ISOLATED
+M6_RELEASE_R4_CLEAN_WINDOWS_FULL_WORKFLOW = NOT_RUN
+M6_RELEASE_R4_WINDOWS_CODE_SIGNING = NOT_AVAILABLE
+M6_RELEASE_R4_CHROME_WEB_STORE = NOT_PUBLISHED
+NEXT = M6_RELEASE_R4_CLEAN_WINDOWS_AND_REAL_CHROME_ACCEPTANCE
 ```
 
-当前首发客户界面、R2 内部桌面启动闭环，以及 R3-1 正式数据基础、R3-2 首次启动/插件连接引导、R3-3 本机备份恢复均已完成。下一步是 R4 正式 Windows 安装包、升级/卸载数据保护和干净电脑全流程验收；M6-B.3 真实 Chrome 失败路径与租约恢复仍是发布门槛。
+当前首发客户界面、R2 内部桌面启动闭环、R3 正式数据/引导/备份恢复，以及 R4 候选安装包与升级保护均已实现。下一步是独立干净 Windows 全流程和 M6-B.3 真实 Chrome 失败/租约恢复验收；全部门槛通过后才生成客户正式 `v0.1.0` 与操作手册。
 
 定时采集必须依赖用户本机可见浏览器和已授权页面，不实现账号池、云端模拟登录或绕过平台风控。
 

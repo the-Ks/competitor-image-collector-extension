@@ -1,7 +1,7 @@
 ---
 type: project-brain-home
 project: "012"
-status: "m6-release-r3-local-backup-restore"
+status: "m6-release-r4-internal-rc-awaiting-manual-gates"
 ---
 
 # 项目 012 第二大脑
@@ -18,7 +18,8 @@ status: "m6-release-r3-local-backup-restore"
 - KNOWN：M6-Release-R3-1 已定义正式本机数据目录 `%LOCALAPPDATA%/Shanghaiguanlan/data`，并实现显式迁移、备份和校验工具；真实 `system/data` 尚未迁移。
 - KNOWN：M6-Release-R3-2 已完成首次启动与插件连接引导、扩展稳定目录释放、插件心跳/版本检查和工作台运行状态入口；内部测试构建和隔离验证通过。
 - KNOWN：M6-Release-R3-3 已完成本机备份列表、立即备份、外部导出、完整性校验、恢复前自动备份、失败回滚和 sidecar 安全重启；打包后隔离烟测与桌面/移动视觉验证通过。
-- KNOWN：云同步、MySQL、多租户 SaaS、自动更新、正式安装包和其他平台扩展仍未实施；真实正式数据迁移尚未执行。
+- KNOWN：M6-Release-R4 已生成 `0.1.0-rc.1` 当前用户级 Windows 候选安装包，并完成程序/数据分离、跨版本备份与原子升级、默认保留数据的卸载语义和隔离自动化验证；该产物仍是内部 RC。
+- KNOWN：干净 Windows 全流程、真实 Chrome M6-B.3、Windows 代码签名和 Chrome Web Store 发布仍是正式发布门槛；在线自动更新、云同步、MySQL、多租户 SaaS 和其他平台扩展仍未实施，真实正式数据迁移尚未执行。
 - KNOWN：旧“012 只包含插件前端、不包含后端”的边界已被 M5 仓库合并决策取代；历史报告不改写。
 
 ## 活动入口

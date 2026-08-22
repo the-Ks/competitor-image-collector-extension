@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-release-r3-local-backup-restore"
+status: "m6-release-r4-internal-rc-awaiting-manual-gates"
 ---
 
 # 当前事实
@@ -381,10 +381,23 @@ status: "m6-release-r3-local-backup-restore"
 - UNKNOWN: 正式客户模式、真实数据迁移、真实 Chrome 插件加载/心跳和 M6-B.3 真实失败/租约恢复仍未人工验收，继续作为 R4 发布门槛。
 - NEXT: `M6_RELEASE_R4_WINDOWS_INSTALLER_UPGRADE_PROTECTION`，实现正式 Windows 安装包、升级/卸载数据保护和干净电脑全流程验收，不在 R3-3 提前实现云端或新业务功能。
 
+## KNOWN: M6-Release-R4 Windows 安装包与升级保护（2026-08-22）
+
+- KNOWN: 已生成 `0.1.0-rc.1` 当前用户级 NSIS 候选安装包，正式 bundle identifier 为 `com.shanghaiguanlan.workbench`；安装包内置 React/Vite 前端、PyInstaller FastAPI sidecar、运行依赖、Chrome 扩展和 WebView2 bootstrapper，并创建桌面与开始菜单入口。
+- KNOWN: 正式程序与 `%LOCALAPPDATA%/Shanghaiguanlan/data` 分离；已有正式数据库跨 App 版本启动前先创建 `automatic` 备份，再通过 R3-3 的暂存升级、`pre_restore` 安全备份、原子交换和失败回滚完成 schema 准备。同版本重复启动不重复备份，失败不推进 `app-release.json`。
+- KNOWN: 覆盖安装不复制、覆盖或删除正式数据；卸载默认保留数据，只有用户明确勾选“同时永久删除商品、图片和备份（默认保留）”才删除 `%LOCALAPPDATA%/Shanghaiguanlan`。R4 未启用在线自动更新。
+- KNOWN: 最终 RC 产物为 `system/desktop/artifacts/m6-release-r4-0.1.0-rc.1/商海观澜-Setup-0.1.0-rc.1.exe`，大小 `26520790` 字节，SHA-256 为 `677F98DA8B26C76C96DC9E96C8E6D598784966EB9E5190B432C9413BF49895B0`，Authenticode 状态为 `NotSigned`。
+- KNOWN: 全量验证为插件 Node `336/336 PASS`、后端 pytest `116 passed`、前端 Vitest `66/66 PASS`、Rust internal/formal 各 `12/12 PASS`；安装资源、同版本覆盖、静默卸载、打包 sidecar 正式工作区、跨版本自动备份/原子升级/幂等和 M6-B.3 自动化门槛均通过。
+- KNOWN: 隔离验证后 `%LOCALAPPDATA%/Shanghaiguanlan` 仍不存在；真实 `system/data/012-system.db` SHA-256 仍为 `AB66CE306D05BEBA0DCC3F68805D07D476DF8C21D00CAF8EB6E9CD6EEE118EF0`，没有执行真实迁移，也没有修改旧 `D:\work\012-system`。
+- KNOWN: 当前候选包没有代码签名证书，Chrome Web Store 尚未发布，因此只能标记为内部 RC，不是客户正式 `v0.1.0`。
+- UNKNOWN: `R4_CLEAN_WINDOWS_FULL_WORKFLOW = NOT_RUN`；当前开发机没有可用 Windows Sandbox，也没有另一台干净 Windows 的完整证据。
+- UNKNOWN: `M6_B3_REAL_CHROME_FAILURE_RETEST = NOT_RUN`、`M6_B3_REAL_CHROME_LEASE_RECOVERY_RETEST = NOT_RUN`；自动化证据不能替代真实 Chrome。
+- NEXT: `M6_RELEASE_R4_CLEAN_WINDOWS_AND_REAL_CHROME_ACCEPTANCE`，完成干净机安装到重装的全流程和 M6-B.3 真实失败/租约恢复后，才允许生成真正的 `v0.1.0` 客户包与操作手册。
+
 ## UNKNOWN
 
 - 旧 `D:\work\012-system` 的归档或删除方式尚未获得授权。
-- R4 正式 Windows 安装包、升级/卸载数据保护和干净电脑全流程验收尚未实现；真实数据迁移尚未执行，自动更新、云同步、租户模型和商业化方案也仍未进入实现。
+- R4 候选安装包与升级/卸载数据保护已实现；干净 Windows 全流程、真实 Chrome M6-B.3、代码签名和 Chrome Web Store 发布尚未通过。真实数据迁移、在线自动更新、云同步、租户模型和商业化方案仍未执行或实现。
 - 真实淘宝商品发生页面变化后的再次保存尚未复验，`M6_A_REAL_TAOBAO_CHANGE_RETEST = NOT_RUN`。
 - M6-A.R 尚未在真实淘宝页面完成同一上下文、切换规格和未知上下文的真实复验。
 - M6-A.R1 尚未在真实 Chrome 完成 URL 变体、page readiness、时间和语义快照合并复验。

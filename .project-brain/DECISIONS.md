@@ -1,7 +1,7 @@
 ---
 type: project-brain-decisions
 project: "012"
-status: "m6-release-r3-local-backup-restore-decisions"
+status: "m6-release-r4-internal-rc-decisions"
 ---
 
 # 统一决策
@@ -122,3 +122,10 @@ status: "m6-release-r3-local-backup-restore-decisions"
 94. R3-3 由 Tauri 独占维护锁管理 sidecar：创建和恢复前停止 owned sidecar，操作结束无论成功或失败都尝试重启；维护期间正常退出请求必须被阻止，避免用户退出中断恢复事务。
 95. R3-3 备份列表和恢复确认只向客户展示时间、商品/历史/图片计数、大小和状态；哈希、内部路径、数据库版本与技术错误只在技术详情中显示。导出使用受限 Tauri 文件对话框，可保存到 App 数据目录以外的磁盘。
 96. R3-3 只交付隔离内部测试 EXE，不执行真实迁移；R4 才处理正式 Windows 安装包、升级/卸载数据保护和干净电脑验收。正式模式、真实 Chrome 和 M6-B.3 人工证据不得由内部自动化替代。
+97. R4 候选版本固定为 `0.1.0-rc.1`，正式 bundle identifier 固定为 `com.shanghaiguanlan.workbench`；使用 Tauri 2 NSIS `currentUser` 安装模式，内置前端、PyInstaller sidecar、运行依赖、插件文件和 WebView2 bootstrapper。
+98. R4 只实现手动覆盖升级，不启用在线自动更新；没有代码签名或 Chrome Web Store 非公开发布未完成时，产物只能标记为内部 RC，不能伪装成客户正式 `v0.1.0`。
+99. 程序安装目录与 `%LOCALAPPDATA%/Shanghaiguanlan/data` 永久分离。已有正式数据库跨 App 版本启动前必须先创建自动备份，再复用 R3-3 的暂存数据库升级、原子交换和失败回滚事务；同版本准备必须幂等。
+100. 安装器升级前备份是附加保护，不是唯一保护；即使旧程序文件先被移除，新版本首次启动仍必须通过 sidecar `release-prepare` 完成数据级备份和原子升级。
+101. 卸载默认保留 `%LOCALAPPDATA%/Shanghaiguanlan`；只有用户明确勾选中文数据删除复选框且当前不是更新模式时才允许删除商品、图片和备份。静默卸载不得默认删除客户数据。
+102. R4 自动化安装、升级和 M6-B.3 回归继续只使用 `system/.cache` 下的隔离目录，不创建正式目录、不迁移或修改真实数据库；本机自动化不能替代干净 Windows 和真实 Chrome 人工证据。
+103. 真正的 `v0.1.0` 客户包和客户操作手册只能在干净 Windows 全流程、真实 Chrome M6-B.3、发布渠道与签名状态均有明确证据后生成；未通过项必须在 `release-manifest.json` 中保持可见。

@@ -15,12 +15,14 @@ from typing import Any
 import uuid
 import zipfile
 
+from app.core.release_version import DEFAULT_APP_VERSION, current_app_version
+
 from app.core.data_layout import DataLayout
 
 
 BACKUP_SCHEMA = "shanghaiguanlan-local-backup.v1"
 BACKUP_FORMAT_VERSION = 1
-BACKUP_APP_VERSION = "0.2.0"
+BACKUP_APP_VERSION = DEFAULT_APP_VERSION
 BACKUP_ARCHIVE_SUFFIX = ".guanlan-backup"
 BACKUP_KINDS = frozenset({"manual", "automatic", "pre_restore"})
 MANIFEST_ARCHIVE_PATH = "manifest.json"
@@ -545,7 +547,7 @@ def create_backup(
                 "backup_id": backup_id,
                 "created_at": created_at_text,
                 "kind": kind,
-                "app_version": BACKUP_APP_VERSION,
+                "app_version": current_app_version(),
                 "source_mode": layout.mode,
                 "layout_version": layout.layout_version,
                 "business_counts": _business_counts(table_counts),

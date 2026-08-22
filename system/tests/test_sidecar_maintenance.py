@@ -17,8 +17,8 @@ SYSTEM_ROOT = Path(__file__).resolve().parents[1]
 SIDECAR_ENTRY = SYSTEM_ROOT / "desktop" / "sidecar_main.py"
 
 
-def _create_layout(root: Path) -> DataLayout:
-    layout = DataLayout.internal(root)
+def _create_layout(root: Path, *, mode: str = "internal") -> DataLayout:
+    layout = DataLayout.internal(root) if mode == "internal" else DataLayout.formal(root)
     layout.ensure_support_directories()
     with closing(sqlite3.connect(layout.database_path)) as connection:
         connection.executescript(
@@ -127,3 +127,27 @@ def test_sidecar_refuses_mutating_maintenance_while_port_is_owned(tmp_path):
     assert result["error"]["code"] == "BACKUP_OPERATION_FAILED"
     assert "仍在运行" in result["error"]["message"]
     assert not list(layout.backup_dir.glob(f"*{BACKUP_ARCHIVE_SUFFIX}"))
+
+
+def test_sidecar_release_prepare_is_atomic_and_idempotent_for_formal_data(tmp_path):
+    layout = _create_layout(tmp_path / "Shanghaiguanlan" / "data", mode="formal")
+
+    prepared_process, prepared = _run(layout, "release-prepare", "--version", "0.1.0-rc.1")
+
+    assert prepared_process.returncode == 0
+    assert prepared["ok"] is True
+    assert prepared["data"]["status"] == "upgraded"
+    assert prepared["data"]["automatic_backup"]["kind"] == "automatic"
+    assert prepared["data"]["safety_backup"]["kind"] == "pre_restore"
+    assert len(list(layout.backup_dir.glob(f"*{BACKUP_ARCHIVE_SUFFIX}"))) == 2
+
+    current_process, current = _run(layout, "release-prepare", "--version", "0.1.0-rc.1")
+
+    assert current_process.returncode == 0
+    assert current["data"] == {
+        "status": "current",
+        "app_version": "0.1.0-rc.1",
+        "automatic_backup": None,
+        "safety_backup": None,
+    }
+    assert len(list(layout.backup_dir.glob(f"*{BACKUP_ARCHIVE_SUFFIX}"))) == 2

@@ -21,6 +21,7 @@ use tauri::{
 use uuid::Uuid;
 
 const SIDECAR_NAME: &str = "guanlan-backend.exe";
+const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 const HEALTH_ADDRESS: &str = "127.0.0.1:18012";
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(45);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(8);
@@ -231,7 +232,7 @@ fn open_static_url(url: &str) -> Result<(), String> {
         command.arg(url);
         hide_child_console(&mut command);
         command.spawn().map_err(|error| error.to_string())?;
-        return Ok(());
+        Ok(())
     }
     #[cfg(not(windows))]
     {
@@ -539,6 +540,7 @@ fn spawn_sidecar<R: Runtime, M: Manager<R>>(app: &M) -> Result<(Child, String), 
         .current_dir(&data_dir)
         .env("GUANLAN_DATA_DIR", &data_dir)
         .env("GUANLAN_DATA_MODE", data_mode)
+        .env("GUANLAN_APP_VERSION", APP_VERSION)
         .env("GUANLAN_DESKTOP_LAUNCH_TOKEN", &launch_token)
         .stdin(Stdio::piped())
         .stdout(Stdio::from(stdout))
@@ -559,6 +561,7 @@ fn spawn_sidecar<R: Runtime, M: Manager<R>>(app: &M) -> Result<(Child, String), 
 }
 
 fn start_and_store_sidecar(app: &AppHandle) -> Result<(), String> {
+    prepare_release_data(app)?;
     let (mut child, launch_token) = spawn_sidecar(app)?;
     let Some(state) = app.try_state::<DesktopState>() else {
         stop_child(&mut child);
@@ -666,6 +669,7 @@ fn run_sidecar_maintenance(app: &AppHandle, arguments: &[String]) -> Result<Valu
         .current_dir(&data_dir)
         .env("GUANLAN_DATA_DIR", &data_dir)
         .env("GUANLAN_DATA_MODE", data_mode)
+        .env("GUANLAN_APP_VERSION", APP_VERSION)
         .env_remove("GUANLAN_DESKTOP_LAUNCH_TOKEN")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -675,6 +679,30 @@ fn run_sidecar_maintenance(app: &AppHandle, arguments: &[String]) -> Result<Valu
         .output()
         .map_err(|_| "无法启动本机数据维护程序。".to_string())?;
     maintenance_response(&output.stdout, &output.stderr, output.status.success())
+}
+
+fn release_prepare_arguments(
+    mode: &str,
+    database_exists: bool,
+    app_version: &str,
+) -> Option<Vec<String>> {
+    if mode != "formal" || !database_exists {
+        return None;
+    }
+    Some(vec![
+        "release-prepare".to_string(),
+        "--version".to_string(),
+        app_version.to_string(),
+    ])
+}
+
+fn prepare_release_data(app: &AppHandle) -> Result<(), String> {
+    let (mode, data_dir) = data_directory(app)?;
+    let database_exists = data_dir.join("012-system.db").is_file();
+    let Some(arguments) = release_prepare_arguments(&mode, database_exists, APP_VERSION) else {
+        return Ok(());
+    };
+    run_sidecar_maintenance(app, &arguments).map(|_| ())
 }
 
 fn run_with_sidecar_paused(app: &AppHandle, arguments: &[String]) -> Result<Value, String> {
@@ -1115,20 +1143,8 @@ pub fn run() {
             let (_, data_dir) = data_directory(app).map_err(std::io::Error::other)?;
             let should_start = DESKTOP_DATA_MODE == "internal" || formal_data_can_start(&data_dir);
             if should_start {
-                match spawn_sidecar(app) {
-                    Ok((child, launch_token)) => {
-                        let state = app.state::<DesktopState>();
-                        *state
-                            .child
-                            .lock()
-                            .map_err(|_| std::io::Error::other("桌面进程状态锁不可用"))? =
-                            Some(child);
-                        *state
-                            .launch_token
-                            .lock()
-                            .map_err(|_| std::io::Error::other("桌面启动令牌状态锁不可用"))? =
-                            Some(launch_token);
-                    }
+                match start_and_store_sidecar(app.handle()) {
+                    Ok(()) => {}
                     Err(error) if DESKTOP_DATA_MODE == "formal" => {
                         let state = app.state::<DesktopState>();
                         *state
@@ -1189,9 +1205,10 @@ mod tests {
     use super::{
         acquire_maintenance, data_directory_for_mode, formal_layout_metadata_is_valid,
         health_response_matches, maintenance_blocks_exit, maintenance_response,
-        replace_extension_tree, restore_maintenance_arguments, sidecar_log_path,
-        validate_onboarding_state, DesktopState, OnboardingState, DESKTOP_DATA_MODE,
-        FORMAL_APP_DIRECTORY_NAME, FORMAL_DATA_DIRECTORY_NAME, INTERNAL_DATA_DIRECTORY_NAME,
+        release_prepare_arguments, replace_extension_tree, restore_maintenance_arguments,
+        sidecar_log_path, validate_onboarding_state, DesktopState, OnboardingState,
+        DESKTOP_DATA_MODE, FORMAL_APP_DIRECTORY_NAME, FORMAL_DATA_DIRECTORY_NAME,
+        INTERNAL_DATA_DIRECTORY_NAME,
     };
 
     fn desktop_state() -> DesktopState {
@@ -1294,6 +1311,26 @@ mod tests {
         assert_eq!(
             sidecar_log_path("internal", data_root),
             data_root.join("sidecar.log")
+        );
+    }
+
+    #[test]
+    fn release_preparation_only_runs_for_existing_formal_data() {
+        assert_eq!(
+            release_prepare_arguments("formal", true, "0.1.0-rc.1"),
+            Some(vec![
+                "release-prepare".to_string(),
+                "--version".to_string(),
+                "0.1.0-rc.1".to_string(),
+            ])
+        );
+        assert_eq!(
+            release_prepare_arguments("formal", false, "0.1.0-rc.1"),
+            None
+        );
+        assert_eq!(
+            release_prepare_arguments("internal", true, "0.1.0-rc.1"),
+            None
         );
     }
 

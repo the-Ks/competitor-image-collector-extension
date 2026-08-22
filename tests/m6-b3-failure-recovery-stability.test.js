@@ -166,6 +166,50 @@ test("page readiness remains a bounded temporary failure instead of incomplete d
   assert.equal(failureBody(calls).retryable, true);
 });
 
+test("closing the task page during loading releases the lease without completing the task", async () => {
+  const calls = [];
+  const removedByCleanup = [];
+  const task = taskPayload({ id: 81, lease_token: "opaque-lease-token-page-closed" });
+  let onRemoved = null;
+  const chromeApi = {
+    runtime: { lastError: null },
+    tabs: {
+      async create() {
+        return { id: 91, status: "loading", url: task.target_url };
+      },
+      onUpdated: {
+        addListener() {},
+        removeListener() {}
+      },
+      onRemoved: {
+        addListener(listener) {
+          onRemoved = listener;
+        },
+        removeListener() {}
+      },
+      async remove(tabId) {
+        removedByCleanup.push(tabId);
+      }
+    }
+  };
+
+  const execution = serviceWorker.executeManualCollectionTask(chromeApi, {
+    fetchFn: failureFetch(task, calls, "RETRYABLE_FAILED")
+  });
+  for (let attempt = 0; attempt < 20 && !onRemoved; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  assert.equal(typeof onRemoved, "function");
+  onRemoved(91);
+  const result = await execution;
+
+  assert.deepEqual(result, { ok: false, code: "STALE_TARGET", userMessage: "监控页面已切换，未覆盖当前商品" });
+  assert.equal(failureBody(calls).error_code, "STALE_TARGET");
+  assert.equal(failureBody(calls).retryable, true);
+  assert.equal(calls.some((call) => call.url.endsWith("/complete")), false);
+  assert.deepEqual(removedByCleanup, [91]);
+});
+
 test("reader failure codes keep unsupported and incomplete pages blocked", async () => {
   const cases = [
     { id: 77, code: "TAOBAO_VISIBLE_EXPORT_UNSUPPORTED_PAGE", expected: "UNSUPPORTED_PAGE" },

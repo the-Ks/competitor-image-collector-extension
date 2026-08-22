@@ -1,24 +1,26 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m6-release-r4-windows-installer-upgrade-protection"
+status: "m6-release-r4-clean-windows-and-real-chrome-acceptance"
 ---
 
 # 下一步
 
 ```text
-  NEXT = M6_RELEASE_R4_WINDOWS_INSTALLER_UPGRADE_PROTECTION
+  NEXT = M6_RELEASE_R4_CLEAN_WINDOWS_AND_REAL_CHROME_ACCEPTANCE
 ```
 
 ## 当前下一步
 
-## M6-Release-R4 Windows 安装包与升级保护
+## M6-Release-R4 干净 Windows 与真实 Chrome 发布验收
 
-- KNOWN: R3-1 已完成正式数据目录和显式迁移基础，R3-2 已完成首次启动/插件连接引导，R3-3 已完成可校验的本机备份、外部导出、恢复前自动备份、失败回滚和 sidecar 生命周期编排。
-- NEXT: 生成正式 Windows 安装包，明确安装/升级/卸载的数据保留规则，并在干净 Windows 环境验收“安装 → 首次启动 → 正式目录确认/迁移 → Chrome 扩展加载 → 插件心跳 → 淘宝登录提示 → 首个商品 → 备份/导出/恢复 → 升级 → 卸载保留数据”。
-- NEXT: 升级前必须验证现有正式数据布局和数据库版本，必要时先创建可恢复备份；安装失败或升级失败不得留下半升级数据库或删除客户数据。
-- FROZEN: R4 不静默迁移真实 `system/data`，不静默修改 Chrome，不把内部 `r2-internal-test` 产物当正式包，不增加云端、手机端、账号系统或新业务功能。
-- UNKNOWN: 正式客户模式 EXE、真实 Chrome 插件加载/心跳、真实数据迁移和 M6-B.3 真实失败/租约恢复仍未人工验收；这些必须作为发布门槛单独保留证据。
+- KNOWN: `0.1.0-rc.1` 当前用户级 NSIS 候选安装包、WebView2 bootstrapper、运行资源、桌面/开始菜单入口、跨版本备份/原子升级、默认保留数据的卸载语义和隔离自动化验证已经实现。
+- KNOWN: 候选安装包 SHA-256 为 `677F98DA8B26C76C96DC9E96C8E6D598784966EB9E5190B432C9413BF49895B0`，Authenticode 为 `NotSigned`；它是内部 RC，不是客户正式 `v0.1.0`。
+- NEXT: 在没有 Python、Node、Rust 和源码的独立 Windows 环境运行 `acceptance/r4-clean-windows-acceptance.ps1`，完成安装、首次启动、插件释放/启用/心跳、淘宝登录、多个商品、任务、历史/近期调整、备份/导出/恢复、托盘退出、覆盖升级、默认保留数据的卸载和重装恢复，并保存 JSON 证据。
+- NEXT: 在真实 Chrome 逐项验证任务页中途关闭、页面未就绪、登录失效或权限失败、失败重试、租约释放/过期回收与重新执行，确认没有重复活动任务。
+- NEXT: 记录 Chrome Web Store 非公开发布状态和 Windows 代码签名方案；未发布或未签名时只能继续作为内测包，并如实提示可能出现 SmartScreen 警告。
+- FROZEN: 不执行真实数据迁移，不静默修改 Chrome，不读取 Cookie/Token/Storage/Profile，不增加在线自动更新、云端、手机端、账号系统或新业务功能。
+- UNKNOWN: `R4_CLEAN_WINDOWS_FULL_WORKFLOW`、`M6_B3_REAL_CHROME_FAILURE_RETEST` 和 `M6_B3_REAL_CHROME_LEASE_RECOVERY_RETEST` 均为 `NOT_RUN`。
 
 ## M6-Release-R3-3 备份与恢复界面
 
@@ -146,12 +148,12 @@ M6-B.3 自动化收口已完成；当前等待真实 Chrome 失败路径验收�
 M6-B.1 的本机任务队列与领取合同已由 M6-B.2 接上手动插件执行；`M6_AR2R_DEFAULT_SCOPE_REAL_RETEST` 仍是独立的 UNKNOWN 事实，不在本轮补做。
 
 ```text
-  NEXT = M6_RELEASE_R4_WINDOWS_INSTALLER_UPGRADE_PROTECTION
+  NEXT = M6_RELEASE_R4_CLEAN_WINDOWS_AND_REAL_CHROME_ACCEPTANCE
 ```
 
 ## 当前不得执行
 
-- R4 只处理正式安装包、升级/卸载数据保护和干净电脑验收；不借此实现自动更新、云同步、MySQL、多租户、SaaS、手机端或其他平台扩展。
+- R4 当前只完成干净电脑与真实 Chrome 发布验收；不借此实现在线自动更新、云同步、MySQL、多租户、SaaS、手机端或其他平台扩展。
 - 不自动访问真实电商网站，不实现账号池、验证码绕过或平台风控绕过。
 - 不删除旧 `D:\work\012-system`。
 - 不 push、PR、merge main 或修改 remote。
