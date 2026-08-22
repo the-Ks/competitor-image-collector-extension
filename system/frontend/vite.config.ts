@@ -8,6 +8,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     define: {
       __GUANLAN_BACKEND_ORIGIN__: JSON.stringify(desktopBackendOrigin),
+      __GUANLAN_DESKTOP_APP__: JSON.stringify(mode === 'desktop'),
     },
     server: {
       host: '127.0.0.1',

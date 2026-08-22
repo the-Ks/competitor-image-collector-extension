@@ -64,8 +64,9 @@ def main() -> int:
     except DataLayoutError as error:
         raise RuntimeError(str(error)) from error
     if data_mode == "formal":
-        if not layout.database_path.is_file() or not (layout.root / "data-layout.json").is_file():
-            raise RuntimeError("正式数据目录尚未完成迁移，不能直接启动正式数据模式。")
+        marker = layout.root / "data-layout.json"
+        if not marker.is_file():
+            raise RuntimeError("正式数据目录尚未确认，不能直接启动正式数据模式。")
     if data_mode == "formal":
         layout.ensure_support_directories()
     else:

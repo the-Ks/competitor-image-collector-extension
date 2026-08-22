@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Project 012 Image Discovery MVP",
-  "version": "0.1.0",
-  "description": "Discover image resources on the current page and save selected candidates locally.",
+  "name": "商海观澜采集伴侣",
+  "version": "0.2.0",
+  "description": "为商海观澜读取淘宝商品可见信息并保存到本机工作台。",
   "permissions": [
     "activeTab",
     "scripting",

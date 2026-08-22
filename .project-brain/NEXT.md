@@ -1,24 +1,31 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m6-release-r3-data-directory"
+status: "m6-release-r3-backup-restore-ui"
 ---
 
 # 下一步
 
 ```text
-  NEXT = M6_RELEASE_R3_FIRST_RUN_ONBOARDING_PLUGIN_INSTALL
+  NEXT = M6_RELEASE_R3_3_BACKUP_RESTORE_UI
 ```
 
 ## 当前下一步
 
-## M6-Release-R3-1 正式数据目录与迁移
+## M6-Release-R3-3 备份与恢复界面
 
-- KNOWN: 正式目录和显式迁移工具已实现并通过专项验证；R2 默认仍使用隔离测试目录。
-- KNOWN: 真实 `system/data` 未迁移，正式模式未作为默认启动路径；迁移必须由用户显式执行，并要求 `18012` 未监听。
-- KNOWN: 迁移会先创建备份，再复制数据库/图片并进行完整性、表计数和 SHA-256 清单校验；目标目录存在或路径重叠时 fail-closed。
-- UNKNOWN: 正式模式桌面人工验收、真实数据迁移、首次启动引导和插件安装流程仍未完成。
-- NEXT: 在保持 R2 隔离默认值的前提下，实现可恢复的首次启动引导、正式模式选择和插件安装/连接检查；不制作正式安装包或自动更新。
+- KNOWN: R3-1 已完成正式目录、显式迁移、备份和校验基础；R3-2 已完成首次启动与插件连接引导、扩展稳定释放、心跳/版本检查和运行状态入口。
+- KNOWN: R3-2 内部测试 EXE、全量自动化、Rust internal/formal、托盘生命周期和桌面/移动视觉验证均通过；真实数据未迁移，正式数据目录仍未创建。
+- NEXT: 基于 R3-1 的备份合同实现客户可见的备份列表、创建备份、恢复前确认、恢复校验和失败回滚界面；所有自动化继续使用隔离数据。
+- FROZEN: R3-3 不执行真实数据迁移，不自动修改 Chrome，不制作正式安装包或自动更新，不增加云端、手机端或新业务功能。
+- UNKNOWN: 正式客户模式 EXE 与真实 Chrome 插件安装/心跳仍需人工验收；M6-B.3 真实失败恢复和租约恢复继续作为 R4 发布门槛。
+
+## M6-Release-R3-2 首次启动与插件连接引导
+
+- KNOWN: 正式模式由构建配置决定，客户界面不展示测试模式；正式目录未就绪时只进入引导，不启动 sidecar，且不会自动迁移旧数据。
+- KNOWN: 插件文件释放到 `%LOCALAPPDATA%/Shanghaiguanlan/browser-extension`；App 只提供打开 Chrome 扩展页/目录，插件通过 `local-connector-heartbeat.v1` 报告连接、版本和真实任务驱动的淘宝状态。
+- KNOWN: 引导可中断、恢复、重新打开；完成后进入工作台，并保留运行状态和重新配置入口。
+- KNOWN: 内部测试产物为 `system/desktop/artifacts/m6-release-r3-2-internal/商海观澜.exe`，不是正式客户安装包。
 
 ## M6-Release-R2 Tauri 桌面 App 基础闭环
 
@@ -133,12 +140,12 @@ M6-B.3 自动化收口已完成；当前等待真实 Chrome 失败路径验收�
 M6-B.1 的本机任务队列与领取合同已由 M6-B.2 接上手动插件执行；`M6_AR2R_DEFAULT_SCOPE_REAL_RETEST` 仍是独立的 UNKNOWN 事实，不在本轮补做。
 
 ```text
-  NEXT = M6_RELEASE_R3_FIRST_RUN_ONBOARDING_PLUGIN_INSTALL
+  NEXT = M6_RELEASE_R3_3_BACKUP_RESTORE_UI
 ```
 
 ## 当前不得执行
 
-- R3 前不扩展 R2 为正式安装包、自动更新、数据迁移、云同步、MySQL、多租户、SaaS、手机端或其他平台扩展。
+- R4 前不扩展内部测试产物为正式安装包、自动更新、云同步、MySQL、多租户、SaaS、手机端或其他平台扩展。
 - 不自动访问真实电商网站，不实现账号池、验证码绕过或平台风控绕过。
 - 不删除旧 `D:\work\012-system`。
 - 不 push、PR、merge main 或修改 remote。

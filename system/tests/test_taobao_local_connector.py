@@ -5,6 +5,7 @@ import json
 import subprocess
 import sys
 from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -80,6 +81,59 @@ def test_local_connector_health_reports_loopback_contract(tmp_path):
         "port": 18012,
         "platforms": ["TAOBAO"],
         "schemas": ["taobao-visible-product.v1"],
+    }
+
+
+def test_connector_status_is_heartbeat_driven_and_keeps_login_state_explicit(tmp_path):
+    with local_connector_client(tmp_path) as client:
+        initial = client.get("/api/v1/local-connector/status")
+        heartbeat = client.post(
+            "/api/v1/local-connector/heartbeat",
+            json={
+                "schema": "local-connector-heartbeat.v1",
+                "extension_name": "商海观澜采集伴侣",
+                "extension_version": "0.2.0",
+                "taobao_status": "AVAILABLE",
+            },
+        )
+        connected = client.get("/api/v1/local-connector/status")
+
+    assert initial.status_code == 200
+    assert initial.json()["status"] == "not_detected"
+    assert initial.json()["taobao_status"] == "NOT_VERIFIED"
+    assert heartbeat.status_code == 200
+    assert heartbeat.json()["status"] == "accepted"
+    assert connected.json()["status"] == "connected"
+    assert connected.json()["version_status"] == "current"
+    assert connected.json()["taobao_status"] == "AVAILABLE"
+    assert connected.json()["extension_name"] == "商海观澜采集伴侣"
+
+
+def test_connector_status_expires_without_guessing_plugin_or_login_state(tmp_path):
+    with local_connector_client(tmp_path) as client:
+        client.post(
+            "/api/v1/local-connector/heartbeat",
+            json={
+                "schema": "local-connector-heartbeat.v1",
+                "extension_name": "商海观澜采集伴侣",
+                "extension_version": "0.1.0",
+                "taobao_status": "LOGIN_EXPIRED",
+            },
+        )
+        client.app.state.connector_heartbeat["last_seen_at"] = (
+            datetime.now(timezone.utc) - timedelta(minutes=2)
+        )
+        expired = client.get("/api/v1/local-connector/status")
+
+    assert expired.status_code == 200
+    assert expired.json() == {
+        "status": "not_detected",
+        "extension_name": None,
+        "extension_version": None,
+        "expected_extension_version": "0.2.0",
+        "version_status": "unknown",
+        "taobao_status": "NOT_VERIFIED",
+        "last_seen_at": None,
     }
 
 

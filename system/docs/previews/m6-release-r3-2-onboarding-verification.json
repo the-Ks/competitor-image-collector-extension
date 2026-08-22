@@ -1,0 +1,29 @@
+{
+  "stage": "M6-Release-R3-2",
+  "verified_at": "2026-08-22T11:55:00+08:00",
+  "browser": "Google Chrome headless via Playwright 1.55.0",
+  "scenarios": [
+    {
+      "name": "connector-not-detected-desktop",
+      "viewport": { "width": 1440, "height": 1000 },
+      "screenshot": "m6-release-r3-2-onboarding-desktop.png",
+      "horizontal_overflow": false,
+      "control_text_overflow": false,
+      "console_errors": 0,
+      "failed_requests": 0
+    },
+    {
+      "name": "extension-release-mobile",
+      "viewport": { "width": 390, "height": 844 },
+      "screenshot": "m6-release-r3-2-onboarding-mobile.png",
+      "horizontal_overflow": false,
+      "control_text_overflow": false,
+      "console_errors": 0,
+      "failed_requests": 0
+    }
+  ],
+  "notes": [
+    "Tauri commands and loopback responses were mocked with anonymous isolated data for visual verification.",
+    "No formal data directory or real Taobao page was opened."
+  ]
+}

@@ -2371,6 +2371,15 @@ test("M4-C.2 service worker saves live visible Taobao payload to fixed loopback 
   assert.deepEqual(JSON.parse(fetchCalls[0].request.body), visibleReport);
   assert.equal(calls.some((call) => call.sendMessage?.type === productCalibration.VISIBLE_PRODUCT_COLLECT_MESSAGE_TYPE), true);
   assert.equal(calls.some((call) => call.download), false);
+
+  let heartbeatBody = null;
+  await serviceWorker.sendConnectorHeartbeat({
+    fetchFn: async (_url, init) => {
+      heartbeatBody = JSON.parse(init.body);
+      return { ok: true, json: async () => ({ status: "accepted", connector: { status: "connected" } }) };
+    }
+  });
+  assert.equal(heartbeatBody.taobao_status, "AVAILABLE");
 });
 
 test("M4-C.2 service worker handles idempotent, failed and stale local-system saves fail-closed", async () => {

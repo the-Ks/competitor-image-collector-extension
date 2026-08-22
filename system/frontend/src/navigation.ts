@@ -21,6 +21,7 @@ const titleByPath = [
   { prefix: '/products', title: '监控商品' },
   { prefix: '/changes', title: '近期调整' },
   { prefix: '/tasks', title: '采集任务' },
+  { prefix: '/runtime', title: '运行状态' },
   { prefix: '/notifications', title: '通知中心' },
   { prefix: '/settings', title: '系统设置' },
 ];

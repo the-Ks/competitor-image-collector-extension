@@ -1,7 +1,7 @@
 ---
 type: project-brain-decisions
 project: "012"
-status: "m6-b2-daily-local-monitoring-automation-decisions"
+status: "m6-release-r3-first-run-onboarding-decisions"
 ---
 
 # 统一决策
@@ -111,3 +111,9 @@ status: "m6-b2-daily-local-monitoring-automation-decisions"
 83. formal sidecar mode 只有在正式目录同时存在数据库和布局标记时才允许启动；internal mode 仍是默认值，避免把未迁移目录或真实 `system/data` 当作正式目录。
 84. 正式模式的 sidecar 日志进入正式数据目录的 `logs` 支持目录；迁移完成时一并创建 `backups`、`logs` 和 `cache`，不把运行日志写到商品数据根目录。
 85. R3-1 只收口数据目录和迁移基础，不提前实现首次启动引导、插件安装、正式安装包、自动更新、云同步或新业务功能；后续 R3 需在此基础上补可恢复用户流程。
+86. R3-2 的 internal/formal 数据模式只能由编译期 `GUANLAN_DESKTOP_DATA_MODE` 决定；客户正式包不展示测试模式选择，内部构建继续使用隔离 internal 目录。
+87. 正式数据目录未就绪时允许 Tauri 壳进入首次启动引导，但不启动 sidecar；只有用户显式创建空白正式工作区或完成 R3-1 迁移后才启动服务，禁止自动迁移 `system/data`。
+88. 采集伴侣固定释放到 `%LOCALAPPDATA%/Shanghaiguanlan/browser-extension`；App 只打开 Chrome 扩展管理页和插件目录，不静默安装、启用或修改 Chrome。
+89. 插件连接使用 `local-connector-heartbeat.v1` 内存心跳；无有效心跳只表示“未检测到插件，可能未安装或 Chrome 未启动”。淘宝状态只能由真实任务结果更新为尚未验证、可用或登录失效，不读取 Cookie、Token、Storage 或 Profile。
+90. R3-2 引导只持久化无敏感进度，可中断、恢复、重新打开；完成后直接进入工作台，并保留运行状态和重新配置插件入口。
+91. R3-2 只交付隔离内部测试 EXE，不视为正式客户安装包；正式客户模式、真实 Chrome 插件流程、真实数据迁移和 M6-B.3 真实失败/租约恢复仍须在发布前分别验收。

@@ -2,7 +2,7 @@
 type: project-brain-report-index
 project: "012"
 scope: "integration"
-status: "m6-b3-failure-recovery-stability"
+status: "m6-release-r3-first-run-onboarding"
 ---
 
 # 集成报告索引
@@ -15,6 +15,8 @@ status: "m6-b3-failure-recovery-stability"
 - [[REPORTS/README|报告总索引]]
 
 ## 集成报告
+
+- [[REPORTS/integration/2026-08-22-m6-release-r3-2-first-run-plugin-onboarding|2026-08-22-m6-release-r3-2-first-run-plugin-onboarding]]
 
 - [[REPORTS/integration/2026-08-22-m6-release-r3-1-formal-data-directory|2026-08-22-m6-release-r3-1-formal-data-directory]]
 

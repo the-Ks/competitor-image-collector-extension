@@ -1,7 +1,7 @@
 ---
 type: project-brain-roadmap
 project: "012"
-status: "m6-release-r3-data-directory"
+status: "m6-release-r3-backup-restore-ui"
 ---
 
 # 总路线
@@ -39,7 +39,7 @@ status: "m6-release-r3-data-directory"
 - KNOWN: 统一目录真实 Chrome 闭环已通过，`M5_UNIFIED_LOCAL_LOOP = CLOSED`。
 - KNOWN: M5-R1 已将 HOME、报告总索引、插件/系统/集成分类索引接成单一 Obsidian 图谱。
 - UNKNOWN: 旧 `D:\work\012-system` 的归档或删除尚未授权。
-- KNOWN: M6-Release-R2 已完成 Tauri 2 内部桌面启动闭环；正式数据目录、首次启动引导、插件安装和正式安装包仍属于 R3。
+- KNOWN: M6-Release-R2 已完成 Tauri 2 内部桌面启动闭环；R3-1 正式数据目录和 R3-2 首次启动/插件引导已完成，备份恢复界面与正式安装包仍待后续阶段。
 
 ## 阶段 2：本机数据耐久性与桌面 APP
 
@@ -56,12 +56,12 @@ M6-Release-R2 已完成的内部基础闭环：
 - 已实现单实例、窗口关闭到托盘、明确“退出应用”才关闭 sidecar、端口冲突 fail-closed、品牌标题/图标和安全退出。
 - R2 只使用隔离的 `r2-internal-test` 应用数据目录，未读取、迁移或修改 `system/data`；已有插件继续经固定 `127.0.0.1:18012` 协作。
 
-R3 仍需完成：
+R3 总体范围：
 
-- 定义正式用户数据目录、迁移和保留策略，不能沿用内部测试目录或修改现有真实数据。
-- 完成首次启动引导和插件安装流程；插件仍通过固定本机 loopback API 推送数据。
-- 明确卸载保留数据、备份/恢复/导出与插件连接状态的产品流程。
-- 正式安装包和自动更新需要另行实施与验证，本轮未进入。
+- 已定义正式用户数据目录、迁移和保留策略，没有沿用内部测试目录或修改现有真实数据。
+- 已完成首次启动引导和插件安装/连接检查流程；插件仍通过固定本机 loopback API 推送数据。
+- 下一步完成备份/恢复界面和卸载保留数据边界。
+- 正式安装包和自动更新需要在 R4 另行实施与验证。
 
 M6-Release-R3-1 已完成的正式数据目录基础：
 
@@ -69,11 +69,18 @@ M6-Release-R3-1 已完成的正式数据目录基础：
 - 显式迁移工具先备份 SQLite/图片，再将旧 `system/data` 复制到不存在的正式目录，并验证数据库完整性、表计数和图片 SHA-256 清单；不会自动执行真实迁移。
 - sidecar 支持 `internal` 和已迁移的 `formal` 模式，R2 默认保持 `internal`；正式日志进入 `data/logs`。
 
-R3-2 仍需完成：
+M6-Release-R3-2 已完成的首次启动与插件连接引导：
 
-- 首次启动引导、正式模式选择和迁移失败后的可恢复提示。
-- 插件安装/连接检查流程。
-- 正式模式人工桌面验收，以及用户明确授权后的真实数据迁移。
+- 数据模式由编译期配置决定，客户界面不显示测试/正式模式切换；正式目录未就绪时只进入可恢复引导，不启动 sidecar，也不自动迁移旧数据。
+- 引导覆盖服务、数据目录、Chrome、扩展释放、插件心跳/版本、真实任务驱动的淘宝状态和第一个监控商品；完成后保留运行状态/重新配置入口。
+- 扩展释放到 `%LOCALAPPDATA%/Shanghaiguanlan/browser-extension`，App 不静默修改 Chrome，只打开扩展管理页和插件目录。
+- 自动化、internal/formal Rust 测试、内部 EXE、托盘生命周期和桌面/移动视觉验证已通过；正式客户模式和真实 Chrome 人工验收仍待执行。
+
+M6-Release-R3-3 下一步：
+
+- 实现客户可见的备份列表、创建、恢复确认、恢复校验和失败回滚界面。
+- 自动化继续使用隔离目录，不创建或修改正式数据目录，不执行真实数据迁移。
+- 完成后进入 R4 正式安装包；M6-B.3 真实 Chrome 失败恢复与租约恢复仍是发布门槛。
 
 本阶段不把浏览器插件强行塞进 Tauri；插件与 APP 通过本机 API 协作。
 
@@ -175,10 +182,10 @@ M6_B3_FAILURE_CLASSIFICATION = PASS
 M6_B3_RETRY_POLICY_SERVER_AUTHORITATIVE = PASS
 M6_B3_AUTOMATED_VALIDATION = PASS
 M6_B3_REAL_CHROME_FAILURE_RETEST = NOT_RUN
-NEXT = M6_RELEASE_R3_DESKTOP_DATA_DIRECTORY_ONBOARDING_PLUGIN_INSTALL
+NEXT = M6_RELEASE_R3_3_BACKUP_RESTORE_UI
 ```
 
-当前首发客户界面和 R2 内部桌面启动闭环已完成，但整版本地 v0.1 发布准备仍等待 M6-B.3 真实 Chrome 失败路径与租约恢复验收，以及 R3 的正式数据目录、首次启动和插件安装流程。
+当前首发客户界面、R2 内部桌面启动闭环、R3-1 正式数据基础和 R3-2 首次启动/插件连接引导已完成。整版本地 v0.1 发布准备仍等待 R3-3 备份恢复界面、R4 正式安装包，以及 M6-B.3 真实 Chrome 失败路径与租约恢复验收。
 
 定时采集必须依赖用户本机可见浏览器和已授权页面，不实现账号池、云端模拟登录或绕过平台风控。
 

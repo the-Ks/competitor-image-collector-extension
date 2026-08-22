@@ -80,6 +80,15 @@ test("a Taobao login redirect is blocked immediately and never completed", async
   });
   assert.equal(calls.some((call) => call.url.endsWith("/complete")), false);
   assert.deepEqual(removed, [81]);
+
+  let heartbeatBody = null;
+  await serviceWorker.sendConnectorHeartbeat({
+    fetchFn: async (_url, init) => {
+      heartbeatBody = JSON.parse(init.body);
+      return jsonResponse({ status: "accepted", connector: { status: "connected" } });
+    }
+  });
+  assert.equal(heartbeatBody.taobao_status, "LOGIN_EXPIRED");
 });
 
 test("a Taobao verification redirect is blocked with an actionable reason", async () => {

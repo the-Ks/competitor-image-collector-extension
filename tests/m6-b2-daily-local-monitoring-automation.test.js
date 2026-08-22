@@ -124,7 +124,11 @@ test("daily alarm is a bounded local dispatcher and only registers the named ala
   assert.equal(typeof listeners.startup, "function");
   assert.equal(typeof listeners.installed, "function");
 
-  assert.equal(created.length, 1);
-  assert.equal(created[0].name, serviceWorker.DAILY_COLLECTION_ALARM_NAME);
-  assert.equal(created[0].info.periodInMinutes, serviceWorker.AUTOMATIC_COLLECTION_DISPATCH_INTERVAL_MINUTES);
+  assert.equal(created.length, 2);
+  const dailyAlarm = created.find((item) => item.name === serviceWorker.DAILY_COLLECTION_ALARM_NAME);
+  const heartbeatAlarm = created.find((item) => item.name === serviceWorker.CONNECTOR_HEARTBEAT_ALARM_NAME);
+  assert.ok(dailyAlarm);
+  assert.equal(dailyAlarm.info.periodInMinutes, serviceWorker.AUTOMATIC_COLLECTION_DISPATCH_INTERVAL_MINUTES);
+  assert.ok(heartbeatAlarm);
+  assert.equal(heartbeatAlarm.info.periodInMinutes, serviceWorker.CONNECTOR_HEARTBEAT_INTERVAL_MINUTES);
 });

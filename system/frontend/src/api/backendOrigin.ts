@@ -1,4 +1,5 @@
 declare const __GUANLAN_BACKEND_ORIGIN__: string;
+declare const __GUANLAN_DESKTOP_APP__: boolean;
 
 const backendOrigin = __GUANLAN_BACKEND_ORIGIN__.replace(/\/+$/, '');
 const localApiPath = /^\/api\/v1\//;
@@ -16,4 +17,8 @@ export function backendAssetUrl(path: string | null) {
     return backendOrigin ? null : path;
   }
   return backendApiUrl(path);
+}
+
+export function isDesktopBuild() {
+  return __GUANLAN_DESKTOP_APP__;
 }

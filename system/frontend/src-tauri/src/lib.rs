@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
     fs::{self, OpenOptions},
@@ -15,7 +16,7 @@ use std::{
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Manager, RunEvent, WindowEvent,
+    AppHandle, Manager, RunEvent, Runtime, WindowEvent,
 };
 use uuid::Uuid;
 
@@ -23,13 +24,52 @@ const SIDECAR_NAME: &str = "guanlan-backend.exe";
 const HEALTH_ADDRESS: &str = "127.0.0.1:18012";
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(45);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(8);
-const DESKTOP_DATA_MODE: &str = "internal";
+const DESKTOP_DATA_MODE: &str = env!("GUANLAN_DESKTOP_DATA_MODE");
 const FORMAL_APP_DIRECTORY_NAME: &str = "Shanghaiguanlan";
 const FORMAL_DATA_DIRECTORY_NAME: &str = "data";
 const INTERNAL_DATA_DIRECTORY_NAME: &str = "r2-internal-test";
+const ONBOARDING_STATE_FILE_NAME: &str = "onboarding-state.json";
+const ONBOARDING_STATE_PENDING_FILE_NAME: &str = "onboarding-state.pending.json";
+const ONBOARDING_STATE_BACKUP_FILE_NAME: &str = "onboarding-state.previous.json";
+const EXTENSION_DIRECTORY_NAME: &str = "browser-extension";
+const EXTENSION_SOURCE_DIRECTORY_NAME: &str = "extension";
+const CHROME_EXTENSIONS_URL: &str = "chrome://extensions";
+const TAOBAO_LOGIN_URL: &str = "https://login.taobao.com";
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(default)]
+struct OnboardingState {
+    completed: bool,
+    current_step: String,
+    data_decision: String,
+    chrome_confirmed: bool,
+    extension_released: bool,
+    first_product_confirmed: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct OnboardingSnapshot {
+    mode: String,
+    data_dir: String,
+    data_status: String,
+    formal_data_ready: bool,
+    data_directory_exists: bool,
+    database_exists: bool,
+    layout_marker_exists: bool,
+    extension_dir: String,
+    extension_installed: bool,
+    extension_version: Option<String>,
+    chrome_installed: bool,
+    chrome_path: Option<String>,
+    backend_status: String,
+    backend_error: Option<String>,
+    onboarding: OnboardingState,
+}
 
 struct DesktopState {
     child: Mutex<Option<Child>>,
+    launch_token: Mutex<Option<String>>,
+    backend_error: Mutex<Option<String>>,
     exiting: AtomicBool,
 }
 
@@ -62,6 +102,137 @@ fn sidecar_path() -> Result<PathBuf, String> {
     Err(format!("未找到 FastAPI sidecar：{}", packaged.display()))
 }
 
+fn extension_source_path() -> Result<PathBuf, String> {
+    let executable = std::env::current_exe().map_err(|error| error.to_string())?;
+    if let Some(parent) = executable.parent() {
+        let packaged = parent.join(EXTENSION_SOURCE_DIRECTORY_NAME);
+        if packaged.is_dir() {
+            return Ok(packaged);
+        }
+    }
+    let development = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("..")
+        .join(EXTENSION_SOURCE_DIRECTORY_NAME);
+    if development.is_dir() {
+        return Ok(development);
+    }
+    Err(format!("未找到采集伴侣文件：{}", development.display()))
+}
+
+fn stable_extension_path<R: Runtime, M: Manager<R>>(app: &M) -> Result<PathBuf, String> {
+    Ok(brand_support_root(app)?.join(EXTENSION_DIRECTORY_NAME))
+}
+
+fn extension_version(path: &Path) -> Option<String> {
+    let content = fs::read_to_string(path.join("manifest.json")).ok()?;
+    serde_json::from_str::<Value>(&content)
+        .ok()?
+        .get("version")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+}
+
+fn copy_extension_tree(source: &Path, destination: &Path) -> Result<(), String> {
+    fs::create_dir_all(destination).map_err(|error| error.to_string())?;
+    for entry in fs::read_dir(source).map_err(|error| error.to_string())? {
+        let entry = entry.map_err(|error| error.to_string())?;
+        let source_path = entry.path();
+        let destination_path = destination.join(entry.file_name());
+        if source_path.is_dir() {
+            copy_extension_tree(&source_path, &destination_path)?;
+        } else if source_path.is_file() {
+            fs::copy(&source_path, &destination_path).map_err(|error| error.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+fn replace_extension_tree(source: &Path, destination: &Path) -> Result<(), String> {
+    let parent = destination
+        .parent()
+        .ok_or_else(|| "无法确定采集伴侣目录。".to_string())?;
+    fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    let suffix = Uuid::new_v4();
+    let pending = parent.join(format!(".{EXTENSION_DIRECTORY_NAME}.pending-{suffix}"));
+    let previous = parent.join(format!(".{EXTENSION_DIRECTORY_NAME}.previous"));
+    if let Err(error) = copy_extension_tree(source, &pending) {
+        let _ = fs::remove_dir_all(&pending);
+        return Err(error);
+    }
+    if !pending.join("manifest.json").is_file() {
+        let _ = fs::remove_dir_all(&pending);
+        return Err("采集伴侣文件不完整，缺少 manifest.json。".to_string());
+    }
+    if previous.exists() {
+        fs::remove_dir_all(&previous).map_err(|error| error.to_string())?;
+    }
+    if destination.exists() {
+        fs::rename(destination, &previous).map_err(|error| error.to_string())?;
+    }
+    if let Err(error) = fs::rename(&pending, destination) {
+        if previous.exists() {
+            let _ = fs::rename(&previous, destination);
+        }
+        return Err(error.to_string());
+    }
+    if previous.exists() {
+        let _ = fs::remove_dir_all(previous);
+    }
+    Ok(())
+}
+
+fn chrome_executable_path() -> Option<PathBuf> {
+    let mut candidates = Vec::new();
+    for variable in ["PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"] {
+        if let Ok(root) = std::env::var(variable) {
+            candidates.push(PathBuf::from(root).join("Google/Chrome/Application/chrome.exe"));
+        }
+    }
+    candidates.push(PathBuf::from(
+        "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    ));
+    candidates.push(PathBuf::from(
+        "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+    ));
+    candidates
+        .into_iter()
+        .find(|path| path.is_file())
+        .or_else(|| {
+            let command = if cfg!(windows) { "where.exe" } else { "which" };
+            let output = Command::new(command).arg("chrome.exe").output().ok()?;
+            if !output.status.success() {
+                return None;
+            }
+            String::from_utf8(output.stdout)
+                .ok()?
+                .lines()
+                .map(str::trim)
+                .map(PathBuf::from)
+                .find(|path| path.is_file())
+        })
+}
+
+fn open_static_url(url: &str) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let mut command = Command::new("explorer.exe");
+        command.arg(url);
+        hide_child_console(&mut command);
+        command.spawn().map_err(|error| error.to_string())?;
+        return Ok(());
+    }
+    #[cfg(not(windows))]
+    {
+        Command::new("xdg-open")
+            .arg(url)
+            .spawn()
+            .map_err(|error| error.to_string())?;
+        Ok(())
+    }
+}
+
 fn data_directory_for_mode(
     mode: &str,
     local_data_root: &Path,
@@ -76,9 +247,8 @@ fn data_directory_for_mode(
     }
 }
 
-fn data_directory(app: &tauri::App) -> Result<(String, PathBuf), String> {
-    let mode = std::env::var("GUANLAN_DESKTOP_DATA_MODE")
-        .unwrap_or_else(|_| DESKTOP_DATA_MODE.to_string());
+fn data_directory<R: Runtime, M: Manager<R>>(app: &M) -> Result<(String, PathBuf), String> {
+    let mode = DESKTOP_DATA_MODE.to_string();
     let local_data_root = app
         .path()
         .local_data_dir()
@@ -89,6 +259,141 @@ fn data_directory(app: &tauri::App) -> Result<(String, PathBuf), String> {
         .map_err(|error| error.to_string())?;
     let data_dir = data_directory_for_mode(&mode, &local_data_root, &app_local_data_root)?;
     Ok((mode, data_dir))
+}
+
+fn brand_support_root<R: Runtime, M: Manager<R>>(app: &M) -> Result<PathBuf, String> {
+    Ok(app
+        .path()
+        .local_data_dir()
+        .map_err(|error| error.to_string())?
+        .join(FORMAL_APP_DIRECTORY_NAME))
+}
+
+fn read_onboarding_state<R: Runtime, M: Manager<R>>(app: &M) -> Result<OnboardingState, String> {
+    let root = brand_support_root(app)?;
+    for name in [
+        ONBOARDING_STATE_FILE_NAME,
+        ONBOARDING_STATE_PENDING_FILE_NAME,
+        ONBOARDING_STATE_BACKUP_FILE_NAME,
+    ] {
+        let path = root.join(name);
+        if !path.is_file() {
+            continue;
+        }
+        let Ok(content) = fs::read_to_string(&path) else {
+            continue;
+        };
+        if let Ok(state) = serde_json::from_str(&content) {
+            return Ok(state);
+        }
+    }
+    Ok(OnboardingState::default())
+}
+
+fn validate_onboarding_state(state: &OnboardingState) -> Result<(), String> {
+    const STEPS: [&str; 7] = [
+        "service",
+        "data",
+        "chrome",
+        "extension",
+        "connector",
+        "taobao",
+        "product",
+    ];
+    if !state.current_step.is_empty() && !STEPS.contains(&state.current_step.as_str()) {
+        return Err("首次启动步骤无效。".to_string());
+    }
+    if !matches!(
+        state.data_decision.as_str(),
+        "" | "blank_workspace" | "existing_workspace"
+    ) {
+        return Err("正式数据确认状态无效。".to_string());
+    }
+    if state.completed
+        && (!state.chrome_confirmed || !state.extension_released || !state.first_product_confirmed)
+    {
+        return Err("首次启动前置步骤尚未完成。".to_string());
+    }
+    Ok(())
+}
+
+fn write_onboarding_state<R: Runtime, M: Manager<R>>(
+    app: &M,
+    state: &OnboardingState,
+) -> Result<(), String> {
+    validate_onboarding_state(state)?;
+    let root = brand_support_root(app)?;
+    fs::create_dir_all(&root).map_err(|error| error.to_string())?;
+    let content = serde_json::to_string_pretty(state).map_err(|error| error.to_string())?;
+    let state_path = root.join(ONBOARDING_STATE_FILE_NAME);
+    let pending_path = root.join(ONBOARDING_STATE_PENDING_FILE_NAME);
+    let backup_path = root.join(ONBOARDING_STATE_BACKUP_FILE_NAME);
+    fs::write(&pending_path, content + "\n").map_err(|error| error.to_string())?;
+    if state_path.is_file() {
+        fs::copy(&state_path, &backup_path).map_err(|error| error.to_string())?;
+        fs::remove_file(&state_path).map_err(|error| error.to_string())?;
+    }
+    fs::rename(&pending_path, &state_path).map_err(|error| error.to_string())
+}
+
+fn formal_layout_marker_is_valid(path: &Path) -> bool {
+    let Ok(content) = fs::read_to_string(path) else {
+        return false;
+    };
+    let Ok(metadata) = serde_json::from_str::<Value>(&content) else {
+        return false;
+    };
+    formal_layout_metadata_is_valid(&metadata)
+}
+
+fn formal_layout_metadata_is_valid(metadata: &Value) -> bool {
+    metadata.get("schema").and_then(Value::as_str) == Some("project-012-data-layout.v1")
+        && metadata.get("mode").and_then(Value::as_str) == Some("formal")
+        && metadata.get("layout_version").and_then(Value::as_str)
+            == Some("project-012-formal-data.v1")
+        && metadata.get("database").and_then(Value::as_str) == Some("012-system.db")
+}
+
+fn data_status(mode: &str, data_dir: &Path) -> (String, bool, bool, bool) {
+    let data_directory_exists = data_dir.is_dir();
+    let layout_marker = data_dir.join("data-layout.json");
+    let layout_marker_exists = layout_marker.is_file();
+    let database_exists = data_dir
+        .join(if mode == "formal" {
+            "012-system.db"
+        } else {
+            "guanlan-r2-internal.db"
+        })
+        .is_file();
+    if mode == "formal" {
+        let valid_marker = formal_layout_marker_is_valid(&layout_marker);
+        let status = if valid_marker && database_exists {
+            "ready"
+        } else if valid_marker {
+            "workspace_created"
+        } else if data_directory_exists && layout_marker_exists {
+            "invalid"
+        } else {
+            "missing"
+        };
+        return (
+            status.to_string(),
+            valid_marker && database_exists,
+            database_exists,
+            layout_marker_exists,
+        );
+    }
+    (
+        if database_exists { "ready" } else { "missing" }.to_string(),
+        database_exists,
+        database_exists,
+        layout_marker_exists,
+    )
+}
+
+fn formal_data_can_start(data_dir: &Path) -> bool {
+    let (status, _, _, _) = data_status("formal", data_dir);
+    status == "ready" || status == "workspace_created"
 }
 
 fn sidecar_log_path(data_mode: &str, data_dir: &Path) -> PathBuf {
@@ -197,9 +502,12 @@ fn begin_shutdown(app: &AppHandle) {
     stop_sidecar(app);
 }
 
-fn spawn_sidecar(app: &tauri::App) -> Result<Child, String> {
+fn spawn_sidecar<R: Runtime, M: Manager<R>>(app: &M) -> Result<(Child, String), String> {
     let sidecar = sidecar_path()?;
     let (data_mode, data_dir) = data_directory(app)?;
+    if data_mode == "formal" && !formal_data_can_start(&data_dir) {
+        return Err("正式数据目录尚未确认，先完成数据迁移或创建空白正式工作区。".to_string());
+    }
     fs::create_dir_all(&data_dir).map_err(|error| error.to_string())?;
     let log_path = sidecar_log_path(&data_mode, &data_dir);
     if let Some(log_directory) = log_path.parent() {
@@ -234,7 +542,7 @@ fn spawn_sidecar(app: &tauri::App) -> Result<Child, String> {
         stop_child(&mut child);
         return Err(format!("{error}\n日志：{}", log_path.display()));
     }
-    Ok(child)
+    Ok((child, launch_token))
 }
 
 #[cfg(windows)]
@@ -257,6 +565,209 @@ fn show_startup_error(message: &str) {
 #[cfg(not(windows))]
 fn show_startup_error(message: &str) {
     eprintln!("{message}");
+}
+
+fn backend_status(app: &AppHandle) -> String {
+    let Some(state) = app.try_state::<DesktopState>() else {
+        return "stopped".to_string();
+    };
+    let token = state
+        .launch_token
+        .lock()
+        .ok()
+        .and_then(|value| value.clone());
+    if let Some(token) = token {
+        if backend_is_owned(&token) {
+            return "ready".to_string();
+        }
+    }
+    if let Ok(mut child) = state.child.lock() {
+        let process_status = match child.as_mut() {
+            Some(process) => process.try_wait(),
+            None => return "stopped".to_string(),
+        };
+        return match process_status {
+            Ok(None) => "starting".to_string(),
+            Ok(Some(_)) | Err(_) => {
+                *child = None;
+                if let Ok(mut launch_token) = state.launch_token.lock() {
+                    *launch_token = None;
+                }
+                "stopped".to_string()
+            }
+        };
+    }
+    "stopped".to_string()
+}
+
+fn backend_error(app: &AppHandle) -> Option<String> {
+    app.try_state::<DesktopState>().and_then(|state| {
+        state
+            .backend_error
+            .lock()
+            .ok()
+            .and_then(|value| value.clone())
+    })
+}
+
+fn set_backend_error(app: &AppHandle, error: Option<String>) {
+    if let Some(state) = app.try_state::<DesktopState>() {
+        if let Ok(mut current) = state.backend_error.lock() {
+            *current = error;
+        }
+    }
+}
+
+fn onboarding_snapshot(app: &AppHandle) -> Result<OnboardingSnapshot, String> {
+    let (mode, data_dir) = data_directory(app)?;
+    let (data_status, formal_data_ready, database_exists, layout_marker_exists) =
+        data_status(&mode, &data_dir);
+    let extension_dir = stable_extension_path(app)?;
+    let extension_installed = extension_dir.join("manifest.json").is_file();
+    let chrome_path = chrome_executable_path();
+    Ok(OnboardingSnapshot {
+        mode,
+        data_dir: data_dir.display().to_string(),
+        data_status,
+        formal_data_ready,
+        data_directory_exists: data_dir.is_dir(),
+        database_exists,
+        layout_marker_exists,
+        extension_dir: extension_dir.display().to_string(),
+        extension_installed,
+        extension_version: extension_version(&extension_dir),
+        chrome_installed: chrome_path.is_some(),
+        chrome_path: chrome_path.map(|path| path.display().to_string()),
+        backend_status: backend_status(app),
+        backend_error: backend_error(app),
+        onboarding: read_onboarding_state(app)?,
+    })
+}
+
+#[tauri::command]
+fn get_onboarding_snapshot(app: AppHandle) -> Result<OnboardingSnapshot, String> {
+    onboarding_snapshot(&app)
+}
+
+#[tauri::command]
+fn save_onboarding_state(
+    app: AppHandle,
+    state: OnboardingState,
+) -> Result<OnboardingSnapshot, String> {
+    write_onboarding_state(&app, &state)?;
+    onboarding_snapshot(&app)
+}
+
+#[tauri::command]
+fn confirm_formal_workspace(app: AppHandle) -> Result<OnboardingSnapshot, String> {
+    if DESKTOP_DATA_MODE != "formal" {
+        return Err("当前构建不是正式模式。".to_string());
+    }
+    let (_, data_dir) = data_directory(&app)?;
+    if data_dir.exists() {
+        let has_entries = fs::read_dir(&data_dir)
+            .map_err(|error| error.to_string())?
+            .next()
+            .transpose()
+            .map_err(|error| error.to_string())?
+            .is_some();
+        if has_entries {
+            return Err("正式数据目录已有内容，不能覆盖；请先完成既有数据迁移。".to_string());
+        }
+    }
+    let marker = data_dir.join("data-layout.json");
+    fs::create_dir_all(&data_dir).map_err(|error| error.to_string())?;
+    fs::create_dir_all(data_dir.join("product-images")).map_err(|error| error.to_string())?;
+    fs::create_dir_all(data_dir.join("backups")).map_err(|error| error.to_string())?;
+    fs::create_dir_all(data_dir.join("logs")).map_err(|error| error.to_string())?;
+    fs::create_dir_all(data_dir.join("cache")).map_err(|error| error.to_string())?;
+    let metadata = serde_json::json!({
+        "schema": "project-012-data-layout.v1",
+        "mode": "formal",
+        "layout_version": "project-012-formal-data.v1",
+        "database": "012-system.db",
+        "product_images": "product-images"
+    });
+    fs::write(
+        marker,
+        serde_json::to_string_pretty(&metadata).map_err(|error| error.to_string())? + "\n",
+    )
+    .map_err(|error| error.to_string())?;
+    let mut state = read_onboarding_state(&app)?;
+    state.data_decision = "blank_workspace".to_string();
+    state.current_step = "chrome".to_string();
+    write_onboarding_state(&app, &state)?;
+    onboarding_snapshot(&app)
+}
+
+#[tauri::command]
+fn start_backend(app: AppHandle) -> Result<OnboardingSnapshot, String> {
+    if backend_status(&app) == "ready" {
+        return onboarding_snapshot(&app);
+    }
+    let (child, launch_token) = match spawn_sidecar(&app) {
+        Ok(result) => result,
+        Err(error) => {
+            set_backend_error(&app, Some(error.clone()));
+            return Err(error);
+        }
+    };
+    let state = app
+        .try_state::<DesktopState>()
+        .ok_or_else(|| "桌面运行状态尚未初始化。".to_string())?;
+    if let Ok(mut current) = state.child.lock() {
+        *current = Some(child);
+    }
+    if let Ok(mut current) = state.launch_token.lock() {
+        *current = Some(launch_token);
+    }
+    set_backend_error(&app, None);
+    onboarding_snapshot(&app)
+}
+
+#[tauri::command]
+fn release_extension(app: AppHandle) -> Result<OnboardingSnapshot, String> {
+    let source = extension_source_path()?;
+    let manifest = source.join("manifest.json");
+    if !manifest.is_file() {
+        return Err("采集伴侣文件不完整，缺少 manifest.json。".to_string());
+    }
+    let destination = stable_extension_path(&app)?;
+    replace_extension_tree(&source, &destination)?;
+    let mut state = read_onboarding_state(&app)?;
+    state.extension_released = true;
+    write_onboarding_state(&app, &state)?;
+    onboarding_snapshot(&app)
+}
+
+#[tauri::command]
+fn open_chrome_extensions() -> Result<(), String> {
+    let chrome = chrome_executable_path()
+        .ok_or_else(|| "未检测到 Chrome，请先安装或启动 Chrome。".to_string())?;
+    let mut command = Command::new(chrome);
+    command.args(["--new-window", CHROME_EXTENSIONS_URL]);
+    hide_child_console(&mut command);
+    command.spawn().map_err(|error| error.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn open_extension_directory(app: AppHandle) -> Result<(), String> {
+    let directory = stable_extension_path(&app)?;
+    fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
+    open_static_url(&directory.display().to_string())
+}
+
+#[tauri::command]
+fn open_taobao_login() -> Result<(), String> {
+    if let Some(chrome) = chrome_executable_path() {
+        let mut command = Command::new(chrome);
+        command.args(["--new-window", TAOBAO_LOGIN_URL]);
+        hide_child_console(&mut command);
+        command.spawn().map_err(|error| error.to_string())?;
+        return Ok(());
+    }
+    open_static_url(TAOBAO_LOGIN_URL)
 }
 
 fn build_tray(app: &tauri::App) -> tauri::Result<()> {
@@ -295,18 +806,54 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main_window(app);
         }))
+        .invoke_handler(tauri::generate_handler![
+            get_onboarding_snapshot,
+            save_onboarding_state,
+            confirm_formal_workspace,
+            start_backend,
+            release_extension,
+            open_chrome_extensions,
+            open_extension_directory,
+            open_taobao_login
+        ])
         .setup(|app| {
-            let child = match spawn_sidecar(app) {
-                Ok(child) => child,
-                Err(error) => {
-                    show_startup_error(&error);
-                    return Err(std::io::Error::other(error).into());
-                }
-            };
             app.manage(DesktopState {
-                child: Mutex::new(Some(child)),
+                child: Mutex::new(None),
+                launch_token: Mutex::new(None),
+                backend_error: Mutex::new(None),
                 exiting: AtomicBool::new(false),
             });
+            let (_, data_dir) = data_directory(app).map_err(std::io::Error::other)?;
+            let should_start = DESKTOP_DATA_MODE == "internal" || formal_data_can_start(&data_dir);
+            if should_start {
+                match spawn_sidecar(app) {
+                    Ok((child, launch_token)) => {
+                        let state = app.state::<DesktopState>();
+                        *state
+                            .child
+                            .lock()
+                            .map_err(|_| std::io::Error::other("桌面进程状态锁不可用"))? =
+                            Some(child);
+                        *state
+                            .launch_token
+                            .lock()
+                            .map_err(|_| std::io::Error::other("桌面启动令牌状态锁不可用"))? =
+                            Some(launch_token);
+                    }
+                    Err(error) if DESKTOP_DATA_MODE == "formal" => {
+                        let state = app.state::<DesktopState>();
+                        *state
+                            .backend_error
+                            .lock()
+                            .map_err(|_| std::io::Error::other("桌面错误状态锁不可用"))? =
+                            Some(error);
+                    }
+                    Err(error) => {
+                        show_startup_error(&error);
+                        return Err(std::io::Error::other(error).into());
+                    }
+                }
+            }
             build_tray(app)?;
             show_main_window(app.handle());
             Ok(())
@@ -336,11 +883,14 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
+    use std::{fs, path::Path};
+    use uuid::Uuid;
 
     use super::{
-        data_directory_for_mode, health_response_matches, sidecar_log_path, DESKTOP_DATA_MODE,
-        FORMAL_APP_DIRECTORY_NAME, FORMAL_DATA_DIRECTORY_NAME, INTERNAL_DATA_DIRECTORY_NAME,
+        data_directory_for_mode, formal_layout_metadata_is_valid, health_response_matches,
+        replace_extension_tree, sidecar_log_path, validate_onboarding_state, OnboardingState,
+        DESKTOP_DATA_MODE, FORMAL_APP_DIRECTORY_NAME, FORMAL_DATA_DIRECTORY_NAME,
+        INTERNAL_DATA_DIRECTORY_NAME,
     };
 
     #[test]
@@ -361,7 +911,7 @@ mod tests {
         let local_root = Path::new("C:/Users/test/AppData/Local");
         let app_local_root = local_root.join("com.shanghaiguanlan.workbench.internal");
 
-        assert_eq!(DESKTOP_DATA_MODE, "internal");
+        assert!(matches!(DESKTOP_DATA_MODE, "internal" | "formal"));
         assert_eq!(INTERNAL_DATA_DIRECTORY_NAME, "r2-internal-test");
         assert_eq!(FORMAL_APP_DIRECTORY_NAME, "Shanghaiguanlan");
         assert_eq!(FORMAL_DATA_DIRECTORY_NAME, "data");
@@ -388,5 +938,68 @@ mod tests {
             sidecar_log_path("internal", data_root),
             data_root.join("sidecar.log")
         );
+    }
+
+    #[test]
+    fn formal_workspace_marker_requires_the_exact_layout_contract() {
+        let marker = serde_json::json!({
+            "schema": "project-012-data-layout.v1",
+            "mode": "formal",
+            "layout_version": "project-012-formal-data.v1",
+            "database": "012-system.db",
+            "product_images": "product-images"
+        });
+        assert!(formal_layout_metadata_is_valid(&marker));
+
+        let mut wrong_database = marker;
+        wrong_database["database"] = serde_json::json!("other.db");
+        assert!(!formal_layout_metadata_is_valid(&wrong_database));
+    }
+
+    #[test]
+    fn onboarding_state_contains_no_browser_or_login_material() {
+        let serialized = serde_json::to_string(&OnboardingState::default()).unwrap();
+        assert!(!serialized.to_ascii_lowercase().contains("cookie"));
+        assert!(!serialized.to_ascii_lowercase().contains("token"));
+        assert!(!serialized.to_ascii_lowercase().contains("profile"));
+        assert!(!serialized.contains("taobao_status"));
+    }
+
+    #[test]
+    fn onboarding_completion_requires_the_local_setup_prerequisites() {
+        let mut state = OnboardingState {
+            completed: true,
+            current_step: "product".to_string(),
+            first_product_confirmed: true,
+            ..OnboardingState::default()
+        };
+        assert!(validate_onboarding_state(&state).is_err());
+
+        state.chrome_confirmed = true;
+        state.extension_released = true;
+        assert!(validate_onboarding_state(&state).is_ok());
+
+        state.current_step = "unknown".to_string();
+        assert!(validate_onboarding_state(&state).is_err());
+    }
+
+    #[test]
+    fn companion_release_replaces_stale_files_in_the_managed_directory() {
+        let root = std::env::temp_dir().join(format!("guanlan-extension-test-{}", Uuid::new_v4()));
+        assert!(root.starts_with(std::env::temp_dir()));
+        let source = root.join("source");
+        let destination = root.join("browser-extension");
+        fs::create_dir_all(&source).unwrap();
+        fs::create_dir_all(&destination).unwrap();
+        fs::write(source.join("manifest.json"), "{\"version\":\"0.2.0\"}").unwrap();
+        fs::write(source.join("service-worker.js"), "// current").unwrap();
+        fs::write(destination.join("stale.js"), "// stale").unwrap();
+
+        replace_extension_tree(&source, &destination).unwrap();
+
+        assert!(destination.join("manifest.json").is_file());
+        assert!(destination.join("service-worker.js").is_file());
+        assert!(!destination.join("stale.js").exists());
+        fs::remove_dir_all(root).unwrap();
     }
 }

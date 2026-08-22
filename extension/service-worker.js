@@ -71,8 +71,14 @@
   const LOCAL_SYSTEM_TAOBAO_TASK_CLAIM_URL = "http://127.0.0.1:18012/api/v1/local-connector/tasks/claim";
   const LOCAL_SYSTEM_TAOBAO_DAILY_SCHEDULE_URL = "http://127.0.0.1:18012/api/v1/local-connector/tasks/schedule-daily";
   const LOCAL_SYSTEM_TAOBAO_TASK_COMPLETE_URL = "http://127.0.0.1:18012/api/v1/local-connector/tasks";
+  const LOCAL_SYSTEM_CONNECTOR_HEARTBEAT_URL = "http://127.0.0.1:18012/api/v1/local-connector/heartbeat";
   const DAILY_COLLECTION_ALARM_NAME = "project012-daily-taobao-monitoring";
+  const CONNECTOR_HEARTBEAT_ALARM_NAME = "project012-connector-heartbeat";
   const AUTOMATIC_COLLECTION_DISPATCH_INTERVAL_MINUTES = 15;
+  const CONNECTOR_HEARTBEAT_INTERVAL_MINUTES = 1;
+  const CONNECTOR_EXTENSION_NAME = "商海观澜采集伴侣";
+  const CONNECTOR_EXTENSION_VERSION = "0.2.0";
+  const CONNECTOR_HEARTBEAT_SCHEMA = "local-connector-heartbeat.v1";
   const AUTOMATIC_COLLECTION_MAX_TASKS_PER_RUN = 50;
   const MANUAL_COLLECTION_MAX_TASKS_PER_RUN = 50;
   const LOCAL_SYSTEM_REQUEST_TIMEOUT_MS = 5000;
@@ -159,6 +165,7 @@
   const pendingHostPermissionRequests = new Map();
   let manualTaskExecutionInFlight = null;
   let automaticTaskExecutionInFlight = null;
+  let taobaoConnectorStatus = "NOT_VERIFIED";
 
   function invokeChromeMethod(method, args, runtime) {
     return new Promise((resolve, reject) => {
@@ -1007,6 +1014,61 @@
     return payload;
   }
 
+  async function sendConnectorHeartbeat(options = {}) {
+    const fetchFn = options.fetchFn || (typeof fetch === "function" ? fetch : null);
+    if (typeof fetchFn !== "function") {
+      return { ok: false, code: "FETCH_UNAVAILABLE" };
+    }
+    const body = JSON.stringify({
+      schema: CONNECTOR_HEARTBEAT_SCHEMA,
+      extension_name: CONNECTOR_EXTENSION_NAME,
+      extension_version: CONNECTOR_EXTENSION_VERSION,
+      taobao_status: taobaoConnectorStatus
+    });
+    try {
+      const response = await fetchFn(LOCAL_SYSTEM_CONNECTOR_HEARTBEAT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+        credentials: "omit"
+      });
+      if (!response || response.ok !== true) {
+        return { ok: false, code: "LOCAL_SYSTEM_HTTP_ERROR" };
+      }
+      const payload = await response.json();
+      return payload && payload.status === "accepted"
+        ? { ok: true, connector: payload.connector }
+        : { ok: false, code: "LOCAL_SYSTEM_INVALID_RESPONSE" };
+    } catch (error) {
+      return { ok: false, code: "LOCAL_SYSTEM_UNAVAILABLE", diagnostic: error?.message || String(error || "") };
+    }
+  }
+
+  function setTaobaoConnectorStatus(status) {
+    if (["NOT_VERIFIED", "AVAILABLE", "LOGIN_EXPIRED"].includes(status)) {
+      taobaoConnectorStatus = status;
+    }
+    return taobaoConnectorStatus;
+  }
+
+  async function ensureConnectorHeartbeatAlarm(chromeApi) {
+    if (!chromeApi?.alarms || typeof chromeApi.alarms.create !== "function") {
+      return false;
+    }
+    try {
+      const result = chromeApi.alarms.create(
+        CONNECTOR_HEARTBEAT_ALARM_NAME,
+        { periodInMinutes: CONNECTOR_HEARTBEAT_INTERVAL_MINUTES }
+      );
+      if (result && typeof result.then === "function") {
+        await result;
+      }
+      return true;
+    } catch (_error) {
+      return false;
+    }
+  }
+
   async function collectCurrentVisibleProductDataTab(chromeApi, options = {}) {
     const target = await resolveAuthorizedScanTarget(chromeApi, options.now);
     const tab = target.tab;
@@ -1173,6 +1235,7 @@
       );
     }
 
+    setTaobaoConnectorStatus("AVAILABLE");
     return {
       ok: true,
       created: payload.created,
@@ -2086,6 +2149,9 @@
       };
     } catch (error) {
       const failure = toManualTaskFailure(error);
+      if (failure.code === "LOGIN_REQUIRED") {
+        setTaobaoConnectorStatus("LOGIN_EXPIRED");
+      }
       await failManualCollectionTask(claimedTask, failure, options);
       return { ok: false, code: failure.code, userMessage: failure.userMessage };
     } finally {
@@ -2682,7 +2748,13 @@
       return false;
     }
     void ensureDailyCollectionAlarm(chromeApi);
+    void ensureConnectorHeartbeatAlarm(chromeApi);
+    void sendConnectorHeartbeat();
     chromeApi.alarms.onAlarm.addListener((alarm) => {
+      if (alarm?.name === CONNECTOR_HEARTBEAT_ALARM_NAME) {
+        void sendConnectorHeartbeat();
+        return;
+      }
       if (alarm?.name !== DAILY_COLLECTION_ALARM_NAME) {
         return;
       }
@@ -2691,12 +2763,16 @@
     if (chromeApi.runtime?.onStartup?.addListener) {
       chromeApi.runtime.onStartup.addListener(() => {
         void ensureDailyCollectionAlarm(chromeApi);
+        void ensureConnectorHeartbeatAlarm(chromeApi);
+        void sendConnectorHeartbeat();
         void executeAutomaticCollectionTasks(chromeApi);
       });
     }
     if (chromeApi.runtime?.onInstalled?.addListener) {
       chromeApi.runtime.onInstalled.addListener(() => {
         void ensureDailyCollectionAlarm(chromeApi);
+        void ensureConnectorHeartbeatAlarm(chromeApi);
+        void sendConnectorHeartbeat();
         void executeAutomaticCollectionTasks(chromeApi);
       });
     }
@@ -2826,12 +2902,18 @@
     MANUAL_COLLECTION_TASK_MESSAGE_TYPE,
     LOCAL_SYSTEM_IMAGE_UPLOAD_PROGRESS_MESSAGE_TYPE,
     LOCAL_SYSTEM_TAOBAO_PRODUCTS_URL,
+    LOCAL_SYSTEM_CONNECTOR_HEARTBEAT_URL,
     LOCAL_SYSTEM_TAOBAO_TASK_CLAIM_URL,
     LOCAL_SYSTEM_TAOBAO_DAILY_SCHEDULE_URL,
     LOCAL_SYSTEM_TAOBAO_TASK_COMPLETE_URL,
     LOCAL_SYSTEM_TASK_LEASE_RENEW_INTERVAL_MS,
     DAILY_COLLECTION_ALARM_NAME,
+    CONNECTOR_HEARTBEAT_ALARM_NAME,
+    CONNECTOR_EXTENSION_NAME,
+    CONNECTOR_EXTENSION_VERSION,
+    CONNECTOR_HEARTBEAT_SCHEMA,
     AUTOMATIC_COLLECTION_DISPATCH_INTERVAL_MINUTES,
+    CONNECTOR_HEARTBEAT_INTERVAL_MINUTES,
     AUTOMATIC_COLLECTION_MAX_TASKS_PER_RUN,
     LOCAL_SYSTEM_REQUEST_TIMEOUT_MS,
     LOCAL_SYSTEM_MAX_PAYLOAD_BYTES,
@@ -2879,6 +2961,9 @@
     requestOptionalHostPermissionForTab,
     registerActionClick,
     registerAutomaticCollectionListeners,
+    sendConnectorHeartbeat,
+    setTaobaoConnectorStatus,
+    ensureConnectorHeartbeatAlarm,
     registerSidePanelBehavior,
     registerTabLifecycleListeners,
     rememberActionGrant,

@@ -1,14 +1,21 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
 
 from app.core.time import utc_iso
 from app.core.config import Settings
+from app.core.connector import (
+    CONNECTOR_EXTENSION_NAME,
+    CONNECTOR_EXTENSION_VERSION,
+    CONNECTOR_HEARTBEAT_SCHEMA,
+    CONNECTOR_HEARTBEAT_TIMEOUT_SECONDS,
+)
 from app.db.deps import get_session
 from app.schemas.collection_tasks import (
     CollectionTaskClaimRequest,
@@ -41,6 +48,46 @@ from app.services.taobao_snapshots import (
 router = APIRouter(prefix="/local-connector", tags=["local-connector"])
 
 
+ConnectorTaobaoStatus = Literal["NOT_VERIFIED", "AVAILABLE", "LOGIN_EXPIRED"]
+
+
+class ConnectorHeartbeatRequest(BaseModel):
+    schema_: Literal["local-connector-heartbeat.v1"] = Field(alias="schema")
+    extension_name: Literal["商海观澜采集伴侣"]
+    extension_version: str = Field(min_length=1, max_length=32, pattern=r"^\d+\.\d+\.\d+$")
+    taobao_status: ConnectorTaobaoStatus = "NOT_VERIFIED"
+
+
+def _connector_status(request: Request) -> dict[str, object]:
+    heartbeat = getattr(request.app.state, "connector_heartbeat", None)
+    now = datetime.now(timezone.utc)
+    if not heartbeat:
+        return {
+            "status": "not_detected",
+            "extension_name": None,
+            "extension_version": None,
+            "expected_extension_version": CONNECTOR_EXTENSION_VERSION,
+            "version_status": "unknown",
+            "taobao_status": "NOT_VERIFIED",
+            "last_seen_at": None,
+        }
+
+    last_seen_at = heartbeat["last_seen_at"]
+    connected = now - last_seen_at <= timedelta(seconds=CONNECTOR_HEARTBEAT_TIMEOUT_SECONDS)
+    extension_version = str(heartbeat["extension_version"])
+    return {
+        "status": "connected" if connected else "not_detected",
+        "extension_name": heartbeat["extension_name"] if connected else None,
+        "extension_version": extension_version if connected else None,
+        "expected_extension_version": CONNECTOR_EXTENSION_VERSION,
+        "version_status": (
+            "current" if extension_version == CONNECTOR_EXTENSION_VERSION else "outdated"
+        ) if connected else "unknown",
+        "taobao_status": heartbeat["taobao_status"] if connected else "NOT_VERIFIED",
+        "last_seen_at": utc_iso(last_seen_at) if connected else None,
+    }
+
+
 def get_app_settings(request: Request) -> Settings:
     return request.app.state.settings
 
@@ -55,6 +102,31 @@ def local_connector_health(settings: Settings = Depends(get_app_settings)) -> di
         "port": settings.local_connector_port,
         "platforms": [SUPPORTED_PLATFORM],
         "schemas": [SUPPORTED_SCHEMA],
+    }
+
+
+@router.get("/status")
+def local_connector_status(request: Request) -> dict[str, object]:
+    return _connector_status(request)
+
+
+@router.post("/heartbeat")
+def receive_connector_heartbeat(
+    payload: ConnectorHeartbeatRequest,
+    request: Request,
+) -> dict[str, object]:
+    request.app.state.connector_heartbeat = {
+        "extension_name": payload.extension_name,
+        "extension_version": payload.extension_version,
+        "taobao_status": payload.taobao_status,
+        "last_seen_at": datetime.now(timezone.utc),
+    }
+    return {
+        "status": "accepted",
+        "schema": CONNECTOR_HEARTBEAT_SCHEMA,
+        "extension_name": CONNECTOR_EXTENSION_NAME,
+        "expected_extension_version": CONNECTOR_EXTENSION_VERSION,
+        "connector": _connector_status(request),
     }
 
 

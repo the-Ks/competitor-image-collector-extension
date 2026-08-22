@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-release-r3-data-directory"
+status: "m6-release-r3-first-run-onboarding"
 ---
 
 # 当前事实
@@ -353,10 +353,24 @@ status: "m6-release-r3-data-directory"
 - KNOWN: R3-1 只完成数据目录、迁移工具和 formal sidecar mode；首次启动引导、用户模式切换、插件安装流程、正式安装包和自动更新尚未实现。
 - UNKNOWN: 正式模式尚未完成人工桌面验收；真实数据迁移仍需后续用户明确执行并保留迁移前备份证据。
 
+## KNOWN: M6-Release-R3-2 首次启动与插件连接引导（2026-08-22）
+
+- KNOWN: 数据模式改为编译期 `GUANLAN_DESKTOP_DATA_MODE` 决定，客户界面不提供 internal/formal 切换；R3-2 内部构建仍使用隔离 internal 数据。
+- KNOWN: 正式目录未就绪时桌面壳可进入首次启动引导，但不会启动 sidecar；用户只能显式创建空白正式工作区，或先使用 R3-1 工具完成迁移，不会从 `system/data` 自动迁移。
+- KNOWN: 首次启动引导覆盖本机服务、正式数据目录、Chrome、扩展释放、插件连接/版本、淘宝任务状态和第一个监控商品；状态可中断、恢复和重新打开，完成后进入工作台。
+- KNOWN: 扩展稳定释放目录为 `%LOCALAPPDATA%/Shanghaiguanlan/browser-extension`；App 只打开 Chrome 扩展管理页和插件目录，不静默修改 Chrome。
+- KNOWN: `商海观澜采集伴侣` 版本为 `0.2.0`，使用 `local-connector-heartbeat.v1` 每分钟发送内存心跳；90 秒内没有有效心跳时只显示“未检测到插件，可能未安装或 Chrome 未启动”。
+- KNOWN: 淘宝状态只由插件真实任务结果更新为 `NOT_VERIFIED`、`AVAILABLE` 或 `LOGIN_EXPIRED`；实现不读取 Cookie、Token、Storage 或 Profile，引导持久化状态也不包含登录态。
+- KNOWN: 工作台新增“运行状态”入口，可查看本机服务、Chrome、插件连接/版本和淘宝状态，并通过“重新配置插件”回到引导；取消重新配置会恢复原进度。
+- KNOWN: 全量验证通过：插件 `328/328 PASS`、后端 `103 passed`、前端 `59/59 PASS`、Rust internal/formal 各 `8/8 PASS`；内部桌面构建、单实例、托盘退出停止 sidecar 及 1440/390 视觉验证均通过。
+- KNOWN: R3-2 内部测试 EXE 为 `system/desktop/artifacts/m6-release-r3-2-internal/商海观澜.exe`，SHA-256 为 `AC1A3431F7E0682AF06874F160C6482A5E1BD24AED87BE0840A56ABE5559128D`；该产物不是客户正式安装包。
+- KNOWN: 最终验证后正式目录 `%LOCALAPPDATA%/Shanghaiguanlan/data` 仍不存在，真实 `system/data/012-system.db` SHA-256 仍为 `AB66CE306D05BEBA0DCC3F68805D07D476DF8C21D00CAF8EB6E9CD6EEE118EF0`。
+- UNKNOWN: 正式客户模式 EXE、真实 Chrome 插件加载/心跳/淘宝任务状态和真实数据迁移尚未人工执行；M6-B.3 真实 Chrome 失败恢复与租约恢复仍是正式发布门槛。
+
 ## UNKNOWN
 
 - 旧 `D:\work\012-system` 的归档或删除方式尚未获得授权。
-- R3 的正式用户数据目录、数据迁移、首次启动引导、插件安装流程、正式安装包和自动更新尚未进入实现；云同步、租户模型和商业化方案也仍未进入实现。
+- R3-3 备份/恢复界面、R4 正式安装包和自动更新尚未实现；真实数据迁移尚未执行，云同步、租户模型和商业化方案也仍未进入实现。
 - 真实淘宝商品发生页面变化后的再次保存尚未复验，`M6_A_REAL_TAOBAO_CHANGE_RETEST = NOT_RUN`。
 - M6-A.R 尚未在真实淘宝页面完成同一上下文、切换规格和未知上下文的真实复验。
 - M6-A.R1 尚未在真实 Chrome 完成 URL 变体、page readiness、时间和语义快照合并复验。

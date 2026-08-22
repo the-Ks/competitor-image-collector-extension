@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 
-$artifactRoot = (Resolve-Path (Join-Path $PSScriptRoot 'artifacts\m6-release-r2-internal')).Path
+$artifactRoot = (Resolve-Path (Join-Path $PSScriptRoot 'artifacts\m6-release-r3-2-internal')).Path
 $artifact = Get-ChildItem -LiteralPath $artifactRoot -Filter '*.exe' -File | Select-Object -First 1
 if (-not $artifact) { throw 'Desktop artifact missing.' }
 

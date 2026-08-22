@@ -1,7 +1,7 @@
 ---
 type: project-brain-frozen
 project: "012"
-status: "m6-release-r3-data-directory-frozen-boundaries"
+status: "m6-release-r3-first-run-onboarding-frozen-boundaries"
 ---
 
 # 冻结边界
@@ -71,6 +71,12 @@ status: "m6-release-r3-data-directory-frozen-boundaries"
 - M6-Release-R3-1 正式数据目录固定为 `%LOCALAPPDATA%/Shanghaiguanlan/data`；R2 默认仍只能使用隔离的 `r2-internal-test`，不得因 formal mode 实现而自动切换或读取 `system/data`。
 - 真实数据迁移必须由用户显式执行；迁移前必须保证 `127.0.0.1:18012` 未监听并创建备份，目标目录必须不存在，源/目标/备份路径不得重叠，数据库完整性、表计数和图片清单校验失败时不得覆盖任何既有目录。
 - R3-1 不实现首次启动引导、用户可见模式切换、插件安装流程、正式安装包或自动更新；这些留在后续 R3 阶段。
+- M6-Release-R3-2 数据模式只能由编译期构建配置决定；客户正式界面不得展示 internal/formal 或测试模式切换。
+- 正式目录未就绪时桌面壳只允许进入引导，不得启动 sidecar 或自动迁移 `system/data`；空白正式工作区必须由用户显式创建。
+- 采集伴侣只释放到 `%LOCALAPPDATA%/Shanghaiguanlan/browser-extension`；App 不得静默安装、启用或修改 Chrome，只能打开扩展管理页和插件目录。
+- 插件连接状态只来自短期内存心跳；无心跳不得断言插件未安装。淘宝状态只来自真实任务结果，不得读取 Cookie、Token、Storage、Profile 或浏览器登录态。
+- R3-2 引导持久化状态不得包含敏感浏览器信息或淘宝登录态；重新配置入口不得绕过正式数据、Chrome、插件连接和版本前置条件。
+- R3-3 自动化继续使用隔离数据；不得执行真实迁移。正式客户安装包、自动更新和发布签名留给 R4。
 
 ## 本机数据冻结原则
 
@@ -81,7 +87,7 @@ status: "m6-release-r3-data-directory-frozen-boundaries"
 
 ## 未来路线冻结为“规划而非实现”
 
-- 桌面 App 方向采用 `Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务`；R2 已完成内部启动闭环，正式数据与安装体验仍是后续规划。
+- 桌面 App 方向采用 `Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务`；R3-1/R3-2 已完成正式数据基础和内部首次启动引导，备份恢复界面与正式安装体验仍是后续规划。
 - 云端数据库规划使用 MySQL。
 - 云端图片规划使用对象存储，不把图片二进制塞进 MySQL。
 - 普通用户共享数据库和业务表，以 `tenant_id` / `user_id` 隔离。

@@ -3,7 +3,7 @@ $ErrorActionPreference = "Stop"
 $systemRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $frontendRoot = Join-Path $systemRoot "frontend"
 $tauriRoot = Join-Path $frontendRoot "src-tauri"
-$artifactRoot = Join-Path $PSScriptRoot "artifacts\m6-release-r2-internal"
+$artifactRoot = Join-Path $PSScriptRoot "artifacts\m6-release-r3-2-internal"
 $sidecarRoot = Join-Path $tauriRoot "sidecars"
 $desktopArtifactName = [string]::Concat([char]0x5546, [char]0x6D77, [char]0x89C2, [char]0x6F9C, ".exe")
 
@@ -60,6 +60,8 @@ function Import-VisualStudioBuildEnvironment {
 
 Import-VisualStudioBuildEnvironment
 
+$env:GUANLAN_DESKTOP_DATA_MODE = "internal"
+
 & (Join-Path $PSScriptRoot "build-sidecar.ps1") -OutputDirectory $sidecarRoot
 if ($LASTEXITCODE -ne 0) {
     throw "Sidecar build failed."
@@ -86,5 +88,20 @@ Get-ChildItem -LiteralPath $artifactRoot -Filter "*.exe" -File | Remove-Item -Fo
 New-Item -ItemType Directory -Force (Join-Path $artifactRoot "sidecars") | Out-Null
 Copy-Item -Force $desktopExe (Join-Path $artifactRoot $desktopArtifactName)
 Copy-Item -Force $sidecarExe (Join-Path $artifactRoot "sidecars\guanlan-backend.exe")
+$extensionSource = Join-Path $systemRoot "..\extension"
+$extensionDestination = Join-Path $artifactRoot "extension"
+$artifactRootFull = [IO.Path]::GetFullPath($artifactRoot).TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar)
+$extensionDestinationFull = [IO.Path]::GetFullPath($extensionDestination)
+$artifactPrefix = $artifactRootFull + [IO.Path]::DirectorySeparatorChar
+if (-not $extensionDestinationFull.StartsWith($artifactPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+    throw "Extension destination escaped the internal artifact directory: $extensionDestinationFull"
+}
+if (-not (Test-Path -LiteralPath (Join-Path $extensionSource "manifest.json"))) {
+    throw "Bundled extension source missing: $extensionSource"
+}
+if (Test-Path -LiteralPath $extensionDestination) {
+    Remove-Item -LiteralPath $extensionDestination -Recurse -Force
+}
+Copy-Item -LiteralPath $extensionSource -Destination $extensionDestination -Recurse -Force
 
 Write-Output "Internal desktop build: $(Join-Path $artifactRoot $desktopArtifactName)"
