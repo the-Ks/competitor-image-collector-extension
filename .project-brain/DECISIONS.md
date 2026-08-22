@@ -1,7 +1,7 @@
 ---
 type: project-brain-decisions
 project: "012"
-status: "m6-release-r3-first-run-onboarding-decisions"
+status: "m6-release-r3-local-backup-restore-decisions"
 ---
 
 # 统一决策
@@ -117,3 +117,8 @@ status: "m6-release-r3-first-run-onboarding-decisions"
 89. 插件连接使用 `local-connector-heartbeat.v1` 内存心跳；无有效心跳只表示“未检测到插件，可能未安装或 Chrome 未启动”。淘宝状态只能由真实任务结果更新为尚未验证、可用或登录失效，不读取 Cookie、Token、Storage 或 Profile。
 90. R3-2 引导只持久化无敏感进度，可中断、恢复、重新打开；完成后直接进入工作台，并保留运行状态和重新配置插件入口。
 91. R3-2 只交付隔离内部测试 EXE，不视为正式客户安装包；正式客户模式、真实 Chrome 插件流程、真实数据迁移和 M6-B.3 真实失败/租约恢复仍须在发布前分别验收。
+92. R3-3 使用版本化 `.guanlan-backup` ZIP 容器；归档成员固定为 SQLite 一致性副本、商品图片和 `manifest.json`，清单记录 App/布局版本、UTC 时间、业务计数、完整表计数、Alembic revision 与逐文件 SHA-256，日志、缓存、插件和临时文件明确排除。
+93. R3-3 恢复采用“外部归档复制与完整验证 → 暂存数据库升级到当前 Alembic head → 当前数据 `pre_restore` 自动备份 → 同卷 rename 交换 → 安装后校验 → 提交清理”的顺序；任何提交前失败都必须按恢复日志回滚并复核原数据库和图片树哈希。
+94. R3-3 由 Tauri 独占维护锁管理 sidecar：创建和恢复前停止 owned sidecar，操作结束无论成功或失败都尝试重启；维护期间正常退出请求必须被阻止，避免用户退出中断恢复事务。
+95. R3-3 备份列表和恢复确认只向客户展示时间、商品/历史/图片计数、大小和状态；哈希、内部路径、数据库版本与技术错误只在技术详情中显示。导出使用受限 Tauri 文件对话框，可保存到 App 数据目录以外的磁盘。
+96. R3-3 只交付隔离内部测试 EXE，不执行真实迁移；R4 才处理正式 Windows 安装包、升级/卸载数据保护和干净电脑验收。正式模式、真实 Chrome 和 M6-B.3 人工证据不得由内部自动化替代。

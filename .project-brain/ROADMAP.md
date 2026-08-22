@@ -1,7 +1,7 @@
 ---
 type: project-brain-roadmap
 project: "012"
-status: "m6-release-r3-backup-restore-ui"
+status: "m6-release-r4-windows-installer-upgrade-protection"
 ---
 
 # 总路线
@@ -182,10 +182,13 @@ M6_B3_FAILURE_CLASSIFICATION = PASS
 M6_B3_RETRY_POLICY_SERVER_AUTHORITATIVE = PASS
 M6_B3_AUTOMATED_VALIDATION = PASS
 M6_B3_REAL_CHROME_FAILURE_RETEST = NOT_RUN
-NEXT = M6_RELEASE_R3_3_BACKUP_RESTORE_UI
+M6_RELEASE_R3_3_LOCAL_BACKUP_RESTORE = PASS_INTERNAL_ISOLATED
+M6_RELEASE_R3_3_PACKAGED_SIDECAR_SMOKE = PASS
+M6_RELEASE_R3_3_REAL_DATA_UNCHANGED = PASS
+NEXT = M6_RELEASE_R4_WINDOWS_INSTALLER_UPGRADE_PROTECTION
 ```
 
-当前首发客户界面、R2 内部桌面启动闭环、R3-1 正式数据基础和 R3-2 首次启动/插件连接引导已完成。整版本地 v0.1 发布准备仍等待 R3-3 备份恢复界面、R4 正式安装包，以及 M6-B.3 真实 Chrome 失败路径与租约恢复验收。
+当前首发客户界面、R2 内部桌面启动闭环，以及 R3-1 正式数据基础、R3-2 首次启动/插件连接引导、R3-3 本机备份恢复均已完成。下一步是 R4 正式 Windows 安装包、升级/卸载数据保护和干净电脑全流程验收；M6-B.3 真实 Chrome 失败路径与租约恢复仍是发布门槛。
 
 定时采集必须依赖用户本机可见浏览器和已授权页面，不实现账号池、云端模拟登录或绕过平台风控。
 

@@ -1,7 +1,7 @@
 ---
 type: project-brain-frozen
 project: "012"
-status: "m6-release-r3-first-run-onboarding-frozen-boundaries"
+status: "m6-release-r3-local-backup-restore-frozen-boundaries"
 ---
 
 # 冻结边界
@@ -77,6 +77,10 @@ status: "m6-release-r3-first-run-onboarding-frozen-boundaries"
 - 插件连接状态只来自短期内存心跳；无心跳不得断言插件未安装。淘宝状态只来自真实任务结果，不得读取 Cookie、Token、Storage、Profile 或浏览器登录态。
 - R3-2 引导持久化状态不得包含敏感浏览器信息或淘宝登录态；重新配置入口不得绕过正式数据、Chrome、插件连接和版本前置条件。
 - R3-3 自动化继续使用隔离数据；不得执行真实迁移。正式客户安装包、自动更新和发布签名留给 R4。
+- R3-3 便携备份归档只允许包含 SQLite 数据库一致性副本、商品图片和版本化校验清单；日志、缓存、插件程序和临时文件不得进入备份。
+- R3-3 恢复必须先完整校验并在暂存数据库上完成当前 schema 准备，再自动备份现有数据；恢复期间停止 owned sidecar，失败必须回滚并复核原数据库和图片树校验值，成功后才重启 sidecar。
+- R3-3 客户主界面只展示商品数、历史数、图片数、备份时间、大小和状态；哈希、内部路径、数据库版本与错误技术细节只允许进入技术详情。
+- R4 安装、升级和卸载流程不得静默删除或覆盖 `%LOCALAPPDATA%/Shanghaiguanlan/data`；真实迁移仍需用户显式确认，R3-3 内部 EXE 不得作为正式客户安装包发布。
 
 ## 本机数据冻结原则
 
@@ -87,7 +91,7 @@ status: "m6-release-r3-first-run-onboarding-frozen-boundaries"
 
 ## 未来路线冻结为“规划而非实现”
 
-- 桌面 App 方向采用 `Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务`；R3-1/R3-2 已完成正式数据基础和内部首次启动引导，备份恢复界面与正式安装体验仍是后续规划。
+- 桌面 App 方向采用 `Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务`；R3-1/R3-2/R3-3 已完成正式数据基础、内部首次启动引导和本机备份恢复，正式安装与升级保护仍是 R4 规划。
 - 云端数据库规划使用 MySQL。
 - 云端图片规划使用对象存储，不把图片二进制塞进 MySQL。
 - 普通用户共享数据库和业务表，以 `tenant_id` / `user_id` 隔离。

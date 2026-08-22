@@ -8,6 +8,7 @@ import { ProductDetailPage } from './pages/ProductDetailPage';
 import { ProductsPage } from './pages/ProductsPage';
 import { TasksPage } from './pages/TasksPage';
 import { RuntimeStatusPage } from './pages/RuntimeStatusPage';
+import { BackupsPage } from './pages/BackupsPage';
 import { disabledFirstReleaseRoutePatterns } from './release/capabilities';
 import { desktopAvailable, getOnboardingSnapshot, requiresDesktopOnboarding } from './desktopBridge';
 import { OnboardingPage } from './pages/OnboardingPage';
@@ -74,6 +75,7 @@ export default function App() {
               <Route path="/changes" element={<ChangesPage />} />
               <Route path="/tasks" element={<TasksPage />} />
               <Route path="/runtime" element={desktopAvailable ? <RuntimeStatusPage /> : <Navigate to="/" replace />} />
+              <Route path="/backups" element={desktopAvailable ? <BackupsPage /> : <Navigate to="/" replace />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </AppShell>

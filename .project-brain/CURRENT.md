@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-release-r3-first-run-onboarding"
+status: "m6-release-r3-local-backup-restore"
 ---
 
 # 当前事实
@@ -367,10 +367,24 @@ status: "m6-release-r3-first-run-onboarding"
 - KNOWN: 最终验证后正式目录 `%LOCALAPPDATA%/Shanghaiguanlan/data` 仍不存在，真实 `system/data/012-system.db` SHA-256 仍为 `AB66CE306D05BEBA0DCC3F68805D07D476DF8C21D00CAF8EB6E9CD6EEE118EF0`。
 - UNKNOWN: 正式客户模式 EXE、真实 Chrome 插件加载/心跳/淘宝任务状态和真实数据迁移尚未人工执行；M6-B.3 真实 Chrome 失败恢复与租约恢复仍是正式发布门槛。
 
+## KNOWN: M6-Release-R3-3 本机数据备份与恢复界面（2026-08-22）
+
+- KNOWN: 本机备份格式为 `shanghaiguanlan-local-backup.v1` / `.guanlan-backup`；归档只包含 SQLite 一致性副本、商品图片和 `manifest.json`，不包含日志、缓存、插件程序或临时文件。
+- KNOWN: 备份清单记录格式/App/数据布局版本、UTC 时间、商品/历史/图片/监控目标/任务/近期调整计数、数据库完整表计数与 Alembic revision，以及数据库和逐图片文件的 SHA-256/大小清单；读取、导出和恢复前都会完整复验。
+- KNOWN: 恢复先把所选归档复制到同卷随机暂存目录并验证，在暂存数据库上执行当前 Alembic upgrade，再把当前数据创建为 `pre_restore` 自动备份；只有全部前置校验通过后才交换业务数据库和商品图片目录。
+- KNOWN: 恢复期间 Tauri 停止其拥有的 sidecar 以暂停写入；交换使用同卷 rename 和原子恢复日志，失败时按原数据库与图片树 SHA-256 回滚，异常中断由下次 sidecar 启动恢复，成功后清理旧文件并重启 sidecar。
+- KNOWN: Tauri 对备份维护实行进程内互斥；正常托盘退出在维护期间被阻止并重新显示窗口，避免用户退出中断恢复。文件对话框权限只开放选择备份和导出位置，不通过 shell 拼接路径。
+- KNOWN: 工作台新增“数据备份”入口和客户可见备份列表，普通界面展示备份时间、类型、商品数、历史数、图片数、大小和校验状态；哈希、数据库版本和本机路径只在技术详情中展示。
+- KNOWN: R3-3 全量验证为插件 Node `332/332 PASS`、后端 pytest `113 passed`、前端 Vitest `66/66 PASS`、Rust internal/formal 各 `11/11 PASS`；打包后 sidecar 创建/列出/导出/外部恢复烟测、单实例、托盘退出停止 sidecar 和 1440/390 视觉验证均通过。
+- KNOWN: 内部测试 EXE 为 `system/desktop/artifacts/m6-release-r3-3-internal/商海观澜.exe`，SHA-256 为 `3D2EDA586BA7A84AA1392590457FEE550BEDFA1877A7A77018AEE615D7F1C9F5`；sidecar SHA-256 为 `6BC7FA8432F16F100A14E61F7A90C495AC06559F011C10FD4741ED47B89E59AB`。该产物继续使用隔离 internal 数据，不是正式客户安装包。
+- KNOWN: 最终验证后 `%LOCALAPPDATA%/Shanghaiguanlan/data` 仍不存在；真实 `system/data/012-system.db` SHA-256 仍为 `AB66CE306D05BEBA0DCC3F68805D07D476DF8C21D00CAF8EB6E9CD6EEE118EF0`，没有执行真实迁移，也没有修改旧 `D:\work\012-system`。
+- UNKNOWN: 正式客户模式、真实数据迁移、真实 Chrome 插件加载/心跳和 M6-B.3 真实失败/租约恢复仍未人工验收，继续作为 R4 发布门槛。
+- NEXT: `M6_RELEASE_R4_WINDOWS_INSTALLER_UPGRADE_PROTECTION`，实现正式 Windows 安装包、升级/卸载数据保护和干净电脑全流程验收，不在 R3-3 提前实现云端或新业务功能。
+
 ## UNKNOWN
 
 - 旧 `D:\work\012-system` 的归档或删除方式尚未获得授权。
-- R3-3 备份/恢复界面、R4 正式安装包和自动更新尚未实现；真实数据迁移尚未执行，云同步、租户模型和商业化方案也仍未进入实现。
+- R4 正式 Windows 安装包、升级/卸载数据保护和干净电脑全流程验收尚未实现；真实数据迁移尚未执行，自动更新、云同步、租户模型和商业化方案也仍未进入实现。
 - 真实淘宝商品发生页面变化后的再次保存尚未复验，`M6_A_REAL_TAOBAO_CHANGE_RETEST = NOT_RUN`。
 - M6-A.R 尚未在真实淘宝页面完成同一上下文、切换规格和未知上下文的真实复验。
 - M6-A.R1 尚未在真实 Chrome 完成 URL 变体、page readiness、时间和语义快照合并复验。

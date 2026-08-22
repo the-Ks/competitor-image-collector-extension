@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
-import { ExternalLink, FolderOpen, PlugZap, RefreshCw, Server, Settings2 } from 'lucide-react';
+import { DatabaseBackup, ExternalLink, FolderOpen, PlugZap, RefreshCw, Server, Settings2 } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { getConnectorStatus, type ConnectorStatus } from '../api/localConnector';
 import {
   getOnboardingSnapshot,
@@ -12,7 +13,6 @@ import {
   type DesktopOnboardingSnapshot,
 } from '../desktopBridge';
 import { OnboardingPage } from './OnboardingPage';
-import { useNavigate } from 'react-router-dom';
 
 function connectorLabel(status: ConnectorStatus | null) {
   if (!status || status.status === 'not_detected') return '未检测到插件，可能未安装或 Chrome 未启动';
@@ -96,7 +96,7 @@ export function RuntimeStatusPage() {
       </section>
       <section className="workspace-section runtime-actions">
         <div className="workspace-section-heading"><div><span className="section-eyebrow">可执行操作</span><h2>重新配置插件</h2><p>App 不会自动修改 Chrome。下面的操作只打开页面或释放文件。</p></div></div>
-        <div className="onboarding-actions"><button type="button" className="secondary-button" onClick={() => void openChromeExtensions().catch((reason) => setError(String(reason)))}><ExternalLink size={16} aria-hidden="true" />打开扩展管理页</button><button type="button" className="secondary-button" onClick={() => void openExtensionDirectory().catch((reason) => setError(String(reason)))}><FolderOpen size={16} aria-hidden="true" />打开插件目录</button><button type="button" className="secondary-button" onClick={() => void run(releaseExtension)} disabled={busy}>更新插件文件</button>{snapshot.backend_status !== 'ready' ? <button type="button" className="primary-button" onClick={() => void run(startBackend)} disabled={busy}>启动本机服务</button> : null}<button type="button" className="primary-button" onClick={() => void reconfigure()} disabled={busy}>重新配置插件</button></div>
+        <div className="onboarding-actions"><Link className="secondary-button" to="/backups"><DatabaseBackup size={16} aria-hidden="true" />管理数据备份</Link><button type="button" className="secondary-button" onClick={() => void openChromeExtensions().catch((reason) => setError(String(reason)))}><ExternalLink size={16} aria-hidden="true" />打开扩展管理页</button><button type="button" className="secondary-button" onClick={() => void openExtensionDirectory().catch((reason) => setError(String(reason)))}><FolderOpen size={16} aria-hidden="true" />打开插件目录</button><button type="button" className="secondary-button" onClick={() => void run(releaseExtension)} disabled={busy}>更新插件文件</button>{snapshot.backend_status !== 'ready' ? <button type="button" className="primary-button" onClick={() => void run(startBackend)} disabled={busy}>启动本机服务</button> : null}<button type="button" className="primary-button" onClick={() => void reconfigure()} disabled={busy}>重新配置插件</button></div>
       </section>
     </section>
   );

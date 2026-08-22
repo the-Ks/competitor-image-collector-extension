@@ -1,7 +1,7 @@
 ---
 type: project-brain-scope
 project: "012"
-status: "m6-release-r3-first-run-onboarding"
+status: "m6-release-r3-local-backup-restore"
 ---
 
 # 当前范围
@@ -42,10 +42,11 @@ status: "m6-release-r3-first-run-onboarding"
 - M6-Release-R2 实现单实例、托盘隐藏/明确退出、安全 sidecar 停止、桌面前端直连本机 API 和端口冲突 fail-closed；内部测试数据与 `system/data` 隔离。
 - M6-Release-R3-1 已实现正式目录 `%LOCALAPPDATA%/Shanghaiguanlan/data`、internal/formal/legacy 布局、显式迁移前备份、SQLite/图片校验和 formal sidecar mode；真实数据尚未迁移。
 - M6-Release-R3-2 已实现编译期数据模式、可恢复首次启动引导、Chrome 检测、扩展稳定目录释放、插件心跳/版本检查、真实任务驱动的淘宝状态和工作台运行状态入口；内部 EXE 与隔离验证已通过。
+- M6-Release-R3-3 已实现版本化本机备份格式、客户可见备份列表、立即备份、外部导出、恢复前完整校验与自动安全备份、暂停 sidecar 写入、原子替换、失败回滚和成功后 sidecar 重启；日志、缓存、插件和临时文件不进入归档。
 
 ## KNOWN：当前不属于已实现范围
 
-- R3-3 客户可见备份/恢复界面，以及卸载保留数据流程的最终收口。
+- R4 正式 Windows 安装包、升级保护、卸载保留数据和干净电脑全流程验收。
 - 用户明确执行前的真实数据迁移、正式客户模式人工桌面验收，以及真实 Chrome 插件加载/心跳验收。
 - 正式安装包和自动更新。
 - 云端同步。
@@ -70,4 +71,4 @@ status: "m6-release-r3-first-run-onboarding"
 ## UNKNOWN
 
 - 旧 `D:\work\012-system` 的归档或删除方式尚未获得授权。
-- 真实数据迁移、R3-3 备份/恢复界面、R4 正式安装包和自动更新，以及云同步、租户模型和商业化方案尚未进入实现或执行。
+- 真实数据迁移、R4 正式安装包/升级保护/干净电脑验收和自动更新，以及云同步、租户模型和商业化方案尚未进入实现或执行。

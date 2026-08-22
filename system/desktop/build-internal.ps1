@@ -3,7 +3,7 @@ $ErrorActionPreference = "Stop"
 $systemRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $frontendRoot = Join-Path $systemRoot "frontend"
 $tauriRoot = Join-Path $frontendRoot "src-tauri"
-$artifactRoot = Join-Path $PSScriptRoot "artifacts\m6-release-r3-2-internal"
+$artifactRoot = Join-Path $PSScriptRoot "artifacts\m6-release-r3-3-internal"
 $sidecarRoot = Join-Path $tauriRoot "sidecars"
 $desktopArtifactName = [string]::Concat([char]0x5546, [char]0x6D77, [char]0x89C2, [char]0x6F9C, ".exe")
 

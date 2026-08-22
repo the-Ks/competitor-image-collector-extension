@@ -35,6 +35,7 @@ const EXTENSION_DIRECTORY_NAME: &str = "browser-extension";
 const EXTENSION_SOURCE_DIRECTORY_NAME: &str = "extension";
 const CHROME_EXTENSIONS_URL: &str = "chrome://extensions";
 const TAOBAO_LOGIN_URL: &str = "https://login.taobao.com";
+const MAX_MAINTENANCE_OUTPUT_BYTES: usize = 4 * 1024 * 1024;
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(default)]
@@ -71,6 +72,15 @@ struct DesktopState {
     launch_token: Mutex<Option<String>>,
     backend_error: Mutex<Option<String>>,
     exiting: AtomicBool,
+    maintenance_active: AtomicBool,
+}
+
+struct MaintenanceReset<'a>(&'a AtomicBool);
+
+impl Drop for MaintenanceReset<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
 }
 
 fn show_main_window(app: &AppHandle) {
@@ -493,6 +503,9 @@ fn stop_sidecar(app: &AppHandle) {
             stop_child(&mut child);
         }
     };
+    if let Ok(mut launch_token) = state.launch_token.lock() {
+        *launch_token = None;
+    };
 }
 
 fn begin_shutdown(app: &AppHandle) {
@@ -545,6 +558,148 @@ fn spawn_sidecar<R: Runtime, M: Manager<R>>(app: &M) -> Result<(Child, String), 
     Ok((child, launch_token))
 }
 
+fn start_and_store_sidecar(app: &AppHandle) -> Result<(), String> {
+    let (mut child, launch_token) = spawn_sidecar(app)?;
+    let Some(state) = app.try_state::<DesktopState>() else {
+        stop_child(&mut child);
+        return Err("桌面运行状态尚未初始化。".to_string());
+    };
+    let mut child_slot = match state.child.lock() {
+        Ok(slot) => slot,
+        Err(_) => {
+            stop_child(&mut child);
+            return Err("桌面进程状态锁不可用。".to_string());
+        }
+    };
+    let mut token_slot = match state.launch_token.lock() {
+        Ok(slot) => slot,
+        Err(_) => {
+            stop_child(&mut child);
+            return Err("桌面启动令牌状态锁不可用。".to_string());
+        }
+    };
+    *child_slot = Some(child);
+    *token_slot = Some(launch_token);
+    set_backend_error(app, None);
+    Ok(())
+}
+
+fn with_maintenance_lock<T>(
+    app: &AppHandle,
+    operation: impl FnOnce() -> Result<T, String>,
+) -> Result<T, String> {
+    let state = app
+        .try_state::<DesktopState>()
+        .ok_or_else(|| "桌面运行状态尚未初始化。".to_string())?;
+    let _reset = acquire_maintenance(&state)?;
+    operation()
+}
+
+fn acquire_maintenance(state: &DesktopState) -> Result<MaintenanceReset<'_>, String> {
+    if state.exiting.load(Ordering::SeqCst) {
+        return Err("应用正在退出，不能开始数据维护。".to_string());
+    }
+    state
+        .maintenance_active
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .map_err(|_| "已有数据维护操作正在进行，请等待完成。".to_string())?;
+    let reset = MaintenanceReset(&state.maintenance_active);
+    if state.exiting.load(Ordering::SeqCst) {
+        return Err("应用正在退出，不能开始数据维护。".to_string());
+    }
+    Ok(reset)
+}
+
+fn maintenance_blocks_exit(state: &DesktopState) -> bool {
+    state.exiting.store(true, Ordering::SeqCst);
+    if state.maintenance_active.load(Ordering::SeqCst) {
+        state.exiting.store(false, Ordering::SeqCst);
+        return true;
+    }
+    false
+}
+
+fn maintenance_response(stdout: &[u8], stderr: &[u8], success: bool) -> Result<Value, String> {
+    if stdout.len() > MAX_MAINTENANCE_OUTPUT_BYTES || stderr.len() > MAX_MAINTENANCE_OUTPUT_BYTES {
+        return Err("数据维护返回内容异常。".to_string());
+    }
+    let output = String::from_utf8(stdout.to_vec())
+        .map_err(|_| "数据维护返回了无法读取的结果。".to_string())?;
+    let line = output
+        .lines()
+        .rev()
+        .find(|line| !line.trim().is_empty())
+        .ok_or_else(|| "数据维护没有返回结果。".to_string())?;
+    let payload: Value =
+        serde_json::from_str(line).map_err(|_| "数据维护返回格式无效。".to_string())?;
+    if success && payload.get("ok").and_then(Value::as_bool) == Some(true) {
+        return payload
+            .get("data")
+            .cloned()
+            .ok_or_else(|| "数据维护结果缺少数据。".to_string());
+    }
+    let message = payload
+        .pointer("/error/message")
+        .and_then(Value::as_str)
+        .unwrap_or("数据维护失败，当前数据未修改。");
+    let technical = payload
+        .pointer("/error/technical_detail")
+        .and_then(Value::as_str)
+        .or_else(|| std::str::from_utf8(stderr).ok())
+        .unwrap_or_default()
+        .trim();
+    if !technical.is_empty() {
+        log::error!("sidecar maintenance failed: {technical}");
+    }
+    Err(message.to_string())
+}
+
+fn run_sidecar_maintenance(app: &AppHandle, arguments: &[String]) -> Result<Value, String> {
+    let sidecar = sidecar_path()?;
+    let (data_mode, data_dir) = data_directory(app)?;
+    if !data_dir.is_dir() {
+        return Err("本机数据目录尚未就绪。".to_string());
+    }
+    let mut command = Command::new(sidecar);
+    command
+        .args(arguments)
+        .current_dir(&data_dir)
+        .env("GUANLAN_DATA_DIR", &data_dir)
+        .env("GUANLAN_DATA_MODE", data_mode)
+        .env_remove("GUANLAN_DESKTOP_LAUNCH_TOKEN")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    hide_child_console(&mut command);
+    let output = command
+        .output()
+        .map_err(|_| "无法启动本机数据维护程序。".to_string())?;
+    maintenance_response(&output.stdout, &output.stderr, output.status.success())
+}
+
+fn run_with_sidecar_paused(app: &AppHandle, arguments: &[String]) -> Result<Value, String> {
+    if backend_status(app) != "ready" {
+        return Err("本机服务尚未就绪，不能开始数据维护。".to_string());
+    }
+    stop_sidecar(app);
+    let maintenance_result = run_sidecar_maintenance(app, arguments);
+    let restart_result = start_and_store_sidecar(app);
+    match (maintenance_result, restart_result) {
+        (Ok(value), Ok(())) => Ok(value),
+        (Ok(_), Err(restart_error)) => {
+            set_backend_error(app, Some(restart_error));
+            Err("数据维护已完成，但本机服务重启失败；请退出并重新打开 App。".to_string())
+        }
+        (Err(maintenance_error), Ok(())) => Err(maintenance_error),
+        (Err(maintenance_error), Err(restart_error)) => {
+            set_backend_error(app, Some(restart_error));
+            Err(format!(
+                "{maintenance_error} 本机服务同时未能重新启动，请退出并重新打开 App。"
+            ))
+        }
+    }
+}
+
 #[cfg(windows)]
 fn show_startup_error(message: &str) {
     use std::iter::once;
@@ -565,6 +720,31 @@ fn show_startup_error(message: &str) {
 #[cfg(not(windows))]
 fn show_startup_error(message: &str) {
     eprintln!("{message}");
+}
+
+#[cfg(windows)]
+fn show_maintenance_active_notice() {
+    use std::iter::once;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONINFORMATION, MB_OK};
+
+    let title: Vec<u16> = "商海观澜".encode_utf16().chain(once(0)).collect();
+    let body: Vec<u16> = "正在进行数据备份或恢复，请等待完成后再退出应用。"
+        .encode_utf16()
+        .chain(once(0))
+        .collect();
+    unsafe {
+        MessageBoxW(
+            std::ptr::null_mut(),
+            body.as_ptr(),
+            title.as_ptr(),
+            MB_OK | MB_ICONINFORMATION,
+        );
+    }
+}
+
+#[cfg(not(windows))]
+fn show_maintenance_active_notice() {
+    eprintln!("正在进行数据备份或恢复，请等待完成后再退出应用。");
 }
 
 fn backend_status(app: &AppHandle) -> String {
@@ -705,23 +885,10 @@ fn start_backend(app: AppHandle) -> Result<OnboardingSnapshot, String> {
     if backend_status(&app) == "ready" {
         return onboarding_snapshot(&app);
     }
-    let (child, launch_token) = match spawn_sidecar(&app) {
-        Ok(result) => result,
-        Err(error) => {
-            set_backend_error(&app, Some(error.clone()));
-            return Err(error);
-        }
-    };
-    let state = app
-        .try_state::<DesktopState>()
-        .ok_or_else(|| "桌面运行状态尚未初始化。".to_string())?;
-    if let Ok(mut current) = state.child.lock() {
-        *current = Some(child);
+    if let Err(error) = start_and_store_sidecar(&app) {
+        set_backend_error(&app, Some(error.clone()));
+        return Err(error);
     }
-    if let Ok(mut current) = state.launch_token.lock() {
-        *current = Some(launch_token);
-    }
-    set_backend_error(&app, None);
     onboarding_snapshot(&app)
 }
 
@@ -770,6 +937,121 @@ fn open_taobao_login() -> Result<(), String> {
     open_static_url(TAOBAO_LOGIN_URL)
 }
 
+async fn blocking_maintenance(
+    operation: impl FnOnce() -> Result<Value, String> + Send + 'static,
+) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(operation)
+        .await
+        .map_err(|_| "数据维护任务意外中断。".to_string())?
+}
+
+fn restore_maintenance_arguments(
+    backup_id: Option<&str>,
+    path: Option<&str>,
+) -> Result<Vec<String>, String> {
+    match (
+        backup_id.map(str::trim).filter(|value| !value.is_empty()),
+        path.map(str::trim).filter(|value| !value.is_empty()),
+    ) {
+        (Some(backup_id), None) => Ok(vec![
+            "backup-restore".to_string(),
+            "--backup-id".to_string(),
+            backup_id.to_string(),
+        ]),
+        (None, Some(path)) => Ok(vec![
+            "backup-restore".to_string(),
+            "--path".to_string(),
+            path.to_string(),
+        ]),
+        _ => Err("恢复时必须且只能选择一个备份来源。".to_string()),
+    }
+}
+
+#[tauri::command]
+async fn list_data_backups(app: AppHandle) -> Result<Value, String> {
+    blocking_maintenance(move || {
+        with_maintenance_lock(&app, || {
+            run_sidecar_maintenance(&app, &["backup-list".to_string()])
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+async fn create_data_backup(app: AppHandle) -> Result<Value, String> {
+    blocking_maintenance(move || {
+        with_maintenance_lock(&app, || {
+            run_with_sidecar_paused(
+                &app,
+                &[
+                    "backup-create".to_string(),
+                    "--kind".to_string(),
+                    "manual".to_string(),
+                ],
+            )
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+async fn verify_data_backup(app: AppHandle, path: String) -> Result<Value, String> {
+    let path = path.trim().to_string();
+    if path.is_empty() {
+        return Err("请选择备份文件。".to_string());
+    }
+    blocking_maintenance(move || {
+        with_maintenance_lock(&app, || {
+            run_sidecar_maintenance(
+                &app,
+                &["backup-verify".to_string(), "--path".to_string(), path],
+            )
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+async fn export_data_backup(
+    app: AppHandle,
+    backup_id: String,
+    destination: String,
+) -> Result<Value, String> {
+    let backup_id = backup_id.trim().to_string();
+    let destination = destination.trim().to_string();
+    if backup_id.is_empty() || destination.is_empty() {
+        return Err("请选择备份和导出位置。".to_string());
+    }
+    blocking_maintenance(move || {
+        with_maintenance_lock(&app, || {
+            run_sidecar_maintenance(
+                &app,
+                &[
+                    "backup-export".to_string(),
+                    "--backup-id".to_string(),
+                    backup_id,
+                    "--destination".to_string(),
+                    destination,
+                ],
+            )
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+async fn restore_data_backup(
+    app: AppHandle,
+    backup_id: Option<String>,
+    path: Option<String>,
+) -> Result<Value, String> {
+    let arguments = restore_maintenance_arguments(backup_id.as_deref(), path.as_deref())?;
+    blocking_maintenance(move || {
+        with_maintenance_lock(&app, || run_with_sidecar_paused(&app, &arguments))
+    })
+    .await
+}
+
 fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     let show_item = MenuItem::with_id(app, "show", "打开商品监控工作台", true, None::<&str>)?;
     let show_item_id = show_item.id().clone();
@@ -806,6 +1088,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main_window(app);
         }))
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             get_onboarding_snapshot,
             save_onboarding_state,
@@ -814,7 +1097,12 @@ pub fn run() {
             release_extension,
             open_chrome_extensions,
             open_extension_directory,
-            open_taobao_login
+            open_taobao_login,
+            list_data_backups,
+            create_data_backup,
+            verify_data_backup,
+            export_data_backup,
+            restore_data_backup
         ])
         .setup(|app| {
             app.manage(DesktopState {
@@ -822,6 +1110,7 @@ pub fn run() {
                 launch_token: Mutex::new(None),
                 backend_error: Mutex::new(None),
                 exiting: AtomicBool::new(false),
+                maintenance_active: AtomicBool::new(false),
             });
             let (_, data_dir) = data_directory(app).map_err(std::io::Error::other)?;
             let should_start = DESKTOP_DATA_MODE == "internal" || formal_data_can_start(&data_dir);
@@ -874,10 +1163,21 @@ pub fn run() {
     let app = builder
         .build(tauri::generate_context!())
         .expect("failed to build desktop application");
-    app.run(|app, event| {
-        if matches!(event, RunEvent::Exit | RunEvent::ExitRequested { .. }) {
-            begin_shutdown(app);
+    app.run(|app, event| match event {
+        RunEvent::ExitRequested { api, .. } => {
+            let maintenance_active = app
+                .try_state::<DesktopState>()
+                .is_some_and(|state| maintenance_blocks_exit(&state));
+            if maintenance_active {
+                api.prevent_exit();
+                show_main_window(app);
+                show_maintenance_active_notice();
+            } else {
+                begin_shutdown(app);
+            }
         }
+        RunEvent::Exit => begin_shutdown(app),
+        _ => {}
     });
 }
 
@@ -887,11 +1187,22 @@ mod tests {
     use uuid::Uuid;
 
     use super::{
-        data_directory_for_mode, formal_layout_metadata_is_valid, health_response_matches,
-        replace_extension_tree, sidecar_log_path, validate_onboarding_state, OnboardingState,
-        DESKTOP_DATA_MODE, FORMAL_APP_DIRECTORY_NAME, FORMAL_DATA_DIRECTORY_NAME,
-        INTERNAL_DATA_DIRECTORY_NAME,
+        acquire_maintenance, data_directory_for_mode, formal_layout_metadata_is_valid,
+        health_response_matches, maintenance_blocks_exit, maintenance_response,
+        replace_extension_tree, restore_maintenance_arguments, sidecar_log_path,
+        validate_onboarding_state, DesktopState, OnboardingState, DESKTOP_DATA_MODE,
+        FORMAL_APP_DIRECTORY_NAME, FORMAL_DATA_DIRECTORY_NAME, INTERNAL_DATA_DIRECTORY_NAME,
     };
+
+    fn desktop_state() -> DesktopState {
+        DesktopState {
+            child: std::sync::Mutex::new(None),
+            launch_token: std::sync::Mutex::new(None),
+            backend_error: std::sync::Mutex::new(None),
+            exiting: std::sync::atomic::AtomicBool::new(false),
+            maintenance_active: std::sync::atomic::AtomicBool::new(false),
+        }
+    }
 
     #[test]
     fn health_response_requires_the_current_launch_token() {
@@ -904,6 +1215,52 @@ mod tests {
     fn health_response_rejects_non_success_status() {
         let response = "HTTP/1.1 404 Not Found\r\n\r\n{\"launch_token\":\"current\"}";
         assert!(!health_response_matches(response, "current"));
+    }
+
+    #[test]
+    fn maintenance_response_returns_data_and_hides_technical_failure_details() {
+        let success = br#"{"ok":true,"data":{"backup_id":"current"}}"#;
+        assert_eq!(
+            maintenance_response(success, b"", true).unwrap()["backup_id"],
+            "current"
+        );
+
+        let failure = r#"{"ok":false,"error":{"message":"备份校验失败。","technical_detail":"C:\\private\\data"}}"#.as_bytes();
+        assert_eq!(
+            maintenance_response(failure, b"", false).unwrap_err(),
+            "备份校验失败。"
+        );
+    }
+
+    #[test]
+    fn restore_arguments_require_exactly_one_source() {
+        assert_eq!(
+            restore_maintenance_arguments(Some("backup-id"), None).unwrap(),
+            ["backup-restore", "--backup-id", "backup-id"]
+        );
+        assert_eq!(
+            restore_maintenance_arguments(None, Some("D:/backup.guanlan-backup")).unwrap(),
+            ["backup-restore", "--path", "D:/backup.guanlan-backup"]
+        );
+        assert!(restore_maintenance_arguments(None, None).is_err());
+        assert!(restore_maintenance_arguments(Some("id"), Some("path")).is_err());
+    }
+
+    #[test]
+    fn maintenance_and_exit_reserve_the_desktop_lifecycle_exclusively() {
+        use std::sync::atomic::Ordering;
+
+        let state = desktop_state();
+        let guard = acquire_maintenance(&state).unwrap();
+        assert!(state.maintenance_active.load(Ordering::SeqCst));
+        assert!(maintenance_blocks_exit(&state));
+        assert!(!state.exiting.load(Ordering::SeqCst));
+        drop(guard);
+        assert!(!state.maintenance_active.load(Ordering::SeqCst));
+
+        assert!(!maintenance_blocks_exit(&state));
+        assert!(state.exiting.load(Ordering::SeqCst));
+        assert!(acquire_maintenance(&state).is_err());
     }
 
     #[test]

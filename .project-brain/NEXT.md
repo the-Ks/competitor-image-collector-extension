@@ -1,24 +1,30 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m6-release-r3-backup-restore-ui"
+status: "m6-release-r4-windows-installer-upgrade-protection"
 ---
 
 # 下一步
 
 ```text
-  NEXT = M6_RELEASE_R3_3_BACKUP_RESTORE_UI
+  NEXT = M6_RELEASE_R4_WINDOWS_INSTALLER_UPGRADE_PROTECTION
 ```
 
 ## 当前下一步
 
+## M6-Release-R4 Windows 安装包与升级保护
+
+- KNOWN: R3-1 已完成正式数据目录和显式迁移基础，R3-2 已完成首次启动/插件连接引导，R3-3 已完成可校验的本机备份、外部导出、恢复前自动备份、失败回滚和 sidecar 生命周期编排。
+- NEXT: 生成正式 Windows 安装包，明确安装/升级/卸载的数据保留规则，并在干净 Windows 环境验收“安装 → 首次启动 → 正式目录确认/迁移 → Chrome 扩展加载 → 插件心跳 → 淘宝登录提示 → 首个商品 → 备份/导出/恢复 → 升级 → 卸载保留数据”。
+- NEXT: 升级前必须验证现有正式数据布局和数据库版本，必要时先创建可恢复备份；安装失败或升级失败不得留下半升级数据库或删除客户数据。
+- FROZEN: R4 不静默迁移真实 `system/data`，不静默修改 Chrome，不把内部 `r2-internal-test` 产物当正式包，不增加云端、手机端、账号系统或新业务功能。
+- UNKNOWN: 正式客户模式 EXE、真实 Chrome 插件加载/心跳、真实数据迁移和 M6-B.3 真实失败/租约恢复仍未人工验收；这些必须作为发布门槛单独保留证据。
+
 ## M6-Release-R3-3 备份与恢复界面
 
-- KNOWN: R3-1 已完成正式目录、显式迁移、备份和校验基础；R3-2 已完成首次启动与插件连接引导、扩展稳定释放、心跳/版本检查和运行状态入口。
-- KNOWN: R3-2 内部测试 EXE、全量自动化、Rust internal/formal、托盘生命周期和桌面/移动视觉验证均通过；真实数据未迁移，正式数据目录仍未创建。
-- NEXT: 基于 R3-1 的备份合同实现客户可见的备份列表、创建备份、恢复前确认、恢复校验和失败回滚界面；所有自动化继续使用隔离数据。
-- FROZEN: R3-3 不执行真实数据迁移，不自动修改 Chrome，不制作正式安装包或自动更新，不增加云端、手机端或新业务功能。
-- UNKNOWN: 正式客户模式 EXE 与真实 Chrome 插件安装/心跳仍需人工验收；M6-B.3 真实失败恢复和租约恢复继续作为 R4 发布门槛。
+- KNOWN: `.guanlan-backup` 只包含 SQLite、商品图片和版本化清单；备份列表、立即备份、外部导出、完整校验、恢复前安全备份、失败回滚与 sidecar 重启已经完成。
+- KNOWN: 内部产物、打包后 sidecar 备份恢复烟测、全量自动化、Rust internal/formal、托盘生命周期和 1440/390 视觉验证均通过；真实数据未迁移，正式数据目录仍未创建。
+- KNOWN: 内部测试产物为 `system/desktop/artifacts/m6-release-r3-3-internal/商海观澜.exe`，不是正式客户安装包。
 
 ## M6-Release-R3-2 首次启动与插件连接引导
 
@@ -140,12 +146,12 @@ M6-B.3 自动化收口已完成；当前等待真实 Chrome 失败路径验收�
 M6-B.1 的本机任务队列与领取合同已由 M6-B.2 接上手动插件执行；`M6_AR2R_DEFAULT_SCOPE_REAL_RETEST` 仍是独立的 UNKNOWN 事实，不在本轮补做。
 
 ```text
-  NEXT = M6_RELEASE_R3_3_BACKUP_RESTORE_UI
+  NEXT = M6_RELEASE_R4_WINDOWS_INSTALLER_UPGRADE_PROTECTION
 ```
 
 ## 当前不得执行
 
-- R4 前不扩展内部测试产物为正式安装包、自动更新、云同步、MySQL、多租户、SaaS、手机端或其他平台扩展。
+- R4 只处理正式安装包、升级/卸载数据保护和干净电脑验收；不借此实现自动更新、云同步、MySQL、多租户、SaaS、手机端或其他平台扩展。
 - 不自动访问真实电商网站，不实现账号池、验证码绕过或平台风控绕过。
 - 不删除旧 `D:\work\012-system`。
 - 不 push、PR、merge main 或修改 remote。

@@ -1,0 +1,47 @@
+{
+  "stage": "M6-Release-R3-3",
+  "verified_at": "2026-08-22T05:18:09.714Z",
+  "browser": "Chromium via Playwright 1.62.1",
+  "scenarios": [
+    {
+      "name": "backup-list-desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "screenshot": "m6-release-r3-3-backups-desktop.png",
+      "horizontal_overflow": false,
+      "control_text_overflow": false,
+      "overflowing_controls": [],
+      "row_action_count": 3,
+      "invisible_row_actions": [],
+      "technical_detail_visible": true,
+      "dialog_horizontal_overflow": false,
+      "restore_warning_visible": true,
+      "console_errors": [],
+      "failed_requests": []
+    },
+    {
+      "name": "backup-list-mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "screenshot": "m6-release-r3-3-backups-mobile.png",
+      "horizontal_overflow": false,
+      "control_text_overflow": false,
+      "overflowing_controls": [],
+      "row_action_count": 3,
+      "invisible_row_actions": [],
+      "technical_detail_visible": true,
+      "dialog_horizontal_overflow": false,
+      "restore_warning_visible": true,
+      "console_errors": [],
+      "failed_requests": []
+    }
+  ],
+  "notes": [
+    "Tauri commands were mocked with anonymous isolated backup metadata for visual verification.",
+    "No formal data directory, real database, sidecar, or Taobao page was accessed."
+  ]
+}

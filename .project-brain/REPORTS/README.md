@@ -20,6 +20,8 @@ status: "m6-release-r3-first-run-onboarding"
 
 ## 当前关键报告
 
+- [[REPORTS/integration/2026-08-22-m6-release-r3-3-local-backup-restore|M6-Release-R3-3 本机数据备份与恢复]]
+
 - [[REPORTS/integration/2026-08-22-m6-release-r3-2-first-run-plugin-onboarding|M6-Release-R3-2 首次启动与插件连接引导]]
 
 - [[REPORTS/integration/2026-08-22-m6-release-r3-1-formal-data-directory|M6-Release-R3-1 正式数据目录与显式迁移]]

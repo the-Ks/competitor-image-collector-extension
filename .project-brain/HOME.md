@@ -1,7 +1,7 @@
 ---
 type: project-brain-home
 project: "012"
-status: "m6-release-r3-first-run-onboarding"
+status: "m6-release-r3-local-backup-restore"
 ---
 
 # 项目 012 第二大脑
@@ -17,6 +17,7 @@ status: "m6-release-r3-first-run-onboarding"
 - KNOWN：M6-Release-R2 已完成 Tauri 内部桌面启动闭环：`商海观澜.exe` 启动隔离 FastAPI sidecar、打开商品监控工作台，并继续通过 `127.0.0.1:18012` 与插件协作。
 - KNOWN：M6-Release-R3-1 已定义正式本机数据目录 `%LOCALAPPDATA%/Shanghaiguanlan/data`，并实现显式迁移、备份和校验工具；真实 `system/data` 尚未迁移。
 - KNOWN：M6-Release-R3-2 已完成首次启动与插件连接引导、扩展稳定目录释放、插件心跳/版本检查和工作台运行状态入口；内部测试构建和隔离验证通过。
+- KNOWN：M6-Release-R3-3 已完成本机备份列表、立即备份、外部导出、完整性校验、恢复前自动备份、失败回滚和 sidecar 安全重启；打包后隔离烟测与桌面/移动视觉验证通过。
 - KNOWN：云同步、MySQL、多租户 SaaS、自动更新、正式安装包和其他平台扩展仍未实施；真实正式数据迁移尚未执行。
 - KNOWN：旧“012 只包含插件前端、不包含后端”的边界已被 M5 仓库合并决策取代；历史报告不改写。
 
