@@ -1,26 +1,37 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m6-release-r4-clean-windows-and-real-chrome-acceptance"
+status: "m6-release-r4-rc2-targeted-real-chrome-retest"
 ---
 
 # 下一步
 
 ```text
-  NEXT = M6_RELEASE_R4_CLEAN_WINDOWS_AND_REAL_CHROME_ACCEPTANCE
+  NEXT = M6_RELEASE_R4_RC2_TARGETED_REAL_CHROME_RETEST
 ```
 
 ## 当前下一步
 
+## M6-Release-R4 RC.2 真实 Chrome 定向复验
+
+- KNOWN: RC.2 已修复任务图片候选读取和真实任务淘宝状态同步；生产嵌套合同回归、打包 sidecar 图片持久化/封面/图库回读、全量自动化和正式安装器 smoke 均通过。
+- KNOWN: `0.1.0-rc.2` 内部候选安装包 SHA-256 为 `16014172487CEEE0FF2F7E52A1151930DEA78140A7166C3C000A596D64B4C076`，仍未签名且不是客户正式包。
+- NEXT: 在现有本机隔离环境启动重建后的 RC.2 内部 App，重新加载随产物释放的采集伴侣；不要运行正式安装包或创建正式数据目录。
+- NEXT: 使用一条包含页面实际所需参数、能完整展示商品信息的真实淘宝来源链接入队并执行；确认任务结果图片数非零，App 商品列表出现封面，商品详情图片页能打开主图和详情图。
+- NEXT: 成功任务后确认运行状态为“可用”；退出淘宝触发一次 `LOGIN_REQUIRED` 后确认“登录失效”，重新登录并成功重试后恢复“可用”。
+- NEXT: 仅复核受影响页面边界：真正临时读取失败应可重试为 `PAGE_NOT_READY`，无参数/简化页面缺少必要字段时继续阻止为 `INCOMPLETE_PAGE`。
+- FROZEN: RC.1 已通过的租约过期回收、重启 Chrome 后重新领取、无重复活动任务和托盘退出不要求重复整轮；若 RC.2 受影响流程出现回归再扩展复验。
+- FROZEN: 继续使用隔离数据；不迁移真实数据库，不读取 Cookie/Token/Storage/Profile，不静默修改 Chrome。
+
 ## M6-Release-R4 干净 Windows 与真实 Chrome 发布验收
 
-- KNOWN: `0.1.0-rc.1` 当前用户级 NSIS 候选安装包、WebView2 bootstrapper、运行资源、桌面/开始菜单入口、跨版本备份/原子升级、默认保留数据的卸载语义和隔离自动化验证已经实现。
-- KNOWN: 候选安装包 SHA-256 为 `677F98DA8B26C76C96DC9E96C8E6D598784966EB9E5190B432C9413BF49895B0`，Authenticode 为 `NotSigned`；它是内部 RC，不是客户正式 `v0.1.0`。
+- KNOWN: `0.1.0-rc.2` 当前用户级 NSIS 候选安装包、WebView2 bootstrapper、运行资源、桌面/开始菜单入口、跨版本备份/原子升级、默认保留数据的卸载语义和隔离自动化验证已经实现。
+- KNOWN: 候选安装包 SHA-256 为 `16014172487CEEE0FF2F7E52A1151930DEA78140A7166C3C000A596D64B4C076`，Authenticode 为 `NotSigned`；它是内部 RC，不是客户正式 `v0.1.0`。
 - NEXT: 在没有 Python、Node、Rust 和源码的独立 Windows 环境运行 `acceptance/r4-clean-windows-acceptance.ps1`，完成安装、首次启动、插件释放/启用/心跳、淘宝登录、多个商品、任务、历史/近期调整、备份/导出/恢复、托盘退出、覆盖升级、默认保留数据的卸载和重装恢复，并保存 JSON 证据。
-- NEXT: 在真实 Chrome 逐项验证任务页中途关闭、页面未就绪、登录失效或权限失败、失败重试、租约释放/过期回收与重新执行，确认没有重复活动任务。
+- NEXT: RC.2 定向真实 Chrome 复验通过后，再在没有 Python、Node、Rust 和源码的独立 Windows 环境完成安装到重装全流程，确认没有数据丢失。
 - NEXT: 记录 Chrome Web Store 非公开发布状态和 Windows 代码签名方案；未发布或未签名时只能继续作为内测包，并如实提示可能出现 SmartScreen 警告。
 - FROZEN: 不执行真实数据迁移，不静默修改 Chrome，不读取 Cookie/Token/Storage/Profile，不增加在线自动更新、云端、手机端、账号系统或新业务功能。
-- UNKNOWN: `R4_CLEAN_WINDOWS_FULL_WORKFLOW`、`M6_B3_REAL_CHROME_FAILURE_RETEST` 和 `M6_B3_REAL_CHROME_LEASE_RECOVERY_RETEST` 均为 `NOT_RUN`。
+- UNKNOWN: `R4_CLEAN_WINDOWS_FULL_WORKFLOW = NOT_RUN`；RC.2 真实 Chrome 定向复验和借用干净 Windows 全流程都不能由本机自动化替代。
 
 ## M6-Release-R3-3 备份与恢复界面
 

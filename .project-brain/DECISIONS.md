@@ -1,7 +1,7 @@
 ---
 type: project-brain-decisions
 project: "012"
-status: "m6-release-r4-internal-rc-decisions"
+status: "m6-release-r4-rc2-decisions"
 ---
 
 # 统一决策
@@ -129,3 +129,8 @@ status: "m6-release-r4-internal-rc-decisions"
 101. 卸载默认保留 `%LOCALAPPDATA%/Shanghaiguanlan`；只有用户明确勾选中文数据删除复选框且当前不是更新模式时才允许删除商品、图片和备份。静默卸载不得默认删除客户数据。
 102. R4 自动化安装、升级和 M6-B.3 回归继续只使用 `system/.cache` 下的隔离目录，不创建正式目录、不迁移或修改真实数据库；本机自动化不能替代干净 Windows 和真实 Chrome 人工证据。
 103. 真正的 `v0.1.0` 客户包和客户操作手册只能在干净 Windows 全流程、真实 Chrome M6-B.3、发布渠道与签名状态均有明确证据后生成；未通过项必须在 `release-manifest.json` 中保持可见。
+104. R4 当前候选版本提升为 `0.1.0-rc.2`；RC.1 保留为升级来源和历史证据，不再作为待验收候选。RC.2 仍是内部包，不能改名伪装成正式 `v0.1.0`。
+105. 监控任务图片候选必须读取生产扫描合同 `collection.report.candidates`，默认范围继续严格过滤为 `MAIN + DETAIL`；不得用旧的不存在字段、假图片或宽松回退掩盖合同断链。
+106. 淘宝可用性状态只由真实商品接收、任务成功或 `LOGIN_REQUIRED` 结果建立；FastAPI 在当前 App 会话内保留最近真实结果，MV3 Service Worker 重启后的 `NOT_VERIFIED` 心跳不得覆盖它。连接超时仍显示尚未验证，不持久化 Cookie、Token、Storage 或 Profile。
+107. `INCOMPLETE_PAGE` 表示页面缺少必要商品信息并继续 fail-closed；只有真实临时读取失败才归类为可重试 `PAGE_NOT_READY`。无参数或简化链接本身造成的信息不足不能伪装成加载超时。
+108. RC.2 图片发布门槛同时要求生产嵌套合同的插件回归和打包 sidecar 的隔离图片持久化/封面/图库内容 smoke；自动化通过后仍需至少一个真实商品在 App 中显示主图和详情图。

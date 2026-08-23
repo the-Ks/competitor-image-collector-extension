@@ -41,6 +41,18 @@ def create_product(client: TestClient, payload: dict | None = None) -> dict:
     return response.json()
 
 
+def send_connector_heartbeat(client: TestClient, taobao_status: str = "NOT_VERIFIED"):
+    return client.post(
+        "/api/v1/local-connector/heartbeat",
+        json={
+            "schema": "local-connector-heartbeat.v1",
+            "extension_name": "商海观澜采集伴侣",
+            "extension_version": "0.2.0",
+            "taobao_status": taobao_status,
+        },
+    )
+
+
 def second_fixture_payload() -> dict:
     payload = fixture_payload()
     payload["product_id"] = "98765432101"
@@ -301,6 +313,42 @@ def test_correct_completion_is_idempotent_and_keeps_result_summary(tmp_path):
     assert second.json()["status"] == "SUCCEEDED"
     assert second.json()["idempotent"] is True
     assert second.json()["task"]["result"] == completion["result"]
+
+
+def test_real_product_result_remains_available_after_worker_restart_heartbeat(tmp_path):
+    with local_client(tmp_path) as client:
+        assert send_connector_heartbeat(client).status_code == 200
+        create_product(client)
+        restarted_worker = send_connector_heartbeat(client, "NOT_VERIFIED")
+        status = client.get("/api/v1/local-connector/status")
+
+    assert restarted_worker.status_code == 200
+    assert status.status_code == 200
+    assert status.json()["status"] == "connected"
+    assert status.json()["taobao_status"] == "AVAILABLE"
+
+
+def test_login_required_task_result_survives_worker_restart_heartbeat(tmp_path):
+    with local_client(tmp_path) as client:
+        ingest = create_product(client)
+        created = client.post(f"/api/v1/products/{ingest['product_id']}/collection-tasks", json={})
+        claimed = client.post("/api/v1/local-connector/tasks/claim", json=claim_payload()).json()["task"]
+        failed = client.post(
+            f"/api/v1/local-connector/tasks/{created.json()['task']['id']}/fail",
+            json={
+                "lease_token": claimed["lease_token"],
+                "error_code": "LOGIN_REQUIRED",
+                "retryable": False,
+                "message": "需要登录淘宝后重试",
+            },
+        )
+        assert send_connector_heartbeat(client, "NOT_VERIFIED").status_code == 200
+        status = client.get("/api/v1/local-connector/status")
+
+    assert failed.status_code == 200
+    assert status.status_code == 200
+    assert status.json()["status"] == "connected"
+    assert status.json()["taobao_status"] == "LOGIN_EXPIRED"
 
 
 def test_failure_classification_releases_the_lease_and_manual_retry_requeues(tmp_path):

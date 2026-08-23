@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-release-r4-internal-rc-awaiting-manual-gates"
+status: "m6-release-r4-rc2-awaiting-targeted-real-chrome-and-clean-windows"
 ---
 
 # 当前事实
@@ -381,7 +381,7 @@ status: "m6-release-r4-internal-rc-awaiting-manual-gates"
 - UNKNOWN: 正式客户模式、真实数据迁移、真实 Chrome 插件加载/心跳和 M6-B.3 真实失败/租约恢复仍未人工验收，继续作为 R4 发布门槛。
 - NEXT: `M6_RELEASE_R4_WINDOWS_INSTALLER_UPGRADE_PROTECTION`，实现正式 Windows 安装包、升级/卸载数据保护和干净电脑全流程验收，不在 R3-3 提前实现云端或新业务功能。
 
-## KNOWN: M6-Release-R4 Windows 安装包与升级保护（2026-08-22）
+## KNOWN: M6-Release-R4 RC.1 Windows 安装包与升级保护（2026-08-22）
 
 - KNOWN: 已生成 `0.1.0-rc.1` 当前用户级 NSIS 候选安装包，正式 bundle identifier 为 `com.shanghaiguanlan.workbench`；安装包内置 React/Vite 前端、PyInstaller FastAPI sidecar、运行依赖、Chrome 扩展和 WebView2 bootstrapper，并创建桌面与开始菜单入口。
 - KNOWN: 正式程序与 `%LOCALAPPDATA%/Shanghaiguanlan/data` 分离；已有正式数据库跨 App 版本启动前先创建 `automatic` 备份，再通过 R3-3 的暂存升级、`pre_restore` 安全备份、原子交换和失败回滚完成 schema 准备。同版本重复启动不重复备份，失败不推进 `app-release.json`。
@@ -390,9 +390,35 @@ status: "m6-release-r4-internal-rc-awaiting-manual-gates"
 - KNOWN: 全量验证为插件 Node `336/336 PASS`、后端 pytest `116 passed`、前端 Vitest `66/66 PASS`、Rust internal/formal 各 `12/12 PASS`；安装资源、同版本覆盖、静默卸载、打包 sidecar 正式工作区、跨版本自动备份/原子升级/幂等和 M6-B.3 自动化门槛均通过。
 - KNOWN: 隔离验证后 `%LOCALAPPDATA%/Shanghaiguanlan` 仍不存在；真实 `system/data/012-system.db` SHA-256 仍为 `AB66CE306D05BEBA0DCC3F68805D07D476DF8C21D00CAF8EB6E9CD6EEE118EF0`，没有执行真实迁移，也没有修改旧 `D:\work\012-system`。
 - KNOWN: 当前候选包没有代码签名证书，Chrome Web Store 尚未发布，因此只能标记为内部 RC，不是客户正式 `v0.1.0`。
-- UNKNOWN: `R4_CLEAN_WINDOWS_FULL_WORKFLOW = NOT_RUN`；当前开发机没有可用 Windows Sandbox，也没有另一台干净 Windows 的完整证据。
-- UNKNOWN: `M6_B3_REAL_CHROME_FAILURE_RETEST = NOT_RUN`、`M6_B3_REAL_CHROME_LEASE_RECOVERY_RETEST = NOT_RUN`；自动化证据不能替代真实 Chrome。
-- NEXT: `M6_RELEASE_R4_CLEAN_WINDOWS_AND_REAL_CHROME_ACCEPTANCE`，完成干净机安装到重装的全流程和 M6-B.3 真实失败/租约恢复后，才允许生成真正的 `v0.1.0` 客户包与操作手册。
+- KNOWN: `M6_B3_REAL_CHROME_FAILURE_RETEST = RC1_PARTIAL_WITH_FINDINGS`；登录失效、权限拒绝、stale 目标和页面保护已实机观察，但连接状态、图片链路和页面错误分类仍有发现。
+- KNOWN: `M6_B3_REAL_CHROME_LEASE_RECOVERY_RETEST = RC1_PASS`；任务 11 在 Chrome 被关闭后租约过期回到待执行，重启 Chrome 后被重新领取并成功完成，未产生重复活动任务。
+- SUPERSEDED: `M6_RELEASE_R4_RC2_TARGETED_FIXES` 已由 2026-08-23 的 RC.2 代码、打包和隔离自动化收口取代；人工定向复验仍未执行。
+
+## KNOWN: M6-B.3 RC.1 真实 Chrome 隔离预验收（2026-08-22）
+
+- KNOWN: 本轮真实 Chrome 隔离预验收已结束；应用、sidecar、`127.0.0.1:18012` 和隔离 Chrome 已关闭，正式数据目录仍不存在，真实数据库 SHA-256 未变化。
+- KNOWN: 多商品执行、任务页自动关闭、登录失效恢复、权限拒绝恢复、stale 目标保护、租约释放/过期回收和托盘退出均已形成证据。
+- KNOWN: 用户确认所有测试商品页面在插件端已经采集到图片，但 App 商品图库没有对应图片；任务证据中的图片结果均为 `0`，因此图片从插件到 App 的链路是已确认的端到端缺陷，不是“尚未验证”。
+- KNOWN: RC.1 连接心跳为已连接且插件版本正确，但任务成功或登录失败后淘宝状态仍停留在 `NOT_VERIFIED`。
+- KNOWN: 当时被描述为“页面未就绪”的场景实际使用了无参数简化链接；用户随后明确该类页面可能缺少商品信息，因此返回 `INCOMPLETE_PAGE` 并阻止写入是正确的 fail-closed 行为，不是已确认的错误分类缺陷。
+- KNOWN: 真正的临时读取失败 `TAOBAO_VISIBLE_EXPORT_TRAVERSAL_TRUNCATED` 已映射为可重试 `PAGE_NOT_READY`；RC.2 只补强该边界回归，没有把信息不完整页面错误改成可重试。
+- SUPERSEDED: 图片断链位置和淘宝状态根因已在 RC.2 定位并修复，见下一节。
+- EVIDENCE: `system/.cache/m6-b3-real-chrome-acceptance/20260822-162204/m6b3-final-real-chrome-summary.json`。
+
+## KNOWN: M6-Release-R4 RC.2 定向修复与候选包（2026-08-23）
+
+- KNOWN: RC.1 图片断链根因位于插件监控任务执行器：生产扫描返回 `collection.report.candidates`，任务路径却读取不存在的 `collection.candidates`，所以插件界面能看到图片而任务结果稳定为 `0/0/0`。RC.2 直接按生产合同读取，并继续只上传冻结范围 `MAIN + DETAIL`。
+- KNOWN: 新增回归使用真实生产嵌套结构，同时提供 `MAIN`、`DETAIL`、`OTHER` 候选；修复前稳定复现 0 次上传，修复后只上传前两类并把 `2/0/0` 写入任务完成结果。
+- KNOWN: 淘宝状态根因为 MV3 Service Worker 重启后内存状态回到 `NOT_VERIFIED`，周期心跳会覆盖刚由真实任务产生的结果。RC.2 由 FastAPI 在当前 App 会话内记录真实接收/完成的 `AVAILABLE` 和 `LOGIN_REQUIRED` 的 `LOGIN_EXPIRED`；后续 `NOT_VERIFIED` 心跳不能清空真实结果，断开连接时仍只显示尚未验证。
+- KNOWN: 打包后二进制图片烟测在 `system/.cache` 随机隔离目录实际启动 PyInstaller sidecar，写入匿名商品和 `MAIN/DETAIL` 两图，并验证商品 `image_count=2`、主图封面、图库顺序、文件持久化和内容 SHA-256 回读全部通过。
+- KNOWN: 统一验证为插件 Node `338/338 PASS`、后端 pytest `118 passed`、前端 Vitest `66/66 PASS`、Rust `12/12 PASS`；前端 lint/build、Alembic、第二大脑图谱、打包备份恢复、RC.1→RC.2 自动备份/原子升级、M6-B.3 自动恢复门槛、单实例/托盘退出和正式安装器隔离 smoke 均通过。
+- KNOWN: RC.2 安装包为 `system/desktop/artifacts/m6-release-r4-0.1.0-rc.2/商海观澜-Setup-0.1.0-rc.2.exe`，大小 `26521785` 字节，SHA-256 为 `16014172487CEEE0FF2F7E52A1151930DEA78140A7166C3C000A596D64B4C076`，Authenticode 为 `NotSigned`；`release-manifest.json` 保持客户发布状态为 false。
+- KNOWN: 最终隔离验证后 `%LOCALAPPDATA%/Shanghaiguanlan` 仍不存在，`127.0.0.1:18012` 无监听，桌面/sidecar 无残留进程；真实 `system/data/012-system.db` SHA-256 仍为 `AB66CE306D05BEBA0DCC3F68805D07D476DF8C21D00CAF8EB6E9CD6EEE118EF0`。
+- UNKNOWN: `RC2_REAL_CHROME_IMAGE_LOOP = NOT_RUN`；仍需用户用完整、能展示必要商品信息的真实来源链接确认至少一个任务在 App 出现主图和详情图。
+- UNKNOWN: `M6_B3_REAL_CHROME_FAILURE_RETEST = RC2_TARGETED_NOT_RUN`；只需复验图片、成功/登录失效状态和受影响页面边界，RC.1 已通过的租约回收证据保留。
+- UNKNOWN: `R4_CLEAN_WINDOWS_FULL_WORKFLOW = NOT_RUN`；RC.2 定向复验通过后，再到借用的无开发依赖电脑完成安装到卸载重装全流程。
+- KNOWN: Chrome Web Store 仍未发布且 Windows 代码签名仍不可用，因此 RC.2 继续是内部候选包，不是客户正式 `v0.1.0`。
+- NEXT: `M6_RELEASE_R4_RC2_TARGETED_REAL_CHROME_RETEST`。
 
 ## UNKNOWN
 

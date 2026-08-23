@@ -2030,7 +2030,10 @@
   }
 
   function taskImageCandidates(collection) {
-    return (Array.isArray(collection?.candidates) ? collection.candidates : []).filter((candidate) => {
+    const candidates = Array.isArray(collection?.report?.candidates)
+      ? collection.report.candidates
+      : [];
+    return candidates.filter((candidate) => {
       const category = String(candidate?.category || candidate?.productImageCategory || candidate?.uploadCategory || "").toUpperCase();
       return category === "MAIN" || category === "DETAIL";
     });

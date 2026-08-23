@@ -1,7 +1,7 @@
 ---
 type: project-brain-scope
 project: "012"
-status: "m6-release-r4-internal-rc-awaiting-manual-gates"
+status: "m6-release-r4-rc2-awaiting-targeted-real-chrome-and-clean-windows"
 ---
 
 # 当前范围
@@ -43,7 +43,7 @@ status: "m6-release-r4-internal-rc-awaiting-manual-gates"
 - M6-Release-R3-1 已实现正式目录 `%LOCALAPPDATA%/Shanghaiguanlan/data`、internal/formal/legacy 布局、显式迁移前备份、SQLite/图片校验和 formal sidecar mode；真实数据尚未迁移。
 - M6-Release-R3-2 已实现编译期数据模式、可恢复首次启动引导、Chrome 检测、扩展稳定目录释放、插件心跳/版本检查、真实任务驱动的淘宝状态和工作台运行状态入口；内部 EXE 与隔离验证已通过。
 - M6-Release-R3-3 已实现版本化本机备份格式、客户可见备份列表、立即备份、外部导出、恢复前完整校验与自动安全备份、暂停 sidecar 写入、原子替换、失败回滚和成功后 sidecar 重启；日志、缓存、插件和临时文件不进入归档。
-- M6-Release-R4 已实现 `0.1.0-rc.1` 当前用户级 Windows NSIS 候选安装包、WebView2 bootstrapper、桌面/开始菜单入口、正式程序与数据分离、跨版本自动备份/原子升级、默认保留数据的卸载语义和干净机验收工具；当前产物仍是内部 RC。
+- M6-Release-R4 已实现 `0.1.0-rc.2` 当前用户级 Windows NSIS 候选安装包、WebView2 bootstrapper、桌面/开始菜单入口、正式程序与数据分离、跨版本自动备份/原子升级、默认保留数据的卸载语义和干净机验收工具；RC.2 已修复监控任务图片断链和真实任务状态被重启心跳清空，当前产物仍是内部 RC。
 
 ## KNOWN：当前不属于已实现范围
 
@@ -60,7 +60,7 @@ status: "m6-release-r4-internal-rc-awaiting-manual-gates"
 - 自动登录、账号池、验证码或风控绕过。
 - 库存、上下架和图片删除变化检测；这些变化当前不在冻结合同的可靠字段中。
 - 真实 Chrome 的 M6-A.R2R 默认范围下拉框显示 `MAIN + DETAIL` 仍待一次 UI 复验。
-- M6-B.3 自动化稳定性收口已完成；真实 Chrome 失败恢复和租约恢复客户验收尚未完成。
+- M6-B.3 自动化稳定性收口已完成；RC.1 真实 Chrome 的租约恢复已通过，RC.2 图片与淘宝状态代码修复和隔离打包验证已通过，但真实 Chrome 图片/状态定向复验仍未执行。
 - M6-B.2 多商品每日自动任务自动化验证已完成，但真实 Chrome 跨日验收尚未完成。
 - M6-Release-R1 代码和本机 UI 验证已完成；整版 v0.1 仍受 M6-B.3 真实 Chrome 失败/租约恢复验收约束。
 

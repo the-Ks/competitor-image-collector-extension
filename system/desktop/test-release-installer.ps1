@@ -1,5 +1,5 @@
 param(
-    [string]$InstallerPath = (Join-Path $PSScriptRoot "artifacts\m6-release-r4-0.1.0-rc.1\商海观澜-Setup-0.1.0-rc.1.exe")
+    [string]$InstallerPath = (Join-Path $PSScriptRoot "artifacts\m6-release-r4-0.1.0-rc.2\商海观澜-Setup-0.1.0-rc.2.exe")
 )
 
 $ErrorActionPreference = "Stop"

@@ -2,7 +2,7 @@
 type: project-brain-report-index
 project: "012"
 scope: "integration"
-status: "m6-release-r4-internal-rc-awaiting-manual-gates"
+status: "m6-release-r4-rc2-awaiting-targeted-real-chrome-and-clean-windows"
 ---
 
 # 集成报告索引
@@ -15,6 +15,8 @@ status: "m6-release-r4-internal-rc-awaiting-manual-gates"
 - [[REPORTS/README|报告总索引]]
 
 ## 集成报告
+
+- [[REPORTS/integration/2026-08-23-m6-release-r4-rc2-targeted-fixes|2026-08-23-m6-release-r4-rc2-targeted-fixes]]
 
 - [[REPORTS/integration/2026-08-22-m6-release-r4-windows-installer-upgrade-protection|2026-08-22-m6-release-r4-windows-installer-upgrade-protection]]
 

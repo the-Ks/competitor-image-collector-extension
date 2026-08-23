@@ -33,7 +33,7 @@ system\desktop\build-release-candidate.ps1
 The exact installer output is:
 
 ```text
-system\desktop\artifacts\m6-release-r4-0.1.0-rc.1\商海观澜-Setup-0.1.0-rc.1.exe
+system\desktop\artifacts\m6-release-r4-0.1.0-rc.2\商海观澜-Setup-0.1.0-rc.2.exe
 ```
 
 The artifact directory also contains `release-manifest.json` and an
@@ -56,6 +56,7 @@ The local automated checks use only random directories below `system\.cache`:
 
 ```powershell
 system\desktop\test-release-installer.ps1
+system\desktop\test-packaged-task-image-loop.ps1
 system\desktop\test-packaged-release-upgrade.ps1
 system\desktop\test-m6-b3-release-gate.ps1
 ```
@@ -65,7 +66,7 @@ directory on a Windows account without Python, Node.js, Rust, or project source:
 
 ```powershell
 .\r4-clean-windows-acceptance.ps1 `
-  -InstallerPath ..\商海观澜-Setup-0.1.0-rc.1.exe
+  -InstallerPath ..\商海观澜-Setup-0.1.0-rc.2.exe
 ```
 
 The RC remains an internal-test package until the clean-Windows workflow and the

@@ -58,6 +58,14 @@ class ConnectorHeartbeatRequest(BaseModel):
     taobao_status: ConnectorTaobaoStatus = "NOT_VERIFIED"
 
 
+def _record_connector_taobao_status(
+    request: Request,
+    status: ConnectorTaobaoStatus,
+) -> None:
+    if status != "NOT_VERIFIED":
+        request.app.state.connector_taobao_status = status
+
+
 def _connector_status(request: Request) -> dict[str, object]:
     heartbeat = getattr(request.app.state, "connector_heartbeat", None)
     now = datetime.now(timezone.utc)
@@ -83,7 +91,11 @@ def _connector_status(request: Request) -> dict[str, object]:
         "version_status": (
             "current" if extension_version == CONNECTOR_EXTENSION_VERSION else "outdated"
         ) if connected else "unknown",
-        "taobao_status": heartbeat["taobao_status"] if connected else "NOT_VERIFIED",
+        "taobao_status": (
+            getattr(request.app.state, "connector_taobao_status", heartbeat["taobao_status"])
+            if connected
+            else "NOT_VERIFIED"
+        ),
         "last_seen_at": utc_iso(last_seen_at) if connected else None,
     }
 
@@ -115,6 +127,7 @@ def receive_connector_heartbeat(
     payload: ConnectorHeartbeatRequest,
     request: Request,
 ) -> dict[str, object]:
+    _record_connector_taobao_status(request, payload.taobao_status)
     request.app.state.connector_heartbeat = {
         "extension_name": payload.extension_name,
         "extension_version": payload.extension_version,
@@ -182,6 +195,7 @@ async def receive_taobao_product(
     product, snapshot, created = store_taobao_product_snapshot(session, payload, received_at=received_at)
     bound_task_ids = bind_collection_tasks_to_product(session, product)
     change_result = process_snapshot_change(session, product.id, snapshot.id) if created else {"status": "skipped", "reason": "existing_snapshot"}
+    _record_connector_taobao_status(request, "AVAILABLE")
     return {
         "status": "accepted",
         "product_id": product.id,
@@ -246,9 +260,11 @@ def schedule_daily_local_collection_tasks(
 def complete_local_collection_task(
     task_id: int,
     payload: CollectionTaskCompleteRequest,
+    request: Request,
     session: Session = Depends(get_session),
 ) -> dict[str, object]:
     task, idempotent = complete_collection_task(session, task_id, payload)
+    _record_connector_taobao_status(request, "AVAILABLE")
     return {
         "status": task.status,
         "idempotent": idempotent,
@@ -260,9 +276,12 @@ def complete_local_collection_task(
 def fail_local_collection_task(
     task_id: int,
     payload: CollectionTaskFailRequest,
+    request: Request,
     session: Session = Depends(get_session),
 ) -> dict[str, object]:
     task = fail_collection_task(session, task_id, payload)
+    if payload.error_code == "LOGIN_REQUIRED":
+        _record_connector_taobao_status(request, "LOGIN_EXPIRED")
     return {"status": task.status, "task": task_to_dict(task)}
 
 

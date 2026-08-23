@@ -1317,19 +1317,19 @@ mod tests {
     #[test]
     fn release_preparation_only_runs_for_existing_formal_data() {
         assert_eq!(
-            release_prepare_arguments("formal", true, "0.1.0-rc.1"),
+            release_prepare_arguments("formal", true, "0.1.0-rc.2"),
             Some(vec![
                 "release-prepare".to_string(),
                 "--version".to_string(),
-                "0.1.0-rc.1".to_string(),
+                "0.1.0-rc.2".to_string(),
             ])
         );
         assert_eq!(
-            release_prepare_arguments("formal", false, "0.1.0-rc.1"),
+            release_prepare_arguments("formal", false, "0.1.0-rc.2"),
             None
         );
         assert_eq!(
-            release_prepare_arguments("internal", true, "0.1.0-rc.1"),
+            release_prepare_arguments("internal", true, "0.1.0-rc.2"),
             None
         );
     }

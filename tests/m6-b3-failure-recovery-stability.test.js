@@ -210,11 +210,12 @@ test("closing the task page during loading releases the lease without completing
   assert.deepEqual(removedByCleanup, [91]);
 });
 
-test("reader failure codes keep unsupported and incomplete pages blocked", async () => {
+test("reader failure codes distinguish temporary page readiness from incomplete pages", async () => {
   const cases = [
-    { id: 77, code: "TAOBAO_VISIBLE_EXPORT_UNSUPPORTED_PAGE", expected: "UNSUPPORTED_PAGE" },
-    { id: 78, code: "TAOBAO_VISIBLE_EXPORT_INCOMPLETE_PAGE", expected: "INCOMPLETE_PAGE" },
-    { id: 79, code: "TAOBAO_VISIBLE_EXPORT_CONTRACT_UNKNOWN", expected: "INCOMPLETE_PAGE" },
+    { id: 77, code: "TAOBAO_VISIBLE_EXPORT_UNSUPPORTED_PAGE", expected: "UNSUPPORTED_PAGE", retryable: false },
+    { id: 78, code: "TAOBAO_VISIBLE_EXPORT_INCOMPLETE_PAGE", expected: "INCOMPLETE_PAGE", retryable: false },
+    { id: 79, code: "TAOBAO_VISIBLE_EXPORT_CONTRACT_UNKNOWN", expected: "INCOMPLETE_PAGE", retryable: false },
+    { id: 80, code: "TAOBAO_VISIBLE_EXPORT_TRAVERSAL_TRUNCATED", expected: "PAGE_NOT_READY", retryable: true },
   ];
   for (const current of cases) {
     const calls = [];
@@ -249,7 +250,7 @@ test("reader failure codes keep unsupported and incomplete pages blocked", async
     });
     assert.equal(result.code, current.expected);
     assert.equal(failureBody(calls).error_code, current.expected);
-    assert.equal(failureBody(calls).retryable, false);
+    assert.equal(failureBody(calls).retryable, current.retryable);
   }
 });
 

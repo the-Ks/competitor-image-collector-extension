@@ -1,7 +1,7 @@
 ---
 type: project-brain-frozen
 project: "012"
-status: "m6-release-r4-internal-rc-frozen-boundaries"
+status: "m6-release-r4-rc2-frozen-boundaries"
 ---
 
 # 冻结边界
@@ -85,7 +85,7 @@ status: "m6-release-r4-internal-rc-frozen-boundaries"
 - R4 覆盖升级必须在已有正式数据库跨版本启动前创建可恢复备份，并通过暂存升级、原子交换和失败回滚准备数据；升级失败不得推进 release marker 或留下半升级数据库/图片树。
 - R4 卸载必须默认保留 `%LOCALAPPDATA%/Shanghaiguanlan`；永久删除商品、图片和备份必须由用户显式勾选，更新模式和静默卸载不得触发默认数据删除。
 - R4 冻结为手动覆盖升级，不增加在线自动更新、云端更新服务或静默后台升级。
-- `0.1.0-rc.1` 在干净 Windows、真实 Chrome M6-B.3、Chrome Web Store 和代码签名门槛未完成前只允许作为内部候选包；不得称为客户正式 `v0.1.0`，不得提前生成正式客户操作手册。
+- `0.1.0-rc.2` 在真实 Chrome 定向复验、干净 Windows、Chrome Web Store 和代码签名门槛未完成前只允许作为内部候选包；不得称为客户正式 `v0.1.0`，不得提前生成正式客户操作手册。
 
 ## 本机数据冻结原则
 
@@ -96,7 +96,7 @@ status: "m6-release-r4-internal-rc-frozen-boundaries"
 
 ## 未来路线冻结为“规划而非实现”
 
-- 桌面 App 方向采用 `Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务`；R3-1/R3-2/R3-3 已完成正式数据基础、内部首次启动引导和本机备份恢复，正式安装与升级保护仍是 R4 规划。
+- 桌面 App 方向采用 `Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务`；R3-1/R3-2/R3-3 已完成正式数据基础、首次启动引导和本机备份恢复，R4 已实现正式安装与升级保护，当前只剩人工发布验收。
 - 云端数据库规划使用 MySQL。
 - 云端图片规划使用对象存储，不把图片二进制塞进 MySQL。
 - 普通用户共享数据库和业务表，以 `tenant_id` / `user_id` 隔离。

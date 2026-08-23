@@ -1,6 +1,6 @@
 [package]
 name = "guanlan-desktop"
-version = "0.1.0-rc.1"
+version = "0.1.0-rc.2"
 description = "商海观澜电商情报工作台"
 authors = ["Project 012"]
 license = ""

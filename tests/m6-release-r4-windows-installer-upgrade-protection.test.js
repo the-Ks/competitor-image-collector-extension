@@ -20,12 +20,12 @@ test("R4 release config produces a per-user formal NSIS package with all runtime
   const cargo = read("system/frontend/src-tauri/Cargo.toml");
   const pythonVersion = read("system/src/app/core/release_version.py");
 
-  assert.equal(base.version, "0.1.0-rc.1");
-  assert.equal(release.version, "0.1.0-rc.1");
+  assert.equal(base.version, "0.1.0-rc.2");
+  assert.equal(release.version, "0.1.0-rc.2");
   assert.equal(release.identifier, "com.shanghaiguanlan.workbench");
   assert.equal(release.mainBinaryName, "商海观澜");
-  assert.match(cargo, /version = "0\.1\.0-rc\.1"/);
-  assert.match(pythonVersion, /DEFAULT_APP_VERSION = "0\.1\.0-rc\.1"/);
+  assert.match(cargo, /version = "0\.1\.0-rc\.2"/);
+  assert.match(pythonVersion, /DEFAULT_APP_VERSION = "0\.1\.0-rc\.2"/);
 
   assert.equal(release.bundle.active, true);
   assert.equal(release.bundle.targets, "nsis");
@@ -63,8 +63,8 @@ test("R4 build script uses formal mode and emits the exact RC installer name wit
   assert.match(build, /GUANLAN_DESKTOP_DATA_MODE\s*=\s*"formal"/);
   assert.match(build, /GUANLAN_APP_VERSION\s*=\s*\$Version/);
   assert.match(build, /tauri\.release\.conf\.json/);
-  assert.match(build, /商海观澜-Setup-0\.1\.0-rc\.1\.exe/);
-  assert.match(build, /M6_RELEASE_R4_RC1_ACCEPTANCE\.md/);
+  assert.match(build, /商海观澜-Setup-0\.1\.0-rc\.2\.exe/);
+  assert.match(build, /M6_RELEASE_R4_RC2_ACCEPTANCE\.md/);
   assert.match(build, /r4-clean-windows-acceptance\.ps1/);
   assert.match(cleanAcceptance, /final_reinstall_exit\s*=\s*"PASS_USER_CONFIRMED"/);
   assert.match(cleanAcceptance, /dataBeforeUninstall\s*=\s*\$dataAfterUpgrade/);
@@ -74,7 +74,20 @@ test("R4 build script uses formal mode and emits the exact RC installer name wit
   assert.doesNotMatch(build, /New-Item[^\r\n]+Shanghaiguanlan\\data/i);
   assert.equal(fs.existsSync(path.join(tauriRoot, "windows", "installer-hooks.nsh")), true);
   assert.equal(
-    fs.existsSync(path.join(root, "system", "docs", "release", "M6_RELEASE_R4_RC1_ACCEPTANCE.md")),
+    fs.existsSync(path.join(root, "system", "docs", "release", "M6_RELEASE_R4_RC2_ACCEPTANCE.md")),
     true,
   );
+});
+
+test("RC.2 packaged image smoke proves isolated persistence, cover selection, and gallery content", () => {
+  const smoke = read("system/desktop/test-packaged-task-image-loop.ps1");
+
+  assert.match(smoke, /r4-packaged-image-loop-/);
+  assert.match(smoke, /GUANLAN_DATA_MODE"\]\s*=\s*"internal"/);
+  assert.match(smoke, /local-connector\/taobao\/products\/\$ProductId\/images/);
+  assert.match(smoke, /image_count\s*-ne\s*2/);
+  assert.match(smoke, /cover_image_url\s*-ne\s*\$main\.image\.content_url/);
+  assert.match(smoke, /api\/v1\/products\/\$\(\$ingest\.product_id\)\/images/);
+  assert.match(smoke, /formal data root/i);
+  assert.match(smoke, /real database/i);
 });

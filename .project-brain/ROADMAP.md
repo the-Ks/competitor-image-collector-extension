@@ -1,7 +1,7 @@
 ---
 type: project-brain-roadmap
 project: "012"
-status: "m6-release-r4-clean-windows-and-real-chrome-acceptance"
+status: "m6-release-r4-rc2-targeted-real-chrome-then-clean-windows"
 ---
 
 # 总路线
@@ -83,10 +83,10 @@ M6-Release-R3-3 已完成：
 
 M6-Release-R4 当前状态：
 
-- `0.1.0-rc.1` 当前用户级 NSIS 候选安装包、WebView2 bootstrapper、桌面/开始菜单入口和内置运行资源已实现。
+- `0.1.0-rc.2` 当前用户级 NSIS 候选安装包、WebView2 bootstrapper、桌面/开始菜单入口和内置运行资源已实现；RC.1 真实 Chrome 发现的任务图片断链和状态同步问题已修复并通过隔离打包验证。
 - 程序与正式数据分离；跨版本启动先自动备份，再通过暂存升级、原子交换和失败回滚准备数据；卸载默认保留数据。
 - 隔离安装/覆盖/卸载、打包 sidecar 正式工作区与升级事务、全量自动化均通过，真实数据未迁移。
-- 下一步只完成干净 Windows 全流程与真实 Chrome M6-B.3 发布验收；代码签名和 Chrome Web Store 状态继续作为发布门槛。
+- 下一步先完成 RC.2 真实 Chrome 图片/状态定向复验，再到借用的干净 Windows 完成全流程；代码签名和 Chrome Web Store 状态继续作为发布门槛。
 
 本阶段不把浏览器插件强行塞进 Tauri；插件与 APP 通过本机 API 协作。
 

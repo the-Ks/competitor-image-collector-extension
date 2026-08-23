@@ -1,10 +1,10 @@
 param(
-    [string]$Version = "0.1.0-rc.1"
+    [string]$Version = "0.1.0-rc.2"
 )
 
 $ErrorActionPreference = "Stop"
 
-$expectedVersion = "0.1.0-rc.1"
+$expectedVersion = "0.1.0-rc.2"
 if ($Version -ne $expectedVersion) {
     throw "This release-candidate source tree is pinned to $expectedVersion; got $Version."
 }
@@ -16,9 +16,9 @@ $tauriRoot = Join-Path $frontendRoot "src-tauri"
 $releaseConfigPath = Join-Path $tauriRoot "tauri.release.conf.json"
 $sidecarRoot = Join-Path $tauriRoot "sidecars"
 $artifactRoot = Join-Path $PSScriptRoot "artifacts\m6-release-r4-$Version"
-$installerName = "商海观澜-Setup-0.1.0-rc.1.exe"
+$installerName = "商海观澜-Setup-0.1.0-rc.2.exe"
 $acceptanceScriptPath = Join-Path $PSScriptRoot "r4-clean-windows-acceptance.ps1"
-$acceptanceGuidePath = Join-Path $systemRoot "docs\release\M6_RELEASE_R4_RC1_ACCEPTANCE.md"
+$acceptanceGuidePath = Join-Path $systemRoot "docs\release\M6_RELEASE_R4_RC2_ACCEPTANCE.md"
 
 function Import-VisualStudioBuildEnvironment {
     $originalPath = $env:PATH
@@ -151,7 +151,7 @@ $manifest = [ordered]@{
     online_updater = $false
     acceptance_kit = [ordered]@{
         script = "acceptance/r4-clean-windows-acceptance.ps1"
-        guide = "acceptance/M6_RELEASE_R4_RC1_ACCEPTANCE.md"
+        guide = "acceptance/M6_RELEASE_R4_RC2_ACCEPTANCE.md"
     }
     gates = [ordered]@{
         windows_code_signing = if ($signature.Status -eq "Valid") { "PASS" } else { "NOT_AVAILABLE" }
