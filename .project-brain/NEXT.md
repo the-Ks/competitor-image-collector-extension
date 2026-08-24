@@ -29,9 +29,10 @@ status: "m6-release-r4-clean-windows-acceptance"
 - KNOWN: 候选安装包 SHA-256 为 `4EACB92223D2721B3B33AE98D9448DD0E5D2D1C9B7028F27A934E3E5E061CB6C`，Authenticode 为 `NotSigned`；它是内部 RC，不是客户正式 `v0.1.0`。
 - NEXT: 在没有 Python、Node、Rust 和源码的独立 Windows 环境运行 `acceptance/r4-clean-windows-acceptance.ps1`，完成安装、首次启动、插件释放/启用/心跳、淘宝登录、多个商品、任务、历史/近期调整、备份/导出/恢复、托盘退出、覆盖升级、默认保留数据的卸载和重装恢复，并保存 JSON 证据。
 - NEXT: 当前外部测试电脑终端显示 `(base)`；可先完成人工 App、插件、商品和图片功能测试，但只有另建无开发依赖的干净 Windows 用户环境或更换电脑后，才能记录最终干净机证据。
-- NEXT: 用户已选择在当前电脑继续；使用 `-AllowDeveloperTools` 完成结构化功能、数据保护、托盘、卸载和重装验收，证据必须保留 `dependency_isolation=NOT_PROVEN`，不得误记为干净机通过。
-- NEXT: 先验证外部 `.guanlan-backup` 完整存在；随后重装 RC.2、创建空白正式工作区并恢复备份，再运行数据保留/卸载/重装收尾。这次中间卸载保持永久删除复选框未勾选；JSON 证据生成后再主动勾选删除，清理借用电脑。
-- NEXT: 在没有 Python、Node、Rust 和源码的独立 Windows 环境完成安装到重装全流程，确认没有数据丢失。
+- KNOWN: 当前外部电脑的人工功能链路有用户确认和六张截图证据；备份创建/恢复可见成功。由于检测到 Python/Node，结果保持 `dependency_isolation=NOT_PROVEN`。
+- KNOWN: 用户在中间卸载主动选择删除数据，外部 `.guanlan-backup` 清理后按原路径已不存在，验收 JSON 未生成；本轮不能补写或推断默认保留卸载/重装通过。证据摘要位于 `system/.cache/m6-r4-external-functional-acceptance/20260824/summary.json`。
+- NEXT: 若要单独补齐数据保护门槛，使用新建的一组测试数据重新执行“创建并导出备份 -> 中间卸载保持删除复选框未勾选 -> 重装核对商品和图片 -> 确认外部备份哈希未变”，JSON 生成后再做最终清理。
+- NEXT: 在没有 Python、Node、Rust 和源码的独立 Windows 环境完成安装到重装全流程，确认没有数据丢失；这是 `R4_CLEAN_WINDOWS_FULL_WORKFLOW` 的最终证据，当前外部功能截图不能替代。
 - NEXT: 记录 Chrome Web Store 非公开发布状态和 Windows 代码签名方案；未发布或未签名时只能继续作为内测包，并如实提示可能出现 SmartScreen 警告。
 - FROZEN: 不执行真实数据迁移，不静默修改 Chrome，不读取 Cookie/Token/Storage/Profile，不增加在线自动更新、云端、手机端、账号系统或新业务功能。
 - UNKNOWN: `R4_CLEAN_WINDOWS_FULL_WORKFLOW = NOT_RUN`；借用干净 Windows 的全流程不能由当前本机自动化替代。
