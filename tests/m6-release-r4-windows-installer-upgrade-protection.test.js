@@ -83,6 +83,10 @@ test("R4 build script uses formal mode and emits the exact RC installer name wit
   assert.match(cleanAcceptance, /development_tools_absent\s*=\s*\$developmentToolsAbsent/);
   assert.match(cleanAcceptance, /dependency_isolation\s*=\s*\$dependencyIsolation/);
   assert.doesNotMatch(cleanAcceptance, /Assert-Condition\s+\(\$developerTools\.Count\s+-eq\s+0\)/);
+  assert.match(cleanAcceptance, /本次是数据保留验收的中间卸载，不是测试电脑的最终清理/);
+  assert.match(cleanAcceptance, /Read-Host[^\r\n]+请输入 KEEP/);
+  assert.match(cleanAcceptance, /\$keepDataConfirmation\s+-ne\s+"KEEP"/);
+  assert.match(cleanAcceptance, /验收证据生成后，再单独卸载并勾选永久删除/);
   assert.match(cleanAcceptance, /卸载重装后外部导出备份内容变化/);
   assert.doesNotMatch(cleanAcceptance, /dataAfterUninstall\.database_sha256\s*-eq\s*\$dataBeforeUpgrade\.database_sha256/);
   assert.doesNotMatch(build, /New-Item[^\r\n]+Shanghaiguanlan\\data/i);

@@ -177,7 +177,13 @@ if (-not [string]::IsNullOrWhiteSpace($UpgradeInstallerPath)) {
     $dataBeforeUninstall = $dataAfterUpgrade
 }
 
-Write-Host "即将打开卸载程序。请不要勾选“同时永久删除商品、图片和备份”。"
+Write-Warning "本次是数据保留验收的中间卸载，不是测试电脑的最终清理。"
+$keepDataConfirmation = (Read-Host "本次必须保持删除数据复选框未勾选；确认后请输入 KEEP").Trim().ToUpperInvariant()
+if ($keepDataConfirmation -ne "KEEP") {
+    throw "未确认保留数据，验收在启动卸载程序前停止。"
+}
+Write-Host "验收证据生成后，再单独卸载并勾选永久删除，以清理借用电脑。"
+Write-Host "即将打开卸载程序。请保持“同时永久删除商品、图片和备份”未勾选。"
 $uninstall = Start-Process -FilePath $uninstaller -PassThru -Wait
 Assert-Condition ($uninstall.ExitCode -eq 0) "卸载失败。"
 Assert-Condition (Test-Path -LiteralPath $formalDataRoot) "默认卸载错误删除了正式数据。"

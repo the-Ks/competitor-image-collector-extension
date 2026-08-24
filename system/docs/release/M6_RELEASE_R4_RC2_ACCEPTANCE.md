@@ -83,6 +83,10 @@ Set-Location <RC 产物目录>\acceptance
 `development_tools_absent = false` 和 `dependency_isolation = NOT_PROVEN`
 写入证据，不会把它伪装成干净机通过。
 
+脚本中的卸载是“默认保留数据”的中间验收，不是借用电脑的最终清理。该步骤
+必须保持删除数据复选框未勾选，并输入 `KEEP` 后才启动卸载器；脚本完成重装、
+写出 JSON 证据后，再单独运行卸载器并勾选永久删除，清理测试电脑。
+
 需要验证旧版到新版覆盖时，将 RC.1 安装包作为
 `-InstallerPath`，RC.2 安装包作为 `-UpgradeInstallerPath`。脚本会引导
 人工完成首次启动、Chrome 插件加载/心跳、淘宝登录、多个商品、监控任务、

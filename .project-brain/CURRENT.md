@@ -434,6 +434,8 @@ status: "m6-release-r4-rc2-awaiting-clean-windows-release-gates"
 - KNOWN: 首次外部 Windows 运行验收脚本时，Windows PowerShell 5.1 暴露 UTF-8 无 BOM 中文解析失败；验收脚本已改为 UTF-8 BOM，构建阶段新增 BOM 门禁，并通过真实 Windows PowerShell `5.1.26100.8875` 解析。纯空白升级参数也会先被 trim，不再误判为升级安装包路径。
 - KNOWN: 外部测试电脑终端显示 `(base)`，表明 Conda/Python 环境处于活动状态；该电脑可继续人工功能测试，但在确认无开发依赖前不能作为最终干净 Windows 证据。
 - KNOWN: 用户决定继续使用当前外部电脑验收；脚本新增显式 `-AllowDeveloperTools` 功能模式。默认仍拒绝开发工具环境，显式启用后继续完整功能流程，但证据记录工具路径、`development_tools_absent=false` 和 `dependency_isolation=NOT_PROVEN`，不提升依赖隔离门槛。
+- KNOWN: 外部功能验收已完成首次引导、业务流程、导出备份和四项 M6-B.3 人工确认；在“默认保留数据”的中间卸载步骤，用户为清理借用电脑主动勾选永久删除，卸载器按明确选择删除数据，脚本因此在重装验证前停止。用户确认复选框原本默认未勾选，本次不是默认删除缺陷；外部 `.guanlan-backup` 已导出，待验证后用于恢复并重做保留数据步骤。
+- KNOWN: 验收脚本已将中间卸载与最终清理明确分开；启动中间卸载前必须输入 `KEEP`，并明确要求保持删除复选框未勾选，JSON 生成后才单独执行最终清理。
 - KNOWN: 剩余正式发布门槛只有独立干净 Windows 安装/升级/卸载重装全流程、Windows 代码签名和 Chrome Web Store 发布；通过前不得生成客户正式 `v0.1.0`。
 
 ## UNKNOWN
