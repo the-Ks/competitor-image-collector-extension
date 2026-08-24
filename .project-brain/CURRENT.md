@@ -433,6 +433,7 @@ status: "m6-release-r4-rc2-awaiting-clean-windows-release-gates"
 - KNOWN: App、sidecar、`127.0.0.1:18012` 和隔离 Chrome 均已关闭。原 internal 数据已恢复为 `193` 个文件、`37825624` 字节，数据库 SHA-256 为 `E8AA7A37F424B2EBF18FC16A6FBB5BE421338BAA950864A9D077A2F5752BE04A`；RC.2 测试数据另存档且未删除。正式目录仍不存在，真实数据库 SHA-256 仍为 `AB66CE306D05BEBA0DCC3F68805D07D476DF8C21D00CAF8EB6E9CD6EEE118EF0`。
 - KNOWN: 首次外部 Windows 运行验收脚本时，Windows PowerShell 5.1 暴露 UTF-8 无 BOM 中文解析失败；验收脚本已改为 UTF-8 BOM，构建阶段新增 BOM 门禁，并通过真实 Windows PowerShell `5.1.26100.8875` 解析。纯空白升级参数也会先被 trim，不再误判为升级安装包路径。
 - KNOWN: 外部测试电脑终端显示 `(base)`，表明 Conda/Python 环境处于活动状态；该电脑可继续人工功能测试，但在确认无开发依赖前不能作为最终干净 Windows 证据。
+- KNOWN: 用户决定继续使用当前外部电脑验收；脚本新增显式 `-AllowDeveloperTools` 功能模式。默认仍拒绝开发工具环境，显式启用后继续完整功能流程，但证据记录工具路径、`development_tools_absent=false` 和 `dependency_isolation=NOT_PROVEN`，不提升依赖隔离门槛。
 - KNOWN: 剩余正式发布门槛只有独立干净 Windows 安装/升级/卸载重装全流程、Windows 代码签名和 Chrome Web Store 发布；通过前不得生成客户正式 `v0.1.0`。
 
 ## UNKNOWN

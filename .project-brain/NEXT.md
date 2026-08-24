@@ -29,6 +29,7 @@ status: "m6-release-r4-clean-windows-acceptance"
 - KNOWN: 候选安装包 SHA-256 为 `4EACB92223D2721B3B33AE98D9448DD0E5D2D1C9B7028F27A934E3E5E061CB6C`，Authenticode 为 `NotSigned`；它是内部 RC，不是客户正式 `v0.1.0`。
 - NEXT: 在没有 Python、Node、Rust 和源码的独立 Windows 环境运行 `acceptance/r4-clean-windows-acceptance.ps1`，完成安装、首次启动、插件释放/启用/心跳、淘宝登录、多个商品、任务、历史/近期调整、备份/导出/恢复、托盘退出、覆盖升级、默认保留数据的卸载和重装恢复，并保存 JSON 证据。
 - NEXT: 当前外部测试电脑终端显示 `(base)`；可先完成人工 App、插件、商品和图片功能测试，但只有另建无开发依赖的干净 Windows 用户环境或更换电脑后，才能记录最终干净机证据。
+- NEXT: 用户已选择在当前电脑继续；使用 `-AllowDeveloperTools` 完成结构化功能、数据保护、托盘、卸载和重装验收，证据必须保留 `dependency_isolation=NOT_PROVEN`，不得误记为干净机通过。
 - NEXT: 在没有 Python、Node、Rust 和源码的独立 Windows 环境完成安装到重装全流程，确认没有数据丢失。
 - NEXT: 记录 Chrome Web Store 非公开发布状态和 Windows 代码签名方案；未发布或未签名时只能继续作为内测包，并如实提示可能出现 SmartScreen 警告。
 - FROZEN: 不执行真实数据迁移，不静默修改 Chrome，不读取 Cookie/Token/Storage/Profile，不增加在线自动更新、云端、手机端、账号系统或新业务功能。

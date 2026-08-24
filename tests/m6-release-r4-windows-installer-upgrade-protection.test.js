@@ -79,6 +79,10 @@ test("R4 build script uses formal mode and emits the exact RC installer name wit
   assert.match(cleanAcceptance, /dataBeforeUninstall\s*=\s*\$dataAfterUpgrade/);
   assert.match(cleanAcceptance, /upgradeBackupDelta\s*-gt\s*0/);
   assert.match(cleanAcceptance, /\$UpgradeInstallerPath\s*=\s*\$UpgradeInstallerPath\.Trim\(\)/);
+  assert.match(cleanAcceptance, /\[switch\]\$AllowDeveloperTools/);
+  assert.match(cleanAcceptance, /development_tools_absent\s*=\s*\$developmentToolsAbsent/);
+  assert.match(cleanAcceptance, /dependency_isolation\s*=\s*\$dependencyIsolation/);
+  assert.doesNotMatch(cleanAcceptance, /Assert-Condition\s+\(\$developerTools\.Count\s+-eq\s+0\)/);
   assert.match(cleanAcceptance, /卸载重装后外部导出备份内容变化/);
   assert.doesNotMatch(cleanAcceptance, /dataAfterUninstall\.database_sha256\s*-eq\s*\$dataBeforeUpgrade\.database_sha256/);
   assert.doesNotMatch(build, /New-Item[^\r\n]+Shanghaiguanlan\\data/i);

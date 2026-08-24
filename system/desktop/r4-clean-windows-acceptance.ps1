@@ -1,7 +1,8 @@
 ﻿param(
     [string]$InstallerPath = (Join-Path $PSScriptRoot "商海观澜-Setup-0.1.0-rc.2.exe"),
     [string]$UpgradeInstallerPath = "",
-    [string]$EvidenceDirectory = (Join-Path ([Environment]::GetFolderPath("Desktop")) "商海观澜-R4-验收证据")
+    [string]$EvidenceDirectory = (Join-Path ([Environment]::GetFolderPath("Desktop")) "商海观澜-R4-验收证据"),
+    [switch]$AllowDeveloperTools
 )
 
 $ErrorActionPreference = "Stop"
@@ -88,11 +89,18 @@ function Find-WebView2Version {
 
 $installer = (Resolve-Path -LiteralPath $InstallerPath).Path
 $currentInstaller = $installer
-$developerTools = @("python.exe", "node.exe", "cargo.exe", "rustc.exe") | ForEach-Object {
+$developerTools = @(@("python.exe", "node.exe", "cargo.exe", "rustc.exe") | ForEach-Object {
     $command = Get-Command $_ -ErrorAction SilentlyContinue
     if ($command) { $command.Source }
+})
+$developmentToolsAbsent = $developerTools.Count -eq 0
+$dependencyIsolation = if ($developmentToolsAbsent) { "PASS" } else { "NOT_PROVEN" }
+if (-not $developmentToolsAbsent) {
+    if (-not $AllowDeveloperTools.IsPresent) {
+        throw "检测到 Python、Node 或 Rust。仅做功能验收时请显式传入 -AllowDeveloperTools；该结果不会记为依赖隔离通过。"
+    }
+    Write-Warning "检测到开发工具，本次继续功能验收，但依赖隔离状态将记录为 NOT_PROVEN：$($developerTools -join ', ')"
 }
-Assert-Condition ($developerTools.Count -eq 0) "此脚本必须在没有 Python、Node 和 Rust 的干净 Windows 中运行。"
 
 New-Item -ItemType Directory -Force $EvidenceDirectory | Out-Null
 $evidencePath = Join-Path $EvidenceDirectory "r4-clean-windows-acceptance.json"
@@ -119,7 +127,7 @@ $webView2Version = Find-WebView2Version
 Assert-Condition (-not [string]::IsNullOrWhiteSpace($webView2Version)) "未检测到 WebView2 Runtime。"
 
 Start-Process -FilePath $mainExecutable | Out-Null
-Write-Host "请在 App 和 Chrome 中手动完成：首次启动、加载采集伴侣、心跳、淘宝登录、多个商品、监控任务、历史/近期调整、创建/导出/恢复备份。"
+Write-Host "请在 App 和 Chrome 中手动完成：首次启动、加载观澜插件、心跳、淘宝登录、多个商品、监控任务、历史/近期调整、创建/导出/恢复备份。"
 Read-Host "完成完整业务流程后按 Enter 继续" | Out-Null
 Wait-DesktopHealth | Out-Null
 $beforeUpgrade = Get-BusinessSummary
@@ -199,7 +207,9 @@ $evidence = [ordered]@{
     installer_sha256 = (Get-FileHash -LiteralPath $currentInstaller -Algorithm SHA256).Hash
     authenticode_status = [string]$finalSignature.Status
     webview2_version = $webView2Version
-    development_tools_absent = $true
+    development_tools_absent = $developmentToolsAbsent
+    developer_tools_detected = $developerTools
+    dependency_isolation = $dependencyIsolation
     bundled_resources = "PASS"
     desktop_shortcut = "PASS"
     start_menu_shortcut = "PASS"
@@ -215,4 +225,5 @@ $evidence = [ordered]@{
 }
 $evidence | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $evidencePath -Encoding utf8
 Write-Output "R4_CLEAN_WINDOWS_ACCEPTANCE = COMPLETE_WITH_RECORDED_GATES"
+Write-Output "R4_DEPENDENCY_ISOLATION = $dependencyIsolation"
 Write-Output "Evidence: $evidencePath"
