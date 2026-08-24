@@ -10,6 +10,10 @@ function read(relativePath) {
   return fs.readFileSync(path.join(root, relativePath), "utf8");
 }
 
+function readBuffer(relativePath) {
+  return fs.readFileSync(path.join(root, relativePath));
+}
+
 function json(relativePath) {
   return JSON.parse(read(relativePath));
 }
@@ -59,18 +63,22 @@ test("R4 installer hooks back up upgrades, create shortcuts, and only delete for
 test("R4 build script uses formal mode and emits the exact RC installer name without touching formal data", () => {
   const build = read("system/desktop/build-release-candidate.ps1");
   const cleanAcceptance = read("system/desktop/r4-clean-windows-acceptance.ps1");
+  const cleanAcceptanceBytes = readBuffer("system/desktop/r4-clean-windows-acceptance.ps1");
 
+  assert.deepEqual([...cleanAcceptanceBytes.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
   assert.match(build, /GUANLAN_DESKTOP_DATA_MODE\s*=\s*"formal"/);
   assert.match(build, /GUANLAN_APP_VERSION\s*=\s*\$Version/);
   assert.match(build, /tauri\.release\.conf\.json/);
   assert.match(build, /商海观澜-Setup-0\.1\.0-rc\.2\.exe/);
   assert.match(build, /M6_RELEASE_R4_RC2_ACCEPTANCE\.md/);
   assert.match(build, /r4-clean-windows-acceptance\.ps1/);
+  assert.match(build, /Windows PowerShell 5\.1 requires the acceptance script to use UTF-8 BOM/);
   assert.match(build, /m6_b3_real_chrome\s*=\s*"PASS_TARGETED_RC1_RC2"/);
   assert.match(build, /m6_b3_real_chrome\s*=\s*"acceptance\/M6_RELEASE_R4_RC2_ACCEPTANCE\.md"/);
   assert.match(cleanAcceptance, /final_reinstall_exit\s*=\s*"PASS_USER_CONFIRMED"/);
   assert.match(cleanAcceptance, /dataBeforeUninstall\s*=\s*\$dataAfterUpgrade/);
   assert.match(cleanAcceptance, /upgradeBackupDelta\s*-gt\s*0/);
+  assert.match(cleanAcceptance, /\$UpgradeInstallerPath\s*=\s*\$UpgradeInstallerPath\.Trim\(\)/);
   assert.match(cleanAcceptance, /卸载重装后外部导出备份内容变化/);
   assert.doesNotMatch(cleanAcceptance, /dataAfterUninstall\.database_sha256\s*-eq\s*\$dataBeforeUpgrade\.database_sha256/);
   assert.doesNotMatch(build, /New-Item[^\r\n]+Shanghaiguanlan\\data/i);

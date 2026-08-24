@@ -91,6 +91,14 @@ function Assert-ReleaseConfiguration {
             throw "Release acceptance material is missing: $acceptanceFile"
         }
     }
+    $acceptanceScriptBytes = [IO.File]::ReadAllBytes($acceptanceScriptPath)
+    $hasUtf8Bom = $acceptanceScriptBytes.Length -ge 3 `
+        -and $acceptanceScriptBytes[0] -eq 0xEF `
+        -and $acceptanceScriptBytes[1] -eq 0xBB `
+        -and $acceptanceScriptBytes[2] -eq 0xBF
+    if (-not $hasUtf8Bom) {
+        throw "Windows PowerShell 5.1 requires the acceptance script to use UTF-8 BOM."
+    }
 }
 
 Import-VisualStudioBuildEnvironment

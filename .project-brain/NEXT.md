@@ -19,6 +19,7 @@ status: "m6-release-r4-clean-windows-acceptance"
 - KNOWN: 手动执行会在 claim 前由同一次用户点击请求淘宝页面与图片 CDN 权限；拒绝图片权限时不领取任务，部分图片失败按任务完成警告显示精确数量。
 - KNOWN: Chrome 扩展客户名称、短名称、工具栏提示和 Side Panel 标题统一为“观澜”，四档图标使用桌面 App 的观澜 Logo。
 - KNOWN: 最终 `0.1.0-rc.2` 内部候选安装包 SHA-256 为 `4EACB92223D2721B3B33AE98D9448DD0E5D2D1C9B7028F27A934E3E5E061CB6C`，仍未签名且不是客户正式包。
+- KNOWN: Windows PowerShell 5.1 首次外部运行暴露的 UTF-8 无 BOM 解析问题已修复；验收脚本现在使用 UTF-8 BOM，构建会拒绝缺少 BOM 的脚本，空白升级路径也会被忽略。
 - EVIDENCE: `system/.cache/m6-r4-rc2-real-chrome-retest/20260824-095227/final-summary.json`。
 - FROZEN: 继续使用隔离数据；不迁移真实数据库，不读取 Cookie/Token/Storage/Profile，不静默修改 Chrome。
 
@@ -27,6 +28,7 @@ status: "m6-release-r4-clean-windows-acceptance"
 - KNOWN: `0.1.0-rc.2` 当前用户级 NSIS 候选安装包、WebView2 bootstrapper、运行资源、桌面/开始菜单入口、跨版本备份/原子升级、默认保留数据的卸载语义和隔离自动化验证已经实现。
 - KNOWN: 候选安装包 SHA-256 为 `4EACB92223D2721B3B33AE98D9448DD0E5D2D1C9B7028F27A934E3E5E061CB6C`，Authenticode 为 `NotSigned`；它是内部 RC，不是客户正式 `v0.1.0`。
 - NEXT: 在没有 Python、Node、Rust 和源码的独立 Windows 环境运行 `acceptance/r4-clean-windows-acceptance.ps1`，完成安装、首次启动、插件释放/启用/心跳、淘宝登录、多个商品、任务、历史/近期调整、备份/导出/恢复、托盘退出、覆盖升级、默认保留数据的卸载和重装恢复，并保存 JSON 证据。
+- NEXT: 当前外部测试电脑终端显示 `(base)`；可先完成人工 App、插件、商品和图片功能测试，但只有另建无开发依赖的干净 Windows 用户环境或更换电脑后，才能记录最终干净机证据。
 - NEXT: 在没有 Python、Node、Rust 和源码的独立 Windows 环境完成安装到重装全流程，确认没有数据丢失。
 - NEXT: 记录 Chrome Web Store 非公开发布状态和 Windows 代码签名方案；未发布或未签名时只能继续作为内测包，并如实提示可能出现 SmartScreen 警告。
 - FROZEN: 不执行真实数据迁移，不静默修改 Chrome，不读取 Cookie/Token/Storage/Profile，不增加在线自动更新、云端、手机端、账号系统或新业务功能。

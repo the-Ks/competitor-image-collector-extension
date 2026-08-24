@@ -103,6 +103,26 @@ CUSTOMER_RELEASE = false
 - KNOWN：`WINDOWS_CODE_SIGNING = NOT_AVAILABLE`。
 - KNOWN：`CHROME_WEB_STORE = NOT_PUBLISHED`。
 
+## 外部 Windows 脚本兼容修复
+
+- KNOWN：首次外部 Windows 执行验收脚本时，Windows PowerShell 5.1 将 UTF-8
+  无 BOM 中文错误解码并在解析阶段失败；安装包本体尚未启动，不属于 App
+  安装或运行故障。
+- KNOWN：`r4-clean-windows-acceptance.ps1` 已改为 UTF-8 BOM；RC 构建阶段会
+  拒绝缺少 BOM 的脚本，并已通过真实 Windows PowerShell `5.1.26100.8875`
+  语法解析。
+- KNOWN：验收脚本会 trim 安装包、升级包和证据目录参数，命令尾部意外加入的
+  纯空白参数不再触发无效升级路径。
+- KNOWN：该外部电脑终端显示 `(base)`，可用于人工功能测试，但在确认无
+  Python/Node/Rust 前不能提升为最终干净 Windows 证据。
+
+```text
+CORRECTED_ACCEPTANCE_SCRIPT_SHA256 = 518EAD4C23FD7C85AE4FC5F4468507222FCA32C8BB2F4BD7CCB5D965AE9A8561
+CORRECTED_TRANSFER_ZIP_SHA256 = 6F596B6D815148FF4BC22CA49BF3E955A29A1032BF333BA032B747DFAA134BDA
+INSTALLER_SHA256_UNCHANGED = 4EACB92223D2721B3B33AE98D9448DD0E5D2D1C9B7028F27A934E3E5E061CB6C
+WINDOWS_POWERSHELL_5_1_ZIP_PARSE = PASS
+```
+
 NEXT：在借用的无开发依赖 Windows 电脑完成安装、首次启动、插件、业务任务、
 备份恢复、托盘退出、覆盖升级、卸载和重装全流程。外部门槛通过前不得生成
 客户正式 `v0.1.0`。

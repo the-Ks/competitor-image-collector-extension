@@ -74,6 +74,11 @@ Set-Location <RC 产物目录>\acceptance
   -InstallerPath ..\商海观澜-Setup-0.1.0-rc.2.exe
 ```
 
+验收脚本必须以 UTF-8 BOM 保存，以兼容 Windows 自带的 Windows PowerShell
+5.1；构建检查会阻止缺少 BOM 的脚本进入 RC 产物。命令末尾不要追加空白位置
+参数。若 PowerShell 提示符显示 `(base)`，说明 Conda/Python 环境处于活动状态，
+该电脑可以做人工功能测试，但不能作为“无 Python”的最终干净 Windows 证据。
+
 需要验证旧版到新版覆盖时，将 RC.1 安装包作为
 `-InstallerPath`，RC.2 安装包作为 `-UpgradeInstallerPath`。脚本会引导
 人工完成首次启动、Chrome 插件加载/心跳、淘宝登录、多个商品、监控任务、
