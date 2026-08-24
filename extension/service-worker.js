@@ -76,7 +76,7 @@
   const CONNECTOR_HEARTBEAT_ALARM_NAME = "project012-connector-heartbeat";
   const AUTOMATIC_COLLECTION_DISPATCH_INTERVAL_MINUTES = 15;
   const CONNECTOR_HEARTBEAT_INTERVAL_MINUTES = 1;
-  const CONNECTOR_EXTENSION_NAME = "商海观澜采集伴侣";
+  const CONNECTOR_EXTENSION_NAME = "观澜";
   const CONNECTOR_EXTENSION_VERSION = "0.2.0";
   const CONNECTOR_HEARTBEAT_SCHEMA = "local-connector-heartbeat.v1";
   const AUTOMATIC_COLLECTION_MAX_TASKS_PER_RUN = 50;
@@ -963,7 +963,7 @@
   async function requestLocalSystemTaskJson(url, init = {}, options = {}) {
     const fetchFn = options.fetchFn || (typeof fetch === "function" ? fetch : null);
     if (typeof fetchFn !== "function") {
-      throw createManualTaskError("LOCAL_SYSTEM_UNAVAILABLE", "本机系统未启动，请先启动 012-system", "fetch_unavailable");
+      throw createManualTaskError("LOCAL_SYSTEM_UNAVAILABLE", "本机工作台未启动，请先启动商海观澜", "fetch_unavailable");
     }
     const timeoutMs = Number.isInteger(options.timeoutMs) ? options.timeoutMs : LOCAL_SYSTEM_REQUEST_TIMEOUT_MS;
     const AbortControllerCtor = options.AbortControllerCtor || (typeof AbortController !== "undefined" ? AbortController : null);
@@ -983,7 +983,7 @@
       const aborted = error?.name === "AbortError" || controller?.signal?.aborted === true;
       throw createManualTaskError(
         aborted ? "LOCAL_SYSTEM_TIMEOUT" : "LOCAL_SYSTEM_UNAVAILABLE",
-        aborted ? "本机系统响应超时，请确认 012-system 已启动。" : "本机系统未启动，请先启动 012-system",
+        aborted ? "本机工作台响应超时，请确认商海观澜已启动。" : "本机工作台未启动，请先启动商海观澜",
         error instanceof Error ? error.message : String(error || "")
       );
     } finally {
@@ -1174,7 +1174,7 @@
     if (typeof fetchFn !== "function") {
       throw createLocalSystemSaveError(
         "LOCAL_SYSTEM_UNAVAILABLE",
-        "本机系统未启动，请先启动 012-system",
+        "本机工作台未启动，请先启动商海观澜",
         "fetch_unavailable"
       );
     }
@@ -1200,7 +1200,7 @@
       const aborted = error?.name === "AbortError" || controller?.signal?.aborted === true;
       throw createLocalSystemSaveError(
         aborted ? "LOCAL_SYSTEM_TIMEOUT" : "LOCAL_SYSTEM_UNAVAILABLE",
-        aborted ? "本机系统响应超时，请确认 012-system 已启动。" : "本机系统未启动，请先启动 012-system",
+        aborted ? "本机工作台响应超时，请确认商海观澜已启动。" : "本机工作台未启动，请先启动商海观澜",
         error instanceof Error ? error.message : String(error || "")
       );
     } finally {
@@ -1514,7 +1514,7 @@
   async function postTaobaoProductImageToLocalSystem(productId, item, binary, options = {}) {
     const fetchFn = options.fetchFn || (typeof fetch === "function" ? fetch : null);
     if (typeof fetchFn !== "function") {
-      throw createImageUploadError("LOCAL_SYSTEM_UNAVAILABLE", "本机系统未启动，请先启动 012-system", "fetch_unavailable");
+      throw createImageUploadError("LOCAL_SYSTEM_UNAVAILABLE", "本机工作台未启动，请先启动商海观澜", "fetch_unavailable");
     }
     const FormDataCtor = options.FormDataCtor || (typeof FormData !== "undefined" ? FormData : null);
     if (typeof FormDataCtor !== "function") {
@@ -1775,7 +1775,7 @@
       options
     );
     if (health.status !== "ok") {
-      throw createManualTaskError("LOCAL_SYSTEM_UNAVAILABLE", "本机系统未启动，请先启动 012-system", "invalid_health_response");
+      throw createManualTaskError("LOCAL_SYSTEM_UNAVAILABLE", "本机工作台未启动，请先启动商海观澜", "invalid_health_response");
     }
     const payload = await requestLocalSystemTaskJson(
       LOCAL_SYSTEM_TAOBAO_TASK_CLAIM_URL,
@@ -2184,16 +2184,62 @@
     return manualTaskExecutionInFlight;
   }
 
-  async function executeManualCollectionTaskBatch(chromeApi, options = {}) {
-    const summary = {
+  function createManualCollectionTaskBatchSummary() {
+    return {
       ok: true,
       status: "NO_TASKS",
       processedCount: 0,
       successCount: 0,
       noChangeCount: 0,
       partialImageFailureCount: 0,
-      failedCount: 0
+      failedCount: 0,
+      imageSucceededCount: 0,
+      imageExistingCount: 0,
+      imageFailedCount: 0
     };
+  }
+
+  function nonNegativeInteger(value) {
+    const number = Number(value);
+    return Number.isInteger(number) && number > 0 ? number : 0;
+  }
+
+  function applyManualCollectionTaskBatchResult(summary, result) {
+    summary.processedCount += 1;
+    if (result.ok) {
+      summary.successCount += 1;
+      if (result.status === "NO_CHANGE") summary.noChangeCount += 1;
+      if (result.status === "PARTIAL_IMAGE_FAILURE") summary.partialImageFailureCount += 1;
+      summary.imageSucceededCount += nonNegativeInteger(result.images?.succeeded);
+      summary.imageExistingCount += nonNegativeInteger(result.images?.existing);
+      summary.imageFailedCount += nonNegativeInteger(result.images?.failed);
+    } else {
+      summary.failedCount += 1;
+      summary.ok = false;
+    }
+    summary.status = summary.failedCount > 0
+      ? "PARTIAL_FAILURE"
+      : summary.partialImageFailureCount > 0
+        ? "PARTIAL_IMAGE_FAILURE"
+        : "COMPLETED";
+    return summary;
+  }
+
+  function formatManualCollectionTaskBatchMessage(summary) {
+    if (summary.failedCount > 0) {
+      return "监控任务部分完成：成功 " + String(summary.successCount) + " 条，失败 " + String(summary.failedCount) + " 条，可重试失败任务";
+    }
+    if (summary.partialImageFailureCount > 0) {
+      return "监控任务完成：已处理 " + String(summary.processedCount) + " 条；图片成功 " + String(summary.imageSucceededCount) + " 张，失败 " + String(summary.imageFailedCount) + " 张，可重新入队补采";
+    }
+    if (summary.noChangeCount > 0) {
+      return "监控任务完成：已处理 " + String(summary.processedCount) + " 条，其中 " + String(summary.noChangeCount) + " 条数据没有变化";
+    }
+    return "监控任务完成：已处理 " + String(summary.processedCount) + " 条";
+  }
+
+  async function executeManualCollectionTaskBatch(chromeApi, options = {}) {
+    const summary = createManualCollectionTaskBatchSummary();
     let claimFailure = null;
     for (let index = 0; index < MANUAL_COLLECTION_MAX_TASKS_PER_RUN; index += 1) {
       let claim;
@@ -2215,20 +2261,7 @@
         break;
       }
       const result = await executeClaimedCollectionTask(chromeApi, claim.task, options);
-      summary.processedCount += 1;
-      if (result.ok) {
-        summary.successCount += 1;
-        if (result.status === "NO_CHANGE") summary.noChangeCount += 1;
-        if (result.status === "PARTIAL_IMAGE_FAILURE") summary.partialImageFailureCount += 1;
-      } else {
-        summary.failedCount += 1;
-        summary.ok = false;
-      }
-      summary.status = summary.failedCount > 0
-        ? "PARTIAL_FAILURE"
-        : summary.partialImageFailureCount > 0
-          ? "PARTIAL_IMAGE_FAILURE"
-          : "COMPLETED";
+      applyManualCollectionTaskBatchResult(summary, result);
     }
     if (claimFailure) {
       return summary;
@@ -2238,15 +2271,7 @@
       summary.userMessage = "本次已顺序处理 " + String(summary.processedCount) + " 条任务，仍有待处理任务时请再次执行";
       return summary;
     }
-    if (summary.failedCount > 0) {
-      summary.userMessage = "监控任务部分完成：成功 " + String(summary.successCount) + " 条，失败 " + String(summary.failedCount) + " 条，可重试失败任务";
-    } else if (summary.partialImageFailureCount > 0) {
-      summary.userMessage = "监控任务完成：已处理 " + String(summary.processedCount) + " 条，部分图片失败，可重试失败图片";
-    } else if (summary.noChangeCount > 0) {
-      summary.userMessage = "监控任务完成：已处理 " + String(summary.processedCount) + " 条，其中 " + String(summary.noChangeCount) + " 条数据没有变化";
-    } else {
-      summary.userMessage = "监控任务完成：已处理 " + String(summary.processedCount) + " 条";
-    }
+    summary.userMessage = formatManualCollectionTaskBatchMessage(summary);
     return summary;
   }
 
@@ -2981,6 +3006,9 @@
     renewManualCollectionTask,
     startManualTaskLeaseRenewal,
     executeAutomaticCollectionTasks,
+    createManualCollectionTaskBatchSummary,
+    applyManualCollectionTaskBatchResult,
+    formatManualCollectionTaskBatchMessage,
     executeManualCollectionTask,
     executeManualCollectionTasks,
     MANUAL_COLLECTION_MAX_TASKS_PER_RUN,

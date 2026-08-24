@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "商海观澜采集伴侣",
+  "name": "观澜",
+  "short_name": "观澜",
   "version": "0.2.0",
-  "description": "为商海观澜读取淘宝商品可见信息并保存到本机工作台。",
+  "description": "读取淘宝商品可见信息并保存到观澜本机工作台。",
   "permissions": [
     "activeTab",
     "scripting",
@@ -20,7 +21,7 @@
     "https://*.alicdn.com/*"
   ],
   "action": {
-    "default_title": "发现网页图片",
+    "default_title": "观澜",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png"

@@ -91,7 +91,7 @@ def test_connector_status_is_heartbeat_driven_and_keeps_login_state_explicit(tmp
             "/api/v1/local-connector/heartbeat",
             json={
                 "schema": "local-connector-heartbeat.v1",
-                "extension_name": "商海观澜采集伴侣",
+                "extension_name": "观澜",
                 "extension_version": "0.2.0",
                 "taobao_status": "AVAILABLE",
             },
@@ -106,7 +106,7 @@ def test_connector_status_is_heartbeat_driven_and_keeps_login_state_explicit(tmp
     assert connected.json()["status"] == "connected"
     assert connected.json()["version_status"] == "current"
     assert connected.json()["taobao_status"] == "AVAILABLE"
-    assert connected.json()["extension_name"] == "商海观澜采集伴侣"
+    assert connected.json()["extension_name"] == "观澜"
 
 
 def test_connector_status_expires_without_guessing_plugin_or_login_state(tmp_path):
@@ -115,7 +115,7 @@ def test_connector_status_expires_without_guessing_plugin_or_login_state(tmp_pat
             "/api/v1/local-connector/heartbeat",
             json={
                 "schema": "local-connector-heartbeat.v1",
-                "extension_name": "商海观澜采集伴侣",
+                "extension_name": "观澜",
                 "extension_version": "0.1.0",
                 "taobao_status": "LOGIN_EXPIRED",
             },

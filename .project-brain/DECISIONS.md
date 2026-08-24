@@ -134,3 +134,7 @@ status: "m6-release-r4-rc2-decisions"
 106. 淘宝可用性状态只由真实商品接收、任务成功或 `LOGIN_REQUIRED` 结果建立；FastAPI 在当前 App 会话内保留最近真实结果，MV3 Service Worker 重启后的 `NOT_VERIFIED` 心跳不得覆盖它。连接超时仍显示尚未验证，不持久化 Cookie、Token、Storage 或 Profile。
 107. `INCOMPLETE_PAGE` 表示页面缺少必要商品信息并继续 fail-closed；只有真实临时读取失败才归类为可重试 `PAGE_NOT_READY`。无参数或简化链接本身造成的信息不足不能伪装成加载超时。
 108. RC.2 图片发布门槛同时要求生产嵌套合同的插件回归和打包 sidecar 的隔离图片持久化/封面/图库内容 smoke；自动化通过后仍需至少一个真实商品在 App 中显示主图和详情图。
+109. Side Panel 的手动“执行监控任务”必须在 claim 前由同一次用户点击检查并请求当前淘宝页面与 `https://*.alicdn.com/*` 图片权限；任何必要权限未授予时不得领取任务。自动调度不得绕过用户授权或静默申请权限。
+110. 监控任务商品数据成功但部分图片失败时，任务保持完成并以 warning 展示精确成功/失败数量；`images.succeeded` 已包含 `images.existing`，汇总不得重复相加，也不得把部分图片失败渲染成整体任务失败。
+111. Chrome 扩展客户显示名称、`short_name`、工具栏提示和 Side Panel 标题统一为“观澜”，心跳 `extension_name` 同步使用“观澜”；16/32/48/128 图标使用桌面 App 的观澜 Logo。内部 `PROJECT_012_*` 协议常量保持稳定，不因客户品牌改名而重写。
+112. RC.2 真实 Chrome 定向门槛由 RC.1 的租约过期回收/重新领取证据与 RC.2 的图片、权限、登录失效、状态保持和同任务恢复证据组合判定；独立干净 Windows、代码签名和 Chrome Web Store 未完成前仍不得生成客户正式 `v0.1.0`。

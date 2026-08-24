@@ -2404,7 +2404,7 @@ test("M4-C.2 service worker handles idempotent, failed and stale local-system sa
       fetchFn: async () => { throw new TypeError("connect ECONNREFUSED"); }
     }),
     "LOCAL_SYSTEM_UNAVAILABLE",
-    /本机系统未启动/
+    /本机工作台未启动，请先启动商海观澜/
   );
   await assertRejectsWithCode(
     () => serviceWorker.postTaobaoVisibleProductToLocalSystem(visibleReport, {
@@ -2943,7 +2943,7 @@ test("M4-C.2 local save failure preserves display and export, then allows manual
     productDataLocalSystemSaveProvider: async () => {
       localSaveCalls += 1;
       if (localSaveCalls === 1) {
-        throw new Error("本机系统未启动，请先启动 012-system");
+        throw new Error("本机工作台未启动，请先启动商海观澜");
       }
       return { ok: true, report: visibleReport, tabId: 15, productId: "1000123", created: true };
     }
@@ -2959,7 +2959,7 @@ test("M4-C.2 local save failure preserves display and export, then allows manual
 
   assert.equal(await instance.saveProductDataToLocalSystem(), null);
   assert.equal(localSaveCalls, 1);
-  assert.match(safeRenderedText(rootElement), /本机系统未启动，请先启动 012-system/);
+  assert.match(safeRenderedText(rootElement), /本机工作台未启动，请先启动商海观澜/);
   assert.match(safeRenderedText(rootElement), /失败后仍可展示商品/);
 
   const exported = await instance.exportProductData();
@@ -4001,6 +4001,89 @@ test("M4-C.3BR image permission request lastError becomes a safe permission fail
   assert.equal(result.granted, false);
   assert.equal(result.code, "IMAGE_PERMISSION_REQUEST_FAILED");
   assert.doesNotMatch(result.error, /user gesture/i);
+});
+
+test("M6-R4 RC.2 manual monitoring requests page and image permissions before executing", async () => {
+  const grantedOrigins = new Set();
+  const permissionRequests = [];
+  const runtimeMessages = [];
+  const chromeApi = {
+    runtime: {
+      lastError: null,
+      sendMessage(message, callback) {
+        runtimeMessages.push(message);
+        callback({ ok: true, status: "SUCCEEDED", userMessage: "监控任务已完成" });
+      }
+    },
+    permissions: {
+      contains({ origins }, callback) {
+        callback(origins.every((origin) => grantedOrigins.has(origin)));
+      },
+      request({ origins }, callback) {
+        permissionRequests.push(origins.slice());
+        origins.forEach((origin) => grantedOrigins.add(origin));
+        callback(true);
+      }
+    }
+  };
+
+  const result = await sidePanel.executeManualCollectionTask(chromeApi);
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(permissionRequests, [["*://*.taobao.com/*", "https://*.alicdn.com/*"]]);
+  assert.deepEqual(runtimeMessages, [{ type: sidePanel.MANUAL_COLLECTION_TASK_MESSAGE_TYPE }]);
+});
+
+test("M6-R4 RC.2 denied image permission leaves the monitoring task unclaimed", async () => {
+  const pageOrigin = "*://*.taobao.com/*";
+  const runtimeMessages = [];
+  const chromeApi = {
+    runtime: {
+      lastError: null,
+      sendMessage(message, callback) {
+        runtimeMessages.push(message);
+        callback({ ok: true });
+      }
+    },
+    permissions: {
+      contains({ origins }, callback) {
+        callback(origins.every((origin) => origin === pageOrigin));
+      },
+      request({ origins }, callback) {
+        assert.deepEqual(origins, [sidePanel.TAOBAO_IMAGE_CDN_PERMISSION]);
+        callback(false);
+      }
+    }
+  };
+
+  const result = await sidePanel.executeManualCollectionTask(chromeApi);
+
+  assert.deepEqual(result, {
+    ok: false,
+    code: "IMAGE_PERMISSION_DENIED",
+    userMessage: "未获得淘宝图片访问权限"
+  });
+  assert.deepEqual(runtimeMessages, []);
+});
+
+test("M6-R4 RC.2 partial image completion is rendered as a warning instead of a task failure", async () => {
+  const { documentRef, rootElement } = createSidebarFixtureDocument();
+  const instance = sidebar.createSidebar(documentRef, {}, {
+    manualCollectionTaskProvider: async () => ({
+      ok: true,
+      status: "PARTIAL_IMAGE_FAILURE",
+      userMessage: "监控任务完成：已处理 1 条；图片成功 9 张，失败 1 张，可重新入队补采"
+    })
+  });
+  instance.mount(rootElement);
+
+  await instance.executeMonitoringTask();
+  instance.render();
+
+  const note = findAllByClass(rootElement, "product-data-task-note")[0];
+  assert.match(renderedNodeText(note), /图片成功 9 张，失败 1 张/);
+  assert.equal(note.className.includes("is-warning"), true);
+  assert.equal(note.className.includes("is-error"), false);
 });
 
 test("M4-C.3BR image save listener keeps port open and responds once on fetch failures", async () => {

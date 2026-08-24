@@ -84,7 +84,7 @@ beforeEach(() => {
   mocks.saveOnboardingState.mockImplementation(async (state: OnboardingState) => ({ ...current, onboarding: state }));
   mocks.getConnectorStatus.mockResolvedValue({
     status: 'connected',
-    extension_name: '商海观澜采集伴侣',
+    extension_name: '观澜',
     extension_version: '0.2.0',
     expected_extension_version: '0.2.0',
     version_status: 'current',

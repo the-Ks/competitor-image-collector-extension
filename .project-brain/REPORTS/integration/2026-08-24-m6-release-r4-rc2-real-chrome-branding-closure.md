@@ -1,0 +1,114 @@
+---
+type: project-brain-integration-report
+project: "012"
+stage: "M6-Release-R4-RC2"
+status: "real-chrome-targeted-pass-awaiting-clean-windows-release-gates"
+date: "2026-08-24"
+---
+
+# M6-Release-R4 RC.2 真实 Chrome 与观澜扩展品牌收口
+
+## 结论
+
+KNOWN：RC.2 本机隔离真实 Chrome 定向复验通过。RC.1 的租约过期回收、
+重新领取和无重复活动任务证据继续有效；RC.2 进一步确认真实图片入库与展示、
+权限拒绝恢复、淘宝状态保持、登录失效和同任务恢复。
+
+KNOWN：Chrome 扩展客户显示名称统一为“观澜”，四档图标使用桌面 App 的
+观澜 Logo。最终 `0.1.0-rc.2` 仍未签名，Chrome Web Store 未发布，且没有
+独立干净 Windows 全流程证据，因此仍是内部候选包。
+
+## 真实 Chrome 结果
+
+- 首次暴露的图片权限缺口位于 Side Panel 手动入口：用户点击时只请求淘宝
+  页面权限，没有同时请求 `https://*.alicdn.com/*`，后台任务因此无法读取
+  已扫描到的图片二进制。
+- 修复后，手动入口在 claim 前一次性检查淘宝页面和图片 CDN 权限；拒绝任一
+  必要权限时不领取任务。
+- 授权任务保存 `9` 张图片：`MAIN=4`、`DETAIL=5`。所有本机图片内容接口
+  返回 HTTP 200 且内容非空；用户确认数据总览封面和商品图库显示正常。
+- 同一商品幂等重试为 `succeeded=9`、`existing=9`、`failed=0`，没有增加
+  快照、图片或重复任务。
+- 成功后的 `AVAILABLE` 和退出淘宝后的 `LOGIN_EXPIRED` 都能跨扩展重新加载
+  与新心跳保持；重新登录后复用原任务成功完成并恢复 `AVAILABLE`。
+- 部分图片失败现在显示任务完成 warning 和精确数量，不再显示整体失败；
+  `succeeded` 已包含 `existing`，汇总不会重复相加。
+
+完整机器证据位于：
+
+```text
+system/.cache/m6-r4-rc2-real-chrome-retest/20260824-095227/final-summary.json
+```
+
+## 扩展品牌
+
+```text
+MANIFEST_NAME = 观澜
+SHORT_NAME = 观澜
+ACTION_TITLE = 观澜
+EXTENSION_VERSION = 0.2.0
+ICON_16_SHA256 = 12EDE804C3C97F8A5ED7B12616EB8C43A8CDFDB7F17CBB5F4488443F911E82B4
+ICON_32_SHA256 = 60426141013751988E52F1919DE510CC761F294801E34AC421CFB30CA5C74A50
+ICON_48_SHA256 = 213570F27397F1079E252FF81C2B4AF8ED6663AD4763E8895DBF0344BE532522
+ICON_128_SHA256 = 0790DBCBE67B049A839B239037248683601D591F71ECC077E73B39E9B1AF0C42
+```
+
+源码与内部产物的 Manifest、Service Worker、Side Panel、Popup 和四档图标
+逐项哈希一致。客户可见旧名称 `Project 012`、`012-system`、`采集伴侣` 与旧
+通用图片图标未进入产物；内部 `PROJECT_012_*` 通信标识保持不变。
+
+## 自动化与打包验证
+
+```text
+PLUGIN_NODE = 344/344 PASS
+BACKEND_PYTEST = 118/118 PASS
+FRONTEND_VITEST = 66/66 PASS
+FRONTEND_LINT_BUILD = PASS
+ALEMBIC_UPGRADE = PASS
+PROJECT_BRAIN_GRAPH = PASS
+PACKAGED_TASK_IMAGE_UPLOAD = PASS
+PACKAGED_PRODUCT_COVER = PASS
+PACKAGED_IMAGE_GALLERY_CONTENT = PASS
+R4_INSTALLER_PACKAGE_SMOKE = PASS
+DESKTOP_SINGLE_INSTANCE = PASS
+TRAY_EXIT_STOPS_SIDECAR = PASS
+```
+
+## 最终内部候选产物
+
+```text
+INTERNAL_EXE_SHA256 = 8CD54C1ED7BC1608CDD99A5AFF4D86BAB9A5A32A771C496E51560413AE2591AF
+INTERNAL_SIDECAR_SHA256 = 35239C676A62CC97746E5B64FDF674686FCB78C5DA394B14F7D94B2AF66C2651
+INSTALLER = system/desktop/artifacts/m6-release-r4-0.1.0-rc.2/商海观澜-Setup-0.1.0-rc.2.exe
+INSTALLER_SIZE = 26533136
+INSTALLER_SHA256 = 4EACB92223D2721B3B33AE98D9448DD0E5D2D1C9B7028F27A934E3E5E061CB6C
+BUNDLED_FORMAL_SIDECAR_SHA256 = 8DFCCB739A538DF0E1783A8ED6D106A3D98DC39C92774FC979B326511D981128
+AUTHENTICODE_STATUS = NotSigned
+CHANNEL = internal-test-rc
+CUSTOMER_RELEASE = false
+```
+
+## 数据与清理
+
+- KNOWN：App、sidecar、`127.0.0.1:18012` 和隔离 Chrome 均已关闭。
+- KNOWN：原 internal 数据已恢复为 `193` 个文件、`37825624` 字节，数据库
+  SHA-256 为 `E8AA7A37F424B2EBF18FC16A6FBB5BE421338BAA950864A9D077A2F5752BE04A`。
+- KNOWN：RC.2 测试数据另存档保留，没有覆盖原 internal 数据。
+- KNOWN：`%LOCALAPPDATA%/Shanghaiguanlan` 仍不存在；真实数据库 SHA-256
+  保持 `AB66CE306D05BEBA0DCC3F68805D07D476DF8C21D00CAF8EB6E9CD6EEE118EF0`。
+
+## 剩余门槛
+
+- UNKNOWN：`R4_CLEAN_WINDOWS_FULL_WORKFLOW = NOT_RUN`。
+- KNOWN：`WINDOWS_CODE_SIGNING = NOT_AVAILABLE`。
+- KNOWN：`CHROME_WEB_STORE = NOT_PUBLISHED`。
+
+NEXT：在借用的无开发依赖 Windows 电脑完成安装、首次启动、插件、业务任务、
+备份恢复、托盘退出、覆盖升级、卸载和重装全流程。外部门槛通过前不得生成
+客户正式 `v0.1.0`。
+
+## 关联
+
+- [[REPORTS/integration/2026-08-23-m6-release-r4-rc2-targeted-fixes|RC.2 定向修复与初始候选包]]
+- [[REPORTS/integration/2026-08-22-m6-release-r4-windows-installer-upgrade-protection|R4 Windows 安装包与升级保护]]
+- [[NEXT|下一步]]

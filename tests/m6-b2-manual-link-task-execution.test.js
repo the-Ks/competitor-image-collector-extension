@@ -313,6 +313,27 @@ test("manual task uploads MAIN and DETAIL images from the production scan report
   assert.deepEqual(JSON.parse(complete.init.body).result.images, { succeeded: 2, failed: 0, existing: 0 });
 });
 
+test("partial image batch summaries report exact saved and failed image counts", () => {
+  const summary = serviceWorker.createManualCollectionTaskBatchSummary();
+
+  serviceWorker.applyManualCollectionTaskBatchResult(summary, {
+    ok: true,
+    status: "PARTIAL_IMAGE_FAILURE",
+    images: { succeeded: 9, failed: 1, existing: 9 }
+  });
+
+  assert.equal(summary.status, "PARTIAL_IMAGE_FAILURE");
+  assert.equal(summary.processedCount, 1);
+  assert.equal(summary.successCount, 1);
+  assert.equal(summary.imageSucceededCount, 9);
+  assert.equal(summary.imageExistingCount, 9);
+  assert.equal(summary.imageFailedCount, 1);
+  assert.equal(
+    serviceWorker.formatManualCollectionTaskBatchMessage(summary),
+    "监控任务完成：已处理 1 条；图片成功 9 张，失败 1 张，可重新入队补采"
+  );
+});
+
 test("manual batch execution drains pending tasks sequentially after an individual failure", async () => {
   const calls = [];
   const tasks = [

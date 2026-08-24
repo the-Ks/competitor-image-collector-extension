@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Project 012 image discovery">
-  <rect width="128" height="128" rx="28" fill="#167d8d"/>
-  <rect x="24" y="28" width="80" height="68" rx="10" fill="none" stroke="#ffffff" stroke-width="8"/>
-  <circle cx="78" cy="50" r="8" fill="#eab16a"/>
-  <path d="M31 86 53 64l13 13 10-10 21 19" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>

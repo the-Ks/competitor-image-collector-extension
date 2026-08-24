@@ -1970,6 +1970,7 @@ void main() {
       .product-data-local-save:not(:disabled) { border-color: rgba(84, 209, 139, .38); }
       .product-data-task-note { flex-basis: 100%; }
       .product-data-task-note.is-success { color: var(--studio-success); }
+      .product-data-task-note.is-warning { color: var(--studio-warning); }
       .product-data-task-note.is-error { color: var(--studio-error); }
       .check-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin: 14px 0; padding: 9px 10px; border: 1px solid var(--studio-border); border-radius: 10px; color: var(--studio-muted); background: var(--studio-surface); font-size: 11px; font-weight: 700; cursor: pointer; }
       .check-field:hover, .check-field:focus-within { border-color: var(--studio-accent); color: var(--studio-ink); }
@@ -4073,6 +4074,7 @@ void main() {
         "product-data-export-note",
         "product-data-task-note",
         state.manualTaskMessageType === "success" && "is-success",
+        state.manualTaskMessageType === "warning" && "is-warning",
         state.manualTaskMessageType === "error" && "is-error"
       ].filter(Boolean).join(" ");
       ui.retryFailedProductImages.hidden = !imageUploadEnabled || state.localSystemImageUploadFailures.length === 0;
@@ -5129,8 +5131,8 @@ void main() {
         const response = await options.manualCollectionTaskProvider();
         if (response?.ok === true) {
           state.manualTaskMessage = response.userMessage || "监控任务已完成";
-          state.manualTaskMessageType = response.status === "PARTIAL_IMAGE_FAILURE" ? "error" : "success";
-          updateStatus(state.manualTaskMessage, state.manualTaskMessageType === "error" ? "warning" : "success");
+          state.manualTaskMessageType = response.status === "PARTIAL_IMAGE_FAILURE" ? "warning" : "success";
+          updateStatus(state.manualTaskMessage, state.manualTaskMessageType);
           return response;
         }
         state.manualTaskMessage = response?.userMessage || "执行失败，可重试";

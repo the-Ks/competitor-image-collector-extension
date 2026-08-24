@@ -157,7 +157,10 @@ $manifest = [ordered]@{
         windows_code_signing = if ($signature.Status -eq "Valid") { "PASS" } else { "NOT_AVAILABLE" }
         chrome_web_store = "NOT_PUBLISHED"
         clean_windows_full_workflow = "NOT_RUN"
-        m6_b3_real_chrome = "NOT_RUN"
+        m6_b3_real_chrome = "PASS_TARGETED_RC1_RC2"
+    }
+    gate_evidence = [ordered]@{
+        m6_b3_real_chrome = "acceptance/M6_RELEASE_R4_RC2_ACCEPTANCE.md"
     }
 }
 $manifestPath = Join-Path $artifactRoot "release-manifest.json"

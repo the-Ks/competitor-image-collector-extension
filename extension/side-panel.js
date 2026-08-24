@@ -18,6 +18,7 @@
   const LOCAL_SYSTEM_SAVE_WITH_IMAGES_MESSAGE_TYPE = "PROJECT_012_SAVE_TAOBAO_PRODUCT_AND_IMAGES_TO_LOCAL_SYSTEM";
   const MANUAL_COLLECTION_TASK_MESSAGE_TYPE = "PROJECT_012_EXECUTE_MANUAL_TAOBAO_COLLECTION_TASK";
   const LOCAL_SYSTEM_IMAGE_UPLOAD_PROGRESS_MESSAGE_TYPE = "PROJECT_012_TAOBAO_PRODUCT_IMAGE_UPLOAD_PROGRESS";
+  const TAOBAO_MANUAL_TASK_PERMISSION = "*://*.taobao.com/*";
   const TAOBAO_IMAGE_CDN_PERMISSION = "https://*.alicdn.com/*";
   const TAOBAO_IMAGE_UPLOAD_ALLOWED_HOST_SUFFIX = ".alicdn.com";
   const AUTOSCAN_OPTIONAL_HOST_PERMISSIONS = platformApi.AUTOSCAN_OPTIONAL_HOST_PERMISSIONS || [];
@@ -267,18 +268,35 @@
     );
   }
 
-  async function executeManualCollectionTask(chromeApi = state.chromeApi) {
-    const requestedOrigins = ["*://*.taobao.com/*"];
+  async function requestManualCollectionTaskPermissions(chromeApi = state.chromeApi) {
+    const requestedOrigins = [TAOBAO_MANUAL_TASK_PERMISSION, TAOBAO_IMAGE_CDN_PERMISSION];
+    const permissionState = await getAutoscanPermissionState(chromeApi, requestedOrigins);
+    if (permissionState.granted) {
+      return permissionState;
+    }
+    if (!chromeApi?.permissions || typeof chromeApi.permissions.request !== "function") {
+      throw createScanRequestError("BRIDGE_UNREACHABLE", "当前扩展上下文不支持请求监控任务权限。");
+    }
     try {
-      const permissionState = await getAutoscanPermissionState(chromeApi, requestedOrigins);
-      if (!permissionState.granted) {
-        const permission = await requestAutoscanPermission(
-          { pageUrl: "https://item.taobao.com/item.htm?id=00000", reason: "manual-rescan" },
-          chromeApi
-        );
-        if (!permission?.granted) {
-          return { ok: false, code: "PERMISSION_DENIED", userMessage: "未获得淘宝页面访问权限" };
-        }
+      await invokeChromeMethod(
+        chromeApi.permissions.request.bind(chromeApi.permissions),
+        [{ origins: permissionState.missingOrigins }],
+        chromeApi.runtime
+      );
+    } catch (error) {
+      return { ...permissionState, requestError: getErrorMessage(error) };
+    }
+    return getAutoscanPermissionState(chromeApi, requestedOrigins);
+  }
+
+  async function executeManualCollectionTask(chromeApi = state.chromeApi) {
+    try {
+      const permissionState = await requestManualCollectionTaskPermissions(chromeApi);
+      if (!permissionState.grantedOrigins.includes(TAOBAO_MANUAL_TASK_PERMISSION)) {
+        return { ok: false, code: "PERMISSION_DENIED", userMessage: "未获得淘宝页面访问权限" };
+      }
+      if (!permissionState.grantedOrigins.includes(TAOBAO_IMAGE_CDN_PERMISSION)) {
+        return { ok: false, code: "IMAGE_PERMISSION_DENIED", userMessage: "未获得淘宝图片访问权限" };
       }
       const response = await sendRuntimeMessage({ type: MANUAL_COLLECTION_TASK_MESSAGE_TYPE }, chromeApi);
       return response && typeof response === "object"
@@ -610,6 +628,7 @@
     registerImageUploadProgressListener,
     requestAuthorizedScan,
     requestAutoscanPermission,
+    requestManualCollectionTaskPermissions,
     executeManualCollectionTask,
     requestJdCalibration,
     requestJdCalibrationPermission,

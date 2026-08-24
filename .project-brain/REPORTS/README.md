@@ -1,7 +1,7 @@
 ---
 type: project-brain-reports-index
 project: "012"
-status: "m6-release-r4-rc2-awaiting-targeted-real-chrome-and-clean-windows"
+status: "m6-release-r4-rc2-awaiting-clean-windows-release-gates"
 ---
 
 # 报告总索引
@@ -19,6 +19,8 @@ status: "m6-release-r4-rc2-awaiting-targeted-real-chrome-and-clean-windows"
 - [[REPORTS/integration/README|集成报告]]
 
 ## 当前关键报告
+
+- [[REPORTS/integration/2026-08-24-m6-release-r4-rc2-real-chrome-branding-closure|M6-Release-R4 RC.2 真实 Chrome 与观澜扩展品牌收口]]
 
 - [[REPORTS/integration/2026-08-23-m6-release-r4-rc2-targeted-fixes|M6-Release-R4 RC.2 定向修复与候选包]]
 

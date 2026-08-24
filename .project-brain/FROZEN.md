@@ -73,7 +73,8 @@ status: "m6-release-r4-rc2-frozen-boundaries"
 - R3-1 不实现首次启动引导、用户可见模式切换、插件安装流程、正式安装包或自动更新；这些留在后续 R3 阶段。
 - M6-Release-R3-2 数据模式只能由编译期构建配置决定；客户正式界面不得展示 internal/formal 或测试模式切换。
 - 正式目录未就绪时桌面壳只允许进入引导，不得启动 sidecar 或自动迁移 `system/data`；空白正式工作区必须由用户显式创建。
-- 采集伴侣只释放到 `%LOCALAPPDATA%/Shanghaiguanlan/browser-extension`；App 不得静默安装、启用或修改 Chrome，只能打开扩展管理页和插件目录。
+- `观澜` Chrome 扩展只释放到 `%LOCALAPPDATA%/Shanghaiguanlan/browser-extension`；App 不得静默安装、启用或修改 Chrome，只能打开扩展管理页和插件目录。
+- Chrome 扩展客户名称、短名称、工具栏提示和 Side Panel 标题冻结为“观澜”；16/32/48/128 图标必须由桌面 App 的观澜 Logo 生成，不得恢复通用图片图标或客户可见的 `Project 012`、`012-system`、`采集伴侣` 名称。
 - 插件连接状态只来自短期内存心跳；无心跳不得断言插件未安装。淘宝状态只来自真实任务结果，不得读取 Cookie、Token、Storage、Profile 或浏览器登录态。
 - R3-2 引导持久化状态不得包含敏感浏览器信息或淘宝登录态；重新配置入口不得绕过正式数据、Chrome、插件连接和版本前置条件。
 - R3-3 自动化继续使用隔离数据；不得执行真实迁移。正式客户安装包、自动更新和发布签名留给 R4。
@@ -85,7 +86,7 @@ status: "m6-release-r4-rc2-frozen-boundaries"
 - R4 覆盖升级必须在已有正式数据库跨版本启动前创建可恢复备份，并通过暂存升级、原子交换和失败回滚准备数据；升级失败不得推进 release marker 或留下半升级数据库/图片树。
 - R4 卸载必须默认保留 `%LOCALAPPDATA%/Shanghaiguanlan`；永久删除商品、图片和备份必须由用户显式勾选，更新模式和静默卸载不得触发默认数据删除。
 - R4 冻结为手动覆盖升级，不增加在线自动更新、云端更新服务或静默后台升级。
-- `0.1.0-rc.2` 在真实 Chrome 定向复验、干净 Windows、Chrome Web Store 和代码签名门槛未完成前只允许作为内部候选包；不得称为客户正式 `v0.1.0`，不得提前生成正式客户操作手册。
+- `0.1.0-rc.2` 真实 Chrome 定向复验已经通过；在独立干净 Windows、Chrome Web Store 和代码签名门槛未完成前仍只允许作为内部候选包，不得称为客户正式 `v0.1.0`，不得提前生成正式客户操作手册。
 
 ## 本机数据冻结原则
 
@@ -96,7 +97,7 @@ status: "m6-release-r4-rc2-frozen-boundaries"
 
 ## 未来路线冻结为“规划而非实现”
 
-- 桌面 App 方向采用 `Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务`；R3-1/R3-2/R3-3 已完成正式数据基础、首次启动引导和本机备份恢复，R4 已实现正式安装与升级保护，当前只剩人工发布验收。
+- 桌面 App 方向采用 `Tauri + 当前 React 前端 + 本机 FastAPI/SQLite 服务`；R3-1/R3-2/R3-3 已完成正式数据基础、首次启动引导和本机备份恢复，R4 已实现正式安装、升级保护和真实 Chrome 定向复验，当前只剩独立干净 Windows 与外部发布门槛。
 - 云端数据库规划使用 MySQL。
 - 云端图片规划使用对象存储，不把图片二进制塞进 MySQL。
 - 普通用户共享数据库和业务表，以 `tenant_id` / `user_id` 隔离。

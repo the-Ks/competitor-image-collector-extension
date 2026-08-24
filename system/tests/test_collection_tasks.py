@@ -46,7 +46,7 @@ def send_connector_heartbeat(client: TestClient, taobao_status: str = "NOT_VERIF
         "/api/v1/local-connector/heartbeat",
         json={
             "schema": "local-connector-heartbeat.v1",
-            "extension_name": "商海观澜采集伴侣",
+            "extension_name": "观澜",
             "extension_version": "0.2.0",
             "taobao_status": taobao_status,
         },

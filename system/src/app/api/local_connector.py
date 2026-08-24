@@ -53,7 +53,7 @@ ConnectorTaobaoStatus = Literal["NOT_VERIFIED", "AVAILABLE", "LOGIN_EXPIRED"]
 
 class ConnectorHeartbeatRequest(BaseModel):
     schema_: Literal["local-connector-heartbeat.v1"] = Field(alias="schema")
-    extension_name: Literal["商海观澜采集伴侣"]
+    extension_name: Literal["观澜"]
     extension_version: str = Field(min_length=1, max_length=32, pattern=r"^\d+\.\d+\.\d+$")
     taobao_status: ConnectorTaobaoStatus = "NOT_VERIFIED"
 

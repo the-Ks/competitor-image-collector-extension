@@ -1,37 +1,36 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m6-release-r4-rc2-targeted-real-chrome-retest"
+status: "m6-release-r4-clean-windows-acceptance"
 ---
 
 # 下一步
 
 ```text
-  NEXT = M6_RELEASE_R4_RC2_TARGETED_REAL_CHROME_RETEST
+  NEXT = M6_RELEASE_R4_CLEAN_WINDOWS_ACCEPTANCE
 ```
 
 ## 当前下一步
 
-## M6-Release-R4 RC.2 真实 Chrome 定向复验
+## M6-Release-R4 RC.2 真实 Chrome 定向复验已完成
 
-- KNOWN: RC.2 已修复任务图片候选读取和真实任务淘宝状态同步；生产嵌套合同回归、打包 sidecar 图片持久化/封面/图库回读、全量自动化和正式安装器 smoke 均通过。
-- KNOWN: `0.1.0-rc.2` 内部候选安装包 SHA-256 为 `16014172487CEEE0FF2F7E52A1151930DEA78140A7166C3C000A596D64B4C076`，仍未签名且不是客户正式包。
-- NEXT: 在现有本机隔离环境启动重建后的 RC.2 内部 App，重新加载随产物释放的采集伴侣；不要运行正式安装包或创建正式数据目录。
-- NEXT: 使用一条包含页面实际所需参数、能完整展示商品信息的真实淘宝来源链接入队并执行；确认任务结果图片数非零，App 商品列表出现封面，商品详情图片页能打开主图和详情图。
-- NEXT: 成功任务后确认运行状态为“可用”；退出淘宝触发一次 `LOGIN_REQUIRED` 后确认“登录失效”，重新登录并成功重试后恢复“可用”。
-- NEXT: 仅复核受影响页面边界：真正临时读取失败应可重试为 `PAGE_NOT_READY`，无参数/简化页面缺少必要字段时继续阻止为 `INCOMPLETE_PAGE`。
-- FROZEN: RC.1 已通过的租约过期回收、重启 Chrome 后重新领取、无重复活动任务和托盘退出不要求重复整轮；若 RC.2 受影响流程出现回归再扩展复验。
+- KNOWN: `RC2_REAL_CHROME_IMAGE_LOOP = PASS`；真实商品在 App 显示正常封面和 `9` 张图库图片（`MAIN=4`、`DETAIL=5`），幂等重试没有新增快照、图片或重复任务。
+- KNOWN: `M6_B3_REAL_CHROME_FAILURE_RETEST = RC2_TARGETED_PASS`；成功状态、登录失效、扩展重新加载后的状态保持、原任务重新入队和恢复成功均已确认，RC.1 租约过期回收证据继续有效。
+- KNOWN: 手动执行会在 claim 前由同一次用户点击请求淘宝页面与图片 CDN 权限；拒绝图片权限时不领取任务，部分图片失败按任务完成警告显示精确数量。
+- KNOWN: Chrome 扩展客户名称、短名称、工具栏提示和 Side Panel 标题统一为“观澜”，四档图标使用桌面 App 的观澜 Logo。
+- KNOWN: 最终 `0.1.0-rc.2` 内部候选安装包 SHA-256 为 `4EACB92223D2721B3B33AE98D9448DD0E5D2D1C9B7028F27A934E3E5E061CB6C`，仍未签名且不是客户正式包。
+- EVIDENCE: `system/.cache/m6-r4-rc2-real-chrome-retest/20260824-095227/final-summary.json`。
 - FROZEN: 继续使用隔离数据；不迁移真实数据库，不读取 Cookie/Token/Storage/Profile，不静默修改 Chrome。
 
 ## M6-Release-R4 干净 Windows 与真实 Chrome 发布验收
 
 - KNOWN: `0.1.0-rc.2` 当前用户级 NSIS 候选安装包、WebView2 bootstrapper、运行资源、桌面/开始菜单入口、跨版本备份/原子升级、默认保留数据的卸载语义和隔离自动化验证已经实现。
-- KNOWN: 候选安装包 SHA-256 为 `16014172487CEEE0FF2F7E52A1151930DEA78140A7166C3C000A596D64B4C076`，Authenticode 为 `NotSigned`；它是内部 RC，不是客户正式 `v0.1.0`。
+- KNOWN: 候选安装包 SHA-256 为 `4EACB92223D2721B3B33AE98D9448DD0E5D2D1C9B7028F27A934E3E5E061CB6C`，Authenticode 为 `NotSigned`；它是内部 RC，不是客户正式 `v0.1.0`。
 - NEXT: 在没有 Python、Node、Rust 和源码的独立 Windows 环境运行 `acceptance/r4-clean-windows-acceptance.ps1`，完成安装、首次启动、插件释放/启用/心跳、淘宝登录、多个商品、任务、历史/近期调整、备份/导出/恢复、托盘退出、覆盖升级、默认保留数据的卸载和重装恢复，并保存 JSON 证据。
-- NEXT: RC.2 定向真实 Chrome 复验通过后，再在没有 Python、Node、Rust 和源码的独立 Windows 环境完成安装到重装全流程，确认没有数据丢失。
+- NEXT: 在没有 Python、Node、Rust 和源码的独立 Windows 环境完成安装到重装全流程，确认没有数据丢失。
 - NEXT: 记录 Chrome Web Store 非公开发布状态和 Windows 代码签名方案；未发布或未签名时只能继续作为内测包，并如实提示可能出现 SmartScreen 警告。
 - FROZEN: 不执行真实数据迁移，不静默修改 Chrome，不读取 Cookie/Token/Storage/Profile，不增加在线自动更新、云端、手机端、账号系统或新业务功能。
-- UNKNOWN: `R4_CLEAN_WINDOWS_FULL_WORKFLOW = NOT_RUN`；RC.2 真实 Chrome 定向复验和借用干净 Windows 全流程都不能由本机自动化替代。
+- UNKNOWN: `R4_CLEAN_WINDOWS_FULL_WORKFLOW = NOT_RUN`；借用干净 Windows 的全流程不能由当前本机自动化替代。
 
 ## M6-Release-R3-3 备份与恢复界面
 
@@ -42,7 +41,7 @@ status: "m6-release-r4-rc2-targeted-real-chrome-retest"
 ## M6-Release-R3-2 首次启动与插件连接引导
 
 - KNOWN: 正式模式由构建配置决定，客户界面不展示测试模式；正式目录未就绪时只进入引导，不启动 sidecar，且不会自动迁移旧数据。
-- KNOWN: 插件文件释放到 `%LOCALAPPDATA%/Shanghaiguanlan/browser-extension`；App 只提供打开 Chrome 扩展页/目录，插件通过 `local-connector-heartbeat.v1` 报告连接、版本和真实任务驱动的淘宝状态。
+- KNOWN: 名为“观澜”的 Chrome 扩展释放到 `%LOCALAPPDATA%/Shanghaiguanlan/browser-extension`；App 只提供打开 Chrome 扩展页/目录，扩展通过 `local-connector-heartbeat.v1` 报告连接、版本和真实任务驱动的淘宝状态。
 - KNOWN: 引导可中断、恢复、重新打开；完成后进入工作台，并保留运行状态和重新配置入口。
 - KNOWN: 内部测试产物为 `system/desktop/artifacts/m6-release-r3-2-internal/商海观澜.exe`，不是正式客户安装包。
 
@@ -52,24 +51,24 @@ status: "m6-release-r4-rc2-targeted-real-chrome-retest"
 - KNOWN: 最终内部产物已通过端口冲突 fail-closed 和隔离数据目录验证；跟踪生命周期脚本连续 3 次从全新进程通过单实例、窗口关闭转托盘、托盘恢复及原生退出，并确认桌面进程、sidecar 和 `18012` 一同停止。内部 EXE 不读写 `system/data`。
 - KNOWN: `FINAL_ARTIFACT_MANUAL_TRAY_EXIT_RETEST = PASS_USER_CONFIRMED`；用户已在加固后的最终产物上手动点击“退出应用”，确认桌面进程、sidecar、`18012` 和托盘图标均正常退出/消失。
 - INFERRED: R3 应在 R2 的启动闭环上处理正式用户数据目录、首次启动引导和插件安装流程，不能把 R2 的 `r2-internal-test` 目录或内部 EXE 当作客户正式交付。
-- UNKNOWN: `M6_B3_REAL_CHROME_FAILURE_RETEST = NOT_RUN`、`M6_B3_REAL_CHROME_LEASE_RECOVERY_RETEST = NOT_RUN` 和 `M6_B2_REAL_MULTI_PRODUCT_DAILY_CROSS_DAY_OBSERVATION = NOT_RUN` 仍需真实 Chrome/跨日证据；R2 本机桌面 smoke 不替代这些业务验收。
-- NEXT: 开始 R3 时先定义正式数据目录与迁移边界，再实现首次启动和插件安装的可恢复流程；不提前实现正式安装包、自动更新、云端或手机端。
+- KNOWN: 后续 RC.1/RC.2 真实 Chrome 证据已收口失败恢复和租约恢复；`M6_B2_REAL_MULTI_PRODUCT_DAILY_CROSS_DAY_OBSERVATION = NOT_RUN` 继续作为非阻塞跨日证据缺口。
+- SUPERSEDED: 本节当时的 R3 下一步已由 R3-1/R3-2/R3-3 和 R4 实现取代。
 
 ## M6-Release-R1 首发版客户界面收口
 
 - KNOWN: 首发客户界面已收口为数据总览、监控商品、近期调整和采集任务四个模块。
 - KNOWN: 导航与禁用路由由同一发布能力清单驱动；店铺、通知、设置、账户和演示登录旧路径安全返回数据总览。
 - KNOWN: 本机 UI 验证和前端自动化验证通过，证据位于 `system/docs/previews/m6-release-r1-verification.json`；数据总览变化图片已固定在紧凑缩略图框内，桌面/移动视口均无溢出。
-- UNKNOWN: 本地版 v0.1 尚不能标记为整版发布通过，M6-B.3 真实 Chrome 失败/租约恢复验收仍待用户完成。
-- KNOWN: 用户已明确授权并完成后续 R2 内部 Tauri 桌面闭环；R1 的 UI 收口仍不替代 M6-B.3 真实 Chrome 验收。
+- UNKNOWN: 本地版 v0.1 尚不能标记为整版发布通过，当前仍缺独立干净 Windows、代码签名和 Chrome Web Store 发布门槛。
+- KNOWN: 用户已明确授权并完成后续 R2-R4 与 RC.2 真实 Chrome 定向复验；R1 的 UI 收口本身不替代这些后续证据。
 
 ## M6-B.3 任务租约恢复与执行状态收口
 
 - KNOWN: 任务列表、任务详情和商品详情读取会先回收过期 `LEASED` 租约；插件执行中的任务通过现有本机任务通道每 5 分钟续租。
 - KNOWN: 客户状态已区分“检查队列中”和“正在执行”，不会再把 `LEASED` 伪装成排队状态。
 - KNOWN: 本轮自动化验证为插件 `325/325 PASS`、后端 `95 passed`、前端 `48/48 PASS`，统一检查通过。
-- UNKNOWN: `M6_B3_REAL_CHROME_LEASE_RECOVERY_RETEST = NOT_RUN`。
-- NEXT: 用户复验真实 Chrome 的正常执行、失败恢复、续租和过期回收；通过后进入本地版 v0.1 发布准备。
+- KNOWN: `M6_B3_REAL_CHROME_LEASE_RECOVERY_RETEST = RC1_PASS`；任务 11 在 Chrome 关闭后租约过期回到待执行，重启 Chrome 后重新领取并成功完成，未产生重复活动任务。
+- SUPERSEDED: 本节真实 Chrome 租约复验下一步已经完成。
 
 ## M6-B.3 首发稳定性收口
 
@@ -80,8 +79,8 @@ status: "m6-release-r4-rc2-targeted-real-chrome-retest"
 - KNOWN: bridge 失效、页面切换、标签页关闭、超时、本机系统不可用和非法响应均有受控分类；任务标签页和 in-flight 锁保持释放。
 - KNOWN: 多商品继续逐个执行并隔离失败；旧 tab、旧商品和迟到响应不能覆盖当前任务。
 - KNOWN: 匿名确定性测试已补齐，统一验证为插件 324/324 PASS、后端 92 passed、前端 47/47 PASS。
-- UNKNOWN: M6_B3_REAL_CHROME_FAILURE_RETEST = NOT_RUN。
-- NEXT: 用户完成一次真实 Chrome 失败路径验收；通过后进入本地版 v0.1 的启动、插件安装、首次配置、升级与备份流程。
+- KNOWN: `M6_B3_REAL_CHROME_FAILURE_RETEST = RC2_TARGETED_PASS`；登录失效、权限拒绝、任务恢复和状态保持已与 RC.1 证据组合收口。
+- SUPERSEDED: 本节真实 Chrome 失败路径下一步已经完成；当前进入独立干净 Windows 发布验收。
 - FROZEN: 本阶段不增加店铺监控、AI 图生图、通知、云同步、天猫/JD、批量链接或无点击自动导入。
 
 ## M6-B.2 首发版范围已确认
@@ -115,7 +114,7 @@ status: "m6-release-r4-rc2-targeted-real-chrome-retest"
 - KNOWN: M6-B.2 已实现插件手动领取一个淘宝任务、打开完整 raw URL、读取可见商品数据、保存商品后上传 MAIN+DETAIL 图片并回传 complete/fail；该手动入口保留，后续只补每日自动触发。
 - KNOWN: `M6_B2_MANUAL_LOCAL_TASK_QUEUE = PASS`、`M6_B2_FULL_URL_PRESERVATION = PASS`、`M6_B2_NEW_PRODUCT_UNBOUND_TASK = PASS`、`M6_B2_EXISTING_PRODUCT_DEDUPE = PASS`。
 - KNOWN: `M6_B2_PLUGIN_MANUAL_EXECUTION = PASS`、`M6_B2_PRODUCT_FIRST_IMAGE_SECOND = PASS`、`M6_B2_PARTIAL_IMAGE_FAILURE = PASS`、`M6_B2_FAILURE_CLOSED = PASS`、`M6_B2_AUTOMATED_VALIDATION = PASS`。
-- UNKNOWN: `M6_B2_REAL_TAOBAO_LINK_TASK_RETEST = NOT_RUN`；真实 Chrome 尚未执行一次完整的系统添加链接→插件点击→商品与图片保存→任务完成复验。
+- KNOWN: `M6_B2_REAL_TAOBAO_LINK_TASK_RETEST = RC2_PASS`；真实 Chrome 已完成系统添加完整链接、插件执行、商品与 MAIN/DETAIL 图片保存及任务完成复验。
 
 ## M6-B.2R 当前稳定性修复
 
@@ -154,12 +153,12 @@ status: "m6-release-r4-rc2-targeted-real-chrome-retest"
 - KNOWN: 统一 `scripts\test-all.ps1` 通过：插件 308/308 PASS、后端 81 passed、前端 42/42 PASS，compileall、Alembic、Manifest 和第二大脑图谱检查通过。
 - KNOWN: M6-UI-R2 未修改插件、FastAPI、Pydantic、数据库、迁移、Manifest、本机端口、M6-B.1 任务语义或真实业务数据。
 
-M6-B.3 自动化收口已完成；当前等待真实 Chrome 失败路径验收，通过后进入本地版 v0.1 发布准备。
+M6-B.3 自动化与真实 Chrome 定向证据已收口；当前进入独立干净 Windows、代码签名和 Chrome Web Store 发布准备。
 
 M6-B.1 的本机任务队列与领取合同已由 M6-B.2 接上手动插件执行；`M6_AR2R_DEFAULT_SCOPE_REAL_RETEST` 仍是独立的 UNKNOWN 事实，不在本轮补做。
 
 ```text
-  NEXT = M6_RELEASE_R4_CLEAN_WINDOWS_AND_REAL_CHROME_ACCEPTANCE
+  NEXT = M6_RELEASE_R4_CLEAN_WINDOWS_ACCEPTANCE
 ```
 
 ## 当前不得执行

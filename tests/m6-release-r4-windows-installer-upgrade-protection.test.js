@@ -66,6 +66,8 @@ test("R4 build script uses formal mode and emits the exact RC installer name wit
   assert.match(build, /商海观澜-Setup-0\.1\.0-rc\.2\.exe/);
   assert.match(build, /M6_RELEASE_R4_RC2_ACCEPTANCE\.md/);
   assert.match(build, /r4-clean-windows-acceptance\.ps1/);
+  assert.match(build, /m6_b3_real_chrome\s*=\s*"PASS_TARGETED_RC1_RC2"/);
+  assert.match(build, /m6_b3_real_chrome\s*=\s*"acceptance\/M6_RELEASE_R4_RC2_ACCEPTANCE\.md"/);
   assert.match(cleanAcceptance, /final_reinstall_exit\s*=\s*"PASS_USER_CONFIRMED"/);
   assert.match(cleanAcceptance, /dataBeforeUninstall\s*=\s*\$dataAfterUpgrade/);
   assert.match(cleanAcceptance, /upgradeBackupDelta\s*-gt\s*0/);

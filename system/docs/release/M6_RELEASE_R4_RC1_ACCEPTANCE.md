@@ -14,7 +14,7 @@ Windows 全流程与真实 Chrome M6-B.3 验收，才能提升发布状态。
 - 干净机脚本：`acceptance/r4-clean-windows-acceptance.ps1`
 
 安装包内置 React/Vite 前端、PyInstaller FastAPI sidecar、运行依赖和
-`商海观澜采集伴侣` 文件。NSIS 使用当前用户安装模式并创建桌面、开始
+`观澜` 插件文件。NSIS 使用当前用户安装模式并创建桌面、开始
 菜单入口。WebView2 bootstrapper 已内置；目标电脑没有 WebView2 Runtime
 时需要联网完成 Runtime 安装。
 
