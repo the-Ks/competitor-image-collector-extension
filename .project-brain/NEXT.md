@@ -20,6 +20,12 @@ status: "m6-release-r4-final-release-gates"
 - NEXT: 当前只剩最终发布门槛：需要时补独立干净 Windows 证据、取得 Windows 代码签名、明确 Chrome Web Store/内测分发状态；全部明确前继续标记为内部 RC，不生成客户正式 `v0.1.0`。
 - FROZEN: 不启用在线自动更新，不静默安装或修改 Chrome，不读取 Cookie/Token/Storage/Profile，不迁移仓库真实数据。
 
+## M6-Release-R4 RC2 GitHub 内部版本已冻结（2026-08-25）
+
+- KNOWN: 私有仓库已发布 `v0.1.0-rc.2` Pre-release，安装器、manifest 和验收说明均已上传；安装器 SHA-256 为 `8962D5781075A85E4D2366FBB1900634C2B926627BFA8912BA30463C30533F1C`。
+- FROZEN: 不移动或覆盖当前 RC2 tag，不把未签名 Pre-release 作为客户正式包；release URL 见集成报告。
+- NEXT: 继续处理 Windows 代码签名、插件正式/内测分发和最终客户包；完成前不生成 `v0.1.0`。
+
 ## SUPERSEDED: M6-Release-R4 干净 Windows与真实 Chrome 发布验收待办
 
 本节以下原有条目保留为过程记录；本机 RC1→RC2 功能闭环已由上方新节和 2026-08-25 集成报告覆盖。严格干净 Windows、签名和发布渠道仍是独立发布门槛。

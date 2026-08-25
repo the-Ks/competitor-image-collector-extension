@@ -139,3 +139,4 @@ status: "m6-release-r4-rc2-decisions"
 111. Chrome 扩展客户显示名称、`short_name`、工具栏提示和 Side Panel 标题统一为“观澜”，心跳 `extension_name` 同步使用“观澜”；16/32/48/128 图标使用桌面 App 的观澜 Logo。内部 `PROJECT_012_*` 协议常量保持稳定，不因客户品牌改名而重写。
 112. RC.2 真实 Chrome 定向门槛由 RC.1 的租约过期回收/重新领取证据与 RC.2 的图片、权限、登录失效、状态保持和同任务恢复证据组合判定；独立干净 Windows、代码签名和 Chrome Web Store 未完成前仍不得生成客户正式 `v0.1.0`。
 113. KNOWN: 2026-08-25 RC1→RC2 本机功能验收脚本完成；覆盖升级、升级备份、卸载保留数据、重装恢复、托盘退出和四项 M6-B.3 均有证据。主机存在 Python/Node/Cargo/Rust 不阻断打包运行链判定，但严格无开发工具环境仍单独标记为未证明；未签名且未完成 Chrome Web Store 发布前，产物继续保持内部 RC。
+114. KNOWN: 2026-08-25 RC2 已在私有 GitHub 仓库以 `v0.1.0-rc.2` Pre-release 冻结；tag 固定指向验收记录 commit，安装器远端 digest 与本地 SHA-256 一致。不得移动/覆盖该 tag，签名和正式插件分发完成前不得生成客户正式 `v0.1.0`。

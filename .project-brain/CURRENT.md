@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-release-r4-local-rc1-rc2-functional-pass-release-gates-pending"
+status: "m6-release-r4-rc2-internal-release-frozen-gates-pending"
 ---
 
 # 当前事实
@@ -478,10 +478,17 @@ status: "m6-release-r4-local-rc1-rc2-functional-pass-release-gates-pending"
 - KNOWN: 本轮确实使用并改变了 `%LOCALAPPDATA%/Shanghaiguanlan/data` 的本机验收数据；不得把本轮写成“正式数据未触碰”。仓库 `system/data` 和旧 `D:\work\012-system` 未被验收流程修改。
 - SUPERSEDED: 本文件此前关于 `overlay_upgrade = NOT_RUN`、RC2 本机功能仅有 4/4/59/3 摘要和“干净 Windows 全流程尚未开始”的表述，只适用于前一阶段或旧候选包；本节与上述新报告是当前权威状态。
 
+## KNOWN: M6-Release-R4 RC2 GitHub 内部版本已冻结（2026-08-25）
+
+- KNOWN: 私有仓库已创建 `v0.1.0-rc.2` GitHub Pre-release；安装器、release manifest 和 RC2 验收说明已上传，安装器远端 digest 与本地 SHA-256 一致。
+- KNOWN: tag 固定指向验收记录 commit `56cfab5dc9e5b1f463ed1ff4556a35330d2c24a0`；RC2 不标记为正式版本或 Latest。
+- FROZEN: 不移动或覆盖 `v0.1.0-rc.2` tag，不把未签名 RC2 当作客户正式包；正式包使用新版本号生成。
+- EVIDENCE: `REPORTS/integration/2026-08-25-m6-release-r4-rc2-github-freeze.md`。
+
 ## UNKNOWN
 
 - 旧 `D:\work\012-system` 的归档或删除方式尚未获得授权。
-- R4 本机 RC1 到 RC2 功能闭环已完成；严格无开发工具的独立干净 Windows 全流程、代码签名和 Chrome Web Store 发布尚未通过。真实数据迁移、在线自动更新、云同步、租户模型和商业化方案仍未执行或实现。
+- R4 本机 RC1 到 RC2 功能闭环已完成，RC2 内部 GitHub release 已冻结；严格无开发工具的独立干净 Windows 全流程、代码签名和 Chrome Web Store/正式插件分发尚未通过。真实数据迁移、在线自动更新、云同步、租户模型和商业化方案仍未执行或实现。
 - 真实淘宝商品发生页面变化后的再次保存尚未复验，`M6_A_REAL_TAOBAO_CHANGE_RETEST = NOT_RUN`。
 - M6-A.R 尚未在真实淘宝页面完成同一上下文、切换规格和未知上下文的真实复验。
 - M6-A.R1 尚未在真实 Chrome 完成 URL 变体、page readiness、时间和语义快照合并复验。
