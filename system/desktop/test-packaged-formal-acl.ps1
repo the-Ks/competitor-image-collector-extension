@@ -166,7 +166,7 @@ try {
     Stop-Child $process
     $process = $null
 
-    $upgraded = Invoke-Maintenance @("release-prepare", "--version", "0.1.0-rc.2") "0.1.0-rc.2"
+    $upgraded = Invoke-Maintenance @("release-prepare", "--version", "0.1.0-rc.3") "0.1.0-rc.3"
     if ($upgraded.status -ne "upgraded") { throw "Expected the isolated formal workspace to upgrade." }
     if ($upgraded.automatic_backup.kind -ne "automatic" -or $upgraded.safety_backup.kind -ne "pre_restore") {
         throw "The upgrade did not create both automatic and pre-restore backups."
@@ -184,13 +184,13 @@ try {
         }
     }
 
-    $process = Start-Child "0.1.0-rc.2"
+    $process = Start-Child "0.1.0-rc.3"
     $restartHealth = Invoke-RestMethod -Uri "http://127.0.0.1:18012/health/desktop" -TimeoutSec 2
     if ($restartHealth.status -ne "ready") { throw "Sidecar restart did not become ready." }
     Stop-Child $process
     $process = $null
 
-    $current = Invoke-Maintenance @("release-prepare", "--version", "0.1.0-rc.2") "0.1.0-rc.2"
+    $current = Invoke-Maintenance @("release-prepare", "--version", "0.1.0-rc.3") "0.1.0-rc.3"
     if ($current.status -ne "current") { throw "Repeated release preparation was not idempotent." }
     $backupCount = @(Get-ChildItem -LiteralPath (Join-Path $dataRoot "backups") -Filter "*.guanlan-backup" -File).Count
     if ($backupCount -ne 2) { throw "Expected two upgrade backups, found $backupCount." }

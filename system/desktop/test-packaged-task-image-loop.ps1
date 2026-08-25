@@ -84,7 +84,7 @@ try {
     $startInfo.RedirectStandardError = $true
     $startInfo.Environment["GUANLAN_DATA_DIR"] = $dataRoot
     $startInfo.Environment["GUANLAN_DATA_MODE"] = "internal"
-    $startInfo.Environment["GUANLAN_APP_VERSION"] = "0.1.0-rc.2"
+    $startInfo.Environment["GUANLAN_APP_VERSION"] = "0.1.0-rc.3"
     $startInfo.Environment["GUANLAN_DESKTOP_LAUNCH_TOKEN"] = $launchToken
     $process = [Diagnostics.Process]::new()
     $process.StartInfo = $startInfo
@@ -142,7 +142,7 @@ try {
 
     [ordered]@{
         schema = "shanghaiguanlan-packaged-image-loop.v1"
-        app_version = "0.1.0-rc.2"
+        app_version = "0.1.0-rc.3"
         product_count = [int]$products.total
         image_count = [int]$images.total
         categories = @($images.items.category)

@@ -14,7 +14,7 @@ system\desktop\build-internal.ps1
 The ignored artifact is written to:
 
 ```text
-system\desktop\artifacts\m6-release-r3-3-internal\商海观澜.exe
+system\desktop\artifacts\m6-release-r3-3-internal\guanlan.exe
 ```
 
 The executable must remain beside `sidecars\guanlan-backend.exe` and the
@@ -33,7 +33,7 @@ system\desktop\build-release-candidate.ps1
 The exact installer output is:
 
 ```text
-system\desktop\artifacts\m6-release-r4-0.1.0-rc.2\商海观澜-Setup-0.1.0-rc.2.exe
+system\desktop\artifacts\m6-release-r4-0.1.0-rc.3\Guanlan-Setup-0.1.0-rc.3.exe
 ```
 
 The artifact directory also contains `release-manifest.json` and an
@@ -73,7 +73,7 @@ directory on a Windows account without Python, Node.js, Rust, or project source:
 
 ```powershell
 .\r4-clean-windows-acceptance.ps1 `
-  -InstallerPath ..\商海观澜-Setup-0.1.0-rc.2.exe
+  -InstallerPath ..\Guanlan-Setup-0.1.0-rc.3.exe
 ```
 
 The RC remains an internal-test package until the clean-Windows workflow and the

@@ -1,10 +1,10 @@
 param(
-    [string]$Version = "0.1.0-rc.2"
+    [string]$Version = "0.1.0-rc.3"
 )
 
 $ErrorActionPreference = "Stop"
 
-$expectedVersion = "0.1.0-rc.2"
+$expectedVersion = "0.1.0-rc.3"
 if ($Version -ne $expectedVersion) {
     throw "This release-candidate source tree is pinned to $expectedVersion; got $Version."
 }
@@ -16,9 +16,9 @@ $tauriRoot = Join-Path $frontendRoot "src-tauri"
 $releaseConfigPath = Join-Path $tauriRoot "tauri.release.conf.json"
 $sidecarRoot = Join-Path $tauriRoot "sidecars"
 $artifactRoot = Join-Path $PSScriptRoot "artifacts\m6-release-r4-$Version"
-$installerName = "商海观澜-Setup-0.1.0-rc.2.exe"
+$installerName = "Guanlan-Setup-0.1.0-rc.3.exe"
 $acceptanceScriptPath = Join-Path $PSScriptRoot "r4-clean-windows-acceptance.ps1"
-$acceptanceGuidePath = Join-Path $systemRoot "docs\release\M6_RELEASE_R4_RC2_ACCEPTANCE.md"
+$acceptanceGuidePath = Join-Path $systemRoot "docs\release\M6_RELEASE_R4_RC3_ACCEPTANCE.md"
 
 function Import-VisualStudioBuildEnvironment {
     $originalPath = $env:PATH
@@ -159,7 +159,7 @@ $manifest = [ordered]@{
     online_updater = $false
     acceptance_kit = [ordered]@{
         script = "acceptance/r4-clean-windows-acceptance.ps1"
-        guide = "acceptance/M6_RELEASE_R4_RC2_ACCEPTANCE.md"
+        guide = "acceptance/M6_RELEASE_R4_RC3_ACCEPTANCE.md"
     }
     gates = [ordered]@{
         packaged_runtime_independence = "VERIFY_AT_RUNTIME_CHAIN"
@@ -169,7 +169,7 @@ $manifest = [ordered]@{
         m6_b3_real_chrome = "PASS_TARGETED_RC1_RC2"
     }
     gate_evidence = [ordered]@{
-        m6_b3_real_chrome = "acceptance/M6_RELEASE_R4_RC2_ACCEPTANCE.md"
+        m6_b3_real_chrome = "acceptance/M6_RELEASE_R4_RC3_ACCEPTANCE.md"
     }
 }
 $manifestPath = Join-Path $artifactRoot "release-manifest.json"

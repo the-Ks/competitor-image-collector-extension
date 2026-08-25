@@ -5,7 +5,7 @@ $frontendRoot = Join-Path $systemRoot "frontend"
 $tauriRoot = Join-Path $frontendRoot "src-tauri"
 $artifactRoot = Join-Path $PSScriptRoot "artifacts\m6-release-r3-3-internal"
 $sidecarRoot = Join-Path $tauriRoot "sidecars"
-$desktopArtifactName = [string]::Concat([char]0x5546, [char]0x6D77, [char]0x89C2, [char]0x6F9C, ".exe")
+$desktopArtifactName = "guanlan.exe"
 
 function Import-VisualStudioBuildEnvironment {
     $originalPath = $env:PATH
@@ -78,7 +78,7 @@ finally {
     Pop-Location
 }
 
-$desktopExe = Join-Path $tauriRoot "target\release\guanlan-desktop.exe"
+$desktopExe = Join-Path $tauriRoot "target\release\$desktopArtifactName"
 $sidecarExe = Join-Path $sidecarRoot "guanlan-backend.exe"
 if (-not (Test-Path $desktopExe)) { throw "Desktop executable missing: $desktopExe" }
 if (-not (Test-Path $sidecarExe)) { throw "Sidecar executable missing: $sidecarExe" }

@@ -1,7 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "商海观澜",
-  "version": "0.1.0-rc.2",
+  "version": "0.1.0-rc.3",
+  "mainBinaryName": "guanlan",
   "identifier": "com.shanghaiguanlan.workbench.internal",
   "build": {
     "frontendDist": "../dist",

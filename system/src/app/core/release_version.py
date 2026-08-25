@@ -4,7 +4,7 @@ import os
 import re
 
 
-DEFAULT_APP_VERSION = "0.1.0-rc.2"
+DEFAULT_APP_VERSION = "0.1.0-rc.3"
 _APP_VERSION_PATTERN = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$")
 
 

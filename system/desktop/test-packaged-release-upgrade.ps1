@@ -30,7 +30,7 @@ function Invoke-Maintenance([string[]]$Arguments) {
     try {
         $env:GUANLAN_DATA_DIR = $dataRoot
         $env:GUANLAN_DATA_MODE = "formal"
-        $env:GUANLAN_APP_VERSION = "0.1.0-rc.2"
+        $env:GUANLAN_APP_VERSION = "0.1.0-rc.3"
         Remove-Item Env:GUANLAN_DESKTOP_LAUNCH_TOKEN -ErrorAction SilentlyContinue
         $lines = @(& $sidecar @Arguments 2>&1)
         $exitCode = $LASTEXITCODE
@@ -70,7 +70,7 @@ try {
     $startInfo.RedirectStandardError = $true
     $startInfo.Environment["GUANLAN_DATA_DIR"] = $dataRoot
     $startInfo.Environment["GUANLAN_DATA_MODE"] = "formal"
-    $startInfo.Environment["GUANLAN_APP_VERSION"] = "0.1.0-rc.1"
+    $startInfo.Environment["GUANLAN_APP_VERSION"] = "0.1.0-rc.2"
     $startInfo.Environment["GUANLAN_DESKTOP_LAUNCH_TOKEN"] = $launchToken
     $process = [Diagnostics.Process]::new()
     $process.StartInfo = $startInfo
@@ -100,9 +100,9 @@ try {
     if (-not (Test-Path -LiteralPath $database)) { throw "Packaged sidecar did not create the formal database." }
     if (-not (Test-Path -LiteralPath $releaseMarker)) { throw "Packaged sidecar did not create the release marker." }
     $initialMarker = Get-Content -LiteralPath $releaseMarker -Raw | ConvertFrom-Json
-    if ($initialMarker.app_version -ne "0.1.0-rc.1") { throw "Initial release marker version is invalid." }
+    if ($initialMarker.app_version -ne "0.1.0-rc.2") { throw "Initial release marker version is invalid." }
 
-    $upgraded = Invoke-Maintenance -Arguments @("release-prepare", "--version", "0.1.0-rc.2")
+    $upgraded = Invoke-Maintenance -Arguments @("release-prepare", "--version", "0.1.0-rc.3")
     if ($upgraded.status -ne "upgraded") { throw "Packaged release upgrade did not run." }
     if ($upgraded.automatic_backup.kind -ne "automatic" -or $upgraded.safety_backup.kind -ne "pre_restore") {
         throw "Packaged release upgrade did not create both safety backups."
@@ -110,9 +110,9 @@ try {
     $backupCount = @(Get-ChildItem -LiteralPath (Join-Path $dataRoot "backups") -Filter "*.guanlan-backup" -File).Count
     if ($backupCount -ne 2) { throw "Expected two packaged upgrade backups, found $backupCount." }
     $upgradedMarker = Get-Content -LiteralPath $releaseMarker -Raw | ConvertFrom-Json
-    if ($upgradedMarker.app_version -ne "0.1.0-rc.2") { throw "Upgraded release marker version is invalid." }
+    if ($upgradedMarker.app_version -ne "0.1.0-rc.3") { throw "Upgraded release marker version is invalid." }
 
-    $current = Invoke-Maintenance -Arguments @("release-prepare", "--version", "0.1.0-rc.2")
+    $current = Invoke-Maintenance -Arguments @("release-prepare", "--version", "0.1.0-rc.3")
     if ($current.status -ne "current") { throw "Repeated packaged release preparation was not idempotent." }
     $currentBackupCount = @(Get-ChildItem -LiteralPath (Join-Path $dataRoot "backups") -Filter "*.guanlan-backup" -File).Count
     if ($currentBackupCount -ne 2) { throw "Repeated release preparation created duplicate backups." }

@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$InstallerPath = (Join-Path $PSScriptRoot "商海观澜-Setup-0.1.0-rc.2.exe"),
+    [string]$InstallerPath = (Join-Path $PSScriptRoot "Guanlan-Setup-0.1.0-rc.3.exe"),
     [string]$UpgradeInstallerPath = "",
     [string]$EvidenceDirectory = (Join-Path ([Environment]::GetFolderPath("Desktop")) "商海观澜-R4-验收证据"),
     [switch]$AllowDeveloperTools
@@ -282,7 +282,7 @@ $install = Start-Process -FilePath $installer -PassThru -Wait
 Assert-Condition ($install.ExitCode -eq 0) "安装程序返回失败。"
 Assert-Condition (Test-Path -LiteralPath $uninstallKey) "未找到安装登记信息。"
 $installRoot = (Get-ItemProperty -LiteralPath $uninstallKey).InstallLocation.Trim('"')
-$mainExecutable = Join-Path $installRoot "商海观澜.exe"
+$mainExecutable = Join-Path $installRoot "guanlan.exe"
 $sidecar = Join-Path $installRoot "sidecars\guanlan-backend.exe"
 $extensionManifest = Join-Path $installRoot "extension\manifest.json"
 $uninstaller = Join-Path $installRoot "uninstall.exe"
@@ -290,7 +290,7 @@ foreach ($required in @($mainExecutable, $sidecar, $extensionManifest, $uninstal
     Assert-Condition (Test-Path -LiteralPath $required -PathType Leaf) "安装资源缺失：$required"
 }
 $desktopShortcut = Join-Path ([Environment]::GetFolderPath("Desktop")) "商海观澜.lnk"
-$startMenuShortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\商海观澜\商海观澜.lnk"
+$startMenuShortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Guanlan\商海观澜.lnk"
 Assert-Condition (Test-Path -LiteralPath $desktopShortcut) "桌面快捷方式未创建。"
 Assert-Condition (Test-Path -LiteralPath $startMenuShortcut) "开始菜单入口未创建。"
 $webView2Version = Find-WebView2Version
@@ -392,7 +392,7 @@ Write-Host "即将重装同一 RC，用于验证保留数据可恢复。"
 $reinstall = Start-Process -FilePath $currentInstaller -PassThru -Wait
 Assert-Condition ($reinstall.ExitCode -eq 0) "重装失败。"
 $installRoot = (Get-ItemProperty -LiteralPath $uninstallKey).InstallLocation.Trim('"')
-$mainExecutable = Join-Path $installRoot "商海观澜.exe"
+$mainExecutable = Join-Path $installRoot "guanlan.exe"
 Start-Process -FilePath $mainExecutable | Out-Null
 Wait-DesktopHealth | Out-Null
 $afterReinstall = Get-BusinessSummary
