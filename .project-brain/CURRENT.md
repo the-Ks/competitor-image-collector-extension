@@ -445,6 +445,16 @@ status: "m6-release-r4-rc2-awaiting-clean-windows-release-gates"
 - KNOWN: 修订 RC.2 安装器 smoke 通过，隔离 formal sidecar 的跨版本备份/原子升级与幂等检查通过；全量自动化为插件 `344/344`、后端 `118 passed`、前端 `66/66`。
 - KNOWN: 剩余正式发布门槛只有独立干净 Windows 安装/升级/卸载重装全流程、Windows 代码签名和 Chrome Web Store 发布；通过前不得生成客户正式 `v0.1.0`。
 
+## KNOWN: M6-Release-R4 本机 RC.2 功能验收（2026-08-25）
+
+- KNOWN: 用户提供的 `r4-clean-windows-acceptance.json` 使用修订 RC.2 安装包，`status = COMPLETE`、`last_checkpoint = complete`、`failure = null`；安装包 SHA-256 与当前候选 `FA91EE4F9985745E310B86C16A868C03E5696720BE8A6B6233C63AA51CC244D4` 一致。
+- KNOWN: 本机功能链路已完成并记录：商品 `4`、历史 `4`、图片 `59`、任务 `3`，插件连接为 `connected`，插件版本为 `0.2.0`，淘宝状态为 `AVAILABLE`。
+- KNOWN: 本机验收确认打包资源、桌面快捷方式、开始菜单入口、托盘关闭/退出、默认保留数据卸载、重装后计数恢复和四项 M6-B.3 场景均通过；导出备份 SHA-256 已记录为 `D19C276009F1DFC177EA0EEE9D321176C5208F00D2B677A17E945557B91E5F44`。
+- KNOWN: 本机 WebView2 版本为 `151.0.4129.101`；安装包 Authenticode 仍为 `NotSigned`。
+- KNOWN: 本机检测到 `python.exe`、`node.exe`、`cargo.exe` 和 `rustc.exe`，因此 `development_tools_absent = false`、`dependency_isolation = NOT_PROVEN`；本轮是功能验收，不是洁净 Windows 依赖隔离证明。
+- KNOWN: 本机验收字段 `overlay_upgrade = NOT_RUN`，不是覆盖升级通过；`overlay_upgrade_backup_delta = 0` 也不能解释为升级备份通过。
+- UNKNOWN: 用户提供的 `process-before.csv` 只是在 App 启动前的基线快照，包含系统/其他应用的 WebView2、Chrome 和 ShadowBot 进程，没有提供 App 运行后的 sidecar 进程或 `18012` 监听者快照；本机运行时调用路径仍未形成完整证据。
+
 ## UNKNOWN
 
 - 旧 `D:\work\012-system` 的归档或删除方式尚未获得授权。

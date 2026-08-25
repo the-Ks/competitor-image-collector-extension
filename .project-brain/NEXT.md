@@ -37,6 +37,16 @@ status: "m6-release-r4-clean-windows-acceptance"
 - FROZEN: 不执行真实数据迁移，不静默修改 Chrome，不读取 Cookie/Token/Storage/Profile，不增加在线自动更新、云端、手机端、账号系统或新业务功能。
 - UNKNOWN: `R4_CLEAN_WINDOWS_FULL_WORKFLOW = NOT_RUN`；借用干净 Windows 的全流程不能由当前本机自动化替代。
 
+## M6-Release-R4 本机 RC.2 功能验收证据（2026-08-25）
+
+- KNOWN: 用户提供的验收 JSON 已完成本机功能闭环：`status = COMPLETE`；商品 `4`、历史 `4`、图片 `59`、任务 `3`；插件 `connected`、版本 `0.2.0`、淘宝状态 `AVAILABLE`。
+- KNOWN: 本机已通过打包资源、桌面/开始菜单入口、托盘退出、默认保留数据卸载、重装计数恢复、外部备份哈希记录和四项 M6-B.3 功能场景。
+- KNOWN: 当前本机存在 Python、Node、Cargo、Rust，因此 `dependency_isolation = NOT_PROVEN`；本机结果只能作为功能验收，不能改写 `R4_CLEAN_WINDOWS_FULL_WORKFLOW`。
+- KNOWN: `overlay_upgrade = NOT_RUN`；覆盖升级和升级前自动备份仍待单独执行。验收脚本只有在传入 `-UpgradeInstallerPath` 时才会进入覆盖升级检查。
+- UNKNOWN: `process-before.csv` 仅为启动前快照；尚无 App 运行期间的 sidecar、父子进程和 `127.0.0.1:18012` 所有者快照，调用路径证据仍不完整。
+- NEXT: 先准备单独的升级安装包并以 `-UpgradeInstallerPath` 重新执行覆盖升级段，确认商品/图片不变且新增 automatic 备份；然后再捕获运行期间进程和端口证据。
+- NEXT: 依赖隔离仍需在没有 Python、Node、Rust 和源码的独立 Windows/Sandbox 环境完成；完成前继续保持内部 RC，不生成客户正式 `v0.1.0`。
+
 ## M6-Release-R3-3 备份与恢复界面
 
 - KNOWN: `.guanlan-backup` 只包含 SQLite、商品图片和版本化清单；备份列表、立即备份、外部导出、完整校验、恢复前安全备份、失败回滚与 sidecar 重启已经完成。
