@@ -87,6 +87,119 @@ function Find-WebView2Version {
         Select-Object -First 1 -ExpandProperty pv
 }
 
+function Test-PathUnderRoot([string]$Path, [string]$Root) {
+    if ([string]::IsNullOrWhiteSpace($Path) -or [string]::IsNullOrWhiteSpace($Root)) {
+        return $false
+    }
+    $normalizedPath = $Path.TrimEnd("\").ToLowerInvariant()
+    $normalizedRoot = $Root.TrimEnd("\").ToLowerInvariant()
+    return $normalizedPath -eq $normalizedRoot -or $normalizedPath.StartsWith($normalizedRoot + "\")
+}
+
+function Get-ProcessLineage([int]$ProcessId, [hashtable]$ProcessTable) {
+    $lineage = @()
+    $visited = @{}
+    $currentId = $ProcessId
+    while ($currentId -gt 0 -and -not $visited.ContainsKey([string]$currentId)) {
+        $visited[[string]$currentId] = $true
+        $process = $ProcessTable[[string]$currentId]
+        if (-not $process) { break }
+        $lineage += $process
+        $parentId = [int]$process.ParentProcessId
+        if ($parentId -le 0 -or $parentId -eq $currentId) { break }
+        $currentId = $parentId
+    }
+    return $lineage
+}
+
+function Get-PackagedRuntimeEvidence(
+    [string]$InstallRoot,
+    [string]$MainExecutable,
+    [string]$SidecarExecutable
+) {
+    $allProcesses = @(Get-CimInstance Win32_Process -ErrorAction Stop |
+        Select-Object ProcessId, ParentProcessId, Name, ExecutablePath, CommandLine)
+    $processTable = @{}
+    foreach ($process in $allProcesses) {
+        $processTable[[string][int]$process.ProcessId] = $process
+    }
+
+    $listener = Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 18012 -State Listen -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    if (-not $listener) {
+        return [ordered]@{
+            status = "NOT_PROVEN"
+            reason = "127.0.0.1:18012 未找到监听进程。"
+            external_runtime_in_chain = @()
+            process_chain = @()
+        }
+    }
+
+    $listenerProcess = $processTable[[string][int]$listener.OwningProcess]
+    $lineage = if ($listenerProcess) {
+        @(Get-ProcessLineage -ProcessId ([int]$listener.OwningProcess) -ProcessTable $processTable)
+    } else {
+        @()
+    }
+    $mainProcess = $allProcesses | Where-Object {
+        $_.ExecutablePath -and $_.ExecutablePath -ieq $MainExecutable
+    } | Select-Object -First 1
+    $appProcessTree = if ($mainProcess) {
+        @($allProcesses | Where-Object {
+            $candidateLineage = @(Get-ProcessLineage -ProcessId ([int]$_.ProcessId) -ProcessTable $processTable)
+            @($candidateLineage | Where-Object {
+                [int]$_.ProcessId -eq [int]$mainProcess.ProcessId
+            }).Count -gt 0
+        })
+    } else {
+        @()
+    }
+    $externalRuntime = @($appProcessTree | Where-Object {
+        $_.Name -match "^(python|python\d*|py|node|cargo|rustc)(\.exe)?$"
+    })
+    $mainInChain = @($lineage | Where-Object {
+        $_.ExecutablePath -and (Test-PathUnderRoot $_.ExecutablePath $InstallRoot) -and
+            ([IO.Path]::GetFileName($_.ExecutablePath) -ieq [IO.Path]::GetFileName($MainExecutable))
+    }).Count -gt 0
+    $sidecarInChain = @($lineage | Where-Object {
+        $_.ExecutablePath -and $_.ExecutablePath -ieq $SidecarExecutable
+    }).Count -gt 0
+    $listenerIsSidecar = $listenerProcess -and
+        $listenerProcess.Name -ieq ([IO.Path]::GetFileName($SidecarExecutable)) -and
+        $listenerProcess.ExecutablePath -ieq $SidecarExecutable
+    $chainSummary = @($lineage | ForEach-Object {
+        [ordered]@{
+            pid = [int]$_.ProcessId
+            parent_pid = [int]$_.ParentProcessId
+            name = [string]$_.Name
+            executable_path = [string]$_.ExecutablePath
+        }
+    })
+    $status = if ($mainProcess -and $mainInChain -and $sidecarInChain -and $listenerIsSidecar -and $externalRuntime.Count -eq 0) {
+        "PASS"
+    } else {
+        "NOT_PROVEN"
+    }
+    return [ordered]@{
+        status = $status
+        basis = "packaged_sidecar_and_port_owner"
+        listener_pid = [int]$listener.OwningProcess
+        listener_executable = if ($listenerProcess) { [string]$listenerProcess.ExecutablePath } else { $null }
+        main_pid = if ($mainProcess) { [int]$mainProcess.ProcessId } else { $null }
+        main_in_chain = $mainInChain
+        sidecar_in_chain = $sidecarInChain
+        listener_is_packaged_sidecar = $listenerIsSidecar
+        external_runtime_in_chain = @($externalRuntime | ForEach-Object {
+            [ordered]@{
+                pid = [int]$_.ProcessId
+                name = [string]$_.Name
+                executable_path = [string]$_.ExecutablePath
+            }
+        })
+        process_chain = $chainSummary
+    }
+}
+
 $script:evidencePath = $null
 $script:evidenceState = $null
 
@@ -116,12 +229,12 @@ $developerTools = @(@("python.exe", "node.exe", "cargo.exe", "rustc.exe") | ForE
     if ($command) { $command.Source }
 })
 $developmentToolsAbsent = $developerTools.Count -eq 0
-$dependencyIsolation = if ($developmentToolsAbsent) { "PASS" } else { "NOT_PROVEN" }
+$dependencyIsolation = "PENDING_PACKAGED_RUNTIME_CHECK"
 if (-not $developmentToolsAbsent) {
-    if (-not $AllowDeveloperTools.IsPresent) {
-        throw "检测到 Python、Node 或 Rust。仅做功能验收时请显式传入 -AllowDeveloperTools；该结果不会记为依赖隔离通过。"
-    }
-    Write-Warning "检测到开发工具，本次继续功能验收，但依赖隔离状态将记录为 NOT_PROVEN：$($developerTools -join ', ')"
+    Write-Warning "检测到开发工具：$($developerTools -join ', ')。它们仅作为主机环境信息记录，不参与安装包运行独立性的判定。"
+}
+if ($AllowDeveloperTools.IsPresent) {
+    Write-Warning "-AllowDeveloperTools 仍为兼容参数，当前不再改变依赖独立性判定。"
 }
 
 New-Item -ItemType Directory -Force $EvidenceDirectory | Out-Null
@@ -141,6 +254,8 @@ $script:evidenceState = [ordered]@{
     development_tools_absent = $developmentToolsAbsent
     developer_tools_detected = $developerTools
     dependency_isolation = $dependencyIsolation
+    dependency_isolation_basis = "packaged_sidecar_and_port_owner"
+    packaged_runtime = "NOT_RUN"
     bundled_resources = "NOT_RUN"
     desktop_shortcut = "NOT_RUN"
     start_menu_shortcut = "NOT_RUN"
@@ -191,6 +306,12 @@ Start-Process -FilePath $mainExecutable | Out-Null
 Write-Host "请在 App 和 Chrome 中手动完成：首次启动、加载观澜插件、心跳、淘宝登录、多个商品、监控任务、历史/近期调整、创建/导出/恢复备份。"
 Read-Host "完成完整业务流程后按 Enter 继续" | Out-Null
 Wait-DesktopHealth | Out-Null
+$packagedRuntime = Get-PackagedRuntimeEvidence -InstallRoot $installRoot -MainExecutable $mainExecutable -SidecarExecutable $sidecar
+Assert-Condition ($packagedRuntime.status -eq "PASS") "未能证明 App 使用安装目录内置 sidecar，或运行链调用了外部开发工具。"
+$script:evidenceState.packaged_runtime = $packagedRuntime
+$dependencyIsolation = $packagedRuntime.status
+$script:evidenceState.dependency_isolation = $dependencyIsolation
+Save-EvidenceCheckpoint -Checkpoint "packaged_runtime_verified"
 $beforeUpgrade = Get-BusinessSummary
 Assert-Condition ($beforeUpgrade.products -ge 2) "至少需要两个真实测试商品。"
 Assert-Condition ($beforeUpgrade.connector_status -eq "connected") "插件心跳未连接。"

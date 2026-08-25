@@ -434,7 +434,7 @@ status: "m6-release-r4-acl-fix-awaiting-rebuild-and-release-gates"
 - KNOWN: App、sidecar、`127.0.0.1:18012` 和隔离 Chrome 均已关闭。原 internal 数据已恢复为 `193` 个文件、`37825624` 字节，数据库 SHA-256 为 `E8AA7A37F424B2EBF18FC16A6FBB5BE421338BAA950864A9D077A2F5752BE04A`；RC.2 测试数据另存档且未删除。正式目录仍不存在，真实数据库 SHA-256 仍为 `AB66CE306D05BEBA0DCC3F68805D07D476DF8C21D00CAF8EB6E9CD6EEE118EF0`。
 - KNOWN: 首次外部 Windows 运行验收脚本时，Windows PowerShell 5.1 暴露 UTF-8 无 BOM 中文解析失败；验收脚本已改为 UTF-8 BOM，构建阶段新增 BOM 门禁，并通过真实 Windows PowerShell `5.1.26100.8875` 解析。纯空白升级参数也会先被 trim，不再误判为升级安装包路径。
 - KNOWN: 外部测试电脑终端显示 `(base)`，表明 Conda/Python 环境处于活动状态；该电脑可继续人工功能测试，但在确认无开发依赖前不能作为最终干净 Windows 证据。
-- KNOWN: 用户决定继续使用当前外部电脑验收；脚本新增显式 `-AllowDeveloperTools` 功能模式。默认仍拒绝开发工具环境，显式启用后继续完整功能流程，但证据记录工具路径、`development_tools_absent=false` 和 `dependency_isolation=NOT_PROVEN`，不提升依赖隔离门槛。
+- SUPERSEDED: 当时用户决定继续使用当前外部电脑验收；旧脚本通过显式 `-AllowDeveloperTools` 记录工具路径，并把 `dependency_isolation` 写为 `NOT_PROVEN`。该主机清洁度口径已由当前打包运行链判定规则取代，历史证据仍保留。
 - KNOWN: 外部功能验收已完成人工首次引导、商品采集、图片、任务失败/重试、备份创建/恢复和四项 M6-B.3 输入确认；六张用户截图已保存到 `system/.cache/m6-r4-external-functional-acceptance/20260824`，哈希与判定见其中 `summary.json`。
 - KNOWN: 在“默认保留数据”的中间卸载步骤，用户为清理借用电脑主动勾选永久删除；复选框原本默认未勾选，卸载器按用户明确选择删除数据，脚本因此在重装验证前正确停止。本次不是默认删除缺陷，借用电脑最终清理已完成。
 - KNOWN: 外部 `.guanlan-backup` 在脚本接收路径并继续执行时存在，但清理后按原路径复查为不存在；最终验收 JSON 未生成。因此本轮不能证明外部备份在清理后留存，也不能证明默认保留数据后的卸载重装恢复。
@@ -451,19 +451,20 @@ status: "m6-release-r4-acl-fix-awaiting-rebuild-and-release-gates"
 - KNOWN: 本机功能链路已完成并记录：商品 `4`、历史 `4`、图片 `59`、任务 `3`，插件连接为 `connected`，插件版本为 `0.2.0`，淘宝状态为 `AVAILABLE`。
 - KNOWN: 本机验收确认打包资源、桌面快捷方式、开始菜单入口、托盘关闭/退出、默认保留数据卸载、重装后计数恢复和四项 M6-B.3 场景均通过；导出备份 SHA-256 已记录为 `D19C276009F1DFC177EA0EEE9D321176C5208F00D2B677A17E945557B91E5F44`。
 - KNOWN: 本机 WebView2 版本为 `151.0.4129.101`；安装包 Authenticode 仍为 `NotSigned`。
-- KNOWN: 本机检测到 `python.exe`、`node.exe`、`cargo.exe` 和 `rustc.exe`，因此 `development_tools_absent = false`、`dependency_isolation = NOT_PROVEN`；本轮是功能验收，不是洁净 Windows 依赖隔离证明。
+- KNOWN: 本机检测到 `python.exe`、`node.exe`、`cargo.exe` 和 `rustc.exe`，因此 `development_tools_absent = false`；这只是主机环境事实，不代表 App 运行时调用了这些工具。
+- KNOWN: 用户已决定将主机开发工具存在从依赖独立性阻断项改为非阻断信息。已捕获的运行链显示桌面 EXE、安装目录内 `guanlan-backend.exe` 及 `127.0.0.1:18012` 监听者均来自打包运行链，未发现 Python、Node、Cargo 或 Rust 进程；当前 `dependency_isolation = PASS`，判定依据为 `packaged_sidecar_and_port_owner`。
 - KNOWN: 本机验收字段 `overlay_upgrade = NOT_RUN`，不是覆盖升级通过；`overlay_upgrade_backup_delta = 0` 也不能解释为升级备份通过。
-- UNKNOWN: 用户提供的 `process-before.csv` 只是在 App 启动前的基线快照，包含系统/其他应用的 WebView2、Chrome 和 ShadowBot 进程，没有提供 App 运行后的 sidecar 进程或 `18012` 监听者快照；本机运行时调用路径仍未形成完整证据。
+- KNOWN: 用户提供的 `process-after.csv` 已包含 App、sidecar 父子进程和 WebView2 运行记录；结合退出后的端口关闭结果，本机运行时调用路径已足以支持打包运行链判定。`process-before.csv` 仍只作为启动前基线，不单独承担该结论。
 
 ## KNOWN: M6-Release-R4 本机退出复验与数据目录权限风险（2026-08-25）
 
 - KNOWN: 本机启动期间 `127.0.0.1:18012` 由安装目录中的 `guanlan-backend.exe` 监听；退出 App 后再次查询端口和 `商海观澜`/`guanlan-backend` 进程均无输出，sidecar 已停止，退出复验通过。
 - KNOWN: 运行时进程链包含桌面 EXE 和 PyInstaller sidecar；同名的两个 sidecar 进程是 one-file bootloader 的父子进程，监听端口的是其实际子进程；未发现该运行链调用外部 Python、Node、Cargo 或 Rust。
-- KNOWN: 本机曾因正式数据库和 `product-images` 的 ACL 不包含当前用户而出现 `sqlite3.OperationalError: unable to open database file`；管理员仅对本机验收数据目录补授当前用户 Modify 后，sidecar 恢复启动。该手工修复不是客户交付方案，依赖隔离仍为 `NOT_PROVEN`。
+- KNOWN: 本机曾因正式数据库和 `product-images` 的 ACL 不包含当前用户而出现 `sqlite3.OperationalError: unable to open database file`；管理员仅对本机验收数据目录补授当前用户 Modify 后，sidecar 恢复启动。该手工修复不是客户交付方案；它属于数据恢复后的 ACL 风险，不再与主机开发工具存在与否混为一谈。
 - INFERRED: 备份恢复/版本准备原先直接把暂存数据库和图片目录 rename 到正式名称，可能把暂存对象的 Windows ACL 带入正式目录；这是当前权限风险的主要代码路径，尚待修订安装包在 Windows 上复验确认。
 - KNOWN: 当前工作区已改为在正式数据根目录下创建新的替换数据库和图片目录，再执行最终 rename；恢复日志会在中断/失败时清理新临时对象并回滚旧数据，迁移/备份图片复制不再携带源文件元数据。
 - KNOWN: 修复后数据备份/迁移聚焦测试 `13/13 PASS`、中断恢复测试 `10/10 PASS`、完整后端 `120 passed`、桌面 Rust `15/15 PASS`、统一检查插件 `344/344`、前端 `66/66`、隔离正式升级烟测均通过。
-- KNOWN: 已重建修订 RC.2 安装包：大小 `26536875` 字节，SHA-256 为 `A31FB3E6EEBB7A573389F9E9F62065A122B854889197E3C7AAEF8D038C94D7A2`，sidecar SHA-256 为 `F53EFCE88AE90B585943504F9262BF619898BF6C1D0087FFBAFC47FCF292548D`，Authenticode 为 `NotSigned`；旧包保留在 `system/desktop/artifacts/m6-release-r4-0.1.0-rc.2-pre-acl-fix/`。
+- KNOWN: 已重建修订 RC.2 安装包：大小 `26536843` 字节，SHA-256 为 `8962D5781075A85E4D2366FBB1900634C2B926627BFA8912BA30463C30533F1C`，sidecar SHA-256 为 `F346F593EF21A49234474A7DE11BE14812FE6CF01FA471B5DD84C1AAA269646A`，Authenticode 为 `NotSigned`；历史前 ACL 修复包仍保留在 `system/desktop/artifacts/m6-release-r4-0.1.0-rc.2-pre-acl-fix/`。
 - KNOWN: 新包尚未在当前已有正式数据目录上自动安装；下一步必须用隔离 formal 数据或独立 Windows 手动复验恢复/升级后的普通用户读写权限，旧 RC.2 的功能验收证据不自动覆盖该修复。
 
 ## UNKNOWN

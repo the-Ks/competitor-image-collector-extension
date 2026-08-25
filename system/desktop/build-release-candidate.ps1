@@ -162,6 +162,7 @@ $manifest = [ordered]@{
         guide = "acceptance/M6_RELEASE_R4_RC2_ACCEPTANCE.md"
     }
     gates = [ordered]@{
+        packaged_runtime_independence = "VERIFY_AT_RUNTIME_CHAIN"
         windows_code_signing = if ($signature.Status -eq "Valid") { "PASS" } else { "NOT_AVAILABLE" }
         chrome_web_store = "NOT_PUBLISHED"
         clean_windows_full_workflow = "NOT_RUN"

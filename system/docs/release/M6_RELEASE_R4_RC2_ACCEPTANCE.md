@@ -4,8 +4,8 @@
 
 `0.1.0-rc.2` 是供内部验收的 Windows 候选包，不是客户正式版
 `v0.1.0`。RC.2 修复了 RC.1 真实 Chrome 预验收发现的监控任务图片断链，
-并修复真实任务结果被 Service Worker 重启心跳清空的问题。本机隔离环境的
-RC.2 真实 Chrome 定向复验已经通过；独立干净 Windows 全流程、发布渠道和
+并修复真实任务结果被 Service Worker 重启心跳清空的问题。本机 RC.2 真实
+Chrome 定向复验已经通过；独立安装/升级/卸载全流程、发布渠道和
 代码签名完成前，仍不得提升发布状态。
 
 ## 产物
@@ -61,12 +61,23 @@ system\desktop\test-m6-b3-release-gate.ps1
 这些脚本只使用 `system\.cache` 下的随机隔离目录。它们验证图片任务合同、
 任务状态同步、安装资源、同版本覆盖、静默卸载、打包 sidecar 的正式工作区
 创建、RC.1 到 RC.2 的跨版本备份与原子升级，以及 M6-B.3 的确定性任务失败
-和租约回归。它们不创建正式数据目录，也不替代真实 Chrome 或干净电脑验收。
+和租约回归。它们不创建正式数据目录，也不替代真实 Chrome 或 Windows 安装体验验收。
 
-## 干净 Windows 验收
+## Windows 安装与运行验收
 
-验收电脑不得依赖 Python、Node.js、Rust 或项目源码。将整个 RC 产物目录
-复制到目标电脑，以普通用户 PowerShell 执行：
+验收脚本不再把“主机是否安装 Python、Node.js、Rust”当作安装包独立性的判定。
+开发机可以安装这些工具；脚本会如实记录 `development_tools_absent` 和检测到的
+路径，但它们不参与通过/失败判定。脚本在 App 启动后检查以下实际运行证据：
+
+1. `127.0.0.1:18012` 的监听者是安装目录内置的 `guanlan-backend.exe`；
+2. 桌面 EXE、sidecar 和监听者处于同一打包进程父子链；
+3. 桌面 EXE 的完整进程树没有 `python.exe`、`node.exe`、`cargo.exe` 或 `rustc.exe`。
+
+满足上述条件时，证据中的 `dependency_isolation = PASS`，其依据为
+`packaged_sidecar_and_port_owner`。这证明本次运行没有借用主机开发工具；它与
+“测试电脑是否为干净 Windows”是两个不同事实。
+
+将整个 RC 产物目录复制到目标电脑，以普通用户 PowerShell 执行：
 
 ```powershell
 Set-Location <RC 产物目录>\acceptance
@@ -76,12 +87,8 @@ Set-Location <RC 产物目录>\acceptance
 
 验收脚本必须以 UTF-8 BOM 保存，以兼容 Windows 自带的 Windows PowerShell
 5.1；构建检查会阻止缺少 BOM 的脚本进入 RC 产物。命令末尾不要追加空白位置
-参数。若 PowerShell 提示符显示 `(base)`，说明 Conda/Python 环境处于活动状态，
-该电脑可以做人工功能测试，但不能作为“无 Python”的最终干净 Windows 证据。
-需要在该电脑继续结构化功能验收时，显式增加 `-AllowDeveloperTools`。脚本会
-继续安装、业务、备份、托盘、卸载和重装检查，同时把检测到的工具路径、
-`development_tools_absent = false` 和 `dependency_isolation = NOT_PROVEN`
-写入证据，不会把它伪装成干净机通过。
+参数。`-AllowDeveloperTools` 仍可接受以兼容旧命令，但已经不是必需参数，也不会
+改变判定结果。
 
 脚本中的卸载是“默认保留数据”的中间验收，不是借用电脑的最终清理。该步骤
 必须保持删除数据复选框未勾选，并输入 `KEEP` 后才启动卸载器；脚本完成重装、
@@ -102,7 +109,11 @@ Set-Location <RC 产物目录>\acceptance
   主图和详情图。
 - `M6_B3_REAL_CHROME_TARGETED = PASS`：RC.1 租约恢复证据与 RC.2 图片、权限、
   登录失效和同任务恢复证据组合通过。
-- `CLEAN_WINDOWS_FULL_WORKFLOW`：必须有独立干净 Windows JSON 证据。
+- `PACKAGED_RUNTIME_INDEPENDENCE`：由安装目录 sidecar、18012 监听者和进程链
+  检查通过；主机存在 Python/Node/Rust 不阻断。
+- `CLEAN_WINDOWS_FULL_WORKFLOW`：仍是独立的安装、WebView2、普通用户权限、
+  覆盖升级、卸载保留和重装恢复体验证据；它不再承担证明 sidecar 自带运行环境
+  的职责。
 - `CHROME_WEB_STORE`：非公开发布尚未完成时，只能作为内测包分发。
 - `WINDOWS_CODE_SIGNING`：无有效代码签名时必须如实标记 `NotSigned`，并预期
   Windows SmartScreen 可能警告。
