@@ -26,7 +26,7 @@ status: "m6-release-r4-clean-windows-acceptance"
 ## M6-Release-R4 干净 Windows 与真实 Chrome 发布验收
 
 - KNOWN: `0.1.0-rc.2` 当前用户级 NSIS 候选安装包、WebView2 bootstrapper、运行资源、桌面/开始菜单入口、跨版本备份/原子升级、默认保留数据的卸载语义和隔离自动化验证已经实现；验收工具已改为失败可留证。
-- KNOWN: 当前修订候选安装包 SHA-256 为 `FA91EE4F9985745E310B86C16A868C03E5696720BE8A6B6233C63AA51CC244D4`，Authenticode 为 `NotSigned`；它是内部 RC，不是客户正式 `v0.1.0`。
+- KNOWN: 当前修订候选安装包 SHA-256 为 `A31FB3E6EEBB7A573389F9E9F62065A122B854889197E3C7AAEF8D038C94D7A2`，sidecar SHA-256 为 `F53EFCE88AE90B585943504F9262BF619898BF6C1D0087FFBAFC47FCF292548D`，Authenticode 为 `NotSigned`；它是内部 RC，不是客户正式 `v0.1.0`。
 - NEXT: 在没有 Python、Node、Rust 和源码的独立 Windows 环境运行 `acceptance/r4-clean-windows-acceptance.ps1`，完成安装、首次启动、插件释放/启用/心跳、淘宝登录、多个商品、任务、历史/近期调整、备份/导出/恢复、托盘退出、覆盖升级、默认保留数据的卸载和重装恢复，并保存 JSON 证据。
 - NEXT: 当前外部测试电脑终端显示 `(base)`；可先完成人工 App、插件、商品和图片功能测试，但只有另建无开发依赖的干净 Windows 用户环境或更换电脑后，才能记录最终干净机证据。
 - KNOWN: 当前外部电脑的人工功能链路有用户确认和六张截图证据；备份创建/恢复可见成功。由于检测到 Python/Node，结果保持 `dependency_isolation=NOT_PROVEN`。
@@ -52,7 +52,7 @@ status: "m6-release-r4-clean-windows-acceptance"
 - KNOWN: 本机退出复验已通过：退出后 `127.0.0.1:18012` 无监听，桌面和 sidecar 进程均已结束。
 - KNOWN: 旧修订 RC.2 的本机功能验收 JSON 仍然有效，但本机曾需要管理员手工修复数据库/图片 ACL；该事实不能被旧包的 `status=COMPLETE` 覆盖。
 - KNOWN: 源码修复已让恢复事务在正式数据根目录内创建替换对象，并补齐失败/中断清理；后端、Rust、统一脚本和隔离正式升级烟测已通过。
-- NEXT: 重新构建候选安装包，使用隔离 formal 数据执行“创建备份 -> 恢复 -> 重启 -> 检查普通用户读写 -> 版本准备/覆盖升级”验证，并记录 ACL/sidecar 日志证据。
+- NEXT: 使用新包 `A31FB3E6EEBB7A573389F9E9F62065A122B854889197E3C7AAEF8D038C94D7A2`，在隔离 formal 数据执行“创建备份 -> 恢复 -> 重启 -> 检查普通用户读写 -> 版本准备/覆盖升级”验证，并记录 ACL/sidecar 日志证据。
 - NEXT: 新候选包通过后，再决定是否重跑完整外部 R4 脚本；`R4_CLEAN_WINDOWS_FULL_WORKFLOW`、代码签名和 Chrome Web Store 发布仍未通过。
 - FROZEN: 不使用或修改 `%LOCALAPPDATA%\Shanghaiguanlan\data` 中的正式数据，不迁移真实数据库，不把管理员 `icacls` 作为客户运行前置条件。
 

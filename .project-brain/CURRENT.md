@@ -462,8 +462,9 @@ status: "m6-release-r4-acl-fix-awaiting-rebuild-and-release-gates"
 - KNOWN: 本机曾因正式数据库和 `product-images` 的 ACL 不包含当前用户而出现 `sqlite3.OperationalError: unable to open database file`；管理员仅对本机验收数据目录补授当前用户 Modify 后，sidecar 恢复启动。该手工修复不是客户交付方案，依赖隔离仍为 `NOT_PROVEN`。
 - INFERRED: 备份恢复/版本准备原先直接把暂存数据库和图片目录 rename 到正式名称，可能把暂存对象的 Windows ACL 带入正式目录；这是当前权限风险的主要代码路径，尚待修订安装包在 Windows 上复验确认。
 - KNOWN: 当前工作区已改为在正式数据根目录下创建新的替换数据库和图片目录，再执行最终 rename；恢复日志会在中断/失败时清理新临时对象并回滚旧数据，迁移/备份图片复制不再携带源文件元数据。
-- KNOWN: 修复后数据备份/迁移聚焦测试 `13/13 PASS`、中断恢复测试 `10/10 PASS`、完整后端 `120 passed`、桌面 Rust `15/15 PASS`、统一检查插件 `344/344`、前端 `66/66`、隔离正式升级烟测均通过；修复代码尚未打入新的安装包。
-- NEXT: 生成修订候选安装包，在隔离正式数据上复验恢复/升级后的普通用户读写权限，再重新执行必要的 R4 安装、覆盖升级和卸载重装门槛；旧 RC.2 的功能验收证据不自动覆盖该修复。
+- KNOWN: 修复后数据备份/迁移聚焦测试 `13/13 PASS`、中断恢复测试 `10/10 PASS`、完整后端 `120 passed`、桌面 Rust `15/15 PASS`、统一检查插件 `344/344`、前端 `66/66`、隔离正式升级烟测均通过。
+- KNOWN: 已重建修订 RC.2 安装包：大小 `26536875` 字节，SHA-256 为 `A31FB3E6EEBB7A573389F9E9F62065A122B854889197E3C7AAEF8D038C94D7A2`，sidecar SHA-256 为 `F53EFCE88AE90B585943504F9262BF619898BF6C1D0087FFBAFC47FCF292548D`，Authenticode 为 `NotSigned`；旧包保留在 `system/desktop/artifacts/m6-release-r4-0.1.0-rc.2-pre-acl-fix/`。
+- KNOWN: 新包尚未在当前已有正式数据目录上自动安装；下一步必须用隔离 formal 数据或独立 Windows 手动复验恢复/升级后的普通用户读写权限，旧 RC.2 的功能验收证据不自动覆盖该修复。
 
 ## UNKNOWN
 
