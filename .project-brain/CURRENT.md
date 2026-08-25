@@ -429,7 +429,8 @@ status: "m6-release-r4-rc2-awaiting-clean-windows-release-gates"
 - KNOWN: `M6_B3_REAL_CHROME_TARGETED = PASS_COMBINED_RC1_RC2`；RC.1 已确认 Chrome 关闭后的租约过期回收、重新领取和无重复活动任务，RC.2 已确认图片、权限、登录失效和同任务恢复。完整证据位于 `system/.cache/m6-r4-rc2-real-chrome-retest/20260824-095227/final-summary.json`。
 - KNOWN: Chrome 扩展 Manifest `name`、`short_name`、工具栏标题、Side Panel 与旧 Popup 标题统一为“观澜”，心跳 `extension_name` 同步为“观澜”；16/32/48/128 图标由桌面 App 的观澜 Logo 生成，打包产物与源码逐项哈希一致，旧通用图片图标及客户可见 `Project 012`、`012-system`、`采集伴侣` 文案未进入产物。内部 `PROJECT_012_*` 协议标识未改。
 - KNOWN: 最终全量验证为插件 Node `344/344 PASS`、后端 pytest `118 passed`、前端 Vitest `66/66 PASS`；前端 lint/build、compileall、Alembic、Manifest 权限边界、第二大脑图谱、打包图片上传/封面/图库、安装器结构、单实例和托盘退出均通过。
-- KNOWN: 最终内部 EXE SHA-256 为 `8CD54C1ED7BC1608CDD99A5AFF4D86BAB9A5A32A771C496E51560413AE2591AF`，internal sidecar SHA-256 为 `35239C676A62CC97746E5B64FDF674686FCB78C5DA394B14F7D94B2AF66C2651`。最终 RC.2 安装包大小为 `26533136` 字节，SHA-256 为 `4EACB92223D2721B3B33AE98D9448DD0E5D2D1C9B7028F27A934E3E5E061CB6C`，内置 formal sidecar SHA-256 为 `8DFCCB739A538DF0E1783A8ED6D106A3D98DC39C92774FC979B326511D981128`，Authenticode 为 `NotSigned`，仍是内部候选包。
+- SUPERSEDED: 2026-08-24 生成的 RC.2 安装包哈希仅保留作历史证据，不再作为后续验收输入。
+- KNOWN: 2026-08-25 重建了同版本修订 RC.2：Tauri 维护命令现在能从非 UTF-8 前置噪声中提取有效 JSON；验收脚本会在各阶段写 checkpoint，失败也会留下 `status=FAILED` 的部分证据。修订候选安装包大小为 `26530603` 字节，SHA-256 为 `FA91EE4F9985745E310B86C16A868C03E5696720BE8A6B6233C63AA51CC244D4`，正式 sidecar SHA-256 为 `2F7A6F853DDB029A20F3DBDF4B9C962598F424A1D67DADC053B3CCF8BCBD8453`，桌面 EXE SHA-256 为 `0C62ED1C8AC2DA7576EAAE64E278F5E88B852B4AE24FA286AB941320E2185C09`，验收脚本 SHA-256 为 `D0E81088DE2EA445E5216FC313E108D273D211CEF5F2A442C187FCC807DEC36A`，Authenticode 为 `NotSigned`，仍是内部候选包。
 - KNOWN: App、sidecar、`127.0.0.1:18012` 和隔离 Chrome 均已关闭。原 internal 数据已恢复为 `193` 个文件、`37825624` 字节，数据库 SHA-256 为 `E8AA7A37F424B2EBF18FC16A6FBB5BE421338BAA950864A9D077A2F5752BE04A`；RC.2 测试数据另存档且未删除。正式目录仍不存在，真实数据库 SHA-256 仍为 `AB66CE306D05BEBA0DCC3F68805D07D476DF8C21D00CAF8EB6E9CD6EEE118EF0`。
 - KNOWN: 首次外部 Windows 运行验收脚本时，Windows PowerShell 5.1 暴露 UTF-8 无 BOM 中文解析失败；验收脚本已改为 UTF-8 BOM，构建阶段新增 BOM 门禁，并通过真实 Windows PowerShell `5.1.26100.8875` 解析。纯空白升级参数也会先被 trim，不再误判为升级安装包路径。
 - KNOWN: 外部测试电脑终端显示 `(base)`，表明 Conda/Python 环境处于活动状态；该电脑可继续人工功能测试，但在确认无开发依赖前不能作为最终干净 Windows 证据。
@@ -440,6 +441,8 @@ status: "m6-release-r4-rc2-awaiting-clean-windows-release-gates"
 - KNOWN: 代码复核确认导出通过临时文件复制并原子替换目标，恢复先把来源复制到临时目录，卸载删除范围只限 `%LOCALAPPDATA%/Shanghaiguanlan`；没有移动或删除 OneDrive 外部备份的实现路径。该外部文件后来不存在的原因保持 UNKNOWN，不能归因于 App，也不能作为留存通过证据。
 - KNOWN: 截图中曾出现一次“数据维护返回了无法读取的结果”，后续截图显示恢复成功、恢复前自动备份已校验且包含商品 `2`、历史 `2`、图片 `47`；当前记录为可恢复的瞬时提示观察项，没有数据丢失证据，但应在最终干净 Windows 流程中关注是否复现。
 - KNOWN: 验收脚本已将中间卸载与最终清理明确分开；启动中间卸载前必须输入 `KEEP`，并明确要求保持删除复选框未勾选，JSON 生成后才单独执行最终清理。
+- KNOWN: 2026-08-25 已修复维护响应解析对任意非 UTF-8 stdout 字节过度敏感的问题；Rust 桌面单元测试 `15/15 PASS`，Windows PowerShell 5.1 脚本解析和失败 checkpoint 演练通过。真实干净 Windows 仍需关注该提示是否复现。
+- KNOWN: 修订 RC.2 安装器 smoke 通过，隔离 formal sidecar 的跨版本备份/原子升级与幂等检查通过；全量自动化为插件 `344/344`、后端 `118 passed`、前端 `66/66`。
 - KNOWN: 剩余正式发布门槛只有独立干净 Windows 安装/升级/卸载重装全流程、Windows 代码签名和 Chrome Web Store 发布；通过前不得生成客户正式 `v0.1.0`。
 
 ## UNKNOWN

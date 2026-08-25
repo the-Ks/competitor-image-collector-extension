@@ -87,6 +87,28 @@ function Find-WebView2Version {
         Select-Object -First 1 -ExpandProperty pv
 }
 
+$script:evidencePath = $null
+$script:evidenceState = $null
+
+function Save-EvidenceCheckpoint(
+    [string]$Checkpoint,
+    [string]$Status = "RUNNING",
+    [string]$Failure = ""
+) {
+    if (-not $script:evidencePath -or -not $script:evidenceState) { return }
+    try {
+        $script:evidenceState.status = $Status
+        $script:evidenceState.last_checkpoint = $Checkpoint
+        $script:evidenceState.failure = if ([string]::IsNullOrWhiteSpace($Failure)) { $null } else { $Failure }
+        $json = $script:evidenceState | ConvertTo-Json -Depth 20
+        $encoding = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false
+        [System.IO.File]::WriteAllText($script:evidencePath, $json, $encoding)
+    }
+    catch {
+        Write-Warning "无法写入阶段性验收证据：$($_.Exception.Message)"
+    }
+}
+
 $installer = (Resolve-Path -LiteralPath $InstallerPath).Path
 $currentInstaller = $installer
 $developerTools = @(@("python.exe", "node.exe", "cargo.exe", "rustc.exe") | ForEach-Object {
@@ -104,9 +126,42 @@ if (-not $developmentToolsAbsent) {
 
 New-Item -ItemType Directory -Force $EvidenceDirectory | Out-Null
 $evidencePath = Join-Path $EvidenceDirectory "r4-clean-windows-acceptance.json"
+$script:evidencePath = $evidencePath
 $formalDataRoot = Join-Path $env:LOCALAPPDATA "Shanghaiguanlan\data"
 $uninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\商海观澜"
+$script:evidenceState = [ordered]@{
+    schema = "shanghaiguanlan-r4-clean-windows-acceptance.v1"
+    recorded_at = (Get-Date).ToUniversalTime().ToString("o")
+    status = "RUNNING"
+    last_checkpoint = "initialized"
+    failure = $null
+    installer_sha256 = $null
+    authenticode_status = $null
+    webview2_version = $null
+    development_tools_absent = $developmentToolsAbsent
+    developer_tools_detected = $developerTools
+    dependency_isolation = $dependencyIsolation
+    bundled_resources = "NOT_RUN"
+    desktop_shortcut = "NOT_RUN"
+    start_menu_shortcut = "NOT_RUN"
+    business_summary = $null
+    exported_backup_sha256 = $null
+    tray_close_and_exit = "NOT_RUN"
+    overlay_upgrade = "NOT_RUN"
+    overlay_upgrade_backup_delta = 0
+    uninstall_preserved_data = "NOT_RUN"
+    reinstall_restored_counts = "NOT_RUN"
+    final_reinstall_exit = "NOT_RUN"
+    m6_b3 = [ordered]@{
+        task_page_closed = "NOT_RUN"
+        page_not_ready = "NOT_RUN"
+        login_or_permission_failure = "NOT_RUN"
+        lease_recovery_no_duplicates = "NOT_RUN"
+    }
+}
+Save-EvidenceCheckpoint -Checkpoint "initialized"
 
+try {
 Write-Host "即将打开 RC 安装程序。请保持默认的当前用户安装，并创建桌面快捷方式。"
 $install = Start-Process -FilePath $installer -PassThru -Wait
 Assert-Condition ($install.ExitCode -eq 0) "安装程序返回失败。"
@@ -125,6 +180,12 @@ Assert-Condition (Test-Path -LiteralPath $desktopShortcut) "桌面快捷方式�
 Assert-Condition (Test-Path -LiteralPath $startMenuShortcut) "开始菜单入口未创建。"
 $webView2Version = Find-WebView2Version
 Assert-Condition (-not [string]::IsNullOrWhiteSpace($webView2Version)) "未检测到 WebView2 Runtime。"
+$script:evidenceState.installer_sha256 = (Get-FileHash -LiteralPath $currentInstaller -Algorithm SHA256).Hash
+$script:evidenceState.bundled_resources = "PASS"
+$script:evidenceState.desktop_shortcut = "PASS"
+$script:evidenceState.start_menu_shortcut = "PASS"
+$script:evidenceState.webview2_version = $webView2Version
+Save-EvidenceCheckpoint -Checkpoint "installation_verified"
 
 Start-Process -FilePath $mainExecutable | Out-Null
 Write-Host "请在 App 和 Chrome 中手动完成：首次启动、加载观澜插件、心跳、淘宝登录、多个商品、监控任务、历史/近期调整、创建/导出/恢复备份。"
@@ -133,11 +194,15 @@ Wait-DesktopHealth | Out-Null
 $beforeUpgrade = Get-BusinessSummary
 Assert-Condition ($beforeUpgrade.products -ge 2) "至少需要两个真实测试商品。"
 Assert-Condition ($beforeUpgrade.connector_status -eq "connected") "插件心跳未连接。"
+$script:evidenceState.business_summary = $beforeUpgrade
+Save-EvidenceCheckpoint -Checkpoint "business_flow_verified"
 
 $exportedBackupInput = (Read-Host "输入刚才导出的 .guanlan-backup 完整路径").Trim('"')
 $exportedBackup = (Resolve-Path -LiteralPath $exportedBackupInput).Path
 Assert-Condition ($exportedBackup.EndsWith(".guanlan-backup", [StringComparison]::OrdinalIgnoreCase)) "导出备份扩展名无效。"
 $exportedBackupHash = (Get-FileHash -LiteralPath $exportedBackup -Algorithm SHA256).Hash
+$script:evidenceState.exported_backup_sha256 = $exportedBackupHash
+Save-EvidenceCheckpoint -Checkpoint "external_backup_verified"
 
 $m6b3 = [ordered]@{
     task_page_closed = Read-Gate "验证任务页中途关闭后任务失败可重试，并能重新执行"
@@ -145,11 +210,15 @@ $m6b3 = [ordered]@{
     login_or_permission_failure = Read-Gate "验证登录失效或权限失败会阻断任务且不写入成功"
     lease_recovery_no_duplicates = Read-Gate "验证租约释放/过期回收后可重新执行，且没有重复活动任务"
 }
+$script:evidenceState.m6_b3 = $m6b3
+Save-EvidenceCheckpoint -Checkpoint "m6_b3_gates_recorded"
 
 Read-Host "现在关闭 App 窗口，确认进入托盘后按 Enter" | Out-Null
 Wait-DesktopHealth | Out-Null
 Read-Host "从托盘点击“退出应用”，托盘图标消失后按 Enter" | Out-Null
 Wait-PortStopped
+$script:evidenceState.tray_close_and_exit = "PASS_USER_CONFIRMED"
+Save-EvidenceCheckpoint -Checkpoint "tray_exit_verified"
 
 $dataBeforeUpgrade = Get-DataFingerprint $formalDataRoot
 $dataBeforeUninstall = $dataBeforeUpgrade
@@ -175,9 +244,14 @@ if (-not [string]::IsNullOrWhiteSpace($UpgradeInstallerPath)) {
     $upgradeBackupDelta = $backupCountAfterUpgrade - $backupCountBeforeUpgrade
     Assert-Condition ($upgradeBackupDelta -gt 0) "覆盖升级没有创建新的本机安全备份。"
     $dataBeforeUninstall = $dataAfterUpgrade
+    $script:evidenceState.overlay_upgrade = $upgradeStatus
+    $script:evidenceState.overlay_upgrade_backup_delta = $upgradeBackupDelta
+    Save-EvidenceCheckpoint -Checkpoint "overlay_upgrade_verified"
 }
 
 Write-Warning "本次是数据保留验收的中间卸载，不是测试电脑的最终清理。"
+$script:evidenceState.uninstall_preserved_data = "PENDING"
+Save-EvidenceCheckpoint -Checkpoint "before_preserve_uninstall"
 $keepDataConfirmation = (Read-Host "本次必须保持删除数据复选框未勾选；确认后请输入 KEEP").Trim().ToUpperInvariant()
 if ($keepDataConfirmation -ne "KEEP") {
     throw "未确认保留数据，验收在启动卸载程序前停止。"
@@ -190,6 +264,8 @@ Assert-Condition (Test-Path -LiteralPath $formalDataRoot) "默认卸载错误删
 $dataAfterUninstall = Get-DataFingerprint $formalDataRoot
 Assert-Condition ($dataAfterUninstall.database_sha256 -eq $dataBeforeUninstall.database_sha256) "卸载修改了数据库。"
 Assert-Condition (($dataAfterUninstall.images | ConvertTo-Json -Compress) -eq ($dataBeforeUninstall.images | ConvertTo-Json -Compress)) "卸载修改了商品图片。"
+$script:evidenceState.uninstall_preserved_data = "PASS"
+Save-EvidenceCheckpoint -Checkpoint "preserve_uninstall_verified"
 
 Write-Host "即将重装同一 RC，用于验证保留数据可恢复。"
 $reinstall = Start-Process -FilePath $currentInstaller -PassThru -Wait
@@ -201,35 +277,23 @@ Wait-DesktopHealth | Out-Null
 $afterReinstall = Get-BusinessSummary
 Assert-Condition ($afterReinstall.products -eq $beforeUpgrade.products) "重装后商品数量未恢复。"
 Assert-Condition ($afterReinstall.images -eq $beforeUpgrade.images) "重装后图片数量未恢复。"
+$script:evidenceState.reinstall_restored_counts = "PASS"
+Save-EvidenceCheckpoint -Checkpoint "reinstall_counts_verified"
 Read-Host "重装数据验证完成，请关闭窗口并从托盘点击“退出应用”，图标消失后按 Enter" | Out-Null
 Wait-PortStopped
 Assert-Condition (Test-Path -LiteralPath $exportedBackup -PathType Leaf) "卸载重装后外部导出备份不存在。"
 Assert-Condition ((Get-FileHash -LiteralPath $exportedBackup -Algorithm SHA256).Hash -eq $exportedBackupHash) "卸载重装后外部导出备份内容变化。"
 $finalSignature = Get-AuthenticodeSignature -LiteralPath $currentInstaller
 
-$evidence = [ordered]@{
-    schema = "shanghaiguanlan-r4-clean-windows-acceptance.v1"
-    recorded_at = (Get-Date).ToUniversalTime().ToString("o")
-    installer_sha256 = (Get-FileHash -LiteralPath $currentInstaller -Algorithm SHA256).Hash
-    authenticode_status = [string]$finalSignature.Status
-    webview2_version = $webView2Version
-    development_tools_absent = $developmentToolsAbsent
-    developer_tools_detected = $developerTools
-    dependency_isolation = $dependencyIsolation
-    bundled_resources = "PASS"
-    desktop_shortcut = "PASS"
-    start_menu_shortcut = "PASS"
-    business_summary = $beforeUpgrade
-    exported_backup_sha256 = $exportedBackupHash
-    tray_close_and_exit = "PASS_USER_CONFIRMED"
-    overlay_upgrade = $upgradeStatus
-    overlay_upgrade_backup_delta = $upgradeBackupDelta
-    uninstall_preserved_data = "PASS"
-    reinstall_restored_counts = "PASS"
-    final_reinstall_exit = "PASS_USER_CONFIRMED"
-    m6_b3 = $m6b3
-}
-$evidence | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $evidencePath -Encoding utf8
+$script:evidenceState.installer_sha256 = (Get-FileHash -LiteralPath $currentInstaller -Algorithm SHA256).Hash
+$script:evidenceState.authenticode_status = [string]$finalSignature.Status
+$script:evidenceState.final_reinstall_exit = "PASS_USER_CONFIRMED"
+Save-EvidenceCheckpoint -Checkpoint "complete" -Status "COMPLETE"
 Write-Output "R4_CLEAN_WINDOWS_ACCEPTANCE = COMPLETE_WITH_RECORDED_GATES"
 Write-Output "R4_DEPENDENCY_ISOLATION = $dependencyIsolation"
 Write-Output "Evidence: $evidencePath"
+}
+catch {
+    Save-EvidenceCheckpoint -Checkpoint "failed" -Status "FAILED" -Failure $_.Exception.Message
+    throw
+}

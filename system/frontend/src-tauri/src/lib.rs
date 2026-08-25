@@ -622,19 +622,32 @@ fn maintenance_blocks_exit(state: &DesktopState) -> bool {
     false
 }
 
+fn last_json_line(stdout: &[u8]) -> Option<Value> {
+    stdout
+        .split(|byte| *byte == b'\n')
+        .rev()
+        .filter_map(|line| {
+            let text = String::from_utf8_lossy(line);
+            let text = text.trim().trim_start_matches('\u{feff}');
+            if text.is_empty() {
+                return None;
+            }
+            serde_json::from_str(text).ok()
+        })
+        .next()
+}
+
 fn maintenance_response(stdout: &[u8], stderr: &[u8], success: bool) -> Result<Value, String> {
     if stdout.len() > MAX_MAINTENANCE_OUTPUT_BYTES || stderr.len() > MAX_MAINTENANCE_OUTPUT_BYTES {
         return Err("数据维护返回内容异常。".to_string());
     }
-    let output = String::from_utf8(stdout.to_vec())
-        .map_err(|_| "数据维护返回了无法读取的结果。".to_string())?;
-    let line = output
-        .lines()
-        .rev()
-        .find(|line| !line.trim().is_empty())
-        .ok_or_else(|| "数据维护没有返回结果。".to_string())?;
-    let payload: Value =
-        serde_json::from_str(line).map_err(|_| "数据维护返回格式无效。".to_string())?;
+    let payload = last_json_line(stdout).ok_or_else(|| {
+        if stdout.is_empty() {
+            "数据维护没有返回结果。".to_string()
+        } else {
+            "数据维护返回格式无效。".to_string()
+        }
+    })?;
     if success && payload.get("ok").and_then(Value::as_bool) == Some(true) {
         return payload
             .get("data")
@@ -1246,6 +1259,35 @@ mod tests {
         assert_eq!(
             maintenance_response(failure, b"", false).unwrap_err(),
             "备份校验失败。"
+        );
+    }
+
+    #[test]
+    fn maintenance_response_ignores_non_utf8_noise_before_valid_json() {
+        let mut output = vec![0xff, 0xfe, b'\n'];
+        output.extend_from_slice(br#"{"ok":true,"data":{"backup_id":"current"}}"#);
+
+        assert_eq!(
+            maintenance_response(&output, b"", true).unwrap()["backup_id"],
+            "current"
+        );
+    }
+
+    #[test]
+    fn maintenance_response_accepts_a_utf8_bom_before_json() {
+        let output = b"\xef\xbb\xbf{\"ok\":true,\"data\":{\"backup_id\":\"current\"}}\n";
+
+        assert_eq!(
+            maintenance_response(output, b"", true).unwrap()["backup_id"],
+            "current"
+        );
+    }
+
+    #[test]
+    fn maintenance_response_rejects_output_without_a_json_payload() {
+        assert_eq!(
+            maintenance_response(b"not json\n", b"", true).unwrap_err(),
+            "数据维护返回格式无效。"
         );
     }
 
