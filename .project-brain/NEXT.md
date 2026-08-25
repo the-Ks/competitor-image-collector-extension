@@ -1,16 +1,28 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m6-release-r4-clean-windows-acceptance"
+status: "m6-release-r4-final-release-gates"
 ---
 
 # 下一步
 
 ```text
-  NEXT = M6_RELEASE_R4_CLEAN_WINDOWS_ACCEPTANCE
+  NEXT = M6_RELEASE_R4_FINAL_RELEASE_GATES
 ```
 
 ## 当前下一步
+
+## M6-Release-R4 RC1 到 RC2 本机功能闭环已完成（2026-08-25）
+
+- KNOWN: RC1 安装、真实业务流程、四项 M6-B.3、RC2 覆盖升级、升级备份、卸载保留数据、重装恢复和托盘/退出均已通过；证据 JSON 为 `COMPLETE`。
+- KNOWN: 当前 RC2 包 SHA-256 为 `8962D5781075A85E4D2366FBB1900634C2B926627BFA8912BA30463C30533F1C`；打包 sidecar 与 `127.0.0.1:18012` 端口所有者判定 `dependency_isolation = PASS`，主机开发工具存在不改变该结论。
+- KNOWN: 本轮验收数据已写入本机正式数据目录并保留；后续清理必须由用户明确授权，不能把它当作“真实数据未触碰”。
+- NEXT: 当前只剩最终发布门槛：需要时补独立干净 Windows 证据、取得 Windows 代码签名、明确 Chrome Web Store/内测分发状态；全部明确前继续标记为内部 RC，不生成客户正式 `v0.1.0`。
+- FROZEN: 不启用在线自动更新，不静默安装或修改 Chrome，不读取 Cookie/Token/Storage/Profile，不迁移仓库真实数据。
+
+## SUPERSEDED: M6-Release-R4 干净 Windows与真实 Chrome 发布验收待办
+
+本节以下原有条目保留为过程记录；本机 RC1→RC2 功能闭环已由上方新节和 2026-08-25 集成报告覆盖。严格干净 Windows、签名和发布渠道仍是独立发布门槛。
 
 ## M6-Release-R4 RC.2 真实 Chrome 定向复验已完成
 

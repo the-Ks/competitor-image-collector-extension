@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-release-r4-acl-fix-verified-release-gates-pending"
+status: "m6-release-r4-local-rc1-rc2-functional-pass-release-gates-pending"
 ---
 
 # 当前事实
@@ -468,12 +468,20 @@ status: "m6-release-r4-acl-fix-verified-release-gates-pending"
 - SUPERSEDED: 在 ACL 定向复验完成前，新包尚未在当前已有正式数据目录上自动安装；该前置状态已由下方隔离 formal 复验结果取代，旧 RC.2 的功能验收证据仍不自动覆盖该修复。
 - KNOWN: 新增 `system/desktop/test-packaged-formal-acl.ps1` 并用当前非管理员账户完成隔离 formal 复验：恢复后的 `012-system.db` 和 `product-images` 均可读写，sidecar 重启健康检查通过，版本准备生成 automatic/pre-restore 两份备份，重复准备保持 `current` 且备份数仍为 `2`。
 - EVIDENCE: `system/.cache/latest-packaged-formal-acl.json`；测试只使用 `system/.cache` 随机目录，未触碰 `%LOCALAPPDATA%/Shanghaiguanlan/data`。
-- NEXT: ACL 修订包的隔离验证已通过；剩余 R4 门槛是覆盖升级的真实人工体验、独立 Windows 全流程、代码签名和 Chrome Web Store 发布状态记录。
+- SUPERSEDED: ACL 修订包隔离验证后的“覆盖升级真实人工体验”已由 2026-08-25 RC1→RC2 验收通过；剩余 R4 门槛改为独立干净 Windows（如需独立证明）、代码签名和 Chrome Web Store/内测分发状态记录。
+
+## KNOWN: M6-Release-R4 RC1 到 RC2 本机功能验收完成（2026-08-25）
+
+- KNOWN: RC1 到 RC2 的安装、业务流程、M6-B.3 四项失败恢复、RC2 覆盖升级、备份增量、卸载保留数据、重装计数恢复和最终退出均已完成；权威证据见 `REPORTS/integration/2026-08-25-m6-release-r4-rc1-rc2-functional-acceptance.md`。
+- KNOWN: 验收 JSON 为 `status = COMPLETE`、`last_checkpoint = complete`、`failure = null`；RC2 当前候选 SHA-256 为 `8962D5781075A85E4D2366FBB1900634C2B926627BFA8912BA30463C30533F1C`。
+- KNOWN: 打包 sidecar 运行链和端口所有者判定 `dependency_isolation = PASS`；主机存在开发工具只作为环境事实记录，不再阻断该判定。
+- KNOWN: 本轮确实使用并改变了 `%LOCALAPPDATA%/Shanghaiguanlan/data` 的本机验收数据；不得把本轮写成“正式数据未触碰”。仓库 `system/data` 和旧 `D:\work\012-system` 未被验收流程修改。
+- SUPERSEDED: 本文件此前关于 `overlay_upgrade = NOT_RUN`、RC2 本机功能仅有 4/4/59/3 摘要和“干净 Windows 全流程尚未开始”的表述，只适用于前一阶段或旧候选包；本节与上述新报告是当前权威状态。
 
 ## UNKNOWN
 
 - 旧 `D:\work\012-system` 的归档或删除方式尚未获得授权。
-- R4 候选安装包、升级/卸载数据保护和真实 Chrome M6-B.3 定向复验已完成；独立干净 Windows 全流程、代码签名和 Chrome Web Store 发布尚未通过。真实数据迁移、在线自动更新、云同步、租户模型和商业化方案仍未执行或实现。
+- R4 本机 RC1 到 RC2 功能闭环已完成；严格无开发工具的独立干净 Windows 全流程、代码签名和 Chrome Web Store 发布尚未通过。真实数据迁移、在线自动更新、云同步、租户模型和商业化方案仍未执行或实现。
 - 真实淘宝商品发生页面变化后的再次保存尚未复验，`M6_A_REAL_TAOBAO_CHANGE_RETEST = NOT_RUN`。
 - M6-A.R 尚未在真实淘宝页面完成同一上下文、切换规格和未知上下文的真实复验。
 - M6-A.R1 尚未在真实 Chrome 完成 URL 变体、page readiness、时间和语义快照合并复验。
