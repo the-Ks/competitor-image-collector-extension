@@ -21,6 +21,14 @@ status: "m6-release-r4-final-release-gates"
 - NEXT: 在不触碰当前正式数据的前提下，使用独立安装生命周期或另一组隔离 Windows 用户完成 RC3 安装、覆盖升级、卸载保留和重装恢复；随后再决定内部 GitHub 资产发布。
 - FROZEN: 不移动/覆盖 `v0.1.0-rc.2` tag，不把 RC3 当作客户正式包；不删除或改名 `%LOCALAPPDATA%\\Shanghaiguanlan`。
 
+## M6-Release-R4 RC3 安装生命周期复验结果（2026-08-25）
+
+- KNOWN: RC3 安装、覆盖升级、升级自动备份、默认保留数据卸载和重装恢复核心字段均已通过；外部导出备份仍存在且哈希未变。
+- KNOWN: 长流程 JSON 在最终退出端口等待处为 `FAILED`，不能标记为完整脚本通过；独立正式安装目录托盘自动测试已通过，退出耗时 `1.43` 秒。
+- NEXT: 如需发布材料中的单一 `COMPLETE` 长流程 JSON，从无残留实例状态重新执行一次验收脚本；否则保留当前“核心生命周期 PASS + 长脚本最终检查失败”的双证据结论，不掩盖失败记录。
+- NEXT: 继续保留 `R4_CLEAN_WINDOWS_FULL_WORKFLOW = NOT_PROVEN`，因为本轮不是无开发依赖的独立 Windows；随后处理签名和 Chrome 扩展内测/正式分发状态。
+- FROZEN: 当前 RC3 安装和正式数据目录保持不动；不删除数据、不移动 RC2 tag、不上传 RC3。
+
 ## M6-Release-R4 RC1 到 RC2 本机功能闭环已完成（2026-08-25）
 
 - KNOWN: RC1 安装、真实业务流程、四项 M6-B.3、RC2 覆盖升级、升级备份、卸载保留数据、重装恢复和托盘/退出均已通过；证据 JSON 为 `COMPLETE`。

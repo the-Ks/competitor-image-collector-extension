@@ -20,6 +20,8 @@ status: "m6-release-r4-rc2-awaiting-clean-windows-release-gates"
 
 ## 当前关键报告
 
+- [[REPORTS/integration/2026-08-25-m6-release-r4-rc3-lifecycle-acceptance|M6-Release-R4 RC3 安装生命周期验收]]
+
 - [[REPORTS/integration/2026-08-24-m6-release-r4-rc2-real-chrome-branding-closure|M6-Release-R4 RC.2 真实 Chrome 与观澜扩展品牌收口]]
 
 - [[REPORTS/integration/2026-08-23-m6-release-r4-rc2-targeted-fixes|M6-Release-R4 RC.2 定向修复与候选包]]

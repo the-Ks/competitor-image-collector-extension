@@ -16,6 +16,8 @@ status: "m6-release-r4-rc3-internal-path-normalization-complete"
 
 ## 集成报告
 
+- [[REPORTS/integration/2026-08-25-m6-release-r4-rc3-lifecycle-acceptance|2026-08-25-m6-release-r4-rc3-lifecycle-acceptance]]
+
 - [[REPORTS/integration/2026-08-25-m6-release-r4-rc3-ascii-path-normalization|2026-08-25-m6-release-r4-rc3-ascii-path-normalization]]
 
 - [[REPORTS/integration/2026-08-25-m6-release-r4-rc2-github-freeze|2026-08-25-m6-release-r4-rc2-github-freeze]]

@@ -495,6 +495,15 @@ status: "m6-release-r4-rc3-internal-path-normalization-gates-pending"
 - UNKNOWN: RC3 在独立安装生命周期中的安装、覆盖升级、卸载保留和重装恢复仍未形成新的完整证据；干净 Windows、代码签名和 Chrome Web Store/正式分发门槛仍未通过。
 - EVIDENCE: `REPORTS/integration/2026-08-25-m6-release-r4-rc3-ascii-path-normalization.md`。
 
+## KNOWN: M6-Release-R4 RC3 安装生命周期验收（2026-08-25）
+
+- KNOWN: RC3 当前用户生命周期已完成安装资源检查、RC2→RC3 覆盖安装、再次覆盖安装、卸载默认保留数据和同版本重装恢复；验收脚本记录的四项核心字段分别为 `PASS`，升级自动备份增量为 `1`。
+- KNOWN: 长流程证据位于 `C:\Users\25308\Desktop\Guanlan-RC3-Lifecycle-Evidence\r4-clean-windows-acceptance.json`；业务摘要为商品 `5`、历史 `6`、图片 `85`、任务 `14`，插件 `connected`、版本 `0.2.0`。
+- KNOWN: 长流程 JSON 在最后一次 20 秒端口等待处为 `FAILED`，不能直接当作完整验收；独立正式安装目录托盘自动复验通过，退出请求后 `1.43` 秒内停止桌面、sidecar 和 `18012`，正式数据库哈希未变化。
+- KNOWN: `system/desktop/test-tray-exit.ps1` 现支持指定安装目录、正式数据库路径和退出超时；默认 internal 烟测仍通过，当前无 App/sidecar 残留。
+- INFERRED: 长流程失败更可能是多阶段实例/监听编排竞态，尚不能写成产品退出泄漏已修复或已完全排除；如需 `COMPLETE` 长流程 JSON，仍应从干净状态重跑。
+- EVIDENCE: `REPORTS/integration/2026-08-25-m6-release-r4-rc3-lifecycle-acceptance.md`。
+
 ## UNKNOWN
 
 - 旧 `D:\work\012-system` 的归档或删除方式尚未获得授权。

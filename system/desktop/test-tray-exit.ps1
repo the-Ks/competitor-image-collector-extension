@@ -1,13 +1,19 @@
+param(
+    [string]$ArtifactRoot = (Join-Path $PSScriptRoot 'artifacts\m6-release-r3-3-internal'),
+    [string]$RealDatabasePath = (Join-Path $PSScriptRoot '..\data\012-system.db'),
+    [int]$ExitTimeoutSeconds = 15
+)
+
 $ErrorActionPreference = 'Stop'
 
-$artifactRoot = (Resolve-Path (Join-Path $PSScriptRoot 'artifacts\m6-release-r3-3-internal')).Path
+$artifactRoot = (Resolve-Path -LiteralPath $ArtifactRoot).Path
 $artifact = Get-ChildItem -LiteralPath $artifactRoot -Filter '*.exe' -File | Select-Object -First 1
 if (-not $artifact) { throw 'Desktop artifact missing.' }
 
 $sidecar = Join-Path $artifactRoot 'sidecars\guanlan-backend.exe'
 if (-not (Test-Path -LiteralPath $sidecar)) { throw 'Desktop sidecar missing.' }
 
-$realDatabase = (Resolve-Path (Join-Path $PSScriptRoot '..\data\012-system.db')).Path
+$realDatabase = (Resolve-Path -LiteralPath $RealDatabasePath).Path
 $realDatabaseHashBefore = (Get-FileHash -LiteralPath $realDatabase -Algorithm SHA256).Hash
 $expectedQuitLabel = [string]::Concat(
     [char]0x9000,
@@ -124,7 +130,7 @@ function Wait-ForDesktopHealth([System.Diagnostics.Process]$Process) {
 }
 
 function Wait-ForNoDesktopRuntime {
-    $deadline = (Get-Date).AddSeconds(15)
+    $deadline = (Get-Date).AddSeconds($ExitTimeoutSeconds)
     do {
         $desktopIds = @(Get-ExactProcessIds $artifact.FullName)
         $sidecarIds = @(Get-ExactProcessIds $sidecar)
@@ -136,7 +142,7 @@ function Wait-ForNoDesktopRuntime {
         if ($desktopIds.Count -eq 0 -and $sidecarIds.Count -eq 0 -and -not $listener) { return }
         Start-Sleep -Milliseconds 250
     } while ((Get-Date) -lt $deadline)
-    throw "Desktop runtime remained alive: desktop=$($desktopIds -join ',') sidecar=$($sidecarIds -join ',') listener=$($listener.OwningProcess -join ',')"
+    throw "Desktop runtime remained alive after $ExitTimeoutSeconds seconds: desktop=$($desktopIds -join ',') sidecar=$($sidecarIds -join ',') listener=$($listener.OwningProcess -join ',')"
 }
 
 $existingDesktopIds = @(Get-ExactProcessIds $artifact.FullName)
@@ -211,6 +217,7 @@ try {
 
     [void][DesktopTrayProbe]::PostMessage($trayWindow, 0x001F, [IntPtr]::Zero, [IntPtr]::Zero)
     Start-Sleep -Milliseconds 250
+    $exitRequestedAt = Get-Date
     [void][DesktopTrayProbe]::SendMessage(
         $trayWindow,
         0x0111,
@@ -218,6 +225,7 @@ try {
         [IntPtr]::Zero
     )
     Wait-ForNoDesktopRuntime
+    $exitElapsedSeconds = ((Get-Date) - $exitRequestedAt).TotalSeconds
 
     $realDatabaseHashAfter = (Get-FileHash -LiteralPath $realDatabase -Algorithm SHA256).Hash
     if ($realDatabaseHashBefore -ne $realDatabaseHashAfter) {
@@ -225,6 +233,7 @@ try {
     }
 
     "DESKTOP_SINGLE_INSTANCE = PASS token=$($health.launch_token)"
+    "TRAY_EXIT_STOPPED_IN_SECONDS = $([math]::Round($exitElapsedSeconds, 2))"
     "TRAY_EXIT_STOPS_SIDECAR = PASS realDatabaseHash=$realDatabaseHashAfter"
 }
 finally {
