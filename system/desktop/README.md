@@ -58,8 +58,15 @@ The local automated checks use only random directories below `system\.cache`:
 system\desktop\test-release-installer.ps1
 system\desktop\test-packaged-task-image-loop.ps1
 system\desktop\test-packaged-release-upgrade.ps1
+system\desktop\test-packaged-formal-acl.ps1
 system\desktop\test-m6-b3-release-gate.ps1
 ```
+
+`test-packaged-formal-acl.ps1` creates a formal workspace below `system\.cache`,
+performs an isolated release preparation, checks current-user read/write access
+to the restored database and image directory, restarts the packaged sidecar, and
+confirms repeated preparation does not create duplicate backups. It never uses
+`%LOCALAPPDATA%\Shanghaiguanlan\data`.
 
 Run the interactive clean-Windows workflow from the artifact's `acceptance`
 directory on a Windows account without Python, Node.js, Rust, or project source:

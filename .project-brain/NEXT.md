@@ -52,8 +52,9 @@ status: "m6-release-r4-clean-windows-acceptance"
 - KNOWN: 本机退出复验已通过：退出后 `127.0.0.1:18012` 无监听，桌面和 sidecar 进程均已结束。
 - KNOWN: 旧修订 RC.2 的本机功能验收 JSON 仍然有效，但本机曾需要管理员手工修复数据库/图片 ACL；该事实不能被旧包的 `status=COMPLETE` 覆盖。
 - KNOWN: 源码修复已让恢复事务在正式数据根目录内创建替换对象，并补齐失败/中断清理；后端、Rust、统一脚本和隔离正式升级烟测已通过。
-- NEXT: 使用新包 `8962D5781075A85E4D2366FBB1900634C2B926627BFA8912BA30463C30533F1C`，在隔离 formal 数据执行“创建备份 -> 恢复 -> 重启 -> 检查普通用户读写 -> 版本准备/覆盖升级”验证，并记录 ACL/sidecar 日志证据。
-- NEXT: 新候选包通过后，再决定是否重跑完整外部 R4 脚本；`R4_CLEAN_WINDOWS_FULL_WORKFLOW`、代码签名和 Chrome Web Store 发布仍未通过。
+- KNOWN: 使用修订包 sidecar 在隔离 formal 数据完成“恢复 -> 重启 -> 普通用户读写 -> 版本准备/幂等”验证；当前非管理员账户可读写恢复后的数据库和图片目录，自动备份与恢复前安全备份均生成，重复准备没有新增备份。
+- EVIDENCE: `system/.cache/latest-packaged-formal-acl.json`；脚本为 `system/desktop/test-packaged-formal-acl.ps1`，正式数据目录未创建或修改。
+- NEXT: ACL 修订包的隔离验证已通过；继续完成覆盖升级的真实人工体验和独立 Windows 全流程。`R4_CLEAN_WINDOWS_FULL_WORKFLOW`、代码签名和 Chrome Web Store 发布仍未通过。
 - FROZEN: 不使用或修改 `%LOCALAPPDATA%\Shanghaiguanlan\data` 中的正式数据，不迁移真实数据库，不把管理员 `icacls` 作为客户运行前置条件。
 
 ## M6-Release-R3-3 备份与恢复界面

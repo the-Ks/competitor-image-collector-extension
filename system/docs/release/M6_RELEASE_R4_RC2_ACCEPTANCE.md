@@ -55,6 +55,7 @@ scripts\test-all.ps1
 system\desktop\test-release-installer.ps1
 system\desktop\test-packaged-task-image-loop.ps1
 system\desktop\test-packaged-release-upgrade.ps1
+system\desktop\test-packaged-formal-acl.ps1
 system\desktop\test-m6-b3-release-gate.ps1
 ```
 
@@ -62,6 +63,11 @@ system\desktop\test-m6-b3-release-gate.ps1
 任务状态同步、安装资源、同版本覆盖、静默卸载、打包 sidecar 的正式工作区
 创建、RC.1 到 RC.2 的跨版本备份与原子升级，以及 M6-B.3 的确定性任务失败
 和租约回归。它们不创建正式数据目录，也不替代真实 Chrome 或 Windows 安装体验验收。
+
+`test-packaged-formal-acl.ps1` 额外在隔离 formal 目录执行 RC.1 到 RC.2 的恢复事务，
+用当前非管理员账户验证恢复后的数据库和图片目录可读写，重启 sidecar，并确认重复版本
+准备不会生成重复备份。它不触碰 `%LOCALAPPDATA%\Shanghaiguanlan\data`，也不把管理员
+`icacls` 修复作为客户运行前置条件。
 
 ## Windows 安装与运行验收
 

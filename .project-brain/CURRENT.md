@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-release-r4-acl-fix-awaiting-rebuild-and-release-gates"
+status: "m6-release-r4-acl-fix-verified-release-gates-pending"
 ---
 
 # 当前事实
@@ -465,7 +465,10 @@ status: "m6-release-r4-acl-fix-awaiting-rebuild-and-release-gates"
 - KNOWN: 当前工作区已改为在正式数据根目录下创建新的替换数据库和图片目录，再执行最终 rename；恢复日志会在中断/失败时清理新临时对象并回滚旧数据，迁移/备份图片复制不再携带源文件元数据。
 - KNOWN: 修复后数据备份/迁移聚焦测试 `13/13 PASS`、中断恢复测试 `10/10 PASS`、完整后端 `120 passed`、桌面 Rust `15/15 PASS`、统一检查插件 `344/344`、前端 `66/66`、隔离正式升级烟测均通过。
 - KNOWN: 已重建修订 RC.2 安装包：大小 `26536843` 字节，SHA-256 为 `8962D5781075A85E4D2366FBB1900634C2B926627BFA8912BA30463C30533F1C`，sidecar SHA-256 为 `F346F593EF21A49234474A7DE11BE14812FE6CF01FA471B5DD84C1AAA269646A`，Authenticode 为 `NotSigned`；历史前 ACL 修复包仍保留在 `system/desktop/artifacts/m6-release-r4-0.1.0-rc.2-pre-acl-fix/`。
-- KNOWN: 新包尚未在当前已有正式数据目录上自动安装；下一步必须用隔离 formal 数据或独立 Windows 手动复验恢复/升级后的普通用户读写权限，旧 RC.2 的功能验收证据不自动覆盖该修复。
+- SUPERSEDED: 在 ACL 定向复验完成前，新包尚未在当前已有正式数据目录上自动安装；该前置状态已由下方隔离 formal 复验结果取代，旧 RC.2 的功能验收证据仍不自动覆盖该修复。
+- KNOWN: 新增 `system/desktop/test-packaged-formal-acl.ps1` 并用当前非管理员账户完成隔离 formal 复验：恢复后的 `012-system.db` 和 `product-images` 均可读写，sidecar 重启健康检查通过，版本准备生成 automatic/pre-restore 两份备份，重复准备保持 `current` 且备份数仍为 `2`。
+- EVIDENCE: `system/.cache/latest-packaged-formal-acl.json`；测试只使用 `system/.cache` 随机目录，未触碰 `%LOCALAPPDATA%/Shanghaiguanlan/data`。
+- NEXT: ACL 修订包的隔离验证已通过；剩余 R4 门槛是覆盖升级的真实人工体验、独立 Windows 全流程、代码签名和 Chrome Web Store 发布状态记录。
 
 ## UNKNOWN
 
