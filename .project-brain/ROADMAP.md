@@ -1,7 +1,7 @@
 ---
 type: project-brain-roadmap
 project: "012"
-status: "m6-release-r4-rc2-clean-windows-release-gates"
+status: "m6-release-r4-rc3-clean-windows-release-gates"
 ---
 
 # 总路线
@@ -84,6 +84,7 @@ M6-Release-R3-3 已完成：
 M6-Release-R4 当前状态：
 
 - `0.1.0-rc.2` 当前用户级 NSIS 候选安装包、WebView2 bootstrapper、桌面/开始菜单入口和内置运行资源已实现；RC.1 真实 Chrome 发现的任务图片断链和状态同步问题已修复，并通过隔离打包与 RC.2 真实 Chrome 定向复验。
+- RC.3 已将内部主程序、sidecar、最终安装包和开始菜单目录规范化为 ASCII，同时保留“商海观澜”客户品牌和 `%LOCALAPPDATA%/Shanghaiguanlan` 数据/插件目录；安装包 SHA-256 为 `9C454A35E89B95CBBEA5298B369422DE39E6F343A529DB5DD3EC0EAD34728DD2`。
 - Chrome 扩展客户名称和图标已统一为“观澜”；直接手动执行在 claim 前检查淘宝页面与图片 CDN 权限，部分图片失败按完成警告展示精确数量。
 - 程序与正式数据分离；跨版本启动先自动备份，再通过暂存升级、原子交换和失败回滚准备数据；卸载默认保留数据。
 - 隔离安装/覆盖/卸载、打包 sidecar 正式工作区与升级事务、全量自动化均通过，真实数据未迁移。
@@ -195,6 +196,8 @@ M6_RELEASE_R3_3_PACKAGED_SIDECAR_SMOKE = PASS
 M6_RELEASE_R3_3_REAL_DATA_UNCHANGED = PASS
 M6_RELEASE_R4_RC1_INSTALLER = PASS_INTERNAL_CANDIDATE
 M6_RELEASE_R4_RC2_INSTALLER = PASS_INTERNAL_CANDIDATE
+M6_RELEASE_R4_RC3_ASCII_PATHS = PASS
+M6_RELEASE_R4_RC3_INSTALLER = PASS_INTERNAL_CANDIDATE
 M6_RELEASE_R4_RC2_REAL_CHROME_TARGETED = PASS
 M6_RELEASE_R4_UPGRADE_PROTECTION = PASS_ISOLATED
 M6_RELEASE_R4_CLEAN_WINDOWS_FULL_WORKFLOW = NOT_RUN

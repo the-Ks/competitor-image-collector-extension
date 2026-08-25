@@ -2,7 +2,7 @@
 type: project-brain-report-index
 project: "012"
 scope: "integration"
-status: "m6-release-r4-rc2-internal-release-frozen-gates-pending"
+status: "m6-release-r4-rc3-internal-path-normalization-complete"
 ---
 
 # 集成报告索引
@@ -15,6 +15,8 @@ status: "m6-release-r4-rc2-internal-release-frozen-gates-pending"
 - [[REPORTS/README|报告总索引]]
 
 ## 集成报告
+
+- [[REPORTS/integration/2026-08-25-m6-release-r4-rc3-ascii-path-normalization|2026-08-25-m6-release-r4-rc3-ascii-path-normalization]]
 
 - [[REPORTS/integration/2026-08-25-m6-release-r4-rc2-github-freeze|2026-08-25-m6-release-r4-rc2-github-freeze]]
 

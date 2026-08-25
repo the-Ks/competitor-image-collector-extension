@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-release-r4-rc2-internal-release-frozen-gates-pending"
+status: "m6-release-r4-rc3-internal-path-normalization-gates-pending"
 ---
 
 # 当前事实
@@ -484,6 +484,16 @@ status: "m6-release-r4-rc2-internal-release-frozen-gates-pending"
 - KNOWN: tag 固定指向验收记录 commit `56cfab5dc9e5b1f463ed1ff4556a35330d2c24a0`；RC2 不标记为正式版本或 Latest。
 - FROZEN: 不移动或覆盖 `v0.1.0-rc.2` tag，不把未签名 RC2 当作客户正式包；正式包使用新版本号生成。
 - EVIDENCE: `REPORTS/integration/2026-08-25-m6-release-r4-rc2-github-freeze.md`。
+
+## KNOWN: M6-Release-R4 RC3 ASCII 路径规范化完成（2026-08-25）
+
+- KNOWN: 在 `codex/m6-release-r4-rc3-ascii-paths` 分支、提交 `87967c0d65c0113aa1a3ed9c84367083609e5482` 完成 RC3 路径规范化；RC2 的 `v0.1.0-rc.2` tag 和 GitHub 资产保持冻结。
+- KNOWN: RC3 版本为 `0.1.0-rc.3`，最终安装包为 `Guanlan-Setup-0.1.0-rc.3.exe`，SHA-256 为 `9C454A35E89B95CBBEA5298B369422DE39E6F343A529DB5DD3EC0EAD34728DD2`，Authenticode 为 `NotSigned`。
+- KNOWN: 内部主程序为 `guanlan.exe`，sidecar 为 `guanlan-backend.exe`，开始菜单目录为 `Guanlan`；客户可见产品名、窗口标题、Logo、快捷方式显示名和数据/插件目录继续使用既有中文品牌与 `Shanghaiguanlan` 路径。
+- KNOWN: 完整回归、RC3 静态发布合同、内部构建、托盘单实例/退出、隔离 RC2→RC3 升级、formal ACL 和 M6-B.3 自动化门槛均通过。
+- KNOWN: `test-release-installer.ps1` 因本机已有正式数据根目录而按设计 fail-closed；本轮没有删除、改名或覆盖 `%LOCALAPPDATA%\\Shanghaiguanlan` 来绕过保护。
+- UNKNOWN: RC3 在独立安装生命周期中的安装、覆盖升级、卸载保留和重装恢复仍未形成新的完整证据；干净 Windows、代码签名和 Chrome Web Store/正式分发门槛仍未通过。
+- EVIDENCE: `REPORTS/integration/2026-08-25-m6-release-r4-rc3-ascii-path-normalization.md`。
 
 ## UNKNOWN
 

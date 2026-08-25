@@ -1,7 +1,7 @@
 ---
 type: project-brain-frozen
 project: "012"
-status: "m6-release-r4-rc2-frozen-boundaries"
+status: "m6-release-r4-rc3-frozen-boundaries"
 ---
 
 # 冻结边界
@@ -87,6 +87,8 @@ status: "m6-release-r4-rc2-frozen-boundaries"
 - R4 卸载必须默认保留 `%LOCALAPPDATA%/Shanghaiguanlan`；永久删除商品、图片和备份必须由用户显式勾选，更新模式和静默卸载不得触发默认数据删除。
 - R4 冻结为手动覆盖升级，不增加在线自动更新、云端更新服务或静默后台升级。
 - `0.1.0-rc.2` 真实 Chrome 定向复验已经通过；在独立干净 Windows、Chrome Web Store 和代码签名门槛未完成前仍只允许作为内部候选包，不得称为客户正式 `v0.1.0`，不得提前生成正式客户操作手册。
+- RC3 内部路径冻结为 ASCII：`guanlan.exe`、`guanlan-backend.exe`、`Guanlan-Setup-0.1.0-rc.3.exe` 和 `Guanlan` 开始菜单目录；客户可见品牌、Logo、正式数据目录和插件释放目录不因路径规范化改变。
+- `v0.1.0-rc.2` tag 与 GitHub 资产不得移动或覆盖；RC3 未完成独立安装生命周期验收、签名和正式插件分发前，不得作为客户正式包发布。
 
 ## 本机数据冻结原则
 

@@ -62,6 +62,7 @@ test("R4 installer hooks back up upgrades, create shortcuts, and only delete for
 
 test("R4 build script uses formal mode and emits the exact RC installer name without touching formal data", () => {
   const build = read("system/desktop/build-release-candidate.ps1");
+  const internalBuild = read("system/desktop/build-internal.ps1");
   const cleanAcceptance = read("system/desktop/r4-clean-windows-acceptance.ps1");
   const cleanAcceptanceBytes = readBuffer("system/desktop/r4-clean-windows-acceptance.ps1");
 
@@ -75,6 +76,8 @@ test("R4 build script uses formal mode and emits the exact RC installer name wit
   assert.match(build, /Windows PowerShell 5\.1 requires the acceptance script to use UTF-8 BOM/);
   assert.match(build, /m6_b3_real_chrome\s*=\s*"PASS_TARGETED_RC1_RC2"/);
   assert.match(build, /m6_b3_real_chrome\s*=\s*"acceptance\/M6_RELEASE_R4_RC3_ACCEPTANCE\.md"/);
+  assert.match(internalBuild, /\$desktopArtifactName\s*=\s*"guanlan\.exe"/);
+  assert.match(internalBuild, /target\\release\\\$desktopArtifactName/);
   assert.match(cleanAcceptance, /final_reinstall_exit\s*=\s*"PASS_USER_CONFIRMED"/);
   assert.match(cleanAcceptance, /dataBeforeUninstall\s*=\s*\$dataAfterUpgrade/);
   assert.match(cleanAcceptance, /upgradeBackupDelta\s*-gt\s*0/);

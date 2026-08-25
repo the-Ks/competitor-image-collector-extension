@@ -12,6 +12,15 @@ status: "m6-release-r4-final-release-gates"
 
 ## 当前下一步
 
+## M6-Release-R4 RC3 ASCII 路径规范化完成（2026-08-25）
+
+- KNOWN: RC3 已将内部主程序、最终安装包、sidecar 和开始菜单目录规范化为 ASCII：`guanlan.exe`、`Guanlan-Setup-0.1.0-rc.3.exe`、`guanlan-backend.exe`、`Guanlan`；客户品牌和正式数据路径保持不变。
+- KNOWN: RC3 安装包 SHA-256 为 `9C454A35E89B95CBBEA5298B369422DE39E6F343A529DB5DD3EC0EAD34728DD2`；RC2 GitHub tag/资产不变，RC3 尚未上传。
+- KNOWN: 完整自动化、内部构建、托盘烟测、隔离升级/ACL 和 M6-B.3 自动门槛已通过。
+- UNKNOWN: 当前已有正式数据目录使安装 smoke 按设计停止，因此 RC3 的完整安装/卸载/重装人工证据仍未新增。
+- NEXT: 在不触碰当前正式数据的前提下，使用独立安装生命周期或另一组隔离 Windows 用户完成 RC3 安装、覆盖升级、卸载保留和重装恢复；随后再决定内部 GitHub 资产发布。
+- FROZEN: 不移动/覆盖 `v0.1.0-rc.2` tag，不把 RC3 当作客户正式包；不删除或改名 `%LOCALAPPDATA%\\Shanghaiguanlan`。
+
 ## M6-Release-R4 RC1 到 RC2 本机功能闭环已完成（2026-08-25）
 
 - KNOWN: RC1 安装、真实业务流程、四项 M6-B.3、RC2 覆盖升级、升级备份、卸载保留数据、重装恢复和托盘/退出均已通过；证据 JSON 为 `COMPLETE`。
