@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-release-r4-rc2-awaiting-clean-windows-release-gates"
+status: "m6-release-r4-acl-fix-awaiting-rebuild-and-release-gates"
 ---
 
 # 当前事实
@@ -454,6 +454,16 @@ status: "m6-release-r4-rc2-awaiting-clean-windows-release-gates"
 - KNOWN: 本机检测到 `python.exe`、`node.exe`、`cargo.exe` 和 `rustc.exe`，因此 `development_tools_absent = false`、`dependency_isolation = NOT_PROVEN`；本轮是功能验收，不是洁净 Windows 依赖隔离证明。
 - KNOWN: 本机验收字段 `overlay_upgrade = NOT_RUN`，不是覆盖升级通过；`overlay_upgrade_backup_delta = 0` 也不能解释为升级备份通过。
 - UNKNOWN: 用户提供的 `process-before.csv` 只是在 App 启动前的基线快照，包含系统/其他应用的 WebView2、Chrome 和 ShadowBot 进程，没有提供 App 运行后的 sidecar 进程或 `18012` 监听者快照；本机运行时调用路径仍未形成完整证据。
+
+## KNOWN: M6-Release-R4 本机退出复验与数据目录权限风险（2026-08-25）
+
+- KNOWN: 本机启动期间 `127.0.0.1:18012` 由安装目录中的 `guanlan-backend.exe` 监听；退出 App 后再次查询端口和 `商海观澜`/`guanlan-backend` 进程均无输出，sidecar 已停止，退出复验通过。
+- KNOWN: 运行时进程链包含桌面 EXE 和 PyInstaller sidecar；同名的两个 sidecar 进程是 one-file bootloader 的父子进程，监听端口的是其实际子进程；未发现该运行链调用外部 Python、Node、Cargo 或 Rust。
+- KNOWN: 本机曾因正式数据库和 `product-images` 的 ACL 不包含当前用户而出现 `sqlite3.OperationalError: unable to open database file`；管理员仅对本机验收数据目录补授当前用户 Modify 后，sidecar 恢复启动。该手工修复不是客户交付方案，依赖隔离仍为 `NOT_PROVEN`。
+- INFERRED: 备份恢复/版本准备原先直接把暂存数据库和图片目录 rename 到正式名称，可能把暂存对象的 Windows ACL 带入正式目录；这是当前权限风险的主要代码路径，尚待修订安装包在 Windows 上复验确认。
+- KNOWN: 当前工作区已改为在正式数据根目录下创建新的替换数据库和图片目录，再执行最终 rename；恢复日志会在中断/失败时清理新临时对象并回滚旧数据，迁移/备份图片复制不再携带源文件元数据。
+- KNOWN: 修复后数据备份/迁移聚焦测试 `13/13 PASS`、中断恢复测试 `10/10 PASS`、完整后端 `120 passed`、桌面 Rust `15/15 PASS`、统一检查插件 `344/344`、前端 `66/66`、隔离正式升级烟测均通过；修复代码尚未打入新的安装包。
+- NEXT: 生成修订候选安装包，在隔离正式数据上复验恢复/升级后的普通用户读写权限，再重新执行必要的 R4 安装、覆盖升级和卸载重装门槛；旧 RC.2 的功能验收证据不自动覆盖该修复。
 
 ## UNKNOWN
 

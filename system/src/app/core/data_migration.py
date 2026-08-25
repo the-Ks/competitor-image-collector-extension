@@ -118,7 +118,7 @@ def _copy_images(source: Path, destination: Path) -> list[dict[str, object]]:
         source_file = source / str(entry["path"])
         destination_file = destination / str(entry["path"])
         destination_file.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source_file, destination_file)
+        shutil.copyfile(source_file, destination_file)
     return manifest
 
 

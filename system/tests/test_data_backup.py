@@ -10,6 +10,7 @@ import zipfile
 
 import pytest
 
+from app.core import data_backup as data_backup_module
 from app.core.data_backup import (
     BACKUP_ARCHIVE_SUFFIX,
     BackupError,
@@ -154,6 +155,33 @@ def test_restore_verifies_first_creates_safety_backup_and_preserves_support_file
     assert verify_backup(result.safety_backup.archive_path, expected_mode="internal").kind == "pre_restore"
 
 
+def test_restore_replacement_objects_are_created_under_the_data_root(tmp_path, monkeypatch):
+    layout = _create_layout(tmp_path / "r2-internal-test")
+    selected = create_backup(layout, kind="manual")
+    _mutate_live_data(layout)
+    observed: list[tuple[Path, Path]] = []
+    original_replace = data_backup_module._replace_path
+
+    def observe_replace(source: Path, destination: Path) -> None:
+        if destination in {layout.database_path, layout.product_image_storage_dir}:
+            observed.append((source, destination))
+        original_replace(source, destination)
+
+    monkeypatch.setattr(data_backup_module, "_replace_path", observe_replace)
+
+    restore_backup(layout, selected.archive_path)
+
+    assert [destination for _, destination in observed] == [
+        layout.database_path,
+        layout.product_image_storage_dir,
+    ]
+    assert observed[0][0].parent == layout.root
+    assert observed[0][0].name.startswith(".restore-new-database-")
+    assert observed[1][0].parent == layout.root
+    assert observed[1][0].name.startswith(".restore-new-images-")
+    assert not list(layout.root.glob(".restore-new-*"))
+
+
 def test_corrupt_backup_is_rejected_before_safety_backup_or_live_change(tmp_path):
     layout = _create_layout(tmp_path / "r2-internal-test")
     original = create_backup(layout, kind="manual")
@@ -192,6 +220,46 @@ def test_restore_failure_rolls_back_database_and_images(tmp_path):
     assert _read_title(layout) == "Current product"
     assert (layout.product_image_storage_dir / "1" / "main.jpg").read_bytes() == live_main
     assert (layout.product_image_storage_dir / "1" / "new.jpg").read_bytes() == b"current-new"
+    assert not (layout.cache_dir / "restore-journal.json").exists()
+
+
+def test_interrupted_restore_removes_new_objects_before_rollback(tmp_path):
+    layout = _create_layout(tmp_path / "r2-internal-test")
+    operation_id = "a" * 32
+    previous_database_sha256 = _hash(layout.database_path)
+    previous_images_sha256 = data_backup_module._image_tree_sha256(
+        data_backup_module._image_entries(layout.product_image_storage_dir)
+    )
+    old_database = layout.root / f".restore-previous-database-{operation_id}"
+    old_images = layout.root / f".restore-previous-images-{operation_id}"
+    new_database = layout.root / f".restore-new-database-{operation_id}"
+    new_images = layout.root / f".restore-new-images-{operation_id}"
+
+    layout.database_path.replace(old_database)
+    layout.product_image_storage_dir.replace(old_images)
+    new_database.write_bytes(b"partial database")
+    (new_images / "1").mkdir(parents=True)
+    (new_images / "1" / "partial.jpg").write_bytes(b"partial image")
+    (layout.cache_dir / "restore-journal.json").write_text(
+        json.dumps(
+            {
+                "schema": "shanghaiguanlan-restore-journal.v1",
+                "operation_id": operation_id,
+                "phase": "current_moved",
+                "old_database": old_database.name,
+                "old_images": old_images.name,
+                "previous_database_sha256": previous_database_sha256,
+                "previous_images_sha256": previous_images_sha256,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert recover_interrupted_restore(layout)
+    assert _hash(layout.database_path) == previous_database_sha256
+    assert (layout.product_image_storage_dir / "1" / "main.jpg").read_bytes() == b"main-image"
+    assert not new_database.exists()
+    assert not new_images.exists()
     assert not (layout.cache_dir / "restore-journal.json").exists()
 
 

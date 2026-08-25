@@ -47,6 +47,15 @@ status: "m6-release-r4-clean-windows-acceptance"
 - NEXT: 先准备单独的升级安装包并以 `-UpgradeInstallerPath` 重新执行覆盖升级段，确认商品/图片不变且新增 automatic 备份；然后再捕获运行期间进程和端口证据。
 - NEXT: 依赖隔离仍需在没有 Python、Node、Rust 和源码的独立 Windows/Sandbox 环境完成；完成前继续保持内部 RC，不生成客户正式 `v0.1.0`。
 
+## M6-Release-R4 数据目录 ACL 修复后的下一步
+
+- KNOWN: 本机退出复验已通过：退出后 `127.0.0.1:18012` 无监听，桌面和 sidecar 进程均已结束。
+- KNOWN: 旧修订 RC.2 的本机功能验收 JSON 仍然有效，但本机曾需要管理员手工修复数据库/图片 ACL；该事实不能被旧包的 `status=COMPLETE` 覆盖。
+- KNOWN: 源码修复已让恢复事务在正式数据根目录内创建替换对象，并补齐失败/中断清理；后端、Rust、统一脚本和隔离正式升级烟测已通过。
+- NEXT: 重新构建候选安装包，使用隔离 formal 数据执行“创建备份 -> 恢复 -> 重启 -> 检查普通用户读写 -> 版本准备/覆盖升级”验证，并记录 ACL/sidecar 日志证据。
+- NEXT: 新候选包通过后，再决定是否重跑完整外部 R4 脚本；`R4_CLEAN_WINDOWS_FULL_WORKFLOW`、代码签名和 Chrome Web Store 发布仍未通过。
+- FROZEN: 不使用或修改 `%LOCALAPPDATA%\Shanghaiguanlan\data` 中的正式数据，不迁移真实数据库，不把管理员 `icacls` 作为客户运行前置条件。
+
 ## M6-Release-R3-3 备份与恢复界面
 
 - KNOWN: `.guanlan-backup` 只包含 SQLite、商品图片和版本化清单；备份列表、立即备份、外部导出、完整校验、恢复前安全备份、失败回滚与 sidecar 重启已经完成。

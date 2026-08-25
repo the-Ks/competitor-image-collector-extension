@@ -273,7 +273,9 @@ def _copy_images(source: Path, destination: Path) -> list[dict[str, object]]:
         source_file = source / relative
         destination_file = destination / relative
         destination_file.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source_file, destination_file)
+        # Backup payloads contain business bytes only; do not carry source file
+        # metadata into a staging directory that may later be renamed.
+        shutil.copyfile(source_file, destination_file)
     return entries
 
 
@@ -783,6 +785,15 @@ def _journal_paths(layout: DataLayout, journal: dict[str, object]) -> tuple[Path
     return layout.root / old_database_name, layout.root / old_images_name
 
 
+def _journal_new_paths(layout: DataLayout, journal: dict[str, object]) -> tuple[Path, Path]:
+    old_database, _ = _journal_paths(layout, journal)
+    operation_id = old_database.name.removeprefix(".restore-previous-database-")
+    return (
+        layout.root / f".restore-new-database-{operation_id}",
+        layout.root / f".restore-new-images-{operation_id}",
+    )
+
+
 def _journal_hash(journal: dict[str, object], key: str) -> str:
     try:
         return _validate_hash(journal.get(key))
@@ -796,6 +807,9 @@ def _restore_journal_path(layout: DataLayout) -> Path:
 
 def _rollback_restore(layout: DataLayout, journal: dict[str, object]) -> None:
     old_database, old_images = _journal_paths(layout, journal)
+    new_database, new_images = _journal_new_paths(layout, journal)
+    _remove_path(new_database)
+    _remove_path(new_images)
     if old_database.exists():
         _remove_path(layout.database_path)
         _replace_path(old_database, layout.database_path)
@@ -822,6 +836,9 @@ def recover_interrupted_restore(layout: DataLayout) -> bool:
             raise BackupError("恢复日志无效，不能自动继续启动。")
         old_database, old_images = _journal_paths(layout, journal)
         if journal.get("phase") == "committed":
+            new_database, new_images = _journal_new_paths(layout, journal)
+            _remove_path(new_database)
+            _remove_path(new_images)
             _remove_path(old_database)
             _remove_path(old_images)
             journal_path.unlink(missing_ok=True)
@@ -892,12 +909,26 @@ def restore_backup(
         _write_json_atomic(journal_path, journal)
 
         try:
+            new_database, new_images = _journal_new_paths(layout, journal)
             _replace_path(layout.database_path, old_database)
             _replace_path(layout.product_image_storage_dir, old_images)
             journal["phase"] = "current_moved"
             _write_json_atomic(journal_path, journal)
-            _replace_path(staged_database, layout.database_path)
-            _replace_path(staged_images, layout.product_image_storage_dir)
+
+            # Create replacement objects under the formal data root so Windows
+            # applies the root's inherited user ACL before the final rename.
+            shutil.copyfile(staged_database, new_database)
+            new_images.mkdir(parents=True)
+            for entry in staged_image_entries:
+                archive_path = PurePosixPath(str(entry["path"]))
+                relative = Path(*archive_path.parts[2:])
+                source_file = staged_images / relative
+                destination_file = new_images / relative
+                destination_file.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source_file, destination_file)
+
+            _replace_path(new_database, layout.database_path)
+            _replace_path(new_images, layout.product_image_storage_dir)
             journal["phase"] = "replacement_installed"
             _write_json_atomic(journal_path, journal)
             if fault_injector is not None:
