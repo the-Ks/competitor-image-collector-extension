@@ -2,7 +2,7 @@
 type: project-brain-report-index
 project: "012"
 scope: "integration"
-status: "m6-release-r4-rc3-internal-path-normalization-complete"
+status: "m6-release-r4-rc3-github-prerelease-frozen"
 ---
 
 # 集成报告索引
@@ -15,6 +15,8 @@ status: "m6-release-r4-rc3-internal-path-normalization-complete"
 - [[REPORTS/README|报告总索引]]
 
 ## 集成报告
+
+- [[REPORTS/integration/2026-08-26-m6-release-r4-rc3-github-freeze|2026-08-26-m6-release-r4-rc3-github-freeze]]
 
 - [[REPORTS/integration/2026-08-25-m6-release-r4-rc3-lifecycle-acceptance|2026-08-25-m6-release-r4-rc3-lifecycle-acceptance]]
 

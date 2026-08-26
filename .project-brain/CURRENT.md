@@ -1,7 +1,7 @@
 ---
 type: project-brain-current
 project: "012"
-status: "m6-release-r4-rc3-internal-path-normalization-gates-pending"
+status: "m6-release-r4-rc3-github-prerelease-frozen"
 ---
 
 # 当前事实
@@ -504,10 +504,18 @@ status: "m6-release-r4-rc3-internal-path-normalization-gates-pending"
 - INFERRED: 长流程失败更可能是多阶段实例/监听编排竞态，尚不能写成产品退出泄漏已修复或已完全排除；如需 `COMPLETE` 长流程 JSON，仍应从干净状态重跑。
 - EVIDENCE: `REPORTS/integration/2026-08-25-m6-release-r4-rc3-lifecycle-acceptance.md`。
 
+## KNOWN: M6-Release-R4 RC3 GitHub 内部版本已冻结（2026-08-26）
+
+- KNOWN: 私有仓库已创建 `v0.1.0-rc.3` GitHub Pre-release；tag 固定指向验收说明提交 `e0f179d4568fb90255384a925abf44a6b4e048e5`。
+- KNOWN: 安装器、冻结清单和 RC3 验收说明三个远端资产的大小及 SHA-256 与本地逐项一致；安装器保持 `9C454A35E89B95CBBEA5298B369422DE39E6F343A529DB5DD3EC0EAD34728DD2`，没有重建。
+- KNOWN: 冻结清单如实记录打包进程链、本机生命周期核心步骤和定向托盘退出通过，同时保留长流程最终退出检查失败、干净 Windows 未证明、未签名和 Chrome Web Store 未发布状态。
+- FROZEN: 不移动、覆盖或替换 `v0.1.0-rc.3` tag 和资产；任何二进制或安装资源变化必须使用新的 RC 版本号。
+- EVIDENCE: `REPORTS/integration/2026-08-26-m6-release-r4-rc3-github-freeze.md`。
+
 ## UNKNOWN
 
 - 旧 `D:\work\012-system` 的归档或删除方式尚未获得授权。
-- R4 本机 RC1 到 RC2 功能闭环已完成，RC2 内部 GitHub release 已冻结；严格无开发工具的独立干净 Windows 全流程、代码签名和 Chrome Web Store/正式插件分发尚未通过。真实数据迁移、在线自动更新、云同步、租户模型和商业化方案仍未执行或实现。
+- R4 本机 RC1 到 RC3 功能与安装生命周期核心步骤已完成，RC2/RC3 内部 GitHub release 已冻结；独立干净 Windows 全流程、代码签名和 Chrome Web Store/正式插件分发尚未通过。真实数据迁移、在线自动更新、云同步、租户模型和商业化方案仍未执行或实现。
 - 真实淘宝商品发生页面变化后的再次保存尚未复验，`M6_A_REAL_TAOBAO_CHANGE_RETEST = NOT_RUN`。
 - M6-A.R 尚未在真实淘宝页面完成同一上下文、切换规格和未知上下文的真实复验。
 - M6-A.R1 尚未在真实 Chrome 完成 URL 变体、page readiness、时间和语义快照合并复验。

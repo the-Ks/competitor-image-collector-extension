@@ -1,7 +1,7 @@
 ---
 type: project-brain-decisions
 project: "012"
-status: "m6-release-r4-rc2-decisions"
+status: "m6-release-r4-rc3-freeze-decisions"
 ---
 
 # 统一决策
@@ -141,3 +141,4 @@ status: "m6-release-r4-rc2-decisions"
 113. KNOWN: 2026-08-25 RC1→RC2 本机功能验收脚本完成；覆盖升级、升级备份、卸载保留数据、重装恢复、托盘退出和四项 M6-B.3 均有证据。主机存在 Python/Node/Cargo/Rust 不阻断打包运行链判定，但严格无开发工具环境仍单独标记为未证明；未签名且未完成 Chrome Web Store 发布前，产物继续保持内部 RC。
 114. KNOWN: 2026-08-25 RC2 已在私有 GitHub 仓库以 `v0.1.0-rc.2` Pre-release 冻结；tag 固定指向验收记录 commit，安装器远端 digest 与本地 SHA-256 一致。不得移动/覆盖该 tag，签名和正式插件分发完成前不得生成客户正式 `v0.1.0`。
 115. KNOWN: 2026-08-25 RC3 内部路径统一使用 ASCII：主程序 `guanlan.exe`、sidecar `guanlan-backend.exe`、最终安装包 `Guanlan-Setup-0.1.0-rc.3.exe`、开始菜单目录 `Guanlan`。客户可见品牌、窗口标题、Logo、快捷方式显示名、`%LOCALAPPDATA%\\Shanghaiguanlan\\data` 和插件释放目录保持不变；RC2 tag 不得移动，RC3 在独立安装门槛完成前不作为客户正式包发布。
+116. KNOWN: 2026-08-26 RC3 已以不可覆盖的 `v0.1.0-rc.3` GitHub Pre-release 冻结；冻结清单必须同时保留通过项和未通过项。RC3 冻结后不得用同一版本替换二进制或资产，任何签名、安装资源或程序变化都必须提升到新的 RC 版本并重新验收。

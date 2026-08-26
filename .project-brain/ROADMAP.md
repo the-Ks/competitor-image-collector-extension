@@ -1,7 +1,7 @@
 ---
 type: project-brain-roadmap
 project: "012"
-status: "m6-release-r4-rc3-clean-windows-release-gates"
+status: "m6-release-r4-rc3-frozen-distribution-signing-gates"
 ---
 
 # 总路线
@@ -198,15 +198,19 @@ M6_RELEASE_R4_RC1_INSTALLER = PASS_INTERNAL_CANDIDATE
 M6_RELEASE_R4_RC2_INSTALLER = PASS_INTERNAL_CANDIDATE
 M6_RELEASE_R4_RC3_ASCII_PATHS = PASS
 M6_RELEASE_R4_RC3_INSTALLER = PASS_INTERNAL_CANDIDATE
+M6_RELEASE_R4_RC3_GITHUB_PRERELEASE = FROZEN
+M6_RELEASE_R4_PACKAGED_RUNTIME = PASS_PACKAGED_PROCESS_CHAIN
+M6_RELEASE_R4_LOCAL_LIFECYCLE_CORE = PASS
+M6_RELEASE_R4_RC3_LONG_SCRIPT = FAILED_FINAL_EXIT_CHECK
 M6_RELEASE_R4_RC2_REAL_CHROME_TARGETED = PASS
 M6_RELEASE_R4_UPGRADE_PROTECTION = PASS_ISOLATED
-M6_RELEASE_R4_CLEAN_WINDOWS_FULL_WORKFLOW = NOT_RUN
+M6_RELEASE_R4_CLEAN_WINDOWS_FULL_WORKFLOW = NOT_PROVEN
 M6_RELEASE_R4_WINDOWS_CODE_SIGNING = NOT_AVAILABLE
 M6_RELEASE_R4_CHROME_WEB_STORE = NOT_PUBLISHED
-NEXT = M6_RELEASE_R4_CLEAN_WINDOWS_ACCEPTANCE
+NEXT = M6_RELEASE_R4_DISTRIBUTION_AND_SIGNING_GATES
 ```
 
-当前首发客户界面、R2 内部桌面启动闭环、R3 正式数据/引导/备份恢复、R4 候选安装包与升级保护，以及 M6-B.3 真实 Chrome 定向复验均已实现。下一步是独立干净 Windows 全流程、代码签名和 Chrome Web Store 发布；全部门槛通过后才生成客户正式 `v0.1.0` 与操作手册。
+当前首发客户界面、R2 内部桌面启动闭环、R3 正式数据/引导/备份恢复、R4 候选安装包与升级保护，以及 M6-B.3 真实 Chrome 定向复验均已实现；RC3 已作为内部 GitHub Pre-release 冻结。下一步是独立 Windows 全流程、代码签名和 Chrome 扩展分发；全部门槛通过后才生成客户正式 `v0.1.0` 与操作手册。
 
 定时采集必须依赖用户本机可见浏览器和已授权页面，不实现账号池、云端模拟登录或绕过平台风控。
 

@@ -1,33 +1,32 @@
 ---
 type: project-brain-next
 project: "012"
-status: "m6-release-r4-final-release-gates"
+status: "m6-release-r4-distribution-signing-gates"
 ---
 
 # 下一步
 
 ```text
-  NEXT = M6_RELEASE_R4_FINAL_RELEASE_GATES
+  NEXT = M6_RELEASE_R4_DISTRIBUTION_AND_SIGNING_GATES
 ```
 
 ## 当前下一步
 
-## M6-Release-R4 RC3 ASCII 路径规范化完成（2026-08-25）
+## M6-Release-R4 RC3 GitHub 内部版本已冻结（2026-08-26）
 
-- KNOWN: RC3 已将内部主程序、最终安装包、sidecar 和开始菜单目录规范化为 ASCII：`guanlan.exe`、`Guanlan-Setup-0.1.0-rc.3.exe`、`guanlan-backend.exe`、`Guanlan`；客户品牌和正式数据路径保持不变。
-- KNOWN: RC3 安装包 SHA-256 为 `9C454A35E89B95CBBEA5298B369422DE39E6F343A529DB5DD3EC0EAD34728DD2`；RC2 GitHub tag/资产不变，RC3 尚未上传。
-- KNOWN: 完整自动化、内部构建、托盘烟测、隔离升级/ACL 和 M6-B.3 自动门槛已通过。
-- UNKNOWN: 当前已有正式数据目录使安装 smoke 按设计停止，因此 RC3 的完整安装/卸载/重装人工证据仍未新增。
-- NEXT: 在不触碰当前正式数据的前提下，使用独立安装生命周期或另一组隔离 Windows 用户完成 RC3 安装、覆盖升级、卸载保留和重装恢复；随后再决定内部 GitHub 资产发布。
-- FROZEN: 不移动/覆盖 `v0.1.0-rc.2` tag，不把 RC3 当作客户正式包；不删除或改名 `%LOCALAPPDATA%\\Shanghaiguanlan`。
+- KNOWN: `v0.1.0-rc.3` GitHub Pre-release 已创建，tag 固定指向 `e0f179d4568fb90255384a925abf44a6b4e048e5`；安装器、manifest 和验收说明三个远端资产均与本地哈希一致。
+- KNOWN: RC3 本机生命周期核心步骤和打包运行链已通过；长脚本最终退出检查失败、独立干净 Windows 未证明、未签名和 Chrome Web Store 未发布均保留在冻结清单中。
+- NEXT: 明确 Chrome 扩展的内测/正式分发路径，并准备 Windows 代码签名采购与签名构建流程；签名后的二进制必须使用新的 RC 版本号重新验收和冻结。
+- NEXT: 在生成客户正式 `v0.1.0` 前补独立 Windows 安装、WebView2、普通用户权限、卸载保留和重装恢复的完整证据，或继续明确保持内部测试状态。
+- FROZEN: 不移动/覆盖 `v0.1.0-rc.2` 或 `v0.1.0-rc.3` tag，不把 RC3 当作客户正式包；不删除或改名 `%LOCALAPPDATA%\\Shanghaiguanlan`。
 
 ## M6-Release-R4 RC3 安装生命周期复验结果（2026-08-25）
 
 - KNOWN: RC3 安装、覆盖升级、升级自动备份、默认保留数据卸载和重装恢复核心字段均已通过；外部导出备份仍存在且哈希未变。
 - KNOWN: 长流程 JSON 在最终退出端口等待处为 `FAILED`，不能标记为完整脚本通过；独立正式安装目录托盘自动测试已通过，退出耗时 `1.43` 秒。
 - NEXT: 如需发布材料中的单一 `COMPLETE` 长流程 JSON，从无残留实例状态重新执行一次验收脚本；否则保留当前“核心生命周期 PASS + 长脚本最终检查失败”的双证据结论，不掩盖失败记录。
-- NEXT: 继续保留 `R4_CLEAN_WINDOWS_FULL_WORKFLOW = NOT_PROVEN`，因为本轮不是无开发依赖的独立 Windows；随后处理签名和 Chrome 扩展内测/正式分发状态。
-- FROZEN: 当前 RC3 安装和正式数据目录保持不动；不删除数据、不移动 RC2 tag、不上传 RC3。
+- NEXT: 继续保留 `R4_CLEAN_WINDOWS_FULL_WORKFLOW = NOT_PROVEN`；随后处理签名和 Chrome 扩展内测/正式分发状态。
+- FROZEN: 当前 RC3 安装和正式数据目录保持不动；不删除数据，不移动 RC2/RC3 tag，不覆盖 RC3 资产。
 
 ## M6-Release-R4 RC1 到 RC2 本机功能闭环已完成（2026-08-25）
 

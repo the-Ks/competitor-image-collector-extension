@@ -1,7 +1,7 @@
 ---
 type: project-brain-reports-index
 project: "012"
-status: "m6-release-r4-rc2-awaiting-clean-windows-release-gates"
+status: "m6-release-r4-rc3-github-prerelease-frozen"
 ---
 
 # 报告总索引
@@ -19,6 +19,8 @@ status: "m6-release-r4-rc2-awaiting-clean-windows-release-gates"
 - [[REPORTS/integration/README|集成报告]]
 
 ## 当前关键报告
+
+- [[REPORTS/integration/2026-08-26-m6-release-r4-rc3-github-freeze|M6-Release-R4 RC3 GitHub 内部版本冻结]]
 
 - [[REPORTS/integration/2026-08-25-m6-release-r4-rc3-lifecycle-acceptance|M6-Release-R4 RC3 安装生命周期验收]]
 
