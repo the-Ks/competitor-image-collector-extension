@@ -5,8 +5,8 @@
 `0.1.0-rc.3` 是供内部验收的 Windows 候选包，不是客户正式版
 `v0.1.0`。RC.3 保留 RC.2 已通过的图片、权限、登录状态和租约恢复合同，
 本轮只把内部可执行文件、安装器和验收路径规范化为 ASCII，避免 Windows
-PowerShell、NSIS 和发布工具的编码差异。独立安装/升级/卸载全流程、发布渠道和
-代码签名完成前，仍不得提升发布状态。
+PowerShell、NSIS 和发布工具的编码差异。本机安装生命周期核心步骤已完成；
+独立干净 Windows 全流程、发布渠道和代码签名完成前，仍不得提升为客户正式版。
 
 ## 产物
 
@@ -39,6 +39,25 @@ PowerShell、NSIS 和发布工具的编码差异。独立安装/升级/卸载全
   重新登录后复用同一失败任务成功完成，没有新建重复任务。
 - RC.1 已通过的 Chrome 关闭后租约回收、重新领取和无重复活动任务证据保留；
   RC.2 修改未触及该服务端租约合同。
+
+## RC.3 本机安装生命周期结果
+
+- `PACKAGED_RUNTIME_INDEPENDENCE = PASS_PACKAGED_PROCESS_CHAIN`：运行时监听
+  `127.0.0.1:18012` 的是安装目录内置 `guanlan-backend.exe`，它与
+  `guanlan.exe` 位于同一打包进程链；该进程树未调用主机的 Python、Node、
+  Cargo 或 Rust。
+- `LOCAL_WINDOWS_LIFECYCLE_CORE = PASS`：RC.2 到 RC.3 覆盖安装、升级前自动
+  备份、默认保留数据卸载、RC.3 重装和商品/图片恢复均通过。验收时业务摘要为
+  商品 `5` 个、历史 `6` 条、图片 `85` 张、任务 `14` 个。
+- `FORMAL_TRAY_EXIT_RECHECK = PASS`：对正式安装目录独立复验时，单实例检查
+  通过；点击退出后桌面进程、sidecar 和 `18012` 监听在 `1.43` 秒内停止。
+- `RC3_LONG_ACCEPTANCE_SCRIPT = FAILED_FINAL_EXIT_CHECK`：原始长流程 JSON 在最后
+  一次 `Wait-PortStopped` 检查失败，因此不得把该 JSON 标记为 `COMPLETE`。
+  后续独立退出复验通过，只能证明单次正式安装实例能够正常退出，不能改写原始
+  长流程结果。
+- `CLEAN_WINDOWS_FULL_WORKFLOW = NOT_PROVEN`：上述生命周期在当前 Windows
+  用户环境完成。当前主机存在开发工具不影响已经通过的打包进程链判定，但本轮
+  仍没有形成一份从全新 Windows 状态开始并完整结束的独立体验证据。
 
 ## 数据保护合同
 
@@ -120,9 +139,13 @@ Set-Location <RC 产物目录>\acceptance
   主图和详情图。
 - `M6_B3_REAL_CHROME_TARGETED = PASS`：RC.1 租约恢复证据与 RC.2 图片、权限、
   登录失效和同任务恢复证据组合通过。
-- `PACKAGED_RUNTIME_INDEPENDENCE`：由安装目录 sidecar、18012 监听者和进程链
-  检查通过；主机存在 Python/Node/Rust 不阻断。
-- `CLEAN_WINDOWS_FULL_WORKFLOW`：仍是独立的安装、WebView2、普通用户权限、
+- `PACKAGED_RUNTIME_INDEPENDENCE = PASS_PACKAGED_PROCESS_CHAIN`：由安装目录
+  sidecar、18012 监听者和进程链检查通过；主机存在 Python/Node/Rust 不阻断。
+- `LOCAL_WINDOWS_LIFECYCLE_CORE = PASS`：本机覆盖升级、升级备份、卸载保留和
+  重装恢复已经完成。
+- `RC3_LONG_ACCEPTANCE_SCRIPT = FAILED_FINAL_EXIT_CHECK`：保留原始失败结果；
+  `FORMAL_TRAY_EXIT_RECHECK = PASS` 作为后续定向复验证据，不将前者改写为成功。
+- `CLEAN_WINDOWS_FULL_WORKFLOW = NOT_PROVEN`：仍是独立的安装、WebView2、普通用户权限、
   覆盖升级、卸载保留和重装恢复体验证据；它不再承担证明 sidecar 自带运行环境
   的职责。
 - `CHROME_WEB_STORE`：非公开发布尚未完成时，只能作为内测包分发。
